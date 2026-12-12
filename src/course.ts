@@ -1,0 +1,153 @@
+// Course space is right, forward, up (x, z, y). The renderer negates z.
+export const HZ = 120,
+  speed = 12,
+  gravity = 32,
+  jump = 12.5,
+  boost = 21.3,
+  spin = 0.18
+export type Point = { x: number; z: number; y: number }
+export type Surface = Point & { id: string; r: number; w?: number; d?: number }
+export function disc(id: string, x: number, z: number, y: number, r: number): Surface {
+  return { id, x, z, y, r }
+}
+export function rect(id: string, x: number, z: number, y: number, w: number, d: number): Surface {
+  return { ...disc(id, x, z, y, 0), w, d }
+}
+export const runway = rect('runway', -2.55, -7.55, 0.14, 6, 6)
+export const spring = disc('spring', -2.55, -2.61, 0.14, 3.04)
+export const deck = disc('deck', 0, 17, 1.85, 7.35)
+export const spindle = disc('spindle', 0, 17, 2.1, 1.45)
+export const steps = [
+  disc('step1', -1.24, 3.63, 0.14, 1.38),
+  disc('step2', -0.57, 6.51, 0.42, 1.38),
+  disc('step3', 0.1, 9.39, 0.7, 1.38),
+]
+export const cones = [
+  [7.95, 14.6],
+  [10.94, 17.84],
+  [12.71, 21.09],
+  [12.54, 24.33],
+  [10.5, 27.57],
+  [7.42, 30.81],
+].map(([x, z], i) => disc('cone' + (i + 1), x, z, 2.38 + 1.73 * i, 1.82))
+export const roofs = [
+  [-23.66, 26.32, 7.46],
+  [-16.9, 31.79, 11.36],
+  [-10.14, 35.45, 12.45],
+  [-3.38, 37.27, 13.79],
+  [3.38, 37.27, 13.2],
+  [10.14, 35.45, 12.73],
+  [16.9, 31.79, 8.66],
+  [23.66, 26.32, 7.03],
+].map(([x, z, y], i) => rect('0' + (i + 1), x, z, y, 6.26, 6.12))
+export const vent = rect('vent', -3.38, 26.8, -3.42, 4.5, 4)
+export const exitX = roofs[3].x
+const x = exitX
+// Beyond 04 the wide outer bank and the fast, narrow inner line converge twice.
+export const highway = [
+  rect('bus', x, 48, 13.79, 11, 16),
+  rect('link', x, 63, 14.7, 3.1, 9),
+  rect('link2', x, 74, 15.6, 3.1, 9),
+  rect('west', x - 8, 58, 14.3, 9, 9),
+  rect('west2', x - 11, 69, 15, 10, 9),
+  rect('west3', x - 8, 79, 15.6, 9, 8),
+  rect('sync', x, 87, 15.6, 15, 12),
+  rect('bank', x + 6, 111, 17.4, 11, 9),
+  rect('pin1', x + 1, 120, 18.5, 4, 6),
+  rect('pin2', x - 4, 127, 19.5, 4, 6),
+  rect('east', x + 10, 121, 18, 8, 8),
+  rect('east2', x + 7, 131, 18.8, 10, 8),
+  rect('merge', x, 139, 19.5, 14, 12),
+  rect('sprint', x, 158, 19.5, 10, 15),
+  rect('port', x, 178, 19.5, 14, 16),
+]
+export const finishZ = 180
+export const shuttleAt = (tick: number) =>
+  rect('shuttle', x + 3 + 5 * Math.sin((tick / HZ) * 1.6), 100, 16.55, 7, 9)
+export const gates = [
+  { z: 10, x: 1.75, y: -3.6, width: 3.6 },
+  { z: 21, x: -2.2, y: -3.6, width: 3.6 },
+  { z: 158, x, y: 19.5, width: 3.6 },
+]
+export const surfaces = [runway, spring, deck, spindle, ...steps, ...cones, ...roofs, vent, ...highway]
+export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
+export function on(p: Point, s: Surface, margin = 0.28) {
+  return s.w
+    ? Math.hypot(Math.max(0, Math.abs(p.x - s.x) - s.w / 2), Math.max(0, Math.abs(p.z - s.z) - s.d! / 2)) <=
+        margin
+    : dist(p, s) <= s.r + margin
+}
+export const tileSpeed = 5.8
+export const tiles = (tick: number) =>
+  Array.from({ length: 8 }, (_, i) =>
+    rect('tile' + i, 0, -2 + (((tick / HZ) * tileSpeed + 4 * i) % 32), -3.6, 12, 4.02),
+  )
+// Center of the two Blender Bezier pipes, sampled by distance for a uniform ride.
+const knots = [
+  [
+    [0, 0, 0],
+    [-5, 14, 1.94],
+    [-6.718, 13.219, 2.245],
+  ],
+  [
+    [-7.606, 11.713, 2.127],
+    [-9.4, 12, 2.72],
+    [-11.014, 12.258, 3.253],
+  ],
+  [
+    [-12.059, 13.349, 3.595],
+    [-12.32, 14.9, 4.29],
+    [-12.724, 17.299, 5.365],
+  ],
+  [
+    [-8.5, 18.53, 5.388],
+    [-9.54, 20.72, 6.48],
+    [-11.095, 23.994, 8.112],
+  ],
+  [
+    [-16.975, 20.493, 7.086],
+    [-19.08, 23.36, 8.86],
+    [-20.41, 25.171, 9.981],
+  ],
+  [
+    [-18.678, 26.798, 10.701],
+    [-18.42, 29, 11.88],
+    [0, 0, 0],
+  ],
+]
+export const path: (Point & { s: number })[] = []
+for (let i = 1; i < knots.length; i++) {
+  const [, a, b] = knots[i - 1],
+    [c, d] = knots[i]
+  for (let j = i === 1 ? 0 : 1; j <= 64; j++) {
+    const t = j / 64,
+      u = 1 - t
+    const [x, z, y] = a.map(
+      (v, k) => v * u ** 3 + 3 * b[k] * t * u * u + 3 * c[k] * t * t * u + d[k] * t ** 3,
+    )
+    const last = path.at(-1)
+    path.push({ x, z, y, s: last ? last.s + Math.hypot(x - last.x, z - last.z, y - last.y) : 0 })
+  }
+}
+export function railAt(s: number) {
+  const b = path.findIndex((p) => p.s >= s)
+  const i = b < 0 ? path.length - 1 : Math.max(1, b)
+  const l = path[i - 1],
+    r = path[i],
+    t = Math.min(1, (s - l.s) / (r.s - l.s))
+  return { x: l.x + (r.x - l.x) * t, z: l.z + (r.z - l.z) * t, y: l.y + (r.y - l.y) * t }
+}
+
+export const rings: Point[] = [
+  { x: -1.85, z: -1.7, y: 3.52 },
+  { x: -1.12, z: 1.65, y: 6.99 },
+  { x: 1.04, z: 9.35, y: 4.65 },
+  ...[6, 17, 28].map((s) => ({ ...railAt(s), y: railAt(s).y + 1 })),
+  ...[cones[0], cones[2], cones[5]].map(({ x, y, z }) => ({ x, y: y + 1, z })),
+  { x: -3.38, z: 25, y: -0.5 },
+  { x: 1.75, z: 9, y: -2.55 },
+  { x: -2.2, z: 20, y: -2.55 },
+  { x, z: 48, y: 14.84 },
+  { x: x - 11, z: 69, y: 16.05 },
+  { x: x + 10, z: 121, y: 19.05 },
+]

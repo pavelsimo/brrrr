@@ -1,0 +1,203 @@
+import * as T from 'three'
+import { sunrise } from './frame.ts'
+import { highway, gates, shuttleAt, exitX, finishZ, roofs, type Surface } from './course.ts'
+import {
+  add,
+  box,
+  black,
+  steel,
+  copper,
+  metal,
+  bright,
+  ice,
+  mint,
+  rose,
+  amber,
+  halo,
+  batch,
+  drum,
+} from './geometry.ts'
+const cyan = bright(ice, 1.3),
+  green = bright(mint, 1.25),
+  pink = bright(rose, 1.4),
+  orange = bright(amber, 1.6),
+  white = bright(0xffedcc, 1.6)
+const trace = bright(0x356798),
+  dark = metal(0x142440, 0.38, 0.43)
+export function arrows(group: T.Group, x: number, y: number, z: number, angle: number, mat: T.Material) {
+  for (const sign of [-1, 1])
+    for (let n = 0; n < 3; n++) {
+      const u = sign * 0.54,
+        v = n * 0.63
+      const arrow = box(
+        group,
+        mat,
+        1.28,
+        0.045,
+        0.18,
+        x + u * Math.cos(angle) + v * Math.sin(angle),
+        y + 0.04,
+        -z - u * Math.sin(angle) + v * Math.cos(angle),
+      )
+      arrow.rotation.y = angle - sign * 0.53
+    }
+}
+export function slab(group: T.Group, s: Surface, rim: T.Material) {
+  const w = s.w!,
+    d = s.d!,
+    x = s.x,
+    y = s.y,
+    z = -s.z
+  box(group, black, w, 1.3, d, x, y - 0.7, z, 0.14)
+  box(group, dark, w - 0.12, 0.13, d - 0.1, x, y - 0.065, z, 0.05)
+  for (const side of [-1, 1]) {
+    box(group, steel, w * 0.94, 0.3, 0.11, x, y - 0.8, z + (side * d) / 2)
+    box(group, rim, w - 0.12, 0.1, 0.09, x, y - 0.17, z + (side * d) / 2)
+    box(group, rim, w - 0.26, 0.04, 0.12, x, y, z + side * (d / 2 - 0.14))
+    box(group, rim, 0.11, 0.05, d - 0.1, x + side * (w / 2 - 0.14), y, z)
+    box(group, copper, 0.21, 0.08, d - 0.12, x + side * (w / 2 - 0.41), y - 0.03, z)
+    for (let j = 0; j < Math.floor(d) - 1; j++) {
+      box(
+        group,
+        j % 3 ? steel : rim,
+        0.22,
+        0.025,
+        0.13,
+        x + side * (w / 2 - 0.74),
+        y,
+        z + j - (Math.floor(d) - 2) * 0.5,
+      )
+    }
+  }
+  for (let k = 1; k < Math.floor(w) - 1; k++)
+    box(group, black, 0.046, 0.014, d - 0.4, x + k - (Math.floor(w) - 1) / 2, y, z)
+  for (let k = 0; k < Math.floor(w) - 1; k++)
+    box(group, copper, 0.35, 0.45, 0.12, x + k - (Math.floor(w) - 2) / 2, y - 0.88, z + d / 2)
+}
+export function board(scene: T.Group) {
+  const g = new T.Group(),
+    shuttle = new T.Group()
+  scene.add(g, shuttle)
+  const x = exitX
+  slab(shuttle, { ...shuttleAt(0), x: 0, y: 0, z: 0 }, orange)
+  batch(shuttle)
+  for (const s of highway) {
+    const rim = /west|east/.test(s.id)
+      ? green
+      : /link|pin/.test(s.id)
+        ? pink
+        : s.id === 'port'
+          ? orange
+          : cyan
+    slab(g, s, rim)
+    if (['bus', 'sync', 'merge', 'sprint', 'port', 'bank'].includes(s.id))
+      arrows(g, s.x, s.y, s.z + 3, 0, rim)
+    if (s.id === 'bus' || s.id === 'bank' || s.id === 'merge') {
+      for (const sign of [-1, 1])
+        for (let n = 0; n < 6; n++) {
+          const tx = s.x + sign * (s.w! / 2 - 1.6 - 0.28 * n)
+          box(g, n % 2 ? steel : trace, 0.06, 0.02, s.d! * 0.35, tx, s.y + 0.012, -s.z + s.d! * 0.26)
+          box(g, n % 2 ? steel : trace, 0.16, 0.02, 0.22, tx, s.y + 0.012, -s.z + s.d! * 0.085)
+        }
+    }
+    if (s.w! > 7) {
+      box(g, black, s.w! - 0.65, 23, s.d! - 0.75, s.x, s.y - 12.5, -s.z, 0.24)
+      for (let j = 0; j < 8; j++) box(g, steel, s.w! - 0.5, 0.2, s.d! - 0.58, s.x, s.y - 2 - j * 2, -s.z)
+    }
+  }
+  for (const i of [2, 4]) slab(g, roofs[i], cyan)
+  for (const i of [1, 2, 4, 5]) arrows(g, roofs[i].x, roofs[i].y, roofs[i].z, i < 3 ? -1.57 : 1.57, cyan)
+  arrows(g, x, roofs[3].y, 37, 0, orange)
+  arrows(g, -3.6, 1.88, 14.4, 1.28, green)
+  arrows(g, 4.6, 1.88, 14.65, -1.62, pink)
+  const barriers = barrierArt(scene, gates)
+  goal(scene, exitX, finishZ, 19.5)
+  // Banks and copper vias line the second half of the die.
+  box(g, black, 98, 1, 166, x, -6, -119)
+  for (let i = 0; i < 80; i++) {
+    const dx = i - 40
+    box(g, i % 6 ? steel : trace, 0.26, 0.4, 165, x + dx, -5.36, -119)
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 34; i++) {
+      const z = -45 - i * 5.2,
+        dx = x + side * (23 + 2 * Math.cos(i * 13))
+      const h = 21 + 5 * Math.sin(i * 3.86 + side) + i * 0.24
+      box(g, black, 6, h + 7, 4.88, dx, h / 2 - 3.5, z, 0.17)
+      for (let r = 0; r < 12; r++) {
+        const y = h - 2 * r
+        box(g, steel, 6.16, 0.19, 4.94, dx, y, z)
+        box(g, (r + 3 * i) % 7 ? trace : cyan, 0.12, 0.19, 2.1, dx - side * 3.08, y - 1, z)
+      }
+      if (i % 3 === 0) {
+        drum(g, steel, 1.28, h + 2, h / 2 - 6, 24).position.set(dx - side * 5, h / 2 - 6, z)
+        for (let r = 0; r < 3; r++)
+          drum(g, r === 1 ? cyan : copper, 1.34, 0.33, 0, 24).position.set(dx - side * 5, h - 6 - r * 0.6, z)
+      }
+      box(g, dark, 8, h + 17, 5, dx + side * 9, h / 2, z)
+    }
+  }
+  for (let j = 0; j < 22; j++) {
+    const h = 32 + 8 * Math.sin(j * 73)
+    box(g, black, 4, h, 8, x + 4.4 * (j - 11), h / 2, -205)
+    for (let i = 0; i < 8; i++) box(g, trace, 3, 0.12, 0.12, x + 4.4 * (j - 11), h - 2 - i * 2.2, -200.95)
+  }
+  for (const z of [60, 100, 137, 180])
+    add(scene, new T.PointLight(z === 180 ? amber : ice, 440, 40), x, 26, -z)
+  batch(g)
+  return { shuttle, barriers }
+}
+
+export function barrierArt(scene: T.Group, gates: { x: number; y: number; z: number; width: number }[]) {
+  return gates.map((gate) => {
+    const g = new T.Group()
+    scene.add(g)
+    const lower = gate.y < 0
+    for (const sign of [-1, 1]) {
+      const edge = gate.x + (sign * gate.width) / 2
+      const w = Math.max(2, 6 - sign * edge + (lower ? 0 : sign * gate.x))
+      box(g, black, w, 3.8, 0.47, edge + (sign * w) / 2, gate.y + 1.85, -gate.z, 0.08)
+      box(g, orange, 0.13, 3.85, 0.56, edge, gate.y + 1.9, -gate.z)
+      for (let k = 0; k < 6; k++)
+        box(
+          g,
+          k % 2 ? copper : orange,
+          w * 0.77,
+          0.1,
+          0.06,
+          edge + (sign * w) / 2,
+          gate.y + 0.35 + k * 0.6,
+          -gate.z + 0.24,
+        )
+    }
+    box(g, orange, gate.width, 0.09, 0.13, gate.x, gate.y + 0.04, -gate.z)
+    batch(g)
+    return g
+  })
+}
+export function goal(scene: T.Group, x: number, z: number, y: number) {
+  const root = add(scene, new T.Group(), x, y, -z)
+  const g = add(root, new T.Group())
+
+  for (let j = 0; j < 4; j++) {
+    const z = -j * 0.78,
+      w = 6 + j * 0.31
+    for (const side of [-1, 1]) {
+      box(g, copper, 0.52, 10, 0.64, 0 + side * w, 4.8, z, 0.1)
+      box(g, j % 2 ? orange : white, 0.19, 10, 0.17, 0 + side * w, 4.8, z + 0.32)
+    }
+    box(g, j % 2 ? orange : white, w * 2, 0.24, 0.31, 0, 9.8, z)
+    box(g, j % 2 ? orange : white, w * 2, 0.08, 0.23, 0, 0.05, z)
+  }
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 2; j++)
+      box(g, (j + i) % 2 ? white : black, 0.75, 0.03, 0.75, 0 + (i - 7.5) * 0.75, 0.03, j * 0.75 + 0.6)
+  const image = new T.CanvasTexture(sunrise())
+  image.magFilter = T.NearestFilter
+  image.colorSpace = T.SRGBColorSpace
+  add(root, new T.Mesh(new T.PlaneGeometry(27, 10), new T.MeshBasicMaterial({ map: image })), 0, 5, -7)
+  box(g, black, 27.7, 10.7, 0.6, 0, 5, -7.35)
+  halo(g, amber, 20, 0.36, 0, 4.5, 0)
+
+  batch(g)
+}

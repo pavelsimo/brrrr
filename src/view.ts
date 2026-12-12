@@ -1,0 +1,567 @@
+import { stage } from './stages.ts'
+import { Actors } from './actors.ts'
+import type { Level } from './levels.ts'
+import type { Student } from './student.ts'
+import { Bloom } from './bloom.ts'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { railAt, cones, rings, roofs, runway, vent, spring, steps, spin, HZ } from './course.ts'
+import { Game, entrance, slot, ghostAt, type Run } from './sim.ts'
+import type { Settings } from './save.ts'
+
+import { board } from './board.ts'
+import {
+  tau,
+  mint,
+  rose,
+  amber,
+  gold,
+  ice,
+  metal,
+  bright,
+  steel,
+  black,
+  copper,
+  cream,
+  world,
+  add,
+  box,
+  shade,
+  drum,
+  hoop,
+  halo,
+  batch,
+} from './geometry.ts'
+function pickup() {
+  const g = new T.Group()
+  hoop(g, copper, 0.56, 0.117, 0, false)
+  hoop(g, bright(gold, 1.8), 0.56, 0.066, 0, false).position.z = 0.082
+  const pixels = bright(0xffe684, 1.4)
+  for (const x of [-0.12, 0.12])
+    for (const y of [-0.12, 0.12]) box(g, pixels, 0.185, 0.185, 0.105, x, y, 0.045, 0.02)
+  halo(g, amber, 3, 0.44)
+  batch(g)
+  return g
+}
+function companions() {
+  const body = new T.Group()
+  box(body, cream, 0.86, 0.68, 0.69, 0, 0, 0, 0.15)
+  box(body, black, 0.7, 0.52, 0.2, 0, 0, 0.295, 0.09)
+  for (const side of [-1, 1]) {
+    box(body, bright(mint), 0.059, 0.198, 0.03, side * 0.14, 0, 0.4)
+    box(body, steel, 0.14, 0.32, 0.32, side * 0.43)
+    box(body, bright(mint), 0.022, 0.18, 0.18, side * 0.511)
+  }
+  box(body, steel, 0.6, 0.44, 0.12, 0, 0, -0.335, 0.06)
+  box(body, bright(0xff9a42), 0.46, 0.28, 0.05, 0, 0, -0.4, 0.04)
+  box(body, black, 0.19, 0.09, 0.04, 0, 0, -0.43)
+  box(body, steel, 0.38, 0.085, 0.45, 0, -0.35, 0)
+  box(body, bright(mint), 0.24, 0.05, 0.22, 0, -0.41, 0)
+  box(body, steel, 0.04, 0.21, 0.04, 0, 0.4)
+  box(body, bright(mint), 0.08, 0.08, 0.08, 0, 0.52)
+  const geos = body.children.map((m) => {
+    const part = m as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
+    part.updateMatrix()
+    const geo = (part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()).applyMatrix4(
+      part.matrix,
+    )
+    const attr = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3)
+    const { r, g, b } = part.material.color
+    for (let j = 0; j < attr.count; j++) attr.setXYZ(j, r, g, b)
+    return geo.setAttribute('color', attr)
+  })
+  return new T.InstancedMesh(mergeGeometries(geos), new T.MeshStandardMaterial({ vertexColors: true }), 31)
+}
+export class View {
+  scene = new T.Scene()
+  bloom = new Bloom()
+  tower04 = bright(0xffad48)
+  camera = new T.PerspectiveCamera(49, 1, 0.08, 160)
+  renderer: T.WebGLRenderer
+  hero = new T.Group()
+  stage = new T.Group()
+  hopperRoot = new T.Group()
+  board = board(this.hopperRoot)
+  actors = new Actors(this.scene)
+  worlds = new Map<Level, ReturnType<typeof stage>>()
+  ghost = new T.Group()
+  record = new T.Group()
+  rails = new T.Group()
+
+  freight: T.Group[] = []
+  glow = new T.PointLight(amber, 5, 4)
+  lamps = [bright(amber), bright(amber)]
+  coins = rings.map(pickup)
+  eye?: T.Object3D
+  nozzle?: T.Object3D
+  shadow = new T.Mesh(
+    new T.PlaneGeometry(2.4, 2.4),
+    new T.MeshBasicMaterial({ color: 0x000008, map: shade, transparent: true, depthWrite: false }),
+  )
+  lanes = companions()
+  rim: T.InstancedMesh
+  focus = world(entrance)
+  last = world(entrance)
+  aim = new T.Vector3()
+  yaw = 0
+  pitch = 0
+  face = 0
+  springTime = -99
+  landTime = -99
+  flash = -99
+  trace = new T.Group()
+  trail: T.Mesh[] = []
+  pulse = new T.Group()
+  guide = new T.Group()
+  resetCamera = false
+  obstacles = roofs.map(
+    (s) =>
+      new T.Box3(new T.Vector3(s.x - 3.3, -18, -s.z - 3.3), new T.Vector3(s.x + 3.3, s.y + 0.15, -s.z + 3.3)),
+  )
+  low = false
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    })
+    this.scene.background = new T.Color(0x20385d)
+    this.scene.fog = new T.FogExp2(0x253e59, 0.016)
+    const pmrem = new T.PMREMGenerator(this.renderer),
+      room = new RoomEnvironment()
+    this.scene.environment = pmrem.fromScene(room, 0.05).texture
+    this.scene.environmentIntensity = 0.42
+    pmrem.dispose()
+    room.dispose()
+    this.hopperRoot.add(this.record, this.stage, this.rails, this.guide)
+    this.scene.add(
+      this.hopperRoot,
+      this.hero,
+      this.ghost,
+      this.lanes,
+      this.glow,
+      this.shadow,
+      ...this.coins,
+      this.trace,
+      this.pulse,
+    )
+    this.renderer.info.autoReset = false
+    this.scene.add(new T.HemisphereLight(0xfff1de, 0x6799ef, 0.56))
+    add(this.scene, new T.DirectionalLight(0xffe6c6, 1.45), -6, 12, 4)
+    add(this.scene, new T.DirectionalLight(0x81d8ff, 1.54), 6, 7, -9)
+    add(this.scene, new T.PointLight(0x62aaff, 325, 48), -4, 9, -23)
+    add(this.scene, new T.PointLight(0xff9858, 110, 24), 6, 8, -3)
+    add(this.scene, new T.PointLight(0x4eaaff, 220, 22), 0, -6, -10)
+    this.shadow.rotation.x = -Math.PI / 2
+    this.rim = add(
+      this.record,
+      new T.InstancedMesh(new RoundedBoxGeometry(1.05, 0.145, 1.46, 2, 0.045), cream, 32),
+    )
+    this.rim.frustumCulled = this.lanes.frustumCulled = false
+    this.record.position.set(0, 1.78, -17)
+    const trims = new T.Group()
+    for (let n = 0; n < 32; n++) {
+      const a = (n * tau) / 32,
+        m = new T.Matrix4().makeRotationY(a)
+      this.rim.setMatrixAt(n, m.setPosition(5.77 * Math.sin(a), 0, 5.77 * Math.cos(a)))
+      const stripe = box(trims, steel, 0.75, 0.032, 0.17, 6.14 * Math.sin(a), 0.084, 6.14 * Math.cos(a))
+      stripe.rotation.y = a
+    }
+    batch(trims)
+    this.record.add(trims)
+    this.build()
+    this.resize(false)
+  }
+  async load() {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const [study, lane] = await Promise.all(
+      ['hopper', 'lane'].map((n) => loader.loadAsync(import.meta.env.BASE_URL + n + '.glb')),
+    )
+    const palette: Record<string, T.Material> = {
+      Nickel: metal(0x596378),
+      Steel: steel,
+      Graphite: black,
+      'Black glass': metal(0x0b1120, 0.35, 0.37),
+      Copper: copper,
+      'Titanium nitride': metal(0x233555),
+      Encapsulant: metal(0x14223c),
+      'Cerulean enamel': metal(0x087d82),
+      'Coral enamel': metal(0xb7234a),
+      Aqua: bright(mint, 1.2),
+      Rose: bright(rose, 1.36),
+      'Lane 07': bright(0xff8e43, 1.42),
+      Clock: bright(ice, 1.2),
+      'Distant banks': metal(0x243957),
+      Silk: cream,
+      'Signal orange': metal(0xf56417),
+    }
+    for (const child of [...study.scene.children]) {
+      if (!(child instanceof T.Mesh)) continue
+      const n = child.name,
+        mat = child.material.name
+      child.material = palette[mat] ?? child.material
+      if (/^E_?X_?P|^Tops|^Keys/.test(n)) continue
+      if (/^Skyline|^Bank_row|^Traces/.test(n)) child.position.y -= 12
+      if (n === '04') child.material = this.tower04
+      if (/^0[1357]/.test(n)) child.material = palette.Nickel
+      if (/^Pipe|^Live/.test(n)) this.rails.add(child)
+      else this.stage.add(child)
+    }
+    batch(this.stage)
+    batch(this.rails)
+    const model = lane.scene
+    model.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const mat = o.material as T.MeshStandardMaterial
+      if (mat.name === 'Porcelain') {
+        mat.color.setHex(0xeddcc4)
+        mat.metalness = 0.22
+        mat.roughness = 0.36
+      }
+      if (mat.name === 'Signal orange') {
+        mat.color.setHex(0xff640d)
+        mat.metalness = 0.25
+      }
+      if (mat.name === 'Lane 07') {
+        mat.emissive.setHex(0xff9446)
+        mat.emissiveIntensity = 1.7
+      }
+      if (o.name === 'Eye') this.eye = o
+      if (o.name === 'Lift') this.nozzle = o
+    })
+    const bounds = new T.Box3().setFromObject(model)
+    model.scale.setScalar(0.85)
+    model.rotation.y = Math.PI
+    model.position.y = -bounds.min.y * 0.85 + 0.12
+    this.hero.add(model)
+    const ghostModel = model.clone()
+    const ghostMat = new T.MeshBasicMaterial({
+      color: 0x9beaff,
+      transparent: true,
+      opacity: 0.27,
+      depthWrite: false,
+    })
+    ghostModel.traverse((o) => {
+      if (o instanceof T.Mesh) o.material = ghostMat
+    })
+    this.ghost.add(ghostModel)
+    hoop(this.ghost, bright(ice), 0.86, 0.027, 0.09)
+
+    for (const [n, side] of [-1, 1].entries()) {
+      box(this.hero, this.lamps[n], 0.19, 0.073, 0.085, side * 0.135, 0.536, 0.622, 0.025)
+    }
+    halo(this.hero, amber, 0.75, 0.66, 0, 0.12)
+    hoop(this.pulse, bright(0xffe2a2), 1, 0.038)
+    for (let j = 0; j < 22; j++) {
+      const dot = add(this.trace, new T.Mesh(new T.SphereGeometry(0.055, 6, 5), bright(0xffad5b)))
+      dot.visible = false
+      this.trail.push(dot)
+    }
+  }
+  build() {
+    const g = this.stage
+    const { x, z, y, w, d } = runway
+    box(g, black, w!, 1, d!, x, y - 0.55, -z, 0.18)
+    box(g, steel, w! - 0.1, 0.13, d! - 0.1, x, y - 0.065, -z, 0.05)
+    box(g, black, w! - 0.45, 0.045, d! - 0.23, x, y - 0.02, -z, 0.02)
+    const orange = bright(amber, 1.32),
+      blue = bright(ice),
+      pink = bright(rose, 1.3)
+    for (const s of [-1, 1]) {
+      box(g, copper, 0.21, 0.09, 5.4, x + s * 2.7, y, -z)
+      box(g, orange, 0.064, 0.035, 5.4, x + s * 2.7, y + 0.05, -z)
+      for (let j = 0; j < 10; j++)
+        box(g, steel, 0.36, 0.02, 0.055, x + s * 2.22, y + 0.013, -z + (j - 4.5) * 0.49)
+      for (let n = 0; n < 3; n++)
+        box(this.guide, orange, 0.62, 0.045, 0.13, s * 0.258, 0.196, 5.19 + n * 0.38).rotation.y = -s * 0.48
+    }
+    this.guide.position.x = x
+    for (const s of [-1, 1])
+      for (let n = 0; n < 3; n++)
+        box(g, orange, 0.93, 0.04, 0.125, x + s * 0.387, 0.205, 2 + n * 0.53).rotation.y = -s * 0.51
+    for (const s of [spring, ...steps, ...cones]) {
+      const light = cones.includes(s) ? pink : orange
+      const r = s === spring ? 2.21 : s.r * 0.72
+      hoop(g, light, r, 0.039).position.set(s.x, s.y + 0.032, -s.z)
+      halo(g, cones.includes(s) ? rose : amber, r * 3.1, 0.24, s.x, s.y + 0.12, -s.z)
+    }
+    const center = new T.Group()
+    drum(center, copper, 1.51, 0.22, -0.13)
+    drum(center, black, 1.41, 0.07, -0.035)
+    hoop(center, orange, 1.32, 0.048)
+    hoop(center, orange, 1.49, 0.045, -0.145)
+    center.position.set(0, 2.1, -17)
+    this.hopperRoot.add(center)
+    for (const [i, s] of roofs.entries()) {
+      const edge = i === 1 ? bright(mint) : i === 5 ? pink : steel
+      box(g, edge, 6.22, 0.09, 0.08, s.x, s.y - 0.02, -s.z + 3.073)
+    }
+    for (let n = 0; n < 8; n++) {
+      const tile = add(this.hopperRoot, new T.Group())
+      box(tile, metal(0x09656c), 11.97, 0.78, 3.98, 0, -0.415, 0, 0.1)
+      box(tile, bright(mint), 11.15, 0.09, 0.06, 0, -0.43, 1.99)
+      for (let j = -1; j <= 1; j++) box(tile, black, 3.8, 0.03, 3.7, j * 3.94, -0.014)
+      for (const dir of [-1, 1])
+        box(tile, bright(mint), 0.84, 0.027, 0.12, dir * 0.36, 0.02).rotation.y = -dir * 0.62
+      batch(tile)
+      this.freight.push(tile)
+    }
+    box(g, steel, 4.5, 0.4, 4, vent.x, vent.y - 0.2, -vent.z)
+    for (let i = 0; i < 3; i++)
+      hoop(g, orange, 1.6 - 0.42 * i, 0.072).position.set(vent.x, vent.y + 0.05, -vent.z)
+    halo(g, amber, 5, 0.65, vent.x, vent.y + 0.32, -vent.z)
+
+    for (const s of [-1, 1]) {
+      box(g, steel, 0.5, 0.5, 27, s * 6, -4, -12)
+      box(g, blue, 0.1, 0.13, 27, s * 5.91, -3.59, -12)
+      box(g, black, 0.8, 11, 13, s * 6.6, -4.9, -17, 0.3)
+      for (let j = 0; j < 6; j++) {
+        const cap = add(
+          g,
+          new T.Mesh(new T.CylinderGeometry(0.76, 0.76, 1.75, 24), copper),
+          s * 4,
+          0.28,
+          -12 - j * 1.6,
+        )
+        const strip = drum(g, blue, 0.77, 0.07, 0, 24)
+        strip.position.copy(cap.position)
+        strip.position.y = -0.48
+      }
+      for (let j = 0; j < 7; j++)
+        box(g, j % 2 ? copper : steel, 0.45, 0.28, 12, s * 6.11, 0.12 - j * 0.52, -17)
+    }
+    box(g, black, 12, 0.7, 10, 0, 0.46, -16)
+    const dust = new T.BufferGeometry()
+    let seed = 5
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    dust.setAttribute(
+      'position',
+      new T.Float32BufferAttribute(
+        Array.from({ length: 1050 }, () => [(rand() - 0.5) * 62, rand() * 25 - 6, 10 - rand() * 54]).flat(),
+        3,
+      ),
+    )
+    this.scene.add(
+      new T.Points(
+        dust,
+        new T.PointsMaterial({
+          color: 0x9bdcff,
+          size: 0.063,
+          transparent: true,
+          opacity: 0.6,
+          depthWrite: false,
+        }),
+      ),
+    )
+  }
+  resize(low: boolean) {
+    this.low = low
+    this.camera.aspect = innerWidth / innerHeight
+    this.camera.fov = Math.max(49, (2 * Math.atan(0.76 / this.camera.aspect) * 180) / Math.PI)
+    this.camera.updateProjectionMatrix()
+    this.renderer.setPixelRatio(low ? 0.72 : Math.min(devicePixelRatio, 1.6))
+    this.renderer.setSize(innerWidth, innerHeight, false)
+  }
+  signal(type: string, t: number) {
+    if (type === 'recover') {
+      this.trail.forEach((dot) => (dot.visible = false))
+      this.resetCamera = true
+      this.face = this.yaw = this.pitch = 0
+    }
+    if (type === 'land') this.landTime = t
+    if (['jump', 'spring'].includes(type)) this.springTime = t
+    if (['wake', 'checkpoint', 'finish', 'clock', 'mega', 'smash'].includes(type)) this.flash = t
+  }
+  render(g: Game, settings: Settings, dt: number, alpha: number, best?: Run, student?: Student) {
+    this.renderer.info.reset()
+    this.hopperRoot.visible = g.hopper
+    let art = this.worlds.get(g.level)
+    if (!g.hopper && !art) {
+      art = stage(g.level)
+      this.worlds.set(g.level, art)
+      this.scene.add(art.root)
+    }
+    for (const [id, world] of this.worlds) world.root.visible = id === g.level
+    const sky = { hopper: 0x20385d, volta: 0x134751, ampere: 0x173b6a, blackwell: 0x402357 }[g.level]
+    ;(this.scene.background as T.Color).setHex(sky)
+    this.scene.fog!.color.setHex(g.hopper ? 0x253e59 : sky)
+    const lifts = art?.lifts ?? [this.board.shuttle]
+    lifts.forEach((m, i) => m.position.copy(world(g.lifts[i])))
+    this.actors.update(g, student, settings.reduced)
+    const ghost = settings.ghost && best && g.tick && !g.finished ? ghostAt(best, g.tick) : undefined
+    if (ghost) {
+      this.ghost.position.copy(world(ghost))
+      const next = best && ghostAt(best, g.tick + 4)
+      if (next) this.ghost.rotation.y = Math.atan2(ghost.x - next.x, next.z - ghost.z)
+    }
+    // Keep 07 readable while both runs are on the same line.
+    this.ghost.visible = !!ghost && this.ghost.position.distanceToSquared(world(g.p)) > 1
+
+    const t = g.tick / HZ,
+      p = world(g.p).lerp(this.last, 1 - alpha)
+    if (this.resetCamera) p.copy(world(g.p))
+    const vx = g.v.x,
+      vz = g.v.z,
+      travel = Math.hypot(vx, vz)
+    const below = g.hopper && p.y < -0.65 && g.p.z > 0 && g.p.z < 29 && Math.abs(p.x) < 6.6
+    const rail = g.rail >= 0
+    const mix = (rate: number) => 1 - Math.exp(-dt * rate)
+    if (travel > 0.2) {
+      const angle = Math.atan2(-vx, vz)
+      this.face += Math.atan2(Math.sin(angle - this.face), Math.cos(angle - this.face)) * mix(17)
+    }
+    this.hero.position.copy(p)
+    this.hero.position.y += 0.045 * Math.sin(t * 4.5)
+    this.hero.rotation.set(
+      settings.reduced ? 0 : Math.min(0.18, travel * 0.015),
+      this.face,
+      settings.reduced ? 0 : -vx * 0.014,
+      'YXZ',
+    )
+    this.lanes.visible = !g.mega
+    this.hero.scale.setScalar(g.mega ? 2.25 : 1)
+    this.hero.scale.y *= settings.reduced ? 1 : 1 - 0.18 * Math.max(0, 1 - (t - this.landTime) * 6)
+    this.lamps.forEach((m) =>
+      m.color
+        .setHex(g.mega ? 0xf66aff : g.encounters.effect ? 0x00eeff : g.tight > 0.5 ? mint : 0xff972b)
+        .multiplyScalar(1.7),
+    )
+    if (this.eye) this.eye.visible = t % 3.8 > 0.09
+    if (this.nozzle) this.nozzle.scale.setScalar(1 + 0.2 * Math.sin(t * 14))
+    this.glow.position.copy(p)
+    this.glow.position.y += 0.35
+    this.glow.intensity = 2 + Math.max(0, 1 - (t - this.springTime) * 2) * 12
+    const support = g.below
+    const shadow = support?.y ?? -15
+    this.shadow.position.set(p.x, shadow + 0.074, p.z)
+    ;(art?.barriers ?? this.board.barriers).forEach(
+      (b, i) => (b.visible = g.p.z < g.course.gates[i].z || Math.cos(this.yaw) < 0),
+    )
+    this.shadow.scale.setScalar(Math.max(0.45, 1 - (p.y - shadow) * 0.055))
+    this.pulse.visible = t - this.flash < 0.66
+    this.pulse.position.copy(p)
+    this.pulse.position.y += 0.6
+    this.pulse.scale.setScalar(0.78 + (t - this.flash) * 2.7)
+    this.guide.visible = settings.hints && g.p.z < 0
+    this.guide.position.y = 0.02 + 0.032 * Math.sin(t * 6)
+    this.record.rotation.y = -t * spin
+    if (g.hopper) this.freight.forEach((o, i) => o.position.copy(world(g.moving[i])))
+    this.coins.forEach((coin, n) => {
+      const q = g.course.rings[n]
+      coin.visible = !!q && g.awake < 32 && !g.taken.has(n)
+      if (!q) return
+      coin.position.copy(world(q))
+      coin.position.y += 0.105 * Math.sin(t * 3 + n)
+      coin.rotation.y = -this.yaw + 0.44 * Math.sin(t * 2.6 + n * 0.52)
+    })
+    let index = 0
+    const mat = new T.Matrix4(),
+      scale = new T.Vector3()
+    const addLane = (x: number, y: number, z: number, size: number, color: number) => {
+      if (index >= 31) return
+      mat
+        .makeRotationY(Math.PI + this.face)
+        .scale(scale.setScalar(size))
+        .setPosition(x, y, z)
+      this.lanes.setMatrixAt(index, mat)
+      this.lanes.setColorAt(index++, new T.Color(color))
+    }
+    for (let n = 1; n < g.lanes; n++) {
+      const d = slot(n, g.tight)
+      const size = 0.73 - 0.36 * g.tight
+      const bob = settings.reduced ? 0 : Math.sin(t * 6 + n) * 0.04
+      if (rail) {
+        const q = railAt(Math.max(0, g.rail - 1 - (n - 1) * 0.43))
+        addLane(q.x, q.y + 0.32 + bob, -q.z, size, 0x90fff0)
+      } else {
+        const risk = support && !g.ground && g.v.y < 0 && p.y - shadow < 3 && !g.fits(support, g.p.x + d.x)
+        addLane(
+          p.x + d.x,
+          p.y + size * 0.58 + d.y + bob,
+          p.z - d.z,
+          size,
+          risk ? 0xff5244 : g.tight > 0.55 ? 0x90fff0 : 0xffffff,
+        )
+      }
+    }
+    for (const q of g.fallen) {
+      const age = (g.tick - q.tick) / HZ
+      addLane(q.x, q.y + 0.4 + age * (2 - age * 19), -q.z, 0.8 - age * 0.7, 0xff4840)
+    }
+    this.lanes.count = index
+    this.lanes.instanceMatrix.needsUpdate = true
+    if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
+    if (!settings.reduced && !settings.low) {
+      const dots = this.trail
+      for (let j = dots.length - 1; j >= 0; j--) {
+        const d = dots[j]
+        if (j) {
+          d.position.copy(dots[j - 1].position)
+          d.visible = dots[j - 1].visible
+        } else {
+          d.position.copy(p)
+          d.visible = (!g.ground || rail) && !below
+        }
+        d.scale.setScalar(1 - j / dots.length)
+      }
+    } else this.trail.forEach((o) => (o.visible = false))
+
+    const start =
+      (1 - T.MathUtils.smoothstep(g.p.z, g.hopper ? -6 : 0, g.hopper ? 4 : 10)) *
+      Math.max(0, Math.cos(this.yaw))
+    const aim = this.aim
+    aim.set(vx * 0.115, 0, -vz * 0.112)
+    if (settings.reduced) aim.set(0, 0, 0)
+    aim.add(p)
+    if (g.hopper && start) aim.x += 1.55 * start
+
+    if (this.resetCamera) this.focus.copy(aim)
+    else this.focus.lerp(aim, mix(settings.reduced ? 16 : 9))
+    // Follow fast drops soon enough to keep the feet and the projected landing visible.
+    this.focus.y = T.MathUtils.clamp(this.focus.y, p.y - 1.6, p.y + 0.55)
+    const arm = below ? 6.6 : 11.2 - start * 1.65
+    const lift = below ? 2.45 : 10.4 - start * 5.53
+    const offset = below ? -0.18 : -0.64 + start * 0.435
+    const pos = this.focus
+      .clone()
+      .add(new T.Vector3(-Math.sin(this.yaw) * arm, lift, Math.cos(this.yaw) * arm))
+    if (below) pos.y = Math.min(-0.84, pos.y)
+    if (
+      this.resetCamera ||
+      this.camera.position.lengthSq() === 0 ||
+      pos.distanceTo(this.camera.position) > 20
+    )
+      this.camera.position.copy(pos)
+    else this.camera.position.lerp(pos, mix(below ? 22 : 14))
+    this.camera.position.y = Math.min(this.camera.position.y, p.y + lift + 1.15)
+    const origin = p.clone()
+    origin.y += 0.9
+    const ray = new T.Ray(origin, this.camera.position.clone().sub(origin).normalize())
+    const hit = new T.Vector3()
+    if (g.hopper)
+      for (const tower of this.obstacles) {
+        if (
+          !tower.containsPoint(origin) &&
+          ray.intersectBox(tower, hit) &&
+          hit.distanceTo(origin) < this.camera.position.distanceTo(origin)
+        ) {
+          this.camera.position.copy(hit).lerp(origin, 0.06)
+        }
+      }
+    this.camera.rotation.order = 'YXZ'
+    this.camera.rotation.y = -this.yaw
+    const target = offset + this.pitch
+    this.camera.rotation.x += (target - this.camera.rotation.x) * (this.resetCamera ? 1 : mix(12))
+    this.resetCamera = false
+    const toHero = p.clone().sub(this.camera.position)
+    const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))
+    this.camera.rotation.x = T.MathUtils.clamp(this.camera.rotation.x, angle - 0.12, angle + 0.345)
+    if (this.low) this.renderer.render(this.scene, this.camera)
+    else this.bloom.draw(this.renderer, this.scene, this.camera)
+  }
+}
