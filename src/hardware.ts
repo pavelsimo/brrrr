@@ -18,7 +18,7 @@ import {
 } from './geometry.ts'
 import { docks, hopperRoutes, recharge } from './grid.ts'
 import { heatCycle, hot, beamPhase, blockerX, blockerY, live } from './hazards.ts'
-import { HZ, railAt, cones } from './course.ts'
+import { HZ, railAt, cones, deck } from './course.ts'
 import type { Game } from './sim.ts'
 import type { Student } from './student.ts'
 
@@ -145,12 +145,21 @@ export class Hardware {
       })
     }
     if (game.hopper) {
-      const rail = plaque(root, hopperRoutes.rail, 4.8, '#73ffcd', -8, 4.2, -18)
-      const stack = plaque(root, hopperRoutes.pads, 4.8, '#ff80bd', 8, 4.2, -18)
-      const bypass = plaque(root, hopperRoutes.bypass, 4.2, '#ffb762', 1.75, -0.65, -10)
+      const gate = c.gates[0]
+      const rail = plaque(root, hopperRoutes.rail, 4.4, '#73ffcd', -6.3, 5.6, -deck.z)
+      const stack = plaque(root, hopperRoutes.pads, 4.4, '#ff80bd', 6.3, 5.6, -deck.z)
+      const bypass = plaque(
+        root,
+        hopperRoutes.bypass,
+        gate.width - 0.2,
+        '#ffb762',
+        gate.x,
+        gate.y + 2.7,
+        -gate.z,
+      )
       this.ticks.push((g) => {
-        rail.visible = stack.visible = g.p.z < 17 && Math.abs(g.p.x) < 6 && g.p.y > -1
-        bypass.visible = g.p.z < 9
+        rail.visible = stack.visible = g.p.z < deck.z && Math.abs(g.p.x) < 6 && g.p.y > -1
+        bypass.visible = g.p.z < gate.z - 1 && g.p.y < -1
       })
     }
     if (c.tunnel) {
