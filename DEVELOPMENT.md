@@ -108,9 +108,9 @@ The game loads the GLBs directly. The Blender scenes and music generator in `art
 
 ## Gameplay trailer
 
-The [README loop](docs/trailer.gif) shows two clips from Hopper’s [rail run](tests/routes.ts) with the HUD hidden. Keep it in `docs/` so Vite leaves it out of the game build.
+The [32-second trailer](docs/trailer.mp4) uses [recorded inputs](tests/routes.ts) from all nine courses, with the HUD hidden and the cuts timed to [Rubin’s theme](public/music/rubin.ogg). The Blackwell race uses `core` for 07 and teammates trained on `blackwell` and `right` for the 96-lane finish.
 
-The original [video](docs/trailer.mp4) and [poster](docs/trailer.webp) predate the new title and boss battles.
+The [README loop](docs/trailer.gif) shows three moments from Hopper’s `rail` run, ending with a stomp on Deadlock. Keep the loop, video and [poster](docs/trailer.webp) in `docs/` so Vite leaves them out of the game build.
 
 ## Distribution
 

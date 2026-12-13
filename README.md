@@ -1,6 +1,8 @@
 # BRRRR
 
-![07 collects gold rings, then gathers the robots in midair to land on a narrow platform.](docs/trailer.gif)
+[![07 collects gold rings, gathers the pack for a narrow landing, then stomps Deadlock.](docs/trailer.gif)](docs/trailer.mp4)
+
+[Watch the gameplay trailer](docs/trailer.mp4) · 32 seconds
 
 ## One warp, 32 threads
 
