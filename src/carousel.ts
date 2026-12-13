@@ -3,14 +3,15 @@ import { HZ } from './course.ts'
 import type { Storage } from './save.ts'
 
 const hooks: Record<Level, string> = {
-  hopper: 'A mint rail, pink launch pads and a shortcut under the switchyard.',
-  volta: 'Launch off copper coils into a four-gate speed tunnel.',
-  ampere: 'Surf the carriers or dodge sliding blocks on the narrow bridges.',
+  rubin: 'Ride four PCIe rails between rooftops. Choose a dock before the first drop.',
+  hopper: 'Ride the PCIe Rail, climb the HBM Stack or dive into the L2 Bypass.',
+  volta: 'Launch off a copper coil into NVLink. Dodge four gates.',
+  ampere: 'Surf a CUDA Stream or dodge sliding blocks on the bridges.',
   blackwell: 'Three routes to the summit. Two different docks unlock 09.',
-  kepler: 'Weave through patrols and red blocks on five downhill slides.',
-  maxwell: 'Ten moving platforms, stowaway bots and a speed tunnel.',
+  kepler: 'Dodge patrols on the five slides of the Shader Pipeline.',
+  maxwell: 'Ride ten freight platforms and race through NVLink.',
   pascal: 'Time your climb past moving blocks and pulsing beams.',
-  turing: 'Six slides, shrinking pads and the fastest tunnel dodges.',
+  turing: 'Six slides, shrinking pads and the fastest NVLink run.',
 }
 const el = (id: string) => document.getElementById(id)!
 const list = el('list'),
@@ -20,7 +21,7 @@ const wrap = (n: number) => ((n % size) + size) % size
 export const preview = (id: Level) => import.meta.env.BASE_URL + 'previews/' + id + '.webp'
 export const accent = (id: Level) => '#' + courses[id].color.toString(16).padStart(6, '0')
 
-export function coursePicker(storage: Storage, launch: (id: Level) => void) {
+export function coursePicker(storage: Storage, launch: (id: Level, bossOnly?: boolean) => void) {
   let selected = 0
   const play = () => launch(levels[selected])
   const cards = levels.map((id, i) => {
@@ -70,8 +71,15 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
   }
   el('prevCourse').onclick = () => move(-1)
   el('nextCourse').onclick = () => move(1)
+  const practice = () => launch(levels[selected], true)
+  el('practice').onclick = practice
   el('play').onclick = play
   dialog.onkeydown = (e) => {
+    if (e.code === 'KeyB' && !e.repeat) {
+      e.preventDefault()
+      practice()
+      return
+    }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
       move(e.key === 'ArrowLeft' ? -1 : 1)
@@ -136,5 +144,5 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
     dialog.showModal()
     el('play').focus({ preventScroll: true })
   }
-  return { open, move, play }
+  return { open, move, play, practice }
 }

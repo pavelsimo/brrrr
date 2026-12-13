@@ -165,14 +165,14 @@ export class Circuitry {
       bridge(terminal(-15.26, -0.58, 6.8, true), terminal(-15.39, -1.89, 14.9, true))
       bridge(terminal(15.92, 2.74, 9.5, true), terminal(16.84, 1.19, 17.6, true))
     }
-    const port = c.terrain.find((s) => s.id === 'port')!
+    const port = c.terrain.find((s) => s.id === 'dispatch')!
     for (const side of [-1, 1]) {
       for (let z = (game.hopper ? 53 : 14) + (side > 0 ? 4 : 0); z < c.finish - 9; z += 26) {
         const start = game.hopper ? 48 : game.level === 'pascal' ? 25 : 0
         const height = T.MathUtils.lerp(
           game.hopper ? 14 : c.terrain[0].y,
           port.y,
-          Math.max(0, (z - start) / (c.finish - start)),
+          T.MathUtils.clamp((z - start) / (port.z - start), 0, 1),
         )
         // The moving decks reach 14 units off center at full travel.
         // Clear their whole sweep, including Turing's expanded pads.

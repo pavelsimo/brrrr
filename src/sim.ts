@@ -1,7 +1,8 @@
+import { Boss } from './boss.ts'
 import { enterTunnel, fly, type Tunnel } from './tunnel.ts'
 import { section, under, type Slide } from './slides.ts'
-import { docks } from './grid.ts'
-import { courses, type Level, type Course } from './levels.ts'
+import { docks, hopperRoutes } from './grid.ts'
+import { courses, type Level } from './levels.ts'
 import { Encounters } from './encounters.ts'
 import {
   HZ,
@@ -22,6 +23,7 @@ import {
   railAt,
   roofs,
   exitX,
+  type Rail,
   type Point,
   type Surface,
 } from './course.ts'
@@ -82,17 +84,24 @@ export class Game {
   buffer = 0
   coyote = 0
   railExit = false
+  link?: Rail
   rail = -1
   detach = 0
   flight = 0
   level: Level
-  course: Course
+  course: (typeof courses)[Level]
+  boss: Boss
+  branch?: Surface
+  get mask() {
+    if (this.branch && this.lanes > 1) return this.p.z < this.branch.z ? 0 : 1
+  }
   encounters: Encounters
   moving: Surface[]
   lifts: Surface[]
   constructor(level: Level = 'hopper') {
     this.level = level
     this.course = courses[level]
+    this.boss = new Boss(level, this.course.arena)
     this.encounters = new Encounters(this.course)
     this.lifts = this.course.lifts(0)
     if (this.course.enemies.some((b) => b.platform)) this.encounters.advance(0, this.lifts)
@@ -194,11 +203,13 @@ export class Game {
     this.v = { x: 0, z: 0, y: 0 }
     this.ground = id
     this.buffer = this.coyote = this.detach = this.flight = 0
+    this.link = undefined
     this.rail = -1
     this.railExit = false
     this.ride = undefined
     this.tunnel = undefined
     this.hold = 0
+    this.branch = undefined
     this.emit('recover')
   }
   launch(power: number) {
@@ -303,17 +314,24 @@ export class Game {
       return
     }
     if (this.rail >= 0) {
-      const a = railAt(this.rail)
-      this.rail += dt * 7.3
-      const b = railAt(this.rail)
+      const link = this.link
+      const samples = link?.path ?? path
+      const a = railAt(this.rail, samples)
+      this.rail += dt * (link?.speed ?? 7.3)
+      const b = railAt(this.rail, samples)
       Object.assign(p, b)
       v.x = (b.x - a.x) * HZ
       v.z = (b.z - a.z) * HZ
-      if (i.jump || this.rail >= path.at(-1)!.s) {
+      if (i.jump || this.rail >= samples.at(-1)!.s) {
+        this.link = undefined
         this.rail = -1
         this.detach = 36
         if (i.jump) this.launch(jump)
-        else {
+        else if (link) {
+          v.x = 0
+          v.z = speed
+          this.land(link.to)
+        } else {
           // The last pipe slopes onto 02. Give a short nudge over its lip.
           this.railExit = true
           v.x = 4.5
@@ -336,11 +354,14 @@ export class Game {
       p.z = 17 + z * Math.cos(a) - x * Math.sin(a)
     } else if (this.ground.startsWith('tile')) p.z += tileSpeed * dt
     const target =
-      (this.encounters.effect === 'cache' ? 18 : speed) -
-      (this.cube || this.encounters.effect === 'clock' ? 0 : 5.8 * this.tight)
+      this.mask !== undefined
+        ? speed / 2
+        : (this.encounters.effect === 'cache' ? 18 : speed) -
+          (this.cube || this.encounters.effect === 'clock' ? 0 : 5.8 * this.tight)
     if (this.flight > 0) this.flight--
     else {
-      const accel = (grounded ? 88 : dir.x || dir.z ? 34 : 38) * dt
+      const accel =
+        (grounded ? (this.boss.active && this.level === 'kepler' ? 23 : 88) : dir.x || dir.z ? 34 : 38) * dt
       v.x = approach(v.x, dir.x * target, accel)
       v.z = approach(v.z, dir.z * target, accel)
     }
@@ -377,6 +398,26 @@ export class Game {
           v.z = 0
         }
       }
+    if (!this.detach && v.z > 0 && v.y <= 0) {
+      for (const link of this.course.rails) {
+        const start = link.path[0]
+        if (p.z < start.z || p.z > link.path.at(-1)!.z - 1) continue
+        const sample =
+          this.ground === link.from.id && Math.abs(p.x - start.x) < 2.2
+            ? start
+            : link.path.find((q) => Math.abs(p.y - q.y) < 0.64 && dist(p, q) < 0.8)
+        if (!sample) continue
+        this.link = link
+        this.rail = sample.s
+        p.y = sample.y
+        this.ground = ''
+        this.coyote = this.buffer = 0
+        v.y = 0
+        this.emit('rail')
+        this.after()
+        return
+      }
+    }
     if (this.hopper && !this.detach && p.x < -4.2 && p.y >= 1.55) {
       const rail =
         this.ground === 'deck' && dir.x < 0 && Math.abs(p.z - 14) < 3.7
@@ -454,10 +495,16 @@ export class Game {
     if (hit) this.land(hit)
     else this.ground = ''
     this.encounters.touch(this, before.y)
-    if (this.hopper ? p.y < -8 || (p.z > 40 && p.y < 8) || (p.z > 28 && p.y < -3.7) : p.y < this.anchor.y - 7)
-      this.recover()
+    if (this.fell()) this.recover()
     else enterTunnel(this)
     this.after()
+  }
+  private fell() {
+    const { y, z } = this.p
+    if (this.hopper) return y < -8 || (z > 40 && y < 8) || (z > 28 && y < -3.7)
+    // A jump off a descending rail can start far below its checkpoint.
+    const drop = this.course.rails.find((r) => r.from.id === this.anchor.id && r.to.y < r.from.y)
+    return y < (drop?.to.y ?? this.anchor.y) - 7
   }
   land(s: Surface) {
     const { p, v } = this
@@ -466,6 +513,7 @@ export class Game {
     if (impact) this.emit('land', -v.y)
     p.y = s.y
     v.y = 0
+    const enteringUniform = s.id.startsWith('uniform') && this.ground !== s.id
     this.ground = s.id
     if (s === spring && dist(p, spring) <= 1.32 && v.z > 0) {
       v.x = (0.22 - p.x) * 2.24
@@ -491,21 +539,26 @@ export class Game {
       return
     }
     if (s === vent) {
-      this.route = 'Tunnel'
+      this.route = hopperRoutes.bypass
       v.x = (exitX - p.x) * 2.8
       v.z = 5
       this.flight = 36
       this.launch(34.5)
       return
     }
-    if (impact) {
+    if (s.id.startsWith('mask')) this.branch = s
+    else if (this.branch) {
+      this.branch = undefined
+      this.emit('rejoin')
+    }
+    if ((impact || enteringUniform) && s.id !== 'dome') {
       // Each row follows 07 over the lip. Test its lateral clearance at the
       // landing line so a back row isn't penalized for arriving a beat later.
       this.checkFormation((x) => this.fits(s, x))
     }
     if ((s === deck || s === spindle) && this.anchor.id === 'runway') this.anchor = { ...spindle }
     if (s === roofs[1] || s === roofs[5]) {
-      this.route = s === roofs[1] ? 'Rail' : 'Pads'
+      this.route = s === roofs[1] ? hopperRoutes.rail : hopperRoutes.pads
       this.anchor = { ...s }
     }
     if (this.course.checkpoints.includes(s.id) && this.anchor.z < s.z) {
@@ -528,7 +581,8 @@ export class Game {
         this.lanes += 4
         this.emit('wake', 4)
       })
-    if (this.ground === 'port' && this.p.z >= this.course.finish) {
+    this.boss.step(this)
+    if (this.boss.clear && this.ground === 'port' && this.p.z >= this.course.finish) {
       this.finished = true
       this.emit('finish')
     }
@@ -542,6 +596,9 @@ export class Clock {
       run()
       this.fraction -= 1
     }
-    return Math.max(0, this.fraction)
+    // A tick accepted within the tolerance above must not leave a tiny
+    // negative balance that accumulates across capped animation frames.
+    this.fraction = Math.max(0, this.fraction)
+    return this.fraction
   }
 }

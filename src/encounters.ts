@@ -31,12 +31,14 @@ export class Encounters {
   bots: Bot[]
   items: Power[]
   used = new Set<number>()
+  since = 0
   until = 0
   effect: Power['kind'] | null = null
   smashed = 0
   rescued = 0
   hazards: Hazards
   activate(g: Game, kind: Power['kind']) {
+    this.since = g.tick
     this.effect = kind
     const seconds = { clock: 3, mega: 4, tensor: 2.4, cache: 1.55, clone: 4 }
     this.until = g.tick + Math.round(HZ * seconds[kind])

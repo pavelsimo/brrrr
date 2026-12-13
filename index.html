@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BRRRR · Lane 08</title>
+    <title>BRRRR</title>
     <meta name="theme-color" content="#101c31" />
     <link
       rel="icon"
@@ -13,7 +13,7 @@
   <body>
     <canvas
       id="game"
-      aria-label="Lane 08. Move with WASD or arrows. Space jumps. Hold Shift to gather. Press Escape for help."
+      aria-label="BRRRR. Move with WASD or arrows. Space jumps. Hold Shift to gather. Press Escape for help."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
       <symbol id="sound" viewBox="0 0 24 24">
@@ -36,7 +36,7 @@
       <div class="brand">
         <div class="logo"><i></i>BRRRR</div>
         <button id="choose" class="location" title="Choose course (L)" aria-label="Choose course">
-          <b id="course">Hopper</b> ▾<span>Lane 08</span>
+          <b id="course">Hopper</b> ▾
         </button>
       </div>
       <div class="actions">
@@ -68,6 +68,10 @@
     </div>
     <div id="effect" hidden></div>
     <div id="session" hidden>Session only</div>
+    <div id="boss" hidden>
+      <strong id="bossName"></strong>
+      <div id="health"></div>
+    </div>
     <div id="rush" hidden>
       <span id="rushCount"></span>
       <strong id="rushCue"></strong>
@@ -106,7 +110,6 @@
         <div class="lockup">
           <h1 id="gameTitle">
             <span class="logo"><i></i>BRRRR</span>
-            <span class="subtitle">Lane <em>08</em></span>
           </h1>
           <div class="prompt">
             <div id="load" role="status">Loading Hopper…</div>
@@ -190,7 +193,7 @@
         <div class="keySettings">
           <h2>Keyboard</h2>
           <div id="bindings"></div>
-          <p>Move with WASD or arrows. Drag to look and press Q to center. Press 1–8 to start a course.</p>
+          <p>Move with WASD or arrows. Drag to look and press Q to center. Press 1–9 to start a course.</p>
           <p>
             On a controller, move with the left stick and look with the right. A jumps, X gathers, Y restarts,
             Back opens courses and Start pauses.
@@ -269,9 +272,12 @@
         </div>
         <div id="markers" role="group" aria-label="Jump to course"></div>
         <div id="hook" aria-live="polite"></div>
-        <button id="play" class="launch" autofocus>
-          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>Play course
-        </button>
+        <div class="courseActions">
+          <button id="play" class="launch" autofocus>
+            <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>Play course
+          </button>
+          <button id="practice" title="Boss practice (B or gamepad X)"><kbd>B</kbd> Boss practice</button>
+        </div>
         <div id="warning" hidden>Starting a course ends this run.</div>
       </div>
     </dialog>

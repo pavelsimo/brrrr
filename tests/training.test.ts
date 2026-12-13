@@ -16,6 +16,7 @@ import {
   maxwell,
   pascal,
   turing,
+  rubin,
 } from './routes.ts'
 import { type Level } from '../src/levels.ts'
 
@@ -48,6 +49,7 @@ for (const [level, script, required] of [
   ['maxwell', maxwell, series('ferry', 10)],
   ['pascal', pascal, series('piston', 12)],
   ['turing', turing, [...series('slide', 6, 1), ...series('pulse', 6)]],
+  ['rubin', rubin, ['roof', 'west', 'ridge', 'valley', 'launch', 'dispatch', 'join1']],
 ] as const) {
   test(
     level + ' via ' + required[0] + ': 07 and the saved student independently finish with 32 lanes',

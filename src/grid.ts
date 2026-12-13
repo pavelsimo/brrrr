@@ -10,15 +10,17 @@ function pair(base: number): Dock[] {
     { id: String(base + 2), surface: 'east', name: 'East' },
   ]
 }
+export const hopperRoutes = { rail: 'PCIe Rail', pads: 'HBM Stack', bypass: 'L2 Bypass' }
 export const docks: Record<Level, Dock[]> = {
   kepler: pair(40),
   maxwell: pair(50),
   pascal: pair(60),
   turing: pair(70),
+  rubin: pair(80),
   hopper: [
-    { id: '02', surface: '02', name: 'Rail' },
-    { id: '06', surface: '06', name: 'Pads' },
-    { id: '04', surface: '04', name: 'Tunnel' },
+    { id: '02', surface: '02', name: hopperRoutes.rail },
+    { id: '06', surface: '06', name: hopperRoutes.pads },
+    { id: '04', surface: '04', name: hopperRoutes.bypass },
   ],
   volta: [
     { id: '11', surface: 'pin1', name: 'Pins' },

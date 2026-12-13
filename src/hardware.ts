@@ -1,3 +1,4 @@
+import { circuit, dome } from './dome.ts'
 import { buildTunnel } from './tunnel-view.ts'
 import * as T from 'three'
 import {
@@ -15,7 +16,7 @@ import {
   world,
   tau,
 } from './geometry.ts'
-import { docks, recharge } from './grid.ts'
+import { docks, hopperRoutes, recharge } from './grid.ts'
 import { heatCycle, hot, beamPhase, blockerX, blockerY, live } from './hazards.ts'
 import { HZ, railAt, cones } from './course.ts'
 import type { Game } from './sim.ts'
@@ -121,12 +122,40 @@ export class Hardware {
   private machine = new T.Group()
   celebrate: (t: number) => void
   ticks: ((g: Game, b: Student | undefined, t: number, third?: Student) => void)[] = []
-  constructor(game: Game) {
+  private combat: ReturnType<typeof dome>
+  constructor(game: Game, model: T.Object3D) {
     const c = game.course,
       root = this.root
+    circuit(root, game)
+    this.combat = dome(root, game, model)
+    for (const q of c.terrain) {
+      const split = q.id.startsWith('mask')
+      if (!split && !q.id.startsWith('uniform')) continue
+      const sign = plaque(
+        root,
+        split ? 'DIVERGE' : 'UNIFORM',
+        split ? 6 : 4,
+        split ? '#da9cff' : '#65ffdc',
+        q.x,
+        q.y + 3.6,
+        -q.z + 11,
+      )
+      this.ticks.push((g) => {
+        sign.visible = g.p.z < q.z - 12
+      })
+    }
+    if (game.hopper) {
+      const rail = plaque(root, hopperRoutes.rail, 4.8, '#73ffcd', -8, 4.2, -18)
+      const stack = plaque(root, hopperRoutes.pads, 4.8, '#ff80bd', 8, 4.2, -18)
+      const bypass = plaque(root, hopperRoutes.bypass, 4.2, '#ffb762', 1.75, -0.65, -10)
+      this.ticks.push((g) => {
+        rail.visible = stack.visible = g.p.z < 17 && Math.abs(g.p.x) < 6 && g.p.y > -1
+        bypass.visible = g.p.z < 9
+      })
+    }
     if (c.tunnel) {
       const { entry } = c.tunnel
-      const sign = plaque(root, 'TUNNEL', 5.4, '#73ffcd', entry.x, entry.y + 6.4, -entry.z + 0.45)
+      const sign = plaque(root, 'NVLINK', 5.6, '#73ffcd', entry.x, entry.y + 6.4, -entry.z + 0.45)
       const update = buildTunnel(root, c.tunnel, c.color)
       this.ticks.push((g, _, t) => {
         sign.visible = g.p.z < entry.z
@@ -194,6 +223,10 @@ export class Hardware {
       }
       lamps.instanceColor!.needsUpdate = true
     })
+    for (const { from, to } of c.rails) {
+      if (to.y > from.y)
+        plaque(root, '▲ ' + String(to.y), 6, '#7effe2', to.x, to.y - 3.85, -to.z + to.d! / 2 + 0.1)
+    }
     for (const [index, d] of docks[game.level].entries()) {
       const s = c.terrain.find((q) => q.id === d.surface)!
       const g = add(root, new T.Group(), s.x, s.y, -s.z)
@@ -358,7 +391,15 @@ export class Hardware {
       }
     }
   }
-  update(game: Game, student: Student | undefined, reduced: boolean, third?: Student, preview = false) {
+  update(
+    game: Game,
+    student: Student | undefined,
+    reduced: boolean,
+    dt: number,
+    third?: Student,
+    preview = false,
+  ) {
+    this.combat(game, reduced ? 0 : game.tick / HZ, preview, dt, reduced)
     this.machine.visible = preview || game.p.z > game.course.finish - 92
     for (const tick of this.ticks) tick(game, student, reduced ? 0 : game.tick / HZ, third)
   }

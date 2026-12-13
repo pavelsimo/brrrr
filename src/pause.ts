@@ -7,7 +7,7 @@ export const display = (code: string) => code.replace(/^Key|^Digit|Left$|Right$/
 
 function gameTips(game: Game) {
   const { course } = game
-  const flight = 'Hold a direction to fly through the green arrows. Release to return to the center.'
+  const flight = 'In NVLink, hold a direction to fly through the green arrows. Release to center.'
   const tips = [
     ...course.tips,
     'Gather before a tight landing to keep your lanes together. Release to build speed for a long jump.',
@@ -27,6 +27,12 @@ function gameTips(game: Game) {
   tips.push(
     'The blue bolt lets you gather at full speed for three seconds. Pink Megacore turns you into a giant for four seconds.',
     'Green Cache Hit boosts your speed. Orange Tensor Core rolls through enemies. Purple Warp Clone shields your lanes.',
+  )
+  tips.splice(game.boss.active ? 0 : tips.length, 0, game.boss.spec.tip)
+  tips.splice(
+    game.branch ? 0 : tips.length,
+    0,
+    'Gather on the narrow mint track for full speed. Purple runs even and odd lanes one after the other.',
   )
   return tips
 }

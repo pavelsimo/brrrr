@@ -1,4 +1,4 @@
-name: BRRRR · Lane 08
+name: BRRRR
 on:
   push:
   pull_request:

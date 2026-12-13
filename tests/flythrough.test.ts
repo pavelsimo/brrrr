@@ -6,7 +6,7 @@ import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 
 for (const level of levels) {
-  test(level + ' flies from the finish to the live camera without starting a run', () => {
+  test(level + ' flies from dispatch to the live camera without starting a run', () => {
     const game = new Game(level)
     const tour = new Flythrough(game)
     const chase = new PerspectiveCamera()
@@ -14,9 +14,11 @@ for (const level of levels) {
     chase.rotation.x = -0.32
     const start = chase.clone()
     const previous = tour.cameraFor(chase).position.clone()
-    assert.ok(-previous.z > game.course.finish - 25)
-    for (let frame = 1; frame <= 300; frame++) {
-      tour.advance(tour.seconds / 300)
+    const dispatch = game.course.terrain.find((s) => s.id === 'dispatch')!
+    assert.equal(-previous.z, dispatch.z - 15)
+    assert.ok(Math.abs(dispatch.z / game.course.finish - 0.5) < 0.05)
+    for (let frame = 1; frame <= 600; frame++) {
+      tour.advance(tour.seconds / 600)
       const camera = tour.cameraFor(chase)
       assert.ok(camera.position.distanceTo(previous) < 3)
       assert.ok(camera.getWorldDirection(new Vector3()).z < 0)

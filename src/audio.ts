@@ -106,6 +106,16 @@ export class Audio {
     if (type === 'spring' || type === 'jump')
       this.tone(105, type === 'jump' ? 0.18 : 0.4, 0.17, 'triangle', t, type === 'jump' ? 280 : 600)
     if (type === 'land') this.tone(95, 0.14, 0.12, 'sine', t, 32)
+    if (type === 'catch') this.tone(236, 0.36, 0.15, 'triangle', t, 1200)
+    if (type === 'decoy' || type === 'miss') this.tone(400, 0.48, 0.12, 'square', t, 95)
+    if (type === 'warning') this.tone(236, 0.42, 0.13, 'triangle', t, 66)
+    if (type === 'dome') this.tone(50, 0.88, 0.18, 'sawtooth', t, 168)
+    if (type === 'strike') {
+      this.tone(145, 0.42, 0.16, 'sawtooth', t, 36)
+      this.tone(240 + value * 80, 0.29, 0.15, 'triangle', t, 960)
+    }
+    if (type === 'clear' || type === 'rejoin')
+      [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.45, 0.16, 'triangle', t + i * 0.085))
     if (type === 'tunnel') {
       this.tone(55, 1, 0.13, 'sawtooth', t, 640)
       this.tone(120, 1.4, 0.2, 'triangle', t, 960)

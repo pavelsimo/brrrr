@@ -27,12 +27,12 @@ export class Flythrough {
     this.startBots = game.encounters.bots.map((bot) => bot.p)
     this.seconds = course.flythrough.seconds
     const landmarks = [...course.terrain, ...this.preview.lifts]
-    const shots: Waypoint[] = [{ at: 'port', side: -3, height: 8, back: 17 }, ...course.flythrough.via]
+    const shots: Waypoint[] = [{ at: 'dispatch', side: -4 }, ...course.flythrough.via]
     for (const { at, side = 0, height = 9, back = 15 } of shots) {
       const point = typeof at === 'string' ? landmarks.find((s) => s.id === at) : at
       if (!point) throw new Error(`Unknown flythrough landmark on ${course.name}: ${at}`)
       this.path.points.push(new Vector3(point.x + side, point.y + height, back - point.z))
-      this.direction.points.push(new Vector3(-side, (at === 'port' ? 4 : 1) - height, -back).normalize())
+      this.direction.points.push(new Vector3(-side, 1 - height, -back).normalize())
     }
     this.advance(0)
   }

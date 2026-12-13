@@ -1,12 +1,12 @@
-# Lane 08 player’s guide
+# BRRRR player’s guide
 
 [Back to BRRRR](../README.md)
 
 ## Start a run
 
-Press Enter, Space, A or Start at the title screen. Browse the previews with the arrow keys, D-pad, mouse wheel or a swipe. Select the center preview or press Enter or A to play. Esc or B backs out. Opening the picker during a run pauses it. Starting a different course ends it.
+Press **Enter** twice to play Hopper, or **A** twice on a controller. Move to skip the flythrough and start racing.
 
-Each course opens with a flight from the gold gate back to 07. Move to race immediately. Skip the flight with Jump or Enter to wait at the start. The clock starts when you move or jump. Retries skip the flight.
+To try another course, use the arrows or D-pad after the first press. All nine courses are open.
 
 | Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
@@ -15,34 +15,59 @@ Each course opens with a flight from the gold gate back to 07. Move to race imme
 | Gather or brake on a slide | Hold Shift | Hold X |
 | Look around | Drag, Q to center | Right stick |
 | Restart | R | Y |
-| Choose a course | L, or 1–8 to launch directly | Back, then D-pad and A |
+| Choose a course | L, or 1–9 to launch directly | Back, then D-pad and A |
 | Pause | Esc | Start |
 | Mute all sound | M | X while paused |
 | After a finish | R to retry, Enter for the next course, click Run details | A to retry, X for the next course, B for details |
 
-While paused, use left and right to browse tips. Up and down select a menu item. Enter or A opens it. Choose **Settings** to rebind keys, hide hints, lower graphics quality or turn off music while keeping effects. Changes save immediately. Esc or B returns to the pause menu.
-
-**Reduced motion** keeps the current tip on screen until you change it, skips the flythrough and stills the circuit lights. The blue arcs beside the track are safe.
+Pause for tips or open **Settings** to change keys, hints, graphics and sound. **Reduced motion** skips the flythrough, stops tips rotating and stills the circuit lights.
 
 ## Keep the warp together
 
-Red followers are about to miss their landing. Hold Gather early enough for the outside rows to fold in, then release to build speed for the next long jump. A fall returns 07 to a checkpoint while the clock keeps running.
+If the outer robots turn red, they’re about to miss the landing. Hold **Gather** to pull them in. Release it to build speed for the next jump. If you fall, you return to a checkpoint and the clock keeps running.
 
-Each runner leads one block of 32 lanes. The first numbered dock you touch is your streaming multiprocessor (SM). Dock while gathered to fill shared memory, which can save up to four lanes at later gates and landings. The names come from GPU architecture. The recharge timer and lane rescues are arcade rules.
+Gather as you reach your first numbered dock to save up to four lanes at later gates and landings.
+
+## Choose a branch
+
+- **Mint** is narrow. Gather before you step on and grab the blue bolt to stay fast.
+- **Purple** is wide but runs at half speed. Even and odd lanes take turns until they rejoin.
+
+## Break the dome
+
+Each course ends with a boss. Watch the cue at the bottom of the screen or pause for a tip.
+
+For **Boss practice**, select a course and press **B** on the keyboard or **X** on a controller. You start with 32 lanes. Practice leaves records, ghosts and teammate routes untouched.
+
+| Course | Boss | How to land a hit |
+| --- | --- | --- |
+| Hopper | Deadlock | Jump as the face dives. Land feet first on the exposed eye and use the bounce to line up your next stomp. |
+| Volta | Arc Flash | Move into the blue orb’s path. Hold Gather to catch it and release before it overloads. |
+| Ampere | Surge | Take the pink Megacore and sprint into each fist. Ram the visor when it drops. If your power expires, grab another Megacore. |
+| Blackwell | Blackout | Lead the crosshair over a gold tower. Run clear when it locks red and let the blast destroy the tower. |
+| Kepler | Frostbite | Hold Gather and skate through the orbiting blue crystals. Jump over the red shards. Leave room to slide on turns. |
+| Maxwell | Overheat | Jump each firewall just before it reaches you. Four clean crossings send the heat back. The walls speed up and change direction. |
+| Pascal | Stack Overflow | Run onto the piston and steer forward into the high eye. Dodge the low sweep on your way to the next piston. |
+| Turing | Race Condition | Remember which moth wears the crown. Follow it through the Warp Shuffle and jump into it once the copies separate. A decoy costs lanes. |
+| Rubin | Helix | Move left, right, then center. Jump through the high gold hoops and hold Gather on the ground through the low mint hoop. |
+
+Getting hit costs up to two lanes. You can still win with just 07. When the dome opens, run through the gold gate.
 
 ## Race with 08
 
-Finish, restart or switch courses after reaching a checkpoint to let 08 practice your inputs. It may take a few runs before 08 can finish independently. Your browser keeps the strongest successful route for each dock. Click the route in the grid panel before moving to switch between them. The cyan marker shows where 08 plans to dock.
+Reach a checkpoint, then finish, retry or switch courses to let 08 practice your route. Once 08 can finish on its own, choose **Run together** after a solo run.
 
-- **Solo score** is lanes delivered divided by seconds. The optional personal best ghost follows your highest-scoring run.
-- **Race results** compare finish times. You can beat 08 and still fall short of your best solo score.
-- **Grid time** counts the last delivery, including any delay from a busy dock. A runner who arrives during the 1.5-second recharge waits out the remaining time on the grid clock. The delay leaves solo times unchanged. Faster grids win, with more lanes breaking a tie.
+Before moving, click the route in the grid panel to change 08’s dock. Look for the cyan marker. On Hopper, try sending 08 along the mint rail to 02 while you take the pink pads to 06.
 
-Open **Run details** after a finish to see the individual times, dock delays and rescues. Records and routes are local to this browser. If you see **Session only**, new progress won’t survive a reload.
+- **Solo score** measures lanes delivered per second. Your ghost follows your best run.
+- **Race results** show who finished first.
+- **Grid time** stops at the last delivery. Docks take 1.5 seconds to recharge, so aim for different ones. More lanes break a tie.
 
-## Speed tunnels
+Open **Run details** for individual times, dock delays and rescues. Your browser saves routes and records locally. If you see **Session only**, reloading clears new progress.
 
-On Volta, Maxwell and Turing, 07 follows the bends at twice normal speed. Hold the direction of the green arrows to avoid the purple electricity. W and S steer up and down, A and D steer left and right. Release to center or hold two directions to move diagonally. The meter fills as you approach each barrier. A shock costs up to four lanes. After the last barrier you land at a checkpoint and regain normal controls.
+## NVLink
+
+On Volta, Maxwell and Turing, 07 enters NVLink and follows its bends at twice normal speed. Hold the direction of the green arrows to avoid the purple electricity. W and S steer up and down, A and D steer left and right. Release to center or hold two directions to move diagonally. The meter fills as you approach each barrier. A shock costs up to four lanes. After the last barrier you land at a checkpoint and regain normal controls.
 
 ## Hazards and powers
 
@@ -57,11 +82,12 @@ On Volta, Maxwell and Turing, 07 follows the bends at twice normal speed. Hold t
 
 ## Course routes
 
-1. **Hopper · Switchyard**. Hold W onto the spring and release as you reach the rotating deck. Take the mint rail to 02 or jump up the pink pads to 06. Hold forward on SM 02 or 06 for a catapult ride to 04, or jump across the roofs manually. For the tunnel shortcut, release W just after launch, drop onto the conveyor, squeeze through the two gates and run forward off the orange vent.
-2. **Volta · Coil gardens**. Run onto copper coils to launch. Gather on a coil for a Tensor Core transformation. Fly through four openings after the first coil. Gather before landing on the middle pins, or try the wider path on the left.
-3. **Ampere · Memory channel**. Time your jumps with the orange carriers. Hold Gather and forward on a carrier to surf the stream to the next bank. Try the right bypass for Megacore.
+1. **Hopper · Switchyard**. Hold W onto the spring and release as you reach the rotating deck. Ride the mint **PCIe Rail** to 02 or climb the pink pads of the **HBM Stack** to 06. Hold forward on SM 02 or 06 for a catapult ride to 04, or jump across the roofs manually. For the **L2 Bypass**, release W just after launch, drop onto the conveyor, squeeze through the two gates and run forward off the orange vent.
+2. **Volta · Coil gardens**. Run onto copper coils to launch. Gather on a coil for a Tensor Core transformation. Fly through four openings in NVLink after the first coil. Gather before landing on the middle pins, or try the wider path on the left.
+3. **Ampere · Memory channel**. Time your jumps with the orange carriers. Hold Gather and forward on a carrier to surf a **CUDA Stream** to the next bank. Try the right bypass for Megacore.
 4. **Blackwell · Gravity well**. Finish via two different docks to unlock 09. Try the left and right terraces first, then take the narrow center dock while your teammates split up. Cross the moving platforms or take the outer towers and chain two launches to the summit.
-5. **Kepler · Glacier run**. Steer around red patrols with A and D. They cross in pairs on the last three slides. Hold Gather to brake in tight bends and dodge purple Collectors on the banks. Jump forward from the gold stripes.
-6. **Maxwell · Freight frenzy**. Cross ten moving freight platforms with a tunnel with five electrical barriers halfway through. Watch for patrols riding with you. Take the east dock for Megacore or the west dock for a clone.
+5. **Kepler · Glacier run**. Steer around red patrols with A and D on the five slides of the **Shader Pipeline**. They cross in pairs on the last three slides. Hold Gather to brake in tight bends and dodge purple Collectors on the banks. Jump forward from the gold stripes.
+6. **Maxwell · Freight frenzy**. Cross ten moving freight platforms. Halfway through, dodge five electrical barriers in NVLink. Watch for patrols riding with you. Take the east dock for Megacore or the west dock for a clone.
 7. **Pascal · Skyline lift**. Climb twelve pistons in groups of three. Watch the sliding blocks as you move to the front of each lift, then jump near the top. The wide ledges save your climb.
-8. **Turing · Pulse cascade**. Six slides end in jumps to expanding and shrinking platforms. A speed tunnel after the third slide has six quick turns. Aim for the center and jump again to solid ground. The outline shows each platform’s maximum size.
+8. **Turing · Pulse cascade**. Each of the six **Shader Pipeline** slides ends with a jump to a platform that grows and shrinks. After the third slide, steer through six quick turns in NVLink. Aim for the center and jump again to solid ground. The outline shows each platform’s maximum size.
+9. **Rubin · Switchback skyline**. Run between the mint stripes to ride the first **PCIe Rail**. Jump left to SM 81 for Megacore or right to SM 82 for a clone. Jump back to the middle and ride down. Gather for the gate, jump the gap and clear the patrol. Ride up to the fork, then take the last drop to the narrow platforms. Each rail ends at a checkpoint.

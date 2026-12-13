@@ -1,5 +1,5 @@
 import { slot } from './sim.ts'
-import type { Power } from './levels.ts'
+import { courses, type Power } from './levels.ts'
 import * as T from 'three'
 import { add, box, black, steel, metal, bright, cream, halo, batch, hoop, world, tau } from './geometry.ts'
 import type { Game } from './sim.ts'
@@ -93,9 +93,10 @@ const kinds = ['clock', 'mega', 'tensor', 'clone', 'cache'] as const
 const lime = bright(0xc9ff36, 1.3),
   sun = bright(0xff9d19, 1.5),
   purpleGlow = bright(0xc090ff, 1.65)
+const lights = { mega: magenta, clock: aqua, cache: lime, tensor: sun, clone: purpleGlow }
 function power(kind: Power['kind']) {
   const g = new T.Group(),
-    light = { mega: magenta, clock: aqua, cache: lime, tensor: sun, clone: purpleGlow }[kind]
+    light = lights[kind]
   box(g, black, 1.23, 1.23, 0.48, 0, 0, 0, 0.14).rotation.z = Math.PI / 4
   for (let j = 0; j < 4; j++) {
     const a = (tau * (j + 0.5)) / 4
@@ -134,7 +135,9 @@ export class Actors {
   pupil = student()
   extra = student(true)
   bots = Array.from({ length: 10 }, () => [enemy(false), enemy(true)])
-  items = Array.from({ length: 6 }, () => kinds.map(power))
+  items = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.powers.length)) }, () =>
+    kinds.map(power),
+  )
   cube = new T.Group()
   echoes = new T.InstancedMesh(
     new T.BoxGeometry(0.37, 0.31, 0.36),
@@ -142,10 +145,79 @@ export class Actors {
     112,
   )
   aura = new T.Group()
+  burst = new T.InstancedMesh(new T.BoxGeometry(), aqua, 32)
+  activation(game: Game, reduced: boolean) {
+    const { effect, since } = game.encounters
+    const u = reduced ? 1 : Math.min(1, (game.tick - since) / (HZ * 0.68))
+    this.burst.visible = !!effect && u < 1
+    if (!effect || u === 1) return u
+    this.burst.material = lights[effect]
+    this.burst.position.copy(world(game.p))
+    const m = new T.Matrix4(),
+      scale = new T.Vector3()
+    for (let i = 0; i < 32; i++) {
+      const a = (i * tau) / 32,
+        sin = Math.sin(a),
+        cos = Math.cos(a),
+        side = i % 2 ? 1 : -1
+      const t = Math.max(0, u * 1.25 - (i % 4) / 12)
+      const fade = Math.min(1, Math.max(0, 4 * (1 - t)))
+      let x = 0,
+        y = 0,
+        z = 0
+      switch (effect) {
+        case 'mega': {
+          const r = 0.55 + 2.7 * t
+          x = sin * r
+          z = cos * r
+          y = 0.12 + Math.sin(Math.PI * t) * (0.3 + (i % 4))
+          m.makeRotationY(a)
+          scale.set(0.13, 0.6, 0.13)
+          break
+        }
+        case 'clock': {
+          const angle = a + 4 * t,
+            r = 2.3 - 1.1 * t
+          x = Math.sin(angle) * r
+          z = Math.cos(angle) * r
+          y = t * 2.7
+          m.makeRotationY(angle)
+          scale.set(0.12, 0.12, i % 4 ? 0.32 : 0.74)
+          break
+        }
+        case 'tensor': {
+          const r = 1 + 3 * (1 - t) ** 3
+          x = ((i % 4) - 1.5) * 0.62 * r
+          y = 1.36 + (((i >> 2) % 4) - 1.5) * 0.62 * r
+          z = (i < 16 ? 1 : -1) * 1.1 * r
+          m.makeRotationY(t * Math.PI)
+          scale.setScalar(0.41)
+          break
+        }
+        case 'cache':
+          x = sin * 1.35
+          y = 1.35 + cos * 1.35
+          z = t * 7 - 1
+          m.identity()
+          scale.set(0.065, 0.065, 1.8)
+          break
+        case 'clone':
+          x = side * 2.2 * Math.sin(t * Math.PI) + (((i >> 1) % 4) - 1.5) * 0.27
+          y = 0.85 + ((i >> 3) - 1.5) * 0.34
+          z = 2.2 * t
+          m.makeRotationZ(t * side * 1.57)
+          scale.setScalar(0.21)
+      }
+      this.burst.setMatrixAt(i, m.scale(scale.multiplyScalar(fade)).setPosition(x, y, z))
+    }
+    this.burst.instanceMatrix.needsUpdate = true
+    return u
+  }
   shards = new T.InstancedMesh(new T.BoxGeometry(0.24, 0.24, 0.24), eyes, 12)
   constructor(scene: T.Scene) {
     this.shards.frustumCulled = this.echoes.frustumCulled = false
-    scene.add(this.cube, this.echoes, this.extra)
+    this.burst.frustumCulled = false
+    scene.add(this.cube, this.echoes, this.extra, this.burst)
     box(this.cube, sun, 2.14, 2.14, 2.14)
     for (let i = 0; i < 64; i++) {
       const x = ((i % 4) - 1.5) * 0.57,
@@ -225,7 +297,9 @@ export class Actors {
         }
       })
     })
+    const u = this.activation(game, reduced)
     this.cube.visible = game.cube
+    this.cube.scale.setScalar(0.12 + 0.88 * Math.min(1, u * 2.5))
     if (game.cube) {
       this.cube.position.copy(world(game.p)).y += 1.36
       this.cube.rotation.set(reduced ? 0 : -t * 4, reduced ? 0 : t * 2, 0)
@@ -276,7 +350,7 @@ export class Actors {
         echo(
           game.p.x + (i ? d.x : 0),
           game.p.y + 0.6 + d.y,
-          game.p.z - 2.2 + (i ? d.z : 0),
+          game.p.z - 2.2 * Math.min(1, u * 1.65) + (i ? d.z : 0),
           0xc48cff,
           i ? 1.5 : 2.6,
         )
@@ -300,6 +374,7 @@ export class Actors {
     this.echoes.instanceMatrix.needsUpdate = true
     if (this.echoes.instanceColor) this.echoes.instanceColor.needsUpdate = true
     this.aura.visible = game.mega
+    this.aura.scale.setScalar(0.5 + 0.5 * Math.min(1, u * 2))
     this.aura.position.copy(world(game.p))
   }
 }

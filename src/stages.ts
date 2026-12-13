@@ -1,6 +1,7 @@
+import { railArt, skyline } from './rail-view.ts'
 import { skyway } from './skyways.ts'
 import * as T from 'three'
-import { arrows, barrierArt, goal, slab } from './board.ts'
+import { arrows, barrierArt, slab } from './board.ts'
 import { courses, type Level } from './levels.ts'
 import {
   add,
@@ -32,12 +33,13 @@ export function stage(level: Level) {
   const gold = bright(amber, 1.45)
   const paint = metal(volta ? 0x106758 : ampere ? 0x17507d : 0x492472, 0.35, 0.42)
   const lit = bright(course.color, 0.65)
-  const towers = metal(volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
+  const towers = metal(level === 'rubin' ? 0x123353 : volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
   for (const s of course.terrain) {
+    if (s.id === 'dome') continue
     const { x, y, z } = s
     if (s.w) {
       slab(g, s, s.id === 'port' ? gold : neon)
-      if (s.d! >= 11) arrows(g, x, y, z + 1, 0, neon)
+      if (s.d! >= 11 && !course.rails.some((link) => link.from === s)) arrows(g, x, y, z + 1, 0, neon)
       if (s.w >= 10) {
         const h = y + 16
         box(g, towers, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
@@ -82,16 +84,16 @@ export function stage(level: Level) {
     batch(mesh)
     return mesh
   })
-  const port = course.terrain.find((s) => s.id === 'port')!
-  goal(root, port.x, course.finish, port.y)
   const barriers = barrierArt(root, course.gates)
   const length = course.finish + 42
   box(g, black, 90, 1, length, 0, -16, -length / 2 + 12)
   for (let i = -26; i <= 26; i++) {
     box(g, i % 5 ? steel : low, 0.24, 0.14, length, i, -15, -length / 2 + 12)
   }
-  if (extra) {
-    skyway(level, g, root, neon, gold)
+  for (const rail of course.rails) railArt(g, rail)
+  if (extra || level === 'rubin') {
+    if (level === 'rubin') skyline(g, length, neon)
+    else skyway(level, g, root, neon, gold)
     batch(g)
     return { root, barriers, lifts, initial, scenery: g, fans }
   }

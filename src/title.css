@@ -87,29 +87,6 @@
   margin-right: 0.08em;
   filter: drop-shadow(0 0.02em #c54516);
 }
-.subtitle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32em;
-  margin-top: 0.25em;
-  color: var(--gold);
-  font-size: 0.205em;
-  letter-spacing: 0.18em;
-}
-#gameTitle em {
-  color: #62fbff;
-}
-.subtitle::before,
-.subtitle::after {
-  content: '';
-  width: 2em;
-  height: 0.1em;
-  background: linear-gradient(to right, transparent, var(--orange));
-}
-.subtitle::after {
-  rotate: 180deg;
-}
 .prompt {
   margin-top: calc(6 * var(--unit));
   display: grid;

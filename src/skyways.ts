@@ -71,7 +71,9 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   const towers = metal(ice ? 0x21406d : forge ? 0x452a39 : climb ? 0x234a52 : 0x422055)
   const dim = bright(c.color, 0.43),
     accent = bright(ice ? 0xada6ff : forge ? 0xf9ca60 : climb ? 0x43f8e6 : 0x9d8aff, 1.38)
-  const base = (z: number) => (climb ? z * 0.303 : forge ? z * 0.056 : c.terrain[0].y * (1 - z / c.finish))
+  const end = c.terrain.find((s) => s.id === 'dispatch')!
+  const base = (z: number) =>
+    z > end.z ? end.y : climb ? z * 0.303 : forge ? z * 0.056 : c.terrain[0].y * (1 - z / end.z)
   for (const s of c.slides ?? []) ribbon(g, s, paint, light, gold)
   for (const [i, lift] of c.lifts(0).entries()) {
     const { x, y, z } = lift
@@ -141,6 +143,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   for (let j = 0; j < length / 31; j++) {
     const z = 18 + 31 * j,
       y = base(z)
+    if (Math.abs(z - c.arena.z) < 23) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4
       for (let i = 0; i < count; i++) {
@@ -165,6 +168,6 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       for (let i = -16; i < 17; i++)
         box(g, i % 2 ? accent : steel, 0.53, 1.6, 0.15, i, y + 14, -z + 0.82).rotation.z = 0.34
     }
-    if (j % 2 === 0) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
+    if (j % 2 === 0 && z < end.z) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
   }
 }

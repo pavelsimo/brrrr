@@ -17,9 +17,9 @@ function replay(script: string, g = new Game()) {
   return { g, events, contacts }
 }
 for (const [route, script, required] of [
-  ['Rail', rail, ['02', '03', 'link', 'link2', 'pin1', 'pin2']],
-  ['Pads', pads, ['cone1', 'cone2', 'cone3', 'cone4', 'cone5', 'cone6', '06', '05']],
-  ['Tunnel', tunnel, ['west', 'west2', 'west3', 'east', 'east2']],
+  ['PCIe Rail', rail, ['02', '03', 'link', 'link2', 'pin1', 'pin2']],
+  ['HBM Stack', pads, ['cone1', 'cone2', 'cone3', 'cone4', 'cone5', 'cone6', '06', '05']],
+  ['L2 Bypass', tunnel, ['west', 'west2', 'west3', 'east', 'east2']],
 ] as const) {
   test(route + ' route can deliver a full warp from spawn with real inputs', () => {
     const { g, events, contacts } = replay(script)
@@ -66,7 +66,8 @@ test('unprotected landings remove individual lanes and keep the lead alive', () 
   }
 })
 test('at full speed an ungathered warp loses lanes at the final gate', () => {
-  const late = replay(rail.replace('45 wg,51 w', '82 w'))
+  // Reaching the dome nine ticks earlier also moves the eye stomp forward.
+  const late = replay(rail.replace('45 wg,51 w', '82 w').replace('283 w,', '274 w,'))
   assert.equal(late.g.finished, true)
   assert.ok(late.g.lanes < 16)
   assert.ok(throughput(late.g.run) < throughput(replay(rail).g.run))
@@ -132,6 +133,17 @@ test('a jump that peaks just under a platform does not snap through it', () => {
   replay('20', g)
   assert.equal(g.ground, '')
   assert.ok(g.p.y < 0.9)
+})
+test('capped frames preserve tick counts after long browser sessions', () => {
+  const clock = new Clock()
+  let now = 530000,
+    ticks = 0
+  for (let frame = 0; frame < 1000; frame++) {
+    const last = now
+    now += (8 * 1000) / HZ
+    clock.advance((now - last) / 1000, () => ticks++)
+  }
+  assert.equal(ticks, 8000)
 })
 test('the ghost uses the same timeline regardless of render rate', () => {
   const expected = replay(tunnel).g

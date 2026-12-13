@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { sunrise } from './frame.ts'
-import { highway, gates, shuttleAt, exitX, finishZ, roofs, type Surface } from './course.ts'
+import { highway, gates, shuttleAt, exitX, roofs, type Surface } from './course.ts'
 import {
   add,
   box,
@@ -74,7 +74,7 @@ export function slab(group: T.Group, s: Surface, rim: T.Material) {
   for (let k = 0; k < Math.floor(w) - 1; k++)
     box(group, copper, 0.35, 0.45, 0.12, x + k - (Math.floor(w) - 2) / 2, y - 0.88, z + d / 2)
 }
-export function board(scene: T.Group) {
+export function board(scene: T.Group, finish: number) {
   const g = new T.Group(),
     shuttle = new T.Group()
   scene.add(g, shuttle)
@@ -111,15 +111,14 @@ export function board(scene: T.Group) {
   arrows(g, -3.6, 1.88, 14.4, 1.28, green)
   arrows(g, 4.6, 1.88, 14.65, -1.62, pink)
   const barriers = barrierArt(scene, gates)
-  goal(scene, exitX, finishZ, 19.5)
   // Banks and copper vias line the second half of the die.
-  box(g, black, 98, 1, 166, x, -6, -119)
+  box(g, black, 98, 1, finish, x, -6, -36 - finish / 2)
   for (let i = 0; i < 80; i++) {
     const dx = i - 40
-    box(g, i % 6 ? steel : trace, 0.26, 0.4, 165, x + dx, -5.36, -119)
+    box(g, i % 6 ? steel : trace, 0.26, 0.4, finish, x + dx, -5.36, -36 - finish / 2)
   }
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < (finish - 10) / 5.2; i++) {
       const z = -45 - i * 5.2,
         dx = x + side * (23 + 2 * Math.cos(i * 13))
       const h = 21 + 5 * Math.sin(i * 3.86 + side) + i * 0.24
@@ -139,8 +138,9 @@ export function board(scene: T.Group) {
   }
   for (let j = 0; j < 22; j++) {
     const h = 32 + 8 * Math.sin(j * 73)
-    box(g, black, 4, h, 8, x + 4.4 * (j - 11), h / 2, -205)
-    for (let i = 0; i < 8; i++) box(g, trace, 3, 0.12, 0.12, x + 4.4 * (j - 11), h - 2 - i * 2.2, -200.95)
+    box(g, black, 4, h, 8, x + 4.4 * (j - 11), h / 2, -finish - 25)
+    for (let i = 0; i < 8; i++)
+      box(g, trace, 3, 0.12, 0.12, x + 4.4 * (j - 11), h - 2 - i * 2.2, -finish - 20.95)
   }
   for (const z of [60, 100, 137, 180])
     add(scene, new T.PointLight(z === 180 ? amber : ice, 440, 40), x, 26, -z)

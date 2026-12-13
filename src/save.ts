@@ -1,5 +1,5 @@
 import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
-import { courses, levels, type Level } from './levels.ts'
+import { levels, type Level } from './levels.ts'
 import { stronger, train, readLesson, type Lesson, Demonstration } from './student.ts'
 import { throughput, sampleInterval, type Run } from './sim.ts'
 export const defaults = {
@@ -37,9 +37,10 @@ export function decode(raw: string | null): Run | undefined {
 }
 // Longer routes need independent records and demonstrations. Keep the
 // previous layout keys intact so an older build can still use them.
-const layout = (level: Level) => (courses[level].tunnel ? level + '.tunnel2' : level)
-const recordKey = (level: Level) => (level === 'hopper' ? key : key + '.' + layout(level))
+const layout = (level: Level) => level + '.dome2'
+const recordKey = (level: Level) => key + '.' + layout(level)
 const modelKey = (level: Level) => 'brrrr.student.' + layout(level)
+const trioKey = 'brrrr.grid.' + layout('blackwell') + '.trio'
 export class Storage {
   level: Level = 'hopper'
   records: Partial<Record<Level, Run>> = {}
@@ -53,6 +54,7 @@ export class Storage {
     maxwell: new Map(),
     pascal: new Map(),
     turing: new Map(),
+    rubin: new Map(),
   }
   grids: Partial<Record<Level, GridRun>> = {}
   fastest: Partial<Record<Level, number>> = {}
@@ -83,7 +85,7 @@ export class Storage {
     if (run.blocks.length === 3) {
       if (!betterGrid(run, this.trio)) return false
       this.trio = run
-      this.write('brrrr.grid.blackwell.trio', run)
+      this.write(trioKey, run)
       return true
     }
     if (!betterGrid(run, this.grids[this.level])) return false
@@ -120,7 +122,7 @@ export class Storage {
   settings = structuredClone(defaults)
   constructor() {
     try {
-      this.trio = readGrid(localStorage.getItem('brrrr.grid.blackwell.trio'))
+      this.trio = readGrid(localStorage.getItem(trioKey))
       for (const level of levels) {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)))
         this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))

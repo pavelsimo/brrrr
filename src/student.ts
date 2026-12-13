@@ -81,6 +81,10 @@ function observe(g: Game) {
     g.rail * 0.26,
     g.flight * 0.04,
     g.coyote * 0.04,
+    g.boss.active ? g.boss.age / HZ : 0,
+    g.boss.hits,
+    g.boss.phase / HZ,
+    Number(!!g.boss.caught),
     Number(g.mega),
     Number(g.cube),
     Number(g.clone),
@@ -175,7 +179,7 @@ export class Student {
       this.farthest = g.p.z
       this.stalled = 0
     } else this.stalled++
-    if (this.stalled > HZ * 12 || g.tick >= limit) this.out = true
+    if (this.stalled > HZ * (g.boss.active ? 90 : 12) || g.tick >= limit) this.out = true
   }
 }
 // Validate in the same physics as a live race. Keep the student that gets

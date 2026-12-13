@@ -98,7 +98,7 @@ test('Pascal keeps a rider planted on the rim while the piston descends', () => 
 
 test('short jumps cannot travel through the wide Pascal checkpoint platforms', () => {
   const g = new Game('pascal')
-  for (const ledge of g.course.terrain.filter((s) => s.id.startsWith('ledge') || s.id === 'port')) {
+  for (const ledge of g.course.terrain.filter((s) => s.id.startsWith('ledge') || s.id === 'dispatch')) {
     const edge = ledge.z - ledge.d! / 2
     g.anchor = { ...ledge }
     g.tick = 1

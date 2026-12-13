@@ -15,6 +15,7 @@ import {
   maxwell,
   pascal,
   turing,
+  rubin,
 } from './routes.ts'
 const all = await readdir('dist', { recursive: true })
 assert.ok(!all.some((x) => /^(art|docs)\/|\.(blend|wav|pdf|mp4)$/i.test(x)))
@@ -87,11 +88,13 @@ try {
     assert.ok(!(await page.locator('#courses').isVisible()))
   }
   await loaded()
+  assert.equal(await page.title(), 'BRRRR')
+  assert.equal((await page.locator('#gameTitle').textContent()).trim(), 'BRRRR')
   const size = await page.evaluate(() =>
     performance.getEntriesByType('resource').reduce((n, r) => n + r.transferSize, 0),
   )
   assert.ok(size < 10000000)
-  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.warp.best')))
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.warp.best.hopper.dome2')))
   const advance = (n) => page.evaluate((n) => window.advance(n), n)
   const checkRaceUI = async () => {
     assert.doesNotMatch(
@@ -223,17 +226,17 @@ try {
     const fingerprint = () =>
       page.evaluate(() => window.track.buffer.getChannelData(0).slice(1000, 1016).join())
     const themes = new Set([await fingerprint()])
-    for (let course = 2; course <= 8; course++) {
+    for (let course = 2; course <= 9; course++) {
       await page.evaluate(() => (window.track = undefined))
       await page.keyboard.press(String(course))
       await checkMusic()
       themes.add(await fingerprint())
     }
-    assert.equal(themes.size, 8)
+    assert.equal(themes.size, 9)
     await advance(600)
-    assert.equal(await page.locator('#introName').textContent(), 'Turing')
+    assert.equal(await page.locator('#introName').textContent(), 'Rubin')
     assert.ok(await intro.isVisible())
-    await advance(848)
+    await advance(1800)
     assert.ok(await intro.isHidden())
     assert.equal(await timer(), '00.00')
     await page.keyboard.press('1')
@@ -278,7 +281,7 @@ try {
   const pausedTime = await timer()
   const tip = () => page.locator('#tip').textContent()
   const firstTip = await tip()
-  assert.match(firstTip, /mint rail/)
+  assert.match(firstTip, /mint PCIe Rail to 02.*HBM Stack to 06/)
   assert.ok(await page.locator('#resume:focus').isVisible())
   await advance(120 * 9)
   assert.notEqual(await tip(), firstTip)
@@ -356,10 +359,10 @@ try {
   await page.keyboard.press('r')
   await advance(1)
   await page.keyboard.press('l')
-  assert.equal(await page.locator('#list button').count(), 8)
+  assert.equal(await page.locator('#list button').count(), 9)
   assert.equal(await selected(), 'Hopper')
   await page.keyboard.press('ArrowLeft')
-  assert.equal(await selected(), 'Turing')
+  assert.equal(await selected(), 'Rubin')
   await page.locator('#nextCourse').evaluate((e) => e.click())
   assert.equal(await selected(), 'Hopper')
   if (long) {
@@ -387,15 +390,7 @@ try {
   await page.keyboard.press('Escape')
   assert.ok(!(await page.locator('#courses').isVisible()))
   const lesson = (level) =>
-    page.evaluate(
-      (id) =>
-        JSON.parse(
-          localStorage.getItem(
-            'brrrr.student.' + id + (['volta', 'maxwell', 'turing'].includes(id) ? '.tunnel2' : ''),
-          ),
-        ),
-      level,
-    )
+    page.evaluate((id) => JSON.parse(localStorage.getItem('brrrr.student.' + id + '.dome2')), level)
   if (long) {
     for (const [name, script] of Object.entries({ rail, pads, tunnel })) {
       await play(script, name)
@@ -407,7 +402,7 @@ try {
       assert.ok(await page.locator('#runDetails').isVisible())
       assert.match(await page.locator('#math').innerText(), /32 lanes delivered/)
       if (name === 'pads') {
-        assert.match(await page.locator('#gridResult').textContent(), /64 .*23.30s/)
+        assert.match(await page.locator('#gridResult').textContent(), /64 .*45.99s/)
         assert.match(await page.locator('#gridNote').textContent(), /Parallel delivery/)
         assert.match(await page.locator('#compare').textContent(), /07 won by 0.27s/)
       }
@@ -465,7 +460,7 @@ try {
     await page.keyboard.press('r')
     await play(right, 'right')
     assert.match(await page.locator('#highlight').textContent(), /09 unlocked/)
-    assert.match(await page.locator('#gridResult').textContent(), /64 .*17.93s/)
+    assert.match(await page.locator('#gridResult').textContent(), /64 .*43.92s/)
     await page.reload()
     await loaded()
     await page.keyboard.press('Enter')
@@ -477,9 +472,9 @@ try {
     console.log('Finale', await page.locator('#gridResult').textContent())
     assert.match(await page.locator('#delivered').innerText(), /96.*96/)
     assert.equal(await page.locator('#blocks .on').count(), 96)
-    assert.match(await page.locator('#gridResult').textContent(), /96 .*18.00s/)
+    assert.match(await page.locator('#gridResult').textContent(), /96 .*43.98s/)
     assert.equal(
-      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.blackwell.trio')).lanes),
+      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.blackwell.dome2.trio')).lanes),
       96,
     )
     await page.reload()
@@ -500,11 +495,11 @@ try {
     assert.equal((await lesson('volta')).version, 1)
     assert.match(await page.locator('#gridNote').textContent(), /recharging/)
     assert.equal(
-      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.volta.tunnel2')).ticks),
-      2623,
+      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.volta.dome2')).ticks),
+      6840,
     )
     await page.keyboard.press('5')
-    for (const [name, script] of Object.entries({ kepler, maxwell, pascal, turing })) {
+    for (const [name, script] of Object.entries({ kepler, maxwell, pascal, turing, rubin })) {
       await play(script, name)
       assert.ok(await page.locator('#result').isVisible(), name)
       const model = await lesson(name)
@@ -513,7 +508,7 @@ try {
       assert.match(await page.locator('#math').innerText(), /32 lanes delivered/)
       assert.equal(await page.locator('#verdict').textContent(), 'Course clear!')
       await checkRaceUI()
-      if (name !== 'turing') await page.locator('#next').evaluate((e) => e.click())
+      if (name !== 'rubin') await page.locator('#next').evaluate((e) => e.click())
     }
     await page.reload()
     await loaded()
@@ -523,6 +518,54 @@ try {
     await page.keyboard.press('8')
     await advance(1)
     assert.equal(await page.locator('#status').textContent(), 'Race ready')
+  }
+  await page.keyboard.press('1')
+  await advance(1)
+  await page.keyboard.press('l')
+  assert.ok(await page.locator('#practice').isVisible())
+  const saved = () => page.evaluate(() => JSON.stringify(localStorage))
+  const beforePractice = await saved()
+  await page.keyboard.press('b')
+  await advance(2)
+  assert.equal(await page.locator('#bossName').textContent(), 'Deadlock')
+  assert.ok(await page.locator('#tracker').isHidden())
+  await play('72 w,1 j,70', 'stomp')
+  assert.equal(await page.locator('#health .empty').count(), 1)
+  await play('42 aw,9 a,6,1 w,12,1 a,19,1 j,70,28 ds,62 d,1 dj,70,50 aw,6 w,1 aw,255 w', 'practice')
+  assert.equal(await page.locator('#verdict').textContent(), 'Boss clear!')
+  assert.equal(await saved(), beforePractice)
+  await page.locator('#next').evaluate((e) => e.click())
+  await advance(2)
+  assert.equal(await page.locator('#bossName').textContent(), 'Arc Flash')
+  assert.equal(await page.locator('#health .empty').count(), 0)
+  await page.keyboard.press('r')
+  await advance(2)
+  assert.ok(await page.locator('#boss').isVisible())
+  await page.keyboard.press('2')
+  await advance(2)
+  assert.ok(await page.locator('#boss').isHidden())
+  assert.equal(await page.locator('#lanes').textContent(), '4')
+  // Compile every entrance shader, including the three moth copies. The
+  // display advances in practice even before the first movement input.
+  for (let i = 0; i < 9; i++) {
+    await page.keyboard.press('l')
+    await page
+      .locator('#markers button')
+      .nth(i)
+      .evaluate((e) => e.click())
+    await page.keyboard.press('b')
+    const changed = await page.evaluate(() => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      function guardian(ticks) {
+        window.advance(ticks)
+        ctx.drawImage(document.getElementById('game'), 0, 0, 240, 150)
+        return ctx.getImageData(90, 20, 60, 50).data
+      }
+      const start = guardian(1)
+      return guardian(48).filter((v, j) => Math.abs(v - start[j]) > 50).length
+    })
+    assert.ok(changed > 100, await page.locator('#bossName').textContent())
+    assert.equal(await timer(), '00.00')
   }
   assert.deepEqual(errors, [])
 } finally {

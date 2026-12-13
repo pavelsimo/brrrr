@@ -841,3 +841,37 @@
     gap: 4px;
   }
 }
+.courseActions {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(10px, 1.5vw, 25px);
+}
+#practice {
+  font: italic 900 clamp(18px, 1.8vw, 28px)/1 var(--display);
+  text-transform: uppercase;
+  transform: skew(-6deg);
+  border: 1px solid #9de9ff7d;
+  background: #102a47;
+  min-height: clamp(50px, 7.3vh, 76px);
+  padding-inline: 1.1em;
+  box-shadow: 0 4px #071627;
+}
+#practice:hover,
+#practice:focus-visible {
+  background: #1b496a;
+}
+#practice kbd {
+  font: 600 14px 'Space Grotesk';
+}
+@media (max-height: 570px) {
+  #practice {
+    min-height: 42px;
+    padding-block: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .courseActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

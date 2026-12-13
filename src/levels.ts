@@ -1,3 +1,4 @@
+import { extend } from './kernel.ts'
 import type { Beam, Blocker } from './hazards.ts'
 import { withTunnel, type Tunnel } from './tunnel.ts'
 import { expansion } from './expansion.ts'
@@ -24,6 +25,7 @@ export const levels = [
   'maxwell',
   'pascal',
   'turing',
+  'rubin',
 ] as const
 export type Level = (typeof levels)[number]
 export type EnemySpec = Point & { kind: 'dropout' | 'collector'; range: number; platform?: string }
@@ -37,6 +39,7 @@ export type Course = {
   tips: string[]
   color: number
   slides?: Slide[]
+  railLinks?: [from: string, to: string, bend: number][]
   tunnel?: Tunnel
   terrain: Surface[]
   rings: Point[]
@@ -78,6 +81,53 @@ const port = (z: number, y: number) => block('port', 0, z - 2, y, 14, 16)
 
 const layouts: Record<Level, Course> = {
   ...expansion,
+  rubin: {
+    name: 'Rubin',
+    title: 'Switchback skyline',
+    color: 0xff7863,
+    tips: [
+      'Run onto the mint PCIe rails and let them carry you. Jump only if you want to leave early.',
+      'Jump to either rooftop dock, then back to the middle. Gather at the gate after the drop.',
+    ],
+    flythrough: {
+      seconds: 8.5,
+      via: [
+        { at: { x: 0, z: 180, y: 14 }, side: -10, height: 6, back: 22 },
+        { at: 'launch', side: 5 },
+        { at: 'valley', side: 7, height: 16 },
+        { at: { x: 0, z: 112, y: 10 }, side: 9, height: 19, back: 18 },
+        { at: 'ridge', side: -4 },
+        { at: 'west', side: 2, height: 11 },
+        { at: 'roof', side: 5, height: 7 },
+        { at: { x: 0, z: 28, y: 9 }, side: -8, height: 5, back: 21 },
+      ],
+    },
+    terrain: [
+      start(),
+      block('roof', 0, 52, 18, 15, 16),
+      block('west', -6, 69, 19, 10, 12),
+      block('east', 6, 69, 19, 10, 12),
+      block('ridge', 0, 87, 19, 16, 18),
+      block('valley', 0, 136, 2, 13, 16),
+      block('launch', 0, 156, 3, 12, 16),
+      port(206, 25),
+    ],
+    railLinks: [
+      ['runway', 'roof', -9],
+      ['ridge', 'valley', 10],
+      ['launch', 'dispatch', 8],
+    ],
+    lifts: () => [],
+    pads: [],
+    checkpoints: ['roof', 'ridge', 'valley', 'launch'],
+    finish: 206,
+    gates: [gate(0, 137, 2, 4)],
+    rings: [],
+    enemies: [dropout(-6, 73, 19, 3), collector(6, 73, 19, 2), dropout(0, 157, 3, 4)],
+    powers: [mega(-6, 67, 19), power('clone', 6, 67, 19), clock(0, 131, 2)],
+    locks: [],
+    heat: [],
+  },
   hopper: {
     name: 'Hopper',
     flythrough: {
@@ -95,8 +145,8 @@ const layouts: Record<Level, Course> = {
     title: 'Switchyard',
     color: 0xff9744,
     tips: [
-      'Ride the mint rail to 02 or jump up the pink pads to 06. Cross the roofs to 04.',
-      'For the tunnel shortcut, release forward after the spring and ride the conveyor into the orange vent.',
+      'Ride the mint PCIe Rail to 02 or climb the pink pads of the HBM Stack to 06. Cross the roofs to 04.',
+      'For the L2 Bypass, release forward after the spring and ride the conveyor into the orange vent.',
     ],
     terrain: surfaces,
     rings,
@@ -211,7 +261,7 @@ const layouts: Record<Level, Course> = {
     title: 'Memory channel',
     color: 0x5ad9ff,
     tips: [
-      'Ride the orange carriers across the channel or jump between them.',
+      'Hold Gather and forward on an orange carrier to ride a CUDA Stream to the next bank.',
       'Take the right bypass to grab Megacore and smash through enemies.',
     ],
     terrain: [
@@ -375,7 +425,7 @@ const layouts: Record<Level, Course> = {
 const arc = (u: number) => Math.sin(Math.PI * u) ** 2
 const weave = (u: number) => arc(u) * Math.sin(2 * Math.PI * u)
 
-export const courses: Record<Level, Course> = {
+const approaches: Record<Level, Course> = {
   ...layouts,
   volta: withTunnel(layouts.volta, 'bank', 30, ['left', 'up', 'right', 'down'], (u) => ({
     x: 8 * weave(u),
@@ -390,3 +440,7 @@ export const courses: Record<Level, Course> = {
     y: 5 * weave(u),
   })),
 }
+
+export const courses = Object.fromEntries(
+  levels.map((level) => [level, extend(level, approaches[level])]),
+) as Record<Level, ReturnType<typeof extend>>

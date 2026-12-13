@@ -115,7 +115,12 @@ const knots = [
     [0, 0, 0],
   ],
 ]
-export const path: (Point & { s: number })[] = []
+type RailPath = (Point & { s: number })[]
+function append(path: RailPath, x: number, z: number, y: number) {
+  const last = path.at(-1)
+  path.push({ x, z, y, s: last ? last.s + Math.hypot(x - last.x, z - last.z, y - last.y) : 0 })
+}
+export const path: RailPath = []
 for (let i = 1; i < knots.length; i++) {
   const [, a, b] = knots[i - 1],
     [c, d] = knots[i]
@@ -125,15 +130,37 @@ for (let i = 1; i < knots.length; i++) {
     const [x, z, y] = a.map(
       (v, k) => v * u ** 3 + 3 * b[k] * t * u * u + 3 * c[k] * t * t * u + d[k] * t ** 3,
     )
-    const last = path.at(-1)
-    path.push({ x, z, y, s: last ? last.s + Math.hypot(x - last.x, z - last.z, y - last.y) : 0 })
+    append(path, x, z, y)
   }
 }
-export function railAt(s: number) {
-  const b = path.findIndex((p) => p.s >= s)
-  const i = b < 0 ? path.length - 1 : Math.max(1, b)
-  const l = path[i - 1],
-    r = path[i],
+// Connect two decks just inside their lips. Ease the height and lateral
+// sweep at both ends so the rider arrives pointing straight down the deck.
+export function railLink(from: Surface, to: Surface, bend: number) {
+  const path: RailPath = []
+  if (!from.d || !to.d || from.z + from.d / 2 >= to.z - to.d / 2)
+    throw new Error(`Rail ${from.id} to ${to.id} needs two separated decks`)
+  const start = from.z + from.d / 2 - 0.6
+  const end = to.z - to.d / 2 + 0.6
+  for (let i = 0; i <= 192; i++) {
+    const t = i / 192,
+      u = t * t * (3 - 2 * t)
+    const sweep = bend * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t)
+    append(
+      path,
+      from.x + (to.x - from.x) * u + sweep,
+      start + (end - start) * t,
+      from.y + (to.y - from.y) * u,
+    )
+  }
+  return { from, to, path, speed: to.y > from.y ? 16 : 20 }
+}
+export type Rail = ReturnType<typeof railLink>
+
+export function railAt(s: number, samples = path) {
+  const b = samples.findIndex((p) => p.s >= s)
+  const i = b < 0 ? samples.length - 1 : Math.max(1, b)
+  const l = samples[i - 1],
+    r = samples[i],
     t = Math.min(1, (s - l.s) / (r.s - l.s))
   return { x: l.x + (r.x - l.x) * t, z: l.z + (r.z - l.z) * t, y: l.y + (r.y - l.y) * t }
 }
