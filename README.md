@@ -2,9 +2,11 @@
 
 ![07 collects gold rings, then gathers the robots in midair to land on a narrow platform.](docs/trailer.gif)
 
-## One runner, 32 lanes
+## One warp, 32 threads
 
-You’re **07**. You lead a pack of little robots called lanes. Four start awake. Each gold ring wakes four more, up to a full **warp** of 32.
+You’re **07**, a **GPU thread** on two little legs. Every robot in your pack is a thread, and each thread has its own **lane** in the **warp**.
+
+You and three other robots start awake. Each gold ring wakes four more until all 32 of you are running together.
 
 A jump that’s easy for you can leave half the warp in the gap. Spread out to build speed, then hold **Gather** in midair to pull everyone in for a narrow landing. Your score is **lanes delivered per second**. Sometimes the faster run scores less.
 
