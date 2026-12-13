@@ -1,3 +1,6 @@
+import { enterTunnel, fly, type Tunnel } from './tunnel.ts'
+import { section, under, type Slide } from './slides.ts'
+import { docks } from './grid.ts'
 import { courses, type Level, type Course } from './levels.ts'
 import { Encounters } from './encounters.ts'
 import {
@@ -28,6 +31,8 @@ export type Run = { ticks: number; lanes: number; trace: number[] }
 export const throughput = (r: Run) => (r.lanes * HZ) / r.ticks
 export const entrance = { x: -2.55, z: -7.9, y: 0.14 }
 const dt = 1 / HZ
+// Allow descending feet to catch a lip just after crossing its height.
+const landingDepth = 0.24
 const approach = (a: number, b: number, d: number) => a + Math.sign(b - a) * Math.min(d, Math.abs(b - a))
 export function direction({ x = 0, z = 0, yaw = 0 }: Input) {
   const length = Math.hypot(x, z)
@@ -90,9 +95,10 @@ export class Game {
     this.course = courses[level]
     this.encounters = new Encounters(this.course)
     this.lifts = this.course.lifts(0)
+    if (this.course.enemies.some((b) => b.platform)) this.encounters.advance(0, this.lifts)
     this.moving = level === 'hopper' ? tiles(0) : []
     if (level !== 'hopper') {
-      this.p = { x: 0, y: 0, z: 0 }
+      this.p = { x: 0, y: this.course.terrain[0].y, z: 0 }
       this.anchor = { ...this.p, id: 'runway' }
     }
   }
@@ -108,11 +114,67 @@ export class Game {
   trace: number[] = []
   finished = false
   route = ''
+  dock = ''
+  dockedAt = 0
+  shared = 0
+  delay = 0
+  tunnel?: { tube: Tunnel; next: number; hits: number; start: number; z: number }
+  ride?: { from: Point; to: Surface; start: number; duration: number; kind: 'slipstream' | 'catapult' }
+  hold = 0
+  get cube() {
+    return this.encounters.effect === 'tensor'
+  }
+  get clone() {
+    return this.encounters.effect === 'clone'
+  }
+  get armored() {
+    return this.mega || this.cube
+  }
+  startRide(id: string, kind: 'slipstream' | 'catapult', duration: number) {
+    const to = this.course.terrain.find((s) => s.id === id)!
+    this.ride = { from: { ...this.p }, to, kind, start: this.tick, duration }
+    this.ground = ''
+    this.coyote = this.buffer = this.flight = this.hold = 0
+    this.emit(kind)
+  }
+  // An assisted jump still covers the full distance in course space.
+  rideStep() {
+    const { from, to, kind, start, duration } = this.ride!
+    const u = (this.tick - start) / duration,
+      height = kind === 'catapult' ? 6 : 3
+    const z = to.z - (kind === 'slipstream' ? 3 : 0)
+    this.v = {
+      x: ((to.x - from.x) * HZ) / duration,
+      z: ((z - from.z) * HZ) / duration,
+      y: ((to.y - from.y + 4 * height * (1 - 2 * u)) * HZ) / duration,
+    }
+    this.p = {
+      x: from.x + (to.x - from.x) * u,
+      y: from.y + (to.y - from.y) * u + 4 * u * (1 - u) * height,
+      z: from.z + (z - from.z) * u,
+    }
+    if (u >= 1) {
+      this.ride = undefined
+      this.tight = 1
+      this.land(to)
+      this.v.x = 0
+      this.v.z = speed
+    }
+    this.after()
+  }
+  get slide() {
+    return this.course.slides?.find((s) => s.id === this.ground)
+  }
   get tops() {
     return [...this.course.terrain, ...this.moving, ...this.lifts]
   }
   get below() {
+    const chute = under(this.course.slides, this.p.z)
     let support: Surface | undefined
+    if (chute) {
+      const s = section(chute, this.p.z)
+      if (this.p.y >= s.y - 0.08 && on(this.p, s)) support = s
+    }
     for (const s of this.tops)
       if (s.y <= this.p.y + 0.08 && (!support || s.y > support.y) && on(this.p, s)) support = s
     return support
@@ -134,6 +196,9 @@ export class Game {
     this.buffer = this.coyote = this.detach = this.flight = 0
     this.rail = -1
     this.railExit = false
+    this.ride = undefined
+    this.tunnel = undefined
+    this.hold = 0
     this.emit('recover')
   }
   launch(power: number) {
@@ -144,43 +209,99 @@ export class Game {
   }
   // Losing a lane is permanent. New rings only wake previously dormant lanes.
   checkFormation(supports: (x: number) => boolean) {
-    if (this.mega) return
-    let lost = 0
+    if (this.armored || this.clone) return
+    let lost = 0,
+      saved = 0
     for (let i = 1; i < this.lanes; i++) {
       const off = slot(i, this.tight)
       const x = this.p.x + off.x,
         z = this.p.z + off.z
       if (!supports(x)) {
+        if (this.shared > 0) {
+          this.shared--
+          saved++
+          continue
+        }
         this.fallen.push({ x, y: this.p.y + off.y, z, tick: this.tick })
         lost++
       }
     }
+    if (saved) this.emit('shared', saved)
     if (lost) {
       this.lanes -= lost
       this.emit('loss', lost)
     }
+  }
+  // The slope supplies forward momentum. Steering stays in the player's
+  // hands. No rail snapping or automatic recovery at the outer edges.
+  descend(s: Slide, steer: number) {
+    const { p, v } = this
+    const previousY = p.y
+    v.z = approach(v.z, 16 - 6 * this.tight, dt * 22)
+    v.x = approach(v.x, steer * 11, dt * 57)
+    p.z += v.z * dt
+    p.x += v.x * dt
+    const floor = section(s, p.z)
+    p.y = floor.y
+    v.y = 0
+    this.coyote = 12
+    if (p.z > s.end || !on(p, floor, 0.06)) {
+      this.ground = ''
+      if (p.z <= s.end) this.coyote = 3
+    }
+    this.encounters.touch(this, previousY)
+    this.after()
   }
   step(i: Input = {}) {
     this.events.length = 0
     if (this.finished) return
     const dir = direction(i)
     if (!this.tick && !dir.x && !dir.z && !i.jump) return
-    const tight = !!i.gather || this.rail >= 0 || this.railExit
+    const tight = !!this.tunnel || !!i.gather || this.rail >= 0 || this.railExit
     this.tight = approach(this.tight, tight ? 1 : 0, dt * 4.5)
     if (this.tick % sampleInterval === 0)
       this.trace.push(...[this.p.x, this.p.z, this.p.y].map((n) => Math.round(n * 100)))
     this.tick++
     this.fallen = this.fallen.filter((q) => this.tick - q.tick < 90)
     if (this.hopper) this.moving = tiles(this.tick)
-    this.encounters.advance(this.tick)
     const old = this.lifts
     this.lifts = this.course.lifts(this.tick)
+    this.encounters.advance(this.tick, this.lifts)
+    if (this.tunnel) {
+      fly(this, i)
+      return
+    }
+    if (this.ride) {
+      this.rideStep()
+      return
+    }
+    const catapult = this.hopper && ['02', '06'].includes(this.ground) && dir.z > 0.92
+    const surf = this.level === 'ampere' && this.ground.startsWith('carrier') && i.gather && dir.z > 0.7
+    this.hold = catapult || surf ? this.hold + 1 : 0
+    if (!i.jump && this.hold >= (catapult ? 14 : 23)) {
+      if (catapult) this.startRide('04', 'catapult', 93)
+      else
+        this.startRide(
+          this.ground === 'carrier' ? 'sync' : 'merge',
+          'slipstream',
+          this.ground === 'carrier2' ? 135 : 88,
+        )
+      return
+    }
     const p = this.p,
       v = this.v
     const lift = this.lifts.findIndex((s) => s.id === this.ground)
-    if (lift >= 0) p.x += this.lifts[lift].x - old[lift].x
+    if (lift >= 0) {
+      p.x += this.lifts[lift].x - old[lift].x
+      p.y += this.lifts[lift].y - old[lift].y
+    }
     if (i.jump) this.buffer = 14
     if (this.detach) this.detach--
+    const slide = this.slide
+    if (slide && !this.buffer) {
+      this.descend(slide, dir.x)
+      return
+    }
     if (this.rail >= 0) {
       const a = railAt(this.rail)
       this.rail += dt * 7.3
@@ -214,7 +335,9 @@ export class Game {
       p.x = x * Math.cos(a) + z * Math.sin(a)
       p.z = 17 + z * Math.cos(a) - x * Math.sin(a)
     } else if (this.ground.startsWith('tile')) p.z += tileSpeed * dt
-    const target = speed - (this.encounters.effect === 'clock' ? 0 : 5.8 * this.tight)
+    const target =
+      (this.encounters.effect === 'cache' ? 18 : speed) -
+      (this.cube || this.encounters.effect === 'clock' ? 0 : 5.8 * this.tight)
     if (this.flight > 0) this.flight--
     else {
       const accel = (grounded ? 88 : dir.x || dir.z ? 34 : 38) * dt
@@ -241,8 +364,10 @@ export class Game {
       p.y = -2.55
       v.y = 0
     }
+    const canCatchLip = !this.ground && v.y <= 0
     if (this.hopper)
       for (const s of roofs) {
+        if (canCatchLip && p.y >= s.y - landingDepth) continue
         if (p.y >= s.y - 0.02 || !on(p, s, 0.28) || on(before, s, 0.27)) continue
         if (Math.abs(before.x - s.x) >= s.w! / 2 + 0.27) {
           p.x = before.x
@@ -267,7 +392,7 @@ export class Game {
       }
     }
     for (const gate of this.course.gates) {
-      if (this.mega || prevZ >= gate.z || p.z < gate.z || p.y < gate.y - 0.1 || p.y > gate.y + 4) continue
+      if (this.armored || prevZ >= gate.z || p.z < gate.z || p.y < gate.y - 0.1 || p.y > gate.y + 4) continue
       const passes = (x: number) => Math.abs(x - gate.x) <= gate.width / 2
       if (!passes(p.x)) {
         p.z = gate.z - 0.01
@@ -276,26 +401,62 @@ export class Game {
     }
     let hit: Surface | undefined
     const tops = this.tops
-    if (v.y <= 0)
-      for (const s of tops) {
-        if (before.y < s.y - 0.001 || p.y > s.y || (hit && hit.y >= s.y)) continue
-        const t = Math.max(0, (before.y - s.y) / (before.y - p.y || 1))
-        const q = { x: before.x + (p.x - before.x) * t, z: before.z + (p.z - before.z) * t, y: s.y }
-        if (s.id.startsWith('tile')) q.z += tileSpeed * dt * (1 - t)
-        const index = this.lifts.indexOf(s)
-        if (index !== -1) q.x += (s.x - old[index].x) * (1 - t)
-        if (on(q, s)) hit = s
-      }
+    for (const s of tops) {
+      if (p.y > s.y || (hit && hit.y >= s.y)) continue
+      const index = this.lifts.indexOf(s)
+      const prev = index >= 0 ? old[index] : s
+      // The current lift already carried us before we saved "before".
+      const startGap = before.y - (index === lift ? s.y : prev.y)
+      const fall = startGap - (p.y - s.y)
+      // A rising piston can overtake our feet before the jump peaks.
+      if (fall <= 0) continue
+      const crossed = startGap >= -0.001
+      const nearLip = !this.ground && (crossed || v.y <= 0) && p.y >= s.y - landingDepth
+      if (!crossed && !nearLip) continue
+      const t = Math.max(0, startGap / fall)
+      const q = { x: before.x + (p.x - before.x) * t, z: before.z + (p.z - before.z) * t, y: s.y }
+      if (s.id.startsWith('tile')) q.z += tileSpeed * dt * (1 - t)
+      if (index !== -1 && index !== lift) q.x += (s.x - prev.x) * (1 - t)
+      // A contracting pad must still support the player at the end of the tick.
+      if ((s.w !== prev.w || s.d !== prev.d) && !on(p, s, 0.08)) continue
+      if (on(q, s) ? crossed : nearLip && on(p, s)) hit = s
+    }
     if (this.ground)
       for (const s of tops) {
         if (s.y > before.y + 0.3 || s.y < before.y - 0.02 || (hit && s.y <= hit.y)) continue
         if (on(p, s, 0.08)) hit = s
       }
+    // Pascal's tall decks have solid sides. Resolve the top first so a
+    // legitimate landing at the lip still wins over a side collision.
+    if (!hit && this.level === 'pascal') {
+      // Keep the wall inside the landing margin so pressing against it
+      // doesn't count as arriving at the lip again every tick.
+      const wall = 0.12
+      for (const s of tops) {
+        if (p.y >= s.y || !on(p, s, wall) || on(before, s, wall)) continue
+        if (on({ ...p, x: before.x }, s, wall)) {
+          p.z = before.z
+          v.z = 0
+        } else {
+          p.x = before.x
+          v.x = 0
+        }
+      }
+    }
+    const chute = under(this.course.slides, p.z)
+    if (chute && v.y <= 0) {
+      const floor = section(chute, p.z)
+      if (on(p, floor, 0.04) && before.y >= floor.y - 0.001 && p.y <= floor.y) {
+        hit = floor
+        this.emit('slide')
+      }
+    }
     if (hit) this.land(hit)
     else this.ground = ''
     this.encounters.touch(this, before.y)
     if (this.hopper ? p.y < -8 || (p.z > 40 && p.y < 8) || (p.z > 28 && p.y < -3.7) : p.y < this.anchor.y - 7)
       this.recover()
+    else enterTunnel(this)
     this.after()
   }
   land(s: Surface) {
@@ -313,7 +474,17 @@ export class Game {
       this.launch(boost)
       return
     }
+    if (!this.dock) {
+      const dock = docks[this.level].find((d) => d.surface === s.id)
+      if (dock) {
+        this.dock = dock.id
+        this.dockedAt = this.tick
+        if (this.tight >= 0.8) this.shared = 4
+        this.emit('dock', Number(this.dock))
+      }
+    }
     if (this.course.pads.includes(s.id)) {
+      if (this.level === 'volta' && this.tight > 0.72) this.encounters.activate(this, 'tensor')
       v.z = 12
       this.flight = 25
       this.launch(boost)

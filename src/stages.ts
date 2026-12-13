@@ -1,3 +1,4 @@
+import { skyway } from './skyways.ts'
 import * as T from 'three'
 import { arrows, barrierArt, goal, slab } from './board.ts'
 import { courses, type Level } from './levels.ts'
@@ -23,6 +24,8 @@ export function stage(level: Level) {
     g = add(root, new T.Group())
   const volta = level === 'volta',
     ampere = level === 'ampere'
+  const fans: T.Group[] = []
+  const extra = !!course.slides || level === 'maxwell' || level === 'pascal'
   const neon = bright(course.color, 1.3),
     low = bright(course.color, 0.28)
   const accent = bright(volta ? 0xffbe50 : ampere ? 0xff7f36 : 0xff508d, 1.25)
@@ -59,14 +62,23 @@ export function stage(level: Level) {
       }
     }
   }
-  const lifts = course.lifts(0).map((s) => {
+  const initial = course.lifts(0)
+  const lifts = initial.map((s) => {
     const mesh = add(root, new T.Group())
     slab(mesh, { ...s, x: 0, z: 0, y: 0 }, gold)
-    for (const sign of [-1, 1]) {
-      arrows(mesh, sign * 1.1, 0, 0, (-sign * Math.PI) / 2, gold)
-      box(g, copper, 38, 0.22, 0.33, 0, s.y - 1.8, -s.z + sign * 2.7)
-      box(g, low, 38, 0.07, 0.07, 0, s.y - 1.66, -s.z + sign * 2.7)
-    }
+    if (level === 'pascal') {
+      drum(mesh, steel, 1.25, 8, 0, 24).position.y = -5
+      for (let n = 0; n < 6; n++)
+        drum(mesh, n % 2 ? neon : copper, 1.4, 0.26, 0, 24).position.y = -1.42 - 0.58 * n
+      arrows(mesh, 0, 0, 0, 0, neon)
+    } else if (level === 'turing') {
+      for (const sign of [-1, 1]) arrows(mesh, sign * 1.52, 0, 0, (sign * Math.PI) / 2, neon)
+    } else
+      for (const sign of [-1, 1]) {
+        arrows(mesh, sign * 1.1, 0, 0, (-sign * Math.PI) / 2, gold)
+        box(g, copper, 38, 0.22, 0.33, 0, s.y - 1.8, -s.z + sign * 2.7)
+        box(g, low, 38, 0.07, 0.07, 0, s.y - 1.66, -s.z + sign * 2.7)
+      }
     batch(mesh)
     return mesh
   })
@@ -77,6 +89,11 @@ export function stage(level: Level) {
   box(g, black, 90, 1, length, 0, -16, -length / 2 + 12)
   for (let i = -26; i <= 26; i++) {
     box(g, i % 5 ? steel : low, 0.24, 0.14, length, i, -15, -length / 2 + 12)
+  }
+  if (extra) {
+    skyway(level, g, root, neon, gold)
+    batch(g)
+    return { root, barriers, lifts, initial, scenery: g, fans }
   }
   for (const sign of [-1, 1]) {
     for (let i = 0; i < length / 6; i++) {
@@ -128,11 +145,13 @@ export function stage(level: Level) {
       for (const sign of [-1, 1]) {
         const x = sign * 20
         hoop(g, neon, 5, 0.15, 0, false).position.set(x, y + 3, -z)
+        const fan = add(root, new T.Group(), x, y + 3, -z)
+        fans.push(fan)
         for (let j = 0; j < 12; j++) {
           const a = (j * tau) / 12
-          box(g, copper, 1.1, 2.6, 0.42, x + 3.1 * Math.sin(a), y + 3 + 3.1 * Math.cos(a), -z).rotation.z =
-            -a + 0.37
+          box(fan, copper, 1.1, 2.6, 0.42, 3.1 * Math.sin(a), 3.1 * Math.cos(a), 0).rotation.z = -a + 0.37
         }
+        batch(fan)
         const hub = drum(g, steel, 1.75, 1, 0, 24)
         hub.rotation.x = Math.PI / 2
         hub.position.set(x, y + 3, -z)
@@ -167,5 +186,5 @@ export function stage(level: Level) {
     add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
   }
   batch(g)
-  return { root, barriers, lifts }
+  return { root, barriers, lifts, initial, scenery: g, fans }
 }

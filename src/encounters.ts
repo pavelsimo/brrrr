@@ -1,4 +1,5 @@
-import { HZ, dist, type Point } from './course.ts'
+import { Hazards } from './hazards.ts'
+import { HZ, dist, type Surface, type Point } from './course.ts'
 import type { Course, EnemySpec, Power } from './levels.ts'
 import type { Game } from './sim.ts'
 
@@ -34,22 +35,35 @@ export class Encounters {
   effect: Power['kind'] | null = null
   smashed = 0
   rescued = 0
+  hazards: Hazards
+  activate(g: Game, kind: Power['kind']) {
+    this.effect = kind
+    const seconds = { clock: 3, mega: 4, tensor: 2.4, cache: 1.55, clone: 4 }
+    this.until = g.tick + Math.round(HZ * seconds[kind])
+    g.emit(kind)
+  }
   constructor(c: Course) {
+    this.hazards = new Hazards(c)
     this.bots = c.enemies.map((spec) => new Bot(spec))
     this.items = c.powers
   }
-  advance(tick: number) {
+  advance(tick: number, lifts: Surface[] = []) {
     if (tick >= this.until) this.effect = null
-    for (const bot of this.bots) if (!bot.dead) bot.update(tick)
+    for (const bot of this.bots)
+      if (!bot.dead) {
+        bot.update(tick)
+        if (bot.spec.platform) {
+          const lift = lifts.find((p) => p.id === bot.spec.platform)
+          if (lift) bot.p.x += lift.x
+        }
+      }
   }
   touch(g: Game, previousY: number) {
     const p = g.p
     this.items.forEach((q, i) => {
       if (this.used.has(i) || dist(p, q) > 1.35 || Math.abs(p.y + 0.8 - q.y) > 1.85) return
       this.used.add(i)
-      this.effect = q.kind
-      this.until = g.tick + HZ * (q.kind === 'clock' ? 3 : 4)
-      g.emit(q.kind)
+      this.activate(g, q.kind)
     })
     for (const bot of this.bots) {
       if (bot.dead) continue
@@ -58,17 +72,17 @@ export class Encounters {
       const top = q.y + (spec.kind === 'collector' ? 1.68 : 1.28)
       if (d > 3.1 || p.y < q.y - 1.6 || p.y > top + 0.4) continue
       const stomp = d < 1.38 && previousY >= top - 0.08 && p.y <= top && g.v.y < 0
-      if (stomp || (this.effect === 'mega' && d < 2.55)) {
+      if (stomp || (g.armored && d < 2.55)) {
         bot.smashedAt = g.tick
         this.smashed++
         g.lanes += bot.caught
         this.rescued += bot.caught
         g.emit('smash', bot.caught)
-        if (stomp && this.effect !== 'mega') {
+        if (stomp && !g.armored) {
           p.y = top
           g.launch(8.7)
         }
-      } else if (!bot.hit && p.y < top - 0.12 && g.lanes > 1) {
+      } else if (!g.clone && !bot.hit && p.y < top - 0.12 && g.lanes > 1) {
         const vacuum = spec.kind === 'collector'
         const reach = vacuum ? 2.45 - 1.3 * g.tight : 1.1
         if (d > reach) continue
@@ -82,5 +96,6 @@ export class Encounters {
         g.emit(vacuum ? 'snatch' : 'hit', n)
       }
     }
+    this.hazards.touch(g, previousY)
   }
 }

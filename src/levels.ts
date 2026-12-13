@@ -1,3 +1,7 @@
+import type { Beam, Blocker } from './hazards.ts'
+import { withTunnel, type Tunnel } from './tunnel.ts'
+import { expansion } from './expansion.ts'
+import type { Slide } from './slides.ts'
 import {
   HZ,
   disc,
@@ -11,15 +15,29 @@ import {
   type Surface,
 } from './course.ts'
 
-export const levels = ['hopper', 'volta', 'ampere', 'blackwell'] as const
+export const levels = [
+  'hopper',
+  'volta',
+  'ampere',
+  'blackwell',
+  'kepler',
+  'maxwell',
+  'pascal',
+  'turing',
+] as const
 export type Level = (typeof levels)[number]
-export type EnemySpec = Point & { kind: 'dropout' | 'collector'; range: number }
-export type Power = Point & { kind: 'clock' | 'mega' }
+export type EnemySpec = Point & { kind: 'dropout' | 'collector'; range: number; platform?: string }
+export type Power = Point & { kind: 'clock' | 'mega' | 'cache' | 'clone' | 'tensor' }
+// Aim at a surface ID or a generated point. Offsets are in course units.
+export type Waypoint = { at: string | Point; side?: number; height?: number; back?: number }
 export type Course = {
+  flythrough: { seconds: number; via: Waypoint[] }
   name: string
   title: string
-  tip: string
+  tips: string[]
   color: number
+  slides?: Slide[]
+  tunnel?: Tunnel
   terrain: Surface[]
   rings: Point[]
   gates: typeof gates
@@ -29,6 +47,10 @@ export type Course = {
   finish: number
   enemies: EnemySpec[]
   powers: Power[]
+  locks: Point[]
+  heat: Point[]
+  beams?: Beam[]
+  blockers?: Blocker[]
 }
 const dropout = (x: number, z: number, y: number, range = 2): EnemySpec => ({
   kind: 'dropout',
@@ -46,6 +68,7 @@ const collector = (x: number, z: number, y: number, range = 1): EnemySpec => ({
 })
 const clock = (x: number, z: number, y: number): Power => ({ kind: 'clock', x, z, y: y + 1 })
 const mega = (x: number, z: number, y: number): Power => ({ kind: 'mega', x, z, y: y + 1 })
+const power = (kind: Power['kind'], x: number, z: number, y: number): Power => ({ kind, x, y: y + 1, z })
 const block = (id: string, x: number, z: number, y: number, w = 10, d = 9) => rect(id, x, z, y, w, d)
 const gate = (x: number, z: number, y: number, width = 3.6) => ({ x, z, y, width })
 const pin = (id: string, x: number, z: number, y: number, r = 3.4) => disc(id, x, z, y, r)
@@ -53,12 +76,28 @@ const lane = (x: number, z: number, y: number) => ({ x, z, y: y + 1 })
 const start = () => block('runway', 0, 4, 0, 11, 18)
 const port = (z: number, y: number) => block('port', 0, z - 2, y, 14, 16)
 
-export const courses: Record<Level, Course> = {
+const layouts: Record<Level, Course> = {
+  ...expansion,
   hopper: {
     name: 'Hopper',
+    flythrough: {
+      seconds: 7,
+      via: [
+        { at: 'sprint', side: -4 },
+        { at: 'east', side: -5, height: 12 },
+        { at: 'sync', side: 3 },
+        { at: 'west2', side: 6, height: 12 },
+        { at: '04', side: 3, height: 9, back: 18 },
+        { at: 'deck', side: -3, height: 15, back: 17 },
+        { at: 'step1', height: 9, back: 12 },
+      ],
+    },
     title: 'Switchyard',
     color: 0xff9744,
-    tip: 'Ride the mint rail to 02 or jump up the pink pads to 06. Cross the roofs to 04. For the tunnel, release forward after the spring and ride the conveyor into the orange vent.',
+    tips: [
+      'Ride the mint rail to 02 or jump up the pink pads to 06. Cross the roofs to 04.',
+      'For the tunnel shortcut, release forward after the spring and ride the conveyor into the orange vent.',
+    ],
     terrain: surfaces,
     rings,
     gates,
@@ -74,13 +113,35 @@ export const courses: Record<Level, Course> = {
       collector(5, 111, 17.4, 0.8),
       dropout(-3.38, 139, 19.5, 2.5),
     ],
-    powers: [clock(-0.1, 50, 13.79), mega(1.05, 109, 17.4)],
+    locks: [{ x: -14.38, z: 69, y: 15 }],
+    heat: [],
+    beams: [{ x: -3.38, z: 51, y: 13.79, width: 10, phase: 58 }],
+    blockers: [{ x: -3.38, z: 89, y: 15.6, range: 5.3 }],
+    powers: [
+      clock(-0.1, 50, 13.79),
+      mega(1.05, 109, 17.4),
+      power('clone', -11.4, 57, 14.3),
+      power('cache', 9.8, 122, 18),
+    ],
   },
   volta: {
     name: 'Volta',
+    flythrough: {
+      seconds: 5.8,
+      via: [
+        { at: 'sprint', side: 3 },
+        { at: 'coilB', side: 5 },
+        { at: 'pin2', side: -5, height: 13 },
+        { at: 'coilA', side: -3 },
+        { at: 'bus', side: 3, height: 7 },
+      ],
+    },
     title: 'Coil gardens',
     color: 0x55faaf,
-    tip: 'The copper coils launch you up. Keep moving forward through the air. Cut across the center pins or detour left to pick up Overclock.',
+    tips: [
+      'Hold forward as the copper coils launch you to reach the next platform.',
+      'Cut across the center pins or detour left to pick up Overclock.',
+    ],
     terrain: [
       start(),
       block('bus', 0, 22, 1, 12, 12),
@@ -124,13 +185,35 @@ export const courses: Record<Level, Course> = {
       collector(0, 120, 14, 2),
       dropout(0, 139, 14),
     ],
-    powers: [clock(0, 26, 1), clock(-9, 66, 6.6), mega(0, 103, 9)],
+    locks: [],
+    beams: [{ x: 0, z: 27.5, y: 1, width: 11, phase: 80 }],
+    heat: [{ x: -8, z: 92, y: 8.5 }],
+    powers: [
+      clock(0, 26, 1),
+      clock(-9, 66, 6.6),
+      mega(0, 103, 9),
+      power('tensor', -12, 78, 7.8),
+      power('cache', 3.3, 119, 14),
+    ],
   },
   ampere: {
     name: 'Ampere',
+    flythrough: {
+      seconds: 6.2,
+      via: [
+        { at: 'merge', side: -3 },
+        { at: 'carrier2', side: 3, height: 11 },
+        { at: 'east3', side: -4, height: 12 },
+        { at: 'carrier', side: 4 },
+        { at: 'west', side: 5, height: 10 },
+      ],
+    },
     title: 'Memory channel',
     color: 0x5ad9ff,
-    tip: 'The orange carriers slide between banks. Ride across the channel or jump between carriers. Take the right bypass for Megacore.',
+    tips: [
+      'Ride the orange carriers across the channel or jump between them.',
+      'Take the right bypass to grab Megacore and smash through enemies.',
+    ],
     terrain: [
       start(),
       block('west', -5, 21, 1, 10, 10),
@@ -177,18 +260,47 @@ export const courses: Record<Level, Course> = {
       collector(-4, 135, 8, 3),
       dropout(0, 157, 8),
     ],
-    powers: [mega(6, 21, 1), clock(5, 55, 4), mega(13, 74, 5), clock(-5, 140, 8)],
+    locks: [{ x: 8, z: 86, y: 5 }],
+    blockers: [
+      { x: 3, z: 76, y: 4, range: 2 },
+      { x: -3, z: 86, y: 4, range: 2 },
+    ],
+    beams: [{ x: -5, z: 139, y: 8, width: 14, phase: 90 }],
+    heat: [{ x: 0, z: 38, y: 2 }],
+    powers: [
+      mega(6, 21, 1),
+      clock(5, 55, 4),
+      mega(13, 74, 5),
+      clock(-5, 140, 8),
+      power('cache', -5, 23, 1),
+      power('clone', -5, 132, 8),
+    ],
   },
   blackwell: {
     name: 'Blackwell',
+    flythrough: {
+      seconds: 7,
+      via: [
+        { at: 'coilD', side: 4, height: 7 },
+        { at: 'merge', side: -3 },
+        { at: 'shiftB', side: -7, height: 11 },
+        { at: 'coilB', side: -4, height: 8 },
+        { at: 'center', side: 4, height: 10 },
+        { at: 'coilA', side: 2, height: 7, back: 12 },
+      ],
+    },
     title: 'Gravity well',
     color: 0xe798ff,
-    tip: 'Climb the violet terraces. Choose the moving center platforms or the long way around the towers. The last two coils lead to the summit.',
+    tips: [
+      'Climb the violet terraces, then take the moving platforms or go around the towers.',
+      'Ride the last two coils to the summit. Finish through two different docks on Blackwell to unlock 09.',
+    ],
     terrain: [
       start(),
       pin('coilA', 0, 16, 0),
       block('bank', 0, 28, 5, 14, 12),
       block('left', -5, 40, 6.6, 7, 8),
+      pin('center', 0, 40, 6.6, 1.48),
       block('right', 5, 40, 6.6, 7, 8),
       pin('pin1', 0, 49, 8),
       block('sync', 0, 60, 9.5, 15, 12),
@@ -218,6 +330,7 @@ export const courses: Record<Level, Course> = {
       lane(0, 11, 0),
       lane(0, 28, 5),
       lane(-5, 40, 6.6),
+      lane(0, 40, 6.6),
       lane(5, 40, 6.6),
       lane(0, 49, 8),
       lane(0, 58, 9.5),
@@ -228,7 +341,7 @@ export const courses: Record<Level, Course> = {
     ],
     enemies: [
       dropout(0, 10, 0, 3.6),
-      collector(0, 28, 5, 3),
+      collector(0, 28, 5, 5.3),
       dropout(5, 40, 6.6),
       dropout(0, 58, 9.5, 4),
       collector(0, 85, 14.5, 3),
@@ -237,6 +350,43 @@ export const courses: Record<Level, Course> = {
       collector(0, 149, 23.5, 2),
       dropout(0, 171, 28.5, 4),
     ],
-    powers: [mega(-5, 40, 6.6), clock(0, 65, 9.5), mega(-13, 104, 16.5), clock(0, 151, 23.5)],
+    locks: [{ x: -9, z: 92, y: 15.5 }],
+    beams: [
+      { x: 0, z: 32, y: 5, width: 13, phase: 195 },
+      { x: 0, z: 146, y: 23.5, width: 11, phase: 45 },
+    ],
+    blockers: [{ x: -13, z: 104, y: 16.5, range: 3.2 }],
+    heat: [
+      { x: 0, z: 35.1, y: 5 },
+      { x: 0, z: 130, y: 18.5 },
+    ],
+    powers: [
+      mega(-5, 40, 6.6),
+      clock(0, 65, 9.5),
+      mega(-13, 104, 16.5),
+      clock(0, 151, 23.5),
+      power('clone', 5, 39, 6.6),
+      power('tensor', 3.3, 81, 14.5),
+    ],
   },
+}
+
+// Smooth arcs meet the straight entrance and exit with zero lateral speed.
+const arc = (u: number) => Math.sin(Math.PI * u) ** 2
+const weave = (u: number) => arc(u) * Math.sin(2 * Math.PI * u)
+
+export const courses: Record<Level, Course> = {
+  ...layouts,
+  volta: withTunnel(layouts.volta, 'bank', 30, ['left', 'up', 'right', 'down'], (u) => ({
+    x: 8 * weave(u),
+    y: 2 * arc(u),
+  })),
+  maxwell: withTunnel(layouts.maxwell, 'sync', 27, ['right', 'down', 'left', 'up', 'right'], (u) => ({
+    x: -8.5 * weave(u),
+    y: -4 * arc(u),
+  })),
+  turing: withTunnel(layouts.turing, 'bank2', 24, ['down', 'up', 'right', 'left', 'down', 'right'], (u) => ({
+    x: 6 * arc(u) * Math.sin(3 * Math.PI * u),
+    y: 5 * weave(u),
+  })),
 }

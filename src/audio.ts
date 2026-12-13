@@ -1,8 +1,15 @@
 import type { Signal } from './sim.ts'
+import type { Level } from './levels.ts'
+
 export class Audio {
   ctx?: AudioContext
   master?: GainNode
   muted = false
+  private paused = false
+  private track?: Level
+  private request?: AbortController
+  private music?: { source: AudioBufferSourceNode; volume: GainNode }
+
   unlock() {
     try {
       if (!this.ctx) {
@@ -12,24 +19,63 @@ export class Audio {
         this.master.connect(limit)
         limit.connect(c.destination)
         this.master.gain.value = this.muted ? 0 : 0.65
+        this.startMusic()
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
+      if (this.paused || this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
+      this.paused = false
     } catch {
       /* Movement and the visual score stay available without Web Audio. */
     }
   }
   pause() {
-    const c = this.ctx
-    if (c) {
-      this.master?.disconnect()
-      void c.close().catch(() => {})
-      this.ctx = undefined
-    }
+    // Freeze the audio clock as well as gameplay, preserving the beat on resume.
+    this.paused = true
+    void this.ctx?.suspend().catch(() => {})
   }
   mute(muted: boolean) {
     this.muted = muted
     if (this.ctx) this.master?.gain.setTargetAtTime(muted ? 0 : 0.65, this.ctx.currentTime, 0.01)
   }
+
+  soundtrack(level?: Level) {
+    if (level === this.track) return
+    this.track = level
+    this.request?.abort()
+    if (this.music) {
+      const { source, volume } = this.music
+      const now = source.context.currentTime
+      volume.gain.cancelScheduledValues(now)
+      volume.gain.setTargetAtTime(0, now, 0.035)
+      source.stop(now + (this.paused ? 0 : 0.2))
+      this.music = undefined
+    }
+    this.startMusic()
+  }
+
+  private async startMusic() {
+    const { ctx, master, track } = this
+    if (!ctx || !master || !track) return
+    const { signal } = (this.request = new AbortController())
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}music/${track}.ogg`, { signal })
+      if (!res.ok) throw new Error(res.statusText)
+      const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+      // Decoding can finish after the player has already switched courses.
+      if (signal.aborted) return
+      const source = ctx.createBufferSource()
+      const volume = ctx.createGain()
+      source.buffer = buffer
+      source.loop = true
+      volume.gain.value = 0
+      volume.gain.setTargetAtTime(0.3, ctx.currentTime, 0.045)
+      source.connect(volume).connect(master)
+      source.start()
+      this.music = { source, volume }
+    } catch (error) {
+      if (!signal.aborted) console.warn('Could not play music for', track, error)
+    }
+  }
+
   tone(
     hz: number,
     duration: number,
@@ -54,23 +100,40 @@ export class Audio {
     osc.stop(at + duration + 0.01)
   }
 
-  play({ type }: Signal) {
+  play({ type, value }: Signal) {
     if (!this.ctx || this.muted) return
     const t = this.ctx.currentTime
     if (type === 'spring' || type === 'jump')
       this.tone(105, type === 'jump' ? 0.18 : 0.4, 0.17, 'triangle', t, type === 'jump' ? 280 : 600)
     if (type === 'land') this.tone(95, 0.14, 0.12, 'sine', t, 32)
+    if (type === 'tunnel') {
+      this.tone(55, 1, 0.13, 'sawtooth', t, 640)
+      this.tone(120, 1.4, 0.2, 'triangle', t, 960)
+    }
+    if (type === 'dodge') this.tone(330 * 2 ** (value / 6), 0.23, 0.13, 'sine', t, 1280)
+    if (type === 'crash') this.tone(185, 0.32, 0.21, 'sawtooth', t, 34)
+    if (type === 'exit') this.tone(720, 0.62, 0.15, 'triangle', t, 130)
+    if (type === 'slide') this.tone(88, 0.65, 0.14, 'triangle', t, 720)
     if (type === 'rail') this.tone(80, 0.35, 0.15, 'triangle', t, 380)
     if (type === 'wake') this.tone(510, 0.24, 0.14, 'sine', t, 1030)
     if (type === 'checkpoint') this.tone(410, 0.34, 0.15, 'sine', t, 610)
     if (type === 'loss' || type === 'recover') this.tone(210, 0.32, 0.13, 'triangle', t, 55)
-    if (type === 'smash') this.tone(80, 0.29, 0.26, 'triangle', t, 720)
+    if (type === 'smash' || type === 'shield') this.tone(80, 0.29, 0.26, 'triangle', t, 720)
     if (type === 'snatch' || type === 'hit')
       this.tone(type === 'hit' ? 180 : 560, 0.36, 0.15, 'sawtooth', t, 45)
     if (type === 'clock' || type === 'mega') {
       const f = type === 'clock' ? 420 : 120
       for (let j = 0; j < 3; j++)
         this.tone(f * (1 + j), 0.4, 0.15, 'triangle', t + 0.076 * j, f * (1 + j) * 2)
+    }
+    if (['cache', 'catapult', 'slipstream'].includes(type)) this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
+    if (['unlock', 'tensor', 'clone', 'dock'].includes(type))
+      [196, 294, 392].forEach((hz, i) => this.tone(hz, 0.45, 0.18, 'triangle', t + 0.055 * i, hz * 2))
+    if (['heat', 'busy'].includes(type)) this.tone(175, 0.35, 0.15, 'triangle', t, 62)
+    if (type === 'kernel') this.tone(60, 0.34, 0.1, 'sine', t, 255)
+    if (type === 'grid') {
+      this.tone(40, 1.1, 0.14, 'sawtooth', t, 160)
+      ;[523, 659, 784, 1046].forEach((hz, i) => this.tone(hz, 0.6, 0.12, 'sine', t + 0.3 + i * 0.085))
     }
     if (type === 'finish')
       [330, 440, 554, 660].forEach((hz, i) => this.tone(hz, 0.62, 0.14, 'triangle', t + i * 0.085))

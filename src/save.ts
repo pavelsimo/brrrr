@@ -1,8 +1,10 @@
-import { levels, type Level } from './levels.ts'
-import { train, readLesson, type Lesson, type Demonstration } from './student.ts'
+import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
+import { courses, levels, type Level } from './levels.ts'
+import { stronger, train, readLesson, type Lesson, Demonstration } from './student.ts'
 import { throughput, sampleInterval, type Run } from './sim.ts'
 export const defaults = {
   muted: false,
+  music: true,
   low: false,
   reduced: false,
   hints: true,
@@ -33,25 +35,83 @@ export function decode(raw: string | null): Run | undefined {
   )
     return r
 }
-const recordKey = (level: Level) => (level === 'hopper' ? key : key + '.' + level)
-const modelKey = (level: Level) => 'brrrr.student.' + level
+// Longer routes need independent records and demonstrations. Keep the
+// previous layout keys intact so an older build can still use them.
+const layout = (level: Level) => (courses[level].tunnel ? level + '.tunnel2' : level)
+const recordKey = (level: Level) => (level === 'hopper' ? key : key + '.' + layout(level))
+const modelKey = (level: Level) => 'brrrr.student.' + layout(level)
 export class Storage {
   level: Level = 'hopper'
   records: Partial<Record<Level, Run>> = {}
   lessons: Partial<Record<Level, Lesson>> = {}
+  paths: Record<Level, Map<string, Lesson>> = {
+    hopper: new Map(),
+    volta: new Map(),
+    ampere: new Map(),
+    blackwell: new Map(),
+    kepler: new Map(),
+    maxwell: new Map(),
+    pascal: new Map(),
+    turing: new Map(),
+  }
+  grids: Partial<Record<Level, GridRun>> = {}
+  fastest: Partial<Record<Level, number>> = {}
+  plans: Partial<Record<Level, string>> = {}
+  trio?: GridRun
+  get reserve() {
+    if (this.level !== 'blackwell' || this.paths.blackwell.size < 2) return
+    const entries = [...this.paths.blackwell.values()]
+    const i = entries.findIndex((e) => e.sm === this.plan?.sm)
+    return entries[(i + 1) % entries.length]
+  }
+  get plan() {
+    const sm = this.plans[this.level]
+    return (sm ? this.paths[this.level].get(sm) : undefined) ?? this.lessons[this.level]
+  }
+  write(key: string, data: unknown) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(data))
+    } catch {
+      this.sessionOnly = true
+    }
+  }
+  choosePlan(sm: string) {
+    this.plans[this.level] = sm
+    this.write('brrrr.plan.' + layout(this.level), sm)
+  }
+  submitGrid(run: GridRun) {
+    if (run.blocks.length === 3) {
+      if (!betterGrid(run, this.trio)) return false
+      this.trio = run
+      this.write('brrrr.grid.blackwell.trio', run)
+      return true
+    }
+    if (!betterGrid(run, this.grids[this.level])) return false
+    this.grids[this.level] = run
+    this.write('brrrr.grid.' + layout(this.level), run)
+    return true
+  }
   get best() {
     return this.records[this.level]
   }
   teach(demo: Demonstration) {
     const previous = this.lessons[this.level]
-    const next = train(this.level, previous, demo)
-    if (next && next !== previous) {
-      this.lessons[this.level] = next
-      try {
-        window.localStorage.setItem(modelKey(this.level), JSON.stringify(next))
-      } catch {
-        this.sessionOnly = true
+    const candidate = train(this.level, undefined, demo)
+    if (!candidate) return previous
+    candidate.version = (previous?.version ?? 0) + 1
+    const routes = this.paths[this.level]
+    const sm = candidate.sm
+    if (sm && candidate.passed) {
+      const old = routes.get(sm)
+      if (!old || candidate.lanes / candidate.ticks > old.lanes / old.ticks) {
+        routes.set(sm, candidate)
+        this.write(modelKey(this.level) + '.' + sm, candidate)
       }
+    }
+    const next = stronger(previous, candidate)
+    if (next !== previous) {
+      this.lessons[this.level] = next
+      this.write(modelKey(this.level), next)
     }
     return next
   }
@@ -60,13 +120,35 @@ export class Storage {
   settings = structuredClone(defaults)
   constructor() {
     try {
+      this.trio = readGrid(localStorage.getItem('brrrr.grid.blackwell.trio'))
       for (const level of levels) {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)))
-        this.lessons[level] = readLesson(window.localStorage.getItem(modelKey(level)))
+        this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))
+        const ticks = Number(localStorage.getItem('brrrr.fastest.' + layout(level)))
+        this.fastest[level] = Number.isSafeInteger(ticks) && ticks > 0 ? ticks : this.records[level]?.ticks
+        for (const dock of docks[level]) {
+          const lesson = readLesson(localStorage.getItem(modelKey(level) + '.' + dock.id))
+          if (lesson?.passed && lesson.sm === dock.id) this.paths[level].set(dock.id, lesson)
+          if (localStorage.getItem('brrrr.plan.' + layout(level)) === JSON.stringify(dock.id))
+            this.plans[level] = dock.id
+        }
+        const saved = readLesson(window.localStorage.getItem(modelKey(level)))
+        this.lessons[level] = saved
+        // Previous versions had a single demonstration without an SM tag.
+        // Re-evaluate the controls under the current course physics.
+        if (saved && saved.sm === undefined) {
+          const demo = new Demonstration()
+          demo.chunks = saved.chunks
+          demo.checkpoint = demo.ticks = saved.chunks.reduce((n, chunk) => n + chunk[0], 0)
+          const updated = train(level, undefined, demo)!
+          updated.version = saved.version
+          this.lessons[level] = updated
+          if (updated.passed && updated.sm) this.paths[level].set(updated.sm, updated)
+        }
       }
       const saved = localStorage.getItem(prefs)
       const p = JSON.parse(saved ?? localStorage.getItem('brrrr.settings') ?? '{}')
-      for (const k of ['low', 'reduced', 'muted', 'hints', 'ghost'] as const)
+      for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const)
         if (typeof p[k] === 'boolean') this.settings[k] = p[k]
       for (const k of Object.keys(defaults.keys) as (keyof Settings['keys'])[])
         if (typeof p.keys?.[k] === 'string' && saved) this.settings.keys[k] = p.keys[k]
@@ -82,6 +164,10 @@ export class Storage {
     }
   }
   submit(r: Run) {
+    if (r.ticks < (this.fastest[this.level] ?? Infinity)) {
+      this.fastest[this.level] = r.ticks
+      this.write('brrrr.fastest.' + layout(this.level), r.ticks)
+    }
     if (this.best && throughput(r) <= throughput(this.best)) return false
     this.records[this.level] = r
     try {

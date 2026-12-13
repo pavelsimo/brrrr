@@ -28,6 +28,10 @@ try {
         last = 0,
         steps = 0
       window.times = []
+      const start = () => {
+        document.getElementById('start').click()
+        document.getElementById('play').click()
+      }
       window.requestAnimationFrame = (cb) =>
         native((now) => {
           if (film && !last) {
@@ -45,7 +49,7 @@ try {
               if (window.a && node === window.a.destination) connect.call(this, window.sink)
               return connect.call(this, node, ...args)
             }
-            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }))
+            start()
             video.addTrack(window.sink.stream.getAudioTracks()[0])
             const chunks = []
             const recorder = (window.recorder = new MediaRecorder(video, {
@@ -57,7 +61,7 @@ try {
               window.movie = new Blob(chunks)
             }
             recorder.start()
-          }
+          } else if (!last) start()
           if (last) window.times.push(now - last)
           last = now
           if (ticks === 0) {

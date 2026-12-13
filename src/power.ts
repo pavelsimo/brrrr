@@ -1,0 +1,209 @@
+import * as T from 'three'
+import { add, batch, black, box, copper, drum, steel } from './geometry.ts'
+import { center, radius } from './tunnel.ts'
+import type { Game } from './sim.ts'
+
+// Use course space so a single wave travels through separate pieces of scenery.
+const vertex = `
+varying vec3 p;
+varying vec2 arc;
+void main(){
+  vec4 world = modelMatrix * vec4(position,1.);
+  p = vec3(world.xy, -world.z);
+  arc = uv;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`
+const common = `
+varying vec3 p;
+uniform float time, flow, load, surge;
+uniform vec3 tint;
+float wave(){
+  return 1. - smoothstep(0., 6., abs(p.z - surge));
+}
+float hash(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+`
+const traces =
+  common +
+  `
+uniform bool meter;
+void main(){
+  float lane = step(0., p.x);
+  float phase = p.z + p.y*.83 + abs(p.x)*.58;
+  float head = mod(flow - phase + 8. * lane, 19.);
+  float trail = (1.-smoothstep(.2, 5., head))*smoothstep(0., .18, head);
+  float packet = 1.-smoothstep(.1, .9, min(head,19.-head));
+  float power = wave();
+  vec3 lit;
+  if(meter){
+    // Offset adjacent rows so a bank fills, holds, and drains in sequence.
+    float row = floor(p.y*1.35);
+    float column = floor(p.x*1.48 + p.z*.43);
+    float seed = hash(column + floor(row*.18)*13.);
+    float cycle = sin(time*3.1 + row*.77 + seed*6.28);
+    float on = smoothstep(.1, .65, cycle + load*.67 + power);
+    lit = tint * (.065 + on*1.32 + power);
+  } else {
+    // Keep platform outlines legible even between pulses.
+    lit = tint*(.78 + .22*load + trail*1.35 + power*.9);
+    lit += vec3(.55,.79,1.)*(packet*.82 + power*.48);
+  }
+  gl_FragColor = vec4(lit,1.);
+  #include <colorspace_fragment>
+}`
+
+// Two filaments share fixed contacts. Interpolate the bends in time instead
+// of drawing unrelated random bolts each frame.
+const discharge =
+  common +
+  `
+varying vec2 arc;
+float bend(float x, float seed){
+  float n = floor(x);
+  return mix(sin(n*2.35+seed),sin((n+1.)*2.35+seed),fract(x));
+}
+void main(){
+  float y = arc.y;
+  float seed = floor(arc.x / 2.);
+  float x = arc.x - seed*2.;
+  float t = time*6. + seed*21.;
+  float arch = 4.*x*(1.-x);
+  float center = arch*(1.12 + .31*bend(x*8.,t) + .14*bend(x*17.,-t*1.31));
+  float d = abs(y-center);
+  float fork = abs(y-center+arch*(.33+.21*bend(x*13.,t+2.)));
+  float level = smoothstep(-.75,.52,sin(time*2.7+seed*3.7));
+  float activePower = .22 + level*.56 + load*.25 + wave()*.7;
+  float flowHead = 1.-smoothstep(.0,.24,abs(x-fract(flow*.06+seed*.32)));
+  float width = max(.046, fwidth(y)*.65);
+  float core = 1.-smoothstep(.008,width*1.6,d);
+  float glow = exp(-d*5.) + .42*exp(-fork*16.);
+  float contact = exp(-length(vec2(min(x,1.-x)*5., y))*3.);
+  vec3 light = tint*(glow*1.14 + contact*1.7) + vec3(core*(1.1 + flowHead));
+  float fade = 1.-smoothstep(32.,74.,distance(p, vec3(cameraPosition.xy,-cameraPosition.z)));
+  gl_FragColor = vec4(light, activePower*fade);
+  #include <colorspace_fragment>
+}`
+
+export class Circuitry {
+  private uniforms = {
+    time: { value: 0 },
+    flow: { value: 0 },
+    load: { value: 0 },
+    surge: { value: -100 },
+  }
+  // The renderer runs while the player is idle. Menus stop it, and reduced
+  // motion keeps the environment still without changing the race clock.
+  surge(z: number) {
+    this.uniforms.surge.value = z
+  }
+  update(g: Game, dt: number, reduced: boolean) {
+    const u = this.uniforms
+    if (reduced || !g.tick) u.surge.value = -100
+    if (!reduced) {
+      u.load.value = g.lanes / 32
+      u.time.value += dt
+      u.flow.value += dt * (g.tick ? 17 + 9 * u.load.value : 9)
+      if (u.surge.value >= -30) u.surge.value += dt * 35
+    }
+    return u.flow.value
+  }
+  material(tint: T.Color, meter = false) {
+    return new T.ShaderMaterial({
+      uniforms: { ...this.uniforms, tint: { value: tint }, meter: { value: meter } },
+      vertexShader: vertex,
+      fragmentShader: traces,
+    })
+  }
+  // Only process the static, batched scenery. Keep pickups, hints and
+  // hazard colors independent of the ambient lighting.
+  wire(group: T.Group) {
+    for (const mesh of group.children) {
+      if (!(mesh instanceof T.Mesh) || !(mesh.material instanceof T.MeshBasicMaterial)) continue
+      const { color, map } = mesh.material
+      if (map) continue
+      const dim = Math.max(color.r, color.g, color.b) < 0.73
+      mesh.material = this.material(dim ? color.clone().multiplyScalar(1.7) : color, dim)
+    }
+  }
+
+  install(game: Game, root: T.Group) {
+    const g = add(root, new T.Group())
+    const { course: c } = game
+    const color = new T.Color(c.color).lerp(new T.Color(0x1acaff), 0.78)
+    const meters = this.material(color, true)
+    const trim = this.material(color)
+    const positions: number[] = [],
+      uv: number[] = [],
+      indices: number[] = []
+    function bridge(a: T.Vector3, b: T.Vector3) {
+      const k = positions.length / 3,
+        seed = k / 2
+      for (const [i, p] of [a, b].entries()) {
+        for (const y of [-0.85, 2.4]) {
+          positions.push(p.x, p.y + y, p.z)
+          uv.push(seed + i, y)
+        }
+      }
+      indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
+    }
+    function terminal(x: number, y: number, z: number, existing = false) {
+      if (!existing) {
+        const h = y + 16
+        drum(g, black, 0.87, h, 0, 12).position.set(x, y - h / 2, -z)
+        drum(g, copper, 0.94, 0.62, 0, 12).position.set(x, y - 0.8, -z)
+        for (let i = 0; i < 8; i++) {
+          box(g, meters, 0.74, 0.19, 0.1, x, y - 1.6 - i * 0.43, -z + 0.85)
+        }
+      }
+      drum(g, steel, 0.76, 0.19, 0, 16).position.set(x, y + 0.12, -z)
+      drum(g, trim, 0.61, 0.09, 0, 16).position.set(x, y + 0.26, -z)
+      drum(g, copper, 0.37, 0.31, 0, 12).position.set(x, y + 0.45, -z)
+      drum(g, trim, 0.27, 0.15, 0, 12).position.set(x, y + 0.65, -z)
+      return new T.Vector3(x, y + 0.73, -z)
+    }
+    if (game.hopper) {
+      // Contact points on the existing capacitor tops in Hopper's entrance.
+      bridge(terminal(-15.26, -0.58, 6.8, true), terminal(-15.39, -1.89, 14.9, true))
+      bridge(terminal(15.92, 2.74, 9.5, true), terminal(16.84, 1.19, 17.6, true))
+    }
+    const port = c.terrain.find((s) => s.id === 'port')!
+    for (const side of [-1, 1]) {
+      for (let z = (game.hopper ? 53 : 14) + (side > 0 ? 4 : 0); z < c.finish - 9; z += 26) {
+        const start = game.hopper ? 48 : game.level === 'pascal' ? 25 : 0
+        const height = T.MathUtils.lerp(
+          game.hopper ? 14 : c.terrain[0].y,
+          port.y,
+          Math.max(0, (z - start) / (c.finish - start)),
+        )
+        // The moving decks reach 14 units off center at full travel.
+        // Clear their whole sweep, including Turing's expanded pads.
+        let edge = game.lifts.some((s) => Math.abs(s.z - z) < 11) ? 16.5 : 12.4
+        if (c.slides?.some((s) => s.z < z + 6 && s.end > z - 2)) edge = Math.max(edge, 14)
+        // The inner terminal sits 3.5 units ahead of the outer one.
+        if (c.tunnel && z + 4 >= c.tunnel.entry.z && z <= c.tunnel.end) {
+          edge = Math.max(edge, side * center(c.tunnel, z + 3.5).x + radius + 2.4)
+        }
+        for (const s of c.terrain) {
+          if (Math.abs(s.z - z) < 12) edge = Math.max(edge, side * s.x + (s.w ? s.w / 2 : s.r) + 2.4)
+        }
+        const y = height + 1.35 + 1.6 * Math.sin(z * 0.71)
+        bridge(terminal(side * edge, y, z + 3.5), terminal(side * (edge + 3.2), y + 0.85, z))
+      }
+    }
+    batch(g)
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geo.setIndex(indices)
+    const arcs = new T.ShaderMaterial({
+      uniforms: { ...this.uniforms, tint: { value: color } },
+      vertexShader: vertex,
+      fragmentShader: discharge,
+      side: T.DoubleSide,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    })
+    arcs.forceSinglePass = true
+    add(root, new T.Mesh(geo, arcs))
+  }
+}

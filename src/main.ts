@@ -1,11 +1,18 @@
+import { Flythrough } from './flythrough.ts'
+import { Grid, docks, type GridRun } from './grid.ts'
 import './style.css'
-import { Clock, Game, throughput, type Input } from './sim.ts'
+import './menus.css'
+import './title.css'
+import './pause.css'
+import { accent, coursePicker, preview } from './carousel.ts'
+import { Clock, Game, direction, throughput, type Input } from './sim.ts'
 import { View } from './view.ts'
-import { Storage, type Settings } from './save.ts'
+import { Storage } from './save.ts'
+import { display, pauseMenu } from './pause.ts'
 import { Audio } from './audio.ts'
 import { HZ } from './course.ts'
 import { courses, levels, type Level } from './levels.ts'
-import { Student, Demonstration, type Lesson } from './student.ts'
+import { Student, Demonstration } from './student.ts'
 const el = (id: string) => document.getElementById(id)!
 const storage = new Storage(),
   settings = storage.settings,
@@ -13,37 +20,36 @@ const storage = new Storage(),
   clock = new Clock()
 const result = el('result') as HTMLDialogElement
 const selector = el('courses') as HTMLDialogElement
+const title = el('title') as HTMLDialogElement
 let game = new Game(),
-  student = new Student('hopper', storage.lessons.hopper),
+  student = new Student('hopper', storage.plan),
+  grid = new Grid(game, student),
   demo = new Demonstration()
-const graduated = () => levels.filter((id) => storage.lessons[id]?.passed).length
 const nextCourse = () => levels[(levels.indexOf(game.level) + 1) % levels.length]
 const progress = (z: number, level: Level) =>
   Math.max(0, Math.min(99, Math.floor((100 * z) / courses[level].finish))) + '%'
-function record(lesson: Lesson | undefined, level: Level) {
-  if (!lesson) return 'New'
-  return (
-    'v' +
-    lesson.version +
-    ' · ' +
-    (lesson.passed ? '✓ ' + (lesson.ticks / HZ).toFixed(2) + 's' : progress(lesson.reached, level))
-  )
-}
+const picker = coursePicker(storage, restart)
 const lights = Array.from({ length: 32 }, () => el('grid').appendChild(document.createElement('i')))
 const canvas = el('game') as HTMLCanvasElement
 const menu = el('pauseMenu') as HTMLDialogElement
 const keys = settings.keys
-type Action = keyof Settings['keys']
+const paused = pauseMenu(storage, controls, resume)
 let view: View
+let intro: Flythrough | undefined
 let pending: Input = {},
   held = new Set<string>(),
   padButtons: boolean[] = [],
   padActive = false
-let rebinding: Action | null = null
-let toastUntil = 0
+let toastUntil = 0,
+  celebration = 0
 let ready = false
-const display = (code: string) => code.replace(/^Key|^Digit|Left$|Right$/g, '')
+const controller = () => navigator.getGamepads?.().find((o) => o?.connected)
 function controls() {
+  menu.classList.toggle('gamepad', padActive)
+  el('resumeKey').textContent = padActive ? 'Start' : 'Esc'
+  el('restartKey').textContent = padActive ? 'Y' : display(keys.restart)
+  el('coursesKey').textContent = padActive ? 'Back' : 'L'
+  el('skipKey').textContent = padActive ? 'A' : display(keys.jump)
   const entries = padActive
     ? [
         ['L', 'Move'],
@@ -72,54 +78,40 @@ function controls() {
 function refresh() {
   const c = game.course
   el('course').textContent = c.name
-  el('pausedCourse').textContent = c.name
-  el('routeTitle').textContent = c.title + ' · Enemies & powers'
-  el('routeTip').textContent = c.tip
-  el('version').textContent = '08  /  v' + (storage.lessons[game.level]?.version ?? 0)
+  const pb = grid.reserve ? storage.trio : storage.grids[game.level]
+  el('gridBest').textContent = pb ? 'BEST  ' + seconds(pb.ticks) : grid.reserve ? '3 BLOCKS' : '2 BLOCKS'
+  const route = docks[game.level].find((d) => d.id === student.plan)
+  const plan = el('plan') as HTMLButtonElement
+  plan.hidden = !route
+  plan.disabled = storage.paths[game.level].size < 2
+  plan.textContent = '08  →  SM ' + student.plan + ' · ' + route?.name + (plan.disabled ? '' : '  ⇄')
+  plan.title = plan.disabled ? 'One route available' : 'Switch 08’s route'
   el('session').hidden = !storage.sessionOnly
   el('best').textContent = storage.best ? throughput(storage.best).toFixed(2) : '—'
   el('mute')
     .querySelector('use')!
     .setAttribute('href', settings.muted ? '#silent' : '#sound')
   el('mute').setAttribute('aria-label', settings.muted ? 'Unmute' : 'Mute')
-  for (const k of ['low', 'reduced', 'muted', 'hints', 'ghost'] as const)
+  for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const)
     (el(k) as HTMLInputElement).checked = settings[k]
   audio.mute(settings.muted)
+  audio.soundtrack(settings.music && !title.open && !game.finished ? game.level : undefined)
 }
 function choose() {
   if (!ready || selector.open) return
   clear()
   audio.pause()
-  el('count').textContent = graduated() + ' / 4 learned'
-  const list = el('list')
-  list.replaceChildren()
-  levels.forEach((id, i) => {
-    const button = document.createElement('button'),
-      c = courses[id]
-    button.style.setProperty('--chip', '#' + c.color.toString(16).padStart(6, '0'))
-    button.innerHTML =
-      '<kbd>' +
-      (i + 1) +
-      '</kbd><div><b>' +
-      c.name +
-      '</b><small>' +
-      c.title +
-      '</small></div><span>' +
-      record(storage.lessons[id], id) +
-      '</span>'
-    button.onclick = () => restart(id)
-    list.append(button)
-  })
-  selector.showModal()
-  ;(list.children[levels.indexOf(game.level)] as HTMLButtonElement).focus()
+  picker.open(game.level, game.tick > 0 && !game.finished)
 }
 function back() {
   selector.close()
-  if (!menu.open && !result.open) {
+  if (!title.open && !menu.open && !result.open) {
     el('choose').blur()
     audio.unlock()
   }
 }
+title.oncancel = (e) => e.preventDefault()
+el('start').onclick = choose
 selector.oncancel = (e) => {
   e.preventDefault()
   back()
@@ -127,67 +119,126 @@ selector.oncancel = (e) => {
 el('choose').onclick = el('switch').onclick = el('browse').onclick = choose
 el('back').onclick = back
 el('next').onclick = () => restart(nextCourse())
-function restart(level: Level = game.level) {
+el('plan').onclick = () => {
+  if (game.tick || menu.open || selector.open || result.open) return
+  const routes = [...storage.paths[game.level].keys()]
+  if (routes.length < 2) return
+  storage.choosePlan(routes[(routes.indexOf(student.plan) + 1) % routes.length])
+  restart()
+}
+function showIntro(play: boolean) {
+  intro = play && !settings.reduced ? new Flythrough(game) : undefined
+  const overlay = el('intro')
+  overlay.hidden = !intro
+  document.body.classList.toggle('touring', !!intro)
+  if (!intro) return
+  overlay.style.setProperty('--chip', accent(game.level))
+  el('introNumber').textContent = 'Course ' + String(levels.indexOf(game.level) + 1).padStart(2, '0')
+  el('introName').textContent = game.course.name
+  el('introTitle').textContent = game.course.title
+  overlay.style.opacity = '1'
+  el('introProgress').style.transform = 'scaleX(0)'
+}
+el('skip').onclick = () => showIntro(false)
+
+// Explicit course launches play the tour. Quick retries and route changes stay instant.
+function restart(course?: Level) {
+  const level = course ?? game.level
   if (selector.open) selector.close()
+  if (title.open) title.close()
   if (!game.finished) storage.teach(demo)
   storage.level = level
   demo = new Demonstration()
-  student = new Student(level, storage.lessons[level])
+  student = new Student(level, storage.plan)
   clear()
   if (menu.open) menu.close()
   if (result.open) result.close()
   game = new Game(level)
+  grid = new Grid(game, student, storage.reserve ? new Student(level, storage.reserve) : undefined)
   toastUntil = 0
-  view.signal('recover', 0)
+  view.signal('recover', 0, game.p.z)
   view.flash = view.landTime = view.springTime = -99
   view.last.set(game.p.x, game.p.y, -game.p.z)
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   audio.unlock()
   refresh()
+  showIntro(!!course)
+}
+function seconds(ticks: number) {
+  return (ticks / HZ).toFixed(2) + 's'
+}
+function delivery(run: GridRun | undefined, isBest: boolean) {
+  const blocks = run?.blocks ?? [{ sm: game.dock, lanes: game.lanes, ticks: game.tick, delay: 0 }]
+  el('gridResult').textContent = run
+    ? run.lanes + ' / ' + 32 * run.blocks.length + ' lanes   ·   Grid ' + seconds(run.ticks)
+    : 'Block 07 delivered   ·   ' + game.lanes + ' / 32 lanes'
+  const panel = el('blocks')
+  panel.replaceChildren()
+  for (let i = 0; i < blocks.length; i++) {
+    const block = blocks[i]
+    const row = document.createElement('div')
+    const name = document.createElement('span')
+    name.textContent = '0' + (i + 7) + (block.sm ? '  ·  SM ' + block.sm : '')
+    const bits = document.createElement('div')
+    for (let n = 0; n < 32; n++) {
+      const dot = document.createElement('i')
+      if (n < block.lanes) dot.className = 'on'
+      dot.style.animationDelay = (settings.reduced ? 0 : n * 0.014 + i * 0.14) + 's'
+      bits.append(dot)
+    }
+    const time = document.createElement('b')
+    time.textContent = seconds(block.ticks) + (block.delay ? ' + ' + seconds(block.delay) : '')
+    row.append(name, bits, time)
+    panel.append(row)
+  }
+  const busy = blocks.find((b) => b.delay > 0)
+  el('gridNote').textContent = run
+    ? (isBest
+        ? 'New grid record'
+        : 'Best ' + seconds((grid.reserve ? storage.trio : storage.grids[game.level])!.ticks)) +
+      ' · ' +
+      (busy ? 'SM ' + busy.sm + ' recharging' : 'Parallel delivery')
+    : student.racing
+      ? '08 missed the finish.'
+      : 'Solo run'
+  result.classList.toggle('still', settings.reduced)
 }
 function finish() {
+  const team = grid.resolve()
+  const gridBest = team ? storage.submitGrid(team) : false
+  if (team) audio.play({ type: 'grid', value: team.lanes })
+  delivery(team, gridBest)
   const run = game.run,
     prev = storage.best
   const improved = storage.submit(run)
-  const old = storage.lessons[game.level]
-  const model = storage.teach(demo)!
-  const count = graduated(),
-    rival = student.game
-  el('route').textContent = game.course.name + ' · ' + (game.route || game.course.title)
-  el('verdict').textContent =
-    count === 4 && !old?.passed ? '08 graduated!' : model !== old ? '08 leveled up!' : 'Run complete'
-  el('report').textContent =
-    'Lane 08  /  Model v' + model.version + ' · ' + (model === old ? 'Best kept' : 'Trained')
-  el('validation').textContent = model.passed
-    ? 'Cleared ' +
-      game.course.name +
-      ' in ' +
-      (model.ticks / HZ).toFixed(2) +
-      's with ' +
-      model.lanes +
-      ' lanes.'
-    : 'Reached ' + progress(model.reached, game.level) + '. Show 08 a cleaner route.'
-  el('chips').replaceChildren(
-    ...levels.map((id) => {
-      const chip = document.createElement('span')
-      chip.classList.toggle('passed', !!storage.lessons[id]?.passed)
-      chip.textContent = courses[id].name
-      return chip
-    }),
-  )
-  el('again').textContent = model.passed ? 'Race 08' : 'Train again'
-  el('next').textContent = courses[nextCourse()].name + ' →'
+  storage.teach(demo)
+  const unlocked = !grid.reserve && !!storage.reserve
+  result.style.setProperty('--chip', accent(game.level))
+  result.style.setProperty('--scene', 'url("' + preview(game.level) + '")')
+  el('route').textContent = game.course.name + '  /  ' + (game.route || game.course.title)
+  el('verdict').innerHTML = team ? 'Grid <em>clear!</em>' : 'Course <em>clear!</em>'
+  el('delivered').innerHTML =
+    (team?.lanes ?? run.lanes) + '<small> / ' + (team ? team.blocks.length * 32 : 32) + '</small>'
+  el('timeTitle').textContent = team ? 'Grid time' : 'Time'
+  el('laneTitle').textContent = team ? 'Grid lanes' : 'Lanes'
+  el('elapsed').innerHTML = ((team?.ticks ?? run.ticks) / HZ).toFixed(2) + '<small>s</small>'
+  el('again').querySelector('span')!.textContent = team
+    ? 'Race again'
+    : storage.plan?.passed
+      ? 'Run together'
+      : 'Retry'
+  el('next').querySelector('span')!.textContent = 'Next · ' + courses[nextCourse()].name
   let race = ''
-  if (old?.passed) {
-    race = 'You beat 08'
-    if (rival.finished)
-      race =
-        rival.tick === run.ticks ? 'Tied 08' : '08 won by ' + ((run.ticks - rival.tick) / HZ).toFixed(2) + 's'
+  if (team) {
+    const bestPartner = team.blocks.slice(1).sort((a, b) => a.ticks - b.ticks)[0]
+    const name = bestPartner === team.blocks[1] ? '08' : '09'
+    const delta = run.ticks - bestPartner.ticks
+    race = delta === 0 ? 'Tied ' + name : (delta < 0 ? '07' : name) + ' won by ' + seconds(Math.abs(delta))
   }
   el('score').innerHTML = throughput(run).toFixed(2) + ' <small>lanes/s</small>'
   const { smashed, rescued } = game.encounters
   el('stats').textContent = [
-    demo.jumps + ' jumps',
+    'PB ' + seconds(storage.fastest[game.level]!),
     smashed + ' ' + (smashed === 1 ? 'bot' : 'bots') + ' smashed',
     rescued + ' rescued',
   ].join(' · ')
@@ -195,42 +246,56 @@ function finish() {
   el('compare').textContent =
     (race ? race + ' · ' : '') +
     (improved ? 'New personal best' : 'Best · ' + throughput(prev!).toFixed(2) + ' lanes/s')
+  el('highlight').textContent = team
+    ? gridBest
+      ? 'New grid record'
+      : race
+    : improved
+      ? 'New personal best'
+      : run.lanes === 32
+        ? 'Full warp delivered'
+        : 'Block 07 delivered'
+  if (unlocked) el('highlight').textContent += ' · 09 unlocked'
+  details(false)
   refresh()
   clear()
+  celebration = settings.reduced ? 2 : 0
+  result.classList.toggle('entering', !settings.reduced)
   result.showModal()
+}
+function details(open: boolean) {
+  el('runDetails').hidden = !open
+  el('summary').hidden = open
+  el('showDetails').setAttribute('aria-expanded', String(open))
+  el('showDetails').querySelector('span')!.textContent = open ? 'Summary' : 'Run details'
+}
+el('showDetails').onclick = () => details(!!el('runDetails').hidden)
+for (let i = 0; i < 30; i++) {
+  const spark = document.createElement('i')
+  const angle = i * 2.4
+  const r = 39 + (i % 5) * 3
+  spark.style.left = 50 + Math.cos(angle) * r + '%'
+  spark.style.top = 46 + Math.sin(angle) * r * 0.9 + '%'
+  spark.style.rotate = i * 59 + 'deg'
+  spark.style.animationDelay = -i * 0.29 + 's'
+  el('sparks').append(spark)
 }
 el('restart').onclick = el('again').onclick = () => restart()
 result.oncancel = (e) => {
   e.preventDefault()
-  restart()
-}
-function bindings() {
-  el('bindings').replaceChildren()
-  for (const key of Object.keys(keys) as Action[]) {
-    const label = document.createElement('label')
-    label.textContent = key[0].toUpperCase() + key.slice(1)
-    const b = document.createElement('button')
-    b.textContent = rebinding === key ? 'Press a key…' : display(keys[key])
-    b.onclick = () => {
-      rebinding = key
-      bindings()
-    }
-    label.append(b)
-    el('bindings').append(label)
-  }
+  if (!el('runDetails').hidden) details(false)
+  else restart()
 }
 function clear() {
   held.clear()
   pending = {}
   clock.fraction = 0
-  rebinding = null
 }
 function pause() {
-  if (selector.open || menu.open || result.open || !ready) return
+  if (title.open || selector.open || menu.open || result.open || !ready) return
   clear()
   audio.pause()
-  bindings()
-  menu.showModal()
+  paused.open(game)
 }
 function resume() {
   clear()
@@ -247,68 +312,70 @@ function mute() {
 el('menu').onclick = pause
 el('resume').onclick = resume
 el('mute').onclick = mute
-menu.oncancel = (e) => {
-  e.preventDefault()
-  resume()
-}
-for (const k of ['low', 'reduced', 'muted', 'hints', 'ghost'] as const) {
+for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const) {
   const toggle = el(k) as HTMLInputElement
   toggle.onchange = () => {
     settings[k] = toggle.checked
     storage.writeSettings()
     refresh()
     controls()
-    if (k === 'low') view.resize(toggle.checked)
+    if (k === 'low') resize()
+    if (k === 'reduced' && toggle.checked) showIntro(false)
   }
 }
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || !ready) return
+  if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !ready) return
   const code = e.code
-  if (!rebinding && !e.repeat && !Object.values(keys).includes(code)) {
+  if (padActive && !selector.open && !result.open && !title.open) {
+    padActive = false
+    controls()
+  }
+  // The initial picker sits above the title and focuses Play immediately.
+  // Only a fresh press should activate that button.
+  if (title.open && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space')) {
+    if (!selector.open || e.repeat) e.preventDefault()
+    if (!selector.open && !e.repeat) choose()
+    return
+  }
+  if (title.open && !selector.open) return
+  const shortcut = /^Digit[1-9]$/.test(code) ? levels[Number(code.at(-1)) - 1] : undefined
+  if (menu.open && !selector.open && paused.keydown(e, !!shortcut)) return
+  if (!e.repeat && !Object.values(keys).includes(code)) {
     if (code === 'KeyL') {
       selector.open ? back() : choose()
       return
     }
-    if (/^Digit[1-4]$/.test(code)) {
-      restart(levels[Number(code.at(-1)) - 1])
+    if (shortcut) {
+      restart(shortcut)
       return
     }
   }
   if (selector.open) return
   if (result.open) {
+    if (code === 'ArrowLeft' || code === 'ArrowRight') {
+      e.preventDefault()
+      const choices = Array.from(result.querySelectorAll('button'))
+      const index = choices.indexOf(document.activeElement as HTMLButtonElement)
+      choices[(index + (code === 'ArrowLeft' ? -1 : 1) + choices.length) % choices.length].focus()
+    }
     if (!e.repeat && code === keys.restart) restart()
     return
   }
-  if (menu.open && rebinding) {
-    e.preventDefault()
-    if (
-      /^(Key[A-Z]|Digit[0-9]|Space|ShiftLeft|ShiftRight|Backspace)$/.test(code) &&
-      !/^(Key[WASDQL]|Digit[1-4])$/.test(code)
-    ) {
-      const existing = (Object.keys(keys) as Action[]).find((k) => keys[k] === code)
-      if (existing) keys[existing] = keys[rebinding]
-      keys[rebinding] = code
-      storage.writeSettings()
-    }
-    rebinding = null
-    bindings()
-    controls()
-    return
-  }
+  if (menu.open) return
   if (code === 'Escape') {
     e.preventDefault()
-    if (!e.repeat) menu.open ? resume() : pause()
+    if (!e.repeat) pause()
     return
   }
-  if (menu.open) return
-  if (e.target instanceof HTMLButtonElement && code === 'Space') return
+  if (e.target instanceof HTMLButtonElement && (code === 'Space' || code === 'Enter')) return
   audio.unlock()
-  if (padActive) {
-    padActive = false
-    controls()
-  }
   if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat || held.has(code)) return
+  if (intro && (code === keys.jump || code === 'Enter')) {
+    e.preventDefault()
+    showIntro(false)
+    return
+  }
   held.add(code)
   if (code === keys.mute) mute()
   if (code === 'KeyQ') view.yaw = view.pitch = 0
@@ -316,33 +383,42 @@ window.addEventListener('keydown', (e) => {
   if (code === keys.jump) pending.jump = true
 })
 window.addEventListener('pointerdown', () => {
-  if (!menu.open && ready) audio.unlock()
+  if (!title.open && !menu.open && !selector.open && !result.open && ready) audio.unlock()
 })
 window.addEventListener('keyup', (e) => held.delete(e.code))
 window.addEventListener('blur', pause)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
-window.addEventListener('resize', () => view?.resize(settings.low))
+function resize() {
+  view?.resize(settings.low)
+  // Resizing clears WebGL's buffer. Redraw the frozen scene without advancing the run.
+  if (menu.open) view.draw(intro?.cameraFor(view.camera))
+}
+window.addEventListener('resize', resize)
 canvas.onpointerdown = (e) => {
   audio.unlock()
   canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove = (e) => {
-  if (!canvas.hasPointerCapture(e.pointerId) || !ready) return
+  if (intro || game.tunnel || !canvas.hasPointerCapture(e.pointerId) || !ready) return
   view.yaw += e.movementX * 0.005
   view.pitch = Math.min(0.18, Math.max(-0.55, view.pitch - e.movementY * 0.004))
 }
 function poll(dt: number) {
-  const pad = navigator.getGamepads?.().find((o) => o?.connected)
+  const pad = controller()
   const b = pad?.buttons.map((k) => k.pressed) ?? []
   const pressed = (n: number) => b[n] && !padButtons[n]
   if (selector.open) {
-    const choices = Array.from(el('list').querySelectorAll('button'))
-    const n = choices.indexOf(document.activeElement as HTMLButtonElement)
     if (pressed(1) || pressed(8)) back()
-    else if (pressed(0)) choices[n]?.click()
-    else if (pressed(12) || pressed(13)) choices[(n + (pressed(12) ? 3 : 1)) % 4].focus()
+    else if (pressed(0)) picker.play()
+    else if (pressed(12) || pressed(14)) picker.move(-1)
+    else if (pressed(13) || pressed(15)) picker.move(1)
+    padButtons = b
+    return {}
+  }
+  if (title.open) {
+    if (pressed(9) || pressed(0)) choose()
     padButtons = b
     return {}
   }
@@ -352,7 +428,8 @@ function poll(dt: number) {
     return {}
   }
   if (result.open) {
-    if (pressed(2)) restart(nextCourse())
+    if (pressed(1)) details(!el('summary').hidden)
+    else if (pressed(2)) restart(nextCourse())
     else if (pressed(0) || pressed(3)) restart()
     padButtons = b
     return {}
@@ -369,15 +446,17 @@ function poll(dt: number) {
     if (pressed(9)) {
       menu.open ? resume() : pause()
     } else if (menu.open) {
-      if (pressed(0)) resume()
       if (pressed(2)) mute()
-      if (pressed(3)) restart()
+      else paused.gamepad(pressed)
     } else {
       audio.unlock()
-      if (pressed(0)) pending.jump = true
+      if (pressed(0)) {
+        if (intro) showIntro(false)
+        else pending.jump = true
+      }
       if (pressed(3)) restart()
-      if (Math.abs(pad.axes[2]) > 0.2) view.yaw += pad.axes[2] * dt * 2.7
-      if (Math.abs(pad.axes[3]) > 0.2)
+      if (!intro && !game.tunnel && Math.abs(pad.axes[2]) > 0.2) view.yaw += pad.axes[2] * dt * 2.7
+      if (!intro && !game.tunnel && Math.abs(pad.axes[3]) > 0.2)
         view.pitch = Math.max(-0.55, Math.min(0.18, view.pitch - pad.axes[3] * dt * 1.6))
     }
   }
@@ -392,56 +471,12 @@ function poll(dt: number) {
     yaw: view.yaw,
   }
 }
-function hint() {
-  const gather = padActive ? 'X' : display(keys.gather)
-  const s = game.ground,
-    z = game.p.z
-  if (!game.tick)
-    return student.racing
-      ? 'Beat Lane 08 to the gold gate'
-      : 'Teach 08 to reach the gold gate  ·  Rings wake 4 lanes'
-  const e = game.encounters
-  if (e.effect === 'mega') return 'Smash through bots and gates!'
-  if (e.effect === 'clock') return 'Hold ' + gather + ' to gather at full speed'
-  const enemy = e.bots.find(
-    (b) =>
-      !b.dead &&
-      b.p.z - z < 11 &&
-      b.p.z - z > -2 &&
-      Math.abs(game.p.x - b.p.x) < 5 &&
-      Math.abs(game.p.y - b.p.y) < 4,
-  )
-  if (enemy)
-    return enemy.spec.kind === 'dropout'
-      ? 'Jump on the red Dropout'
-      : enemy.caught
-        ? 'Stomp the Collector to free your lanes'
-        : 'Gather to dodge the purple vacuum'
-  if (!game.hopper) {
-    if (
-      game.course.pads.some((id) => {
-        const q = game.course.terrain.find((q) => q.id === id)!
-        return q.z - z > 0 && q.z - z < 12
-      })
-    )
-      return 'Copper coils launch you  ·  Hold forward'
-    if (game.lifts.some((q) => q.z - z < 17 && q.z - z > -4)) return 'Time your jump onto the moving platform'
-    if (game.course.gates.some((q) => q.z - z < 10 && q.z > z))
-      return 'Hold ' + gather + ' to fit through the gate'
-    return 'Jump at speed  ·  Gather before landing'
-  }
-  if (game.rail >= 0)
-    return game.rail > 25 ? 'Jump toward 02 or stay on the rail' : 'Rail → 02   ·   Auto-gather'
-  if (game.flight && game.route === 'Tunnel') return 'Hold forward to reach 04'
-  if (game.p.y < -1 && z < 28) return 'Gather through the gates → orange vent'
-  if (s === 'deck' || s === 'spindle') return '← Mint rail to 02    ·    Pink pads to 06 →'
-  if (s.startsWith('cone')) return 'Hold ' + gather + ' to land together'
-  if (['02', '03', '05', '06'].includes(s)) return 'Jump toward 04   ·   Hold ' + gather + ' before landing'
-  if (s === 'bus' || s === '04') return 'Jump at speed, then hold ' + gather + ' before landing'
-  if (s === 'sync' || s === 'shuttle') return 'Use the moving platform to reach the far bank'
-  if (s === 'merge') return 'Release ' + gather + ' for a longer jump'
-  if (s === 'sprint' && z < 158) return 'Hold ' + gather + ' to fit through the gate'
-  return ''
+const powers = {
+  mega: 'Megacore',
+  clock: 'Overclock',
+  cache: 'Cache Hit',
+  clone: 'Warp Clone',
+  tensor: 'Tensor Core',
 }
 function hud() {
   el('time').textContent = (game.tick / HZ).toFixed(2).padStart(5, '0')
@@ -449,29 +484,94 @@ function hud() {
     other = student.game
   el('effect').hidden = !e.effect
   if (e.effect)
-    el('effect').textContent =
-      (game.mega ? 'Megacore' : 'Overclock') + '  ' + ((e.until - game.tick) / HZ).toFixed(1) + 's'
+    el('effect').textContent = powers[e.effect] + '  ' + ((e.until - game.tick) / HZ).toFixed(1) + 's'
   const pct = other.finished ? '100%' : progress(student.watching ? game.p.z : student.farthest, game.level)
   el('progress').style.width = pct
-  let status = student.racing ? 'Race ready' : 'Learning'
-  if (student.watching) status = 'Watching'
+  el('playerProgress').style.width = game.finished ? '100%' : progress(game.p.z, game.level)
+  el('lead').textContent = '07' + (game.dock ? ' · SM ' + game.dock : ' · You')
+  el('playerStatus').textContent = game.delay ? '+' + seconds(game.delay) : game.lanes + ' lanes'
+  el('partner').textContent = student.racing && other.dock ? '08 · SM ' + other.dock : '08'
+  el('plan').hidden = !!game.tick || !student.plan || !student.racing
+  let status = student.racing ? 'Race ready' : 'Ready'
+  if (student.watching) status = 'Following'
   else if (other.finished) status = '✓ ' + (other.tick / HZ).toFixed(2) + 's'
-  else if (game.tick) status = pct
+  else if (game.tick) status = other.delay ? '+' + seconds(other.delay) : other.lanes + ' lanes'
   el('status').textContent = status
-  el('state').textContent = game.mega ? 'Merged' : game.tight > 0.55 ? 'Gathered' : 'Warp lanes'
+  el('reserve').hidden = !grid.reserve
+  if (grid.reserve) {
+    const third = grid.reserve
+    el('third').textContent = '09 · SM ' + third.plan
+    el('thirdStatus').textContent = third.game.finished
+      ? '✓ ' + seconds(third.game.tick)
+      : third.game.lanes + ' lanes'
+    el('thirdProgress').style.width = third.game.finished ? '100%' : progress(third.farthest, game.level)
+  }
+  el('state').textContent = game.shared
+    ? 'Shared +' + game.shared
+    : game.armored
+      ? 'Merged'
+      : game.tight > 0.55
+        ? 'Gathered'
+        : 'Warp lanes'
   el('lanes').textContent = String(game.lanes)
   lights.forEach((lamp, n) => {
     const state = n < game.lanes ? 'lit' : n < game.awake ? 'out' : ''
     if (lamp.className !== state) lamp.className = state
   })
-  const cue = el('cue'),
-    text = hint()
-  if (cue.textContent !== text) cue.textContent = text
-  cue.hidden = !settings.hints || !text
-  el('toast').hidden = game.tick >= toastUntil
+  const run = game.tunnel
+  const wall = run?.tube.walls[run.next]
+  el('rush').hidden = !wall
+  el('controls').hidden = !settings.hints || !!run
+  if (run && wall) {
+    const { walls, entry } = run.tube
+    const last = walls[run.next - 1]?.z ?? entry.z
+    const cues = { left: '← Left', right: 'Right →', up: '↑ Up', down: '↓ Down' }
+    el('rushCount').textContent = 'Speed tunnel  ·  ' + (run.next + 1) + ' / ' + walls.length
+    el('rushCue').textContent = cues[wall.opening]
+    el('rushMeter').style.width = (100 * (game.p.z - last)) / (wall.z - last) + '%'
+  }
+  el('toast').hidden = game.finished || game.tick >= toastUntil
 }
 function message(type: string, value: number) {
   switch (type) {
+    case 'tunnel':
+      return settings.hints
+        ? padActive
+          ? 'Steer with the left stick'
+          : 'Hold WASD or arrows to steer'
+        : undefined
+    case 'shield':
+      return 'Impact blocked'
+    case 'crash':
+      return value ? 'Impact −' + value + ' lanes' : 'Impact'
+    case 'exit':
+      return 'Tunnel clear · ' + value + ' / ' + game.course.tunnel!.walls.length
+    case 'slide':
+      return 'Slide ' + game.ground.slice(5) + ' / ' + game.course.slides!.length
+    case 'busy':
+      return 'SM busy · +' + seconds(value) + ' transfer'
+    case 'shared':
+      return 'Shared memory saved ' + value + (value === 1 ? ' lane' : ' lanes')
+    case 'dock':
+      return (
+        'SM ' + String(value).padStart(2, '0') + (game.shared ? ' · Shared memory +4' : ' · Block docked')
+      )
+    case 'catapult':
+      return 'SM launch!'
+    case 'slipstream':
+      return 'Memory stream!'
+    case 'heat':
+      return 'Thermal Throttle −' + value
+    case 'unlock':
+      return 'Deadlock broken!'
+    case 'cache':
+      return 'Cache Hit!'
+    case 'clone':
+      return 'Warp Clone!'
+    case 'tensor':
+      return 'Tensor Core!'
+    case 'kernel':
+      return 'Kernel launched'
     case 'clock':
       return 'Overclock!'
     case 'mega':
@@ -479,7 +579,7 @@ function message(type: string, value: number) {
     case 'smash':
       return value ? 'Rescued ' + value + ' lanes' : 'Smash!'
     case 'snatch':
-      return 'Captured ' + value + ' · Stomp to rescue'
+      return 'Captured ' + value + (value === 1 ? ' lane' : ' lanes')
     case 'hit':
       return 'Dropout −' + value + ' lanes'
     case 'wake':
@@ -489,9 +589,7 @@ function message(type: string, value: number) {
     case 'recover':
       return 'Back in play'
     case 'checkpoint':
-      return demo.jumps
-        ? '08 recorded ' + demo.jumps + (demo.jumps === 1 ? ' jump' : ' jumps') + ' · Checkpoint'
-        : 'Checkpoint · 08 recorded your route'
+      return 'Checkpoint'
   }
 }
 function step(input: Input) {
@@ -502,23 +600,30 @@ function step(input: Input) {
   game.step(action)
   if (game.tick) {
     demo.record(action)
-    student.follow(game)
-    if (game.events.some((e) => e.type === 'jump')) demo.jumps++
+    if (game.tick === 1) game.emit('kernel')
+    grid.follow()
     if (game.anchor.id !== anchor || game.finished) demo.checkpoint = demo.ticks
   }
   pending = {}
   for (const { type, value } of game.events) {
     audio.play({ type, value })
-    view.signal(type, game.tick / HZ)
+    view.signal(type, game.tick / HZ, game.p.z)
     if (type === 'finish') {
       finish()
       return
     }
     const toast = message(type, value)
-    if (toast && (type === 'loss' || !game.events.some((e) => e.type === 'loss'))) {
+    if (
+      toast &&
+      (type === 'loss' || !game.events.some((e) => e.type === 'loss')) &&
+      (!['checkpoint', 'wake'].includes(type) ||
+        !game.events.some((e) =>
+          ['dock', 'busy', 'unlock', 'heat', 'clone', 'cache', 'mega', 'tensor'].includes(e.type),
+        ))
+    ) {
       el('toast').textContent = toast
-      el('toast').classList.toggle('loss', ['hit', 'snatch', 'loss'].includes(type))
-      toastUntil = game.tick + 105
+      el('toast').classList.toggle('loss', ['hit', 'snatch', 'loss', 'heat', 'busy', 'crash'].includes(type))
+      toastUntil = game.tick + (type === 'crash' ? 45 : 105)
     }
   }
 }
@@ -527,14 +632,31 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - time) / 1000)
   time = now
   const input = poll(dt)
-  if (!selector.open && !menu.open && !result.open) {
-    const alpha = clock.advance(dt, () => step(input))
+  if (!title.open && !selector.open && !menu.open && !result.open) {
+    if (intro) {
+      const move = direction(input)
+      if (move.x || move.z) showIntro(false)
+    }
+    if (intro) {
+      intro.advance(dt)
+      el('introProgress').style.transform = 'scaleX(' + intro.progress + ')'
+      el('intro').style.opacity = String(Math.min(1, (1 - intro.progress) * 16))
+      if (intro.progress >= 1) showIntro(false)
+    }
+    const alpha = intro ? 1 : clock.advance(dt, () => step(input))
     hud()
-    view.render(game, settings, dt, alpha, storage.best, student)
+    view.render(game, settings, dt, alpha, storage.best, student, grid.reserve, intro)
+  } else if (menu.open && !selector.open) {
+    paused.advance(dt)
+  } else if (result.open && celebration < 1.3) {
+    celebration += dt
+    view.finish(game, celebration, dt)
+    if (celebration >= 1) result.classList.remove('entering')
   }
   requestAnimationFrame(frame)
 }
 async function boot() {
+  title.classList.toggle('still', settings.reduced)
   view = new View(canvas)
   view.resize(settings.low)
   await view.load()
@@ -542,9 +664,13 @@ async function boot() {
   refresh()
   view.last.set(game.p.x, game.p.y, -game.p.z)
   hud()
-  view.render(game, settings, 1, 1, storage.best, student)
+  view.resetCamera = true
+  view.render(game, settings, 1, 1, storage.best, student, grid.reserve)
+  padButtons = controller()?.buttons.map((k) => k.pressed) ?? []
   ready = true
   el('load').hidden = true
+  el('start').hidden = false
+  el('start').focus({ preventScroll: true })
   requestAnimationFrame(frame)
 }
 boot().catch((error) => {

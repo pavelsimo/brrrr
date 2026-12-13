@@ -1,0 +1,93 @@
+import { HZ, type Point } from './course.ts'
+import type { Course } from './levels.ts'
+import type { Game } from './sim.ts'
+
+export const heatCycle = (tick: number) => (tick % (HZ * 3)) / (HZ * 3)
+export const hot = (tick: number) => heatCycle(tick) > 0.69
+
+export type Beam = Point & { width: number; phase: number }
+export type Blocker = Point & { range: number; piston?: number }
+export const blockerY = (q: Blocker, g: Game) => (q.piston === undefined ? q.y : g.lifts[q.piston].y)
+export const beamPhase = (q: Beam, tick: number) => ((tick + q.phase) % 300) / 300
+export const live = (q: Beam, tick: number) => beamPhase(q, tick) < 0.5
+export const blockerX = (q: Blocker, tick: number) => q.x + q.range * Math.sin((tick / HZ) * 2.4 + q.z)
+
+export class Hazards {
+  tripped = new Set<Beam | Blocker>()
+  strike(g: Game, obstacle: Beam | Blocker) {
+    if (this.tripped.has(obstacle)) return
+    this.tripped.add(obstacle)
+    if (g.armored || g.clone) {
+      g.emit('shield')
+      return
+    }
+    const lost = Math.min(4, g.lanes - 1)
+    g.lanes -= lost
+    g.emit('crash', lost)
+  }
+  locks: (Point & { broken: boolean })[]
+  heat: (Point & { last: number })[]
+  constructor(course: Course) {
+    this.locks = course.locks.map((p) => ({ ...p, broken: false }))
+    this.heat = course.heat.map((p) => ({ ...p, last: -HZ * 3 }))
+  }
+  touch(g: Game, prevY: number) {
+    const p = g.p
+    for (const q of g.course.beams ?? []) {
+      if (
+        Math.abs(q.z - p.z) < 0.38 &&
+        Math.abs(q.x - p.x) <= q.width / 2 &&
+        p.y >= q.y - 0.4 &&
+        p.y < q.y + 1.05 &&
+        live(q, g.tick)
+      )
+        this.strike(g, q)
+    }
+    for (const q of g.course.blockers ?? []) {
+      if (Math.abs(q.z - p.z) >= 0.85) continue
+      const y = blockerY(q, g)
+      if (Math.abs(blockerX(q, g.tick) - p.x) < 1.3 && p.y >= y - 0.5 && p.y < y + 3.25) this.strike(g, q)
+    }
+    for (const q of this.locks) {
+      if (
+        q.broken ||
+        Math.abs(q.z - p.z) > 1.23 ||
+        Math.abs(q.x - p.x) > 3.15 ||
+        p.y < q.y - 0.65 ||
+        p.y > q.y + 1.85
+      )
+        continue
+      if (g.armored || g.clone || (prevY >= q.y + 1.7 && g.v.y < 0)) {
+        q.broken = true
+        g.encounters.smashed += 2
+        if (g.clone) g.encounters.effect = null
+        else if (!g.armored) {
+          p.y = q.y + 1.85
+          g.launch(10)
+        }
+        g.emit('unlock')
+      } else if (g.v.z > 0 && p.z <= q.z) {
+        p.z = q.z - 1.23
+        g.v.z = 0
+      }
+    }
+    for (const q of this.heat) {
+      if (
+        !hot(g.tick) ||
+        g.tick - q.last < HZ ||
+        g.armored ||
+        g.clone ||
+        Math.abs(q.x - p.x) > 5 ||
+        Math.abs(q.z - p.z) > 0.85 ||
+        p.y < q.y - 0.2 ||
+        p.y > q.y + 1.15
+      )
+        continue
+      q.last = g.tick
+      g.v.z *= 0.22
+      const count = Math.min(4, g.lanes - 1)
+      g.lanes -= count
+      g.emit('heat', count)
+    }
+  }
+}

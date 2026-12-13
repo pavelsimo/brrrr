@@ -1,3 +1,8 @@
+import { tunnelCamera } from './tunnel-view.ts'
+import type { Flythrough } from './flythrough.ts'
+import { Circuitry } from './power.ts'
+import { section } from './slides.ts'
+import { Hardware } from './hardware.ts'
 import { stage } from './stages.ts'
 import { Actors } from './actors.ts'
 import type { Level } from './levels.ts'
@@ -85,8 +90,10 @@ export class View {
   hero = new T.Group()
   stage = new T.Group()
   hopperRoot = new T.Group()
+  power = new Circuitry()
   board = board(this.hopperRoot)
   actors = new Actors(this.scene)
+  hardware = new Map<Level, Hardware>()
   worlds = new Map<Level, ReturnType<typeof stage>>()
   ghost = new T.Group()
   record = new T.Group()
@@ -200,6 +207,11 @@ export class View {
       Silk: cream,
       'Signal orange': metal(0xf56417),
     }
+    const meters: Record<string, T.Material> = {
+      Steel: this.power.material(new T.Color(0x439fea), true),
+      Aqua: this.power.material(new T.Color(mint), true),
+      Rose: this.power.material(new T.Color(rose), true),
+    }
     for (const child of [...study.scene.children]) {
       if (!(child instanceof T.Mesh)) continue
       const n = child.name,
@@ -207,6 +219,7 @@ export class View {
       child.material = palette[mat] ?? child.material
       if (/^E_?X_?P|^Tops|^Keys/.test(n)) continue
       if (/^Skyline|^Bank_row|^Traces/.test(n)) child.position.y -= 12
+      if (n.startsWith('Meters')) child.material = meters[mat] ?? child.material
       if (n === '04') child.material = this.tower04
       if (/^0[1357]/.test(n)) child.material = palette.Nickel
       if (/^Pipe|^Live/.test(n)) this.rails.add(child)
@@ -214,6 +227,9 @@ export class View {
     }
     batch(this.stage)
     batch(this.rails)
+    this.power.wire(this.stage)
+    this.power.wire(this.rails)
+    this.power.wire(this.board.scenery)
     const model = lane.scene
     model.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
@@ -367,32 +383,87 @@ export class View {
     this.renderer.setPixelRatio(low ? 0.72 : Math.min(devicePixelRatio, 1.6))
     this.renderer.setSize(innerWidth, innerHeight, false)
   }
-  signal(type: string, t: number) {
-    if (type === 'recover') {
+  signal(type: string, t: number, z: number) {
+    if (type === 'wake' || type === 'dock' || type === 'kernel') this.power.surge(z)
+    if (type === 'recover' || type === 'tunnel' || type === 'exit') {
       this.trail.forEach((dot) => (dot.visible = false))
       this.resetCamera = true
       this.face = this.yaw = this.pitch = 0
     }
     if (type === 'land') this.landTime = t
     if (['jump', 'spring'].includes(type)) this.springTime = t
-    if (['wake', 'checkpoint', 'finish', 'clock', 'mega', 'smash'].includes(type)) this.flash = t
+    if (
+      [
+        'wake',
+        'checkpoint',
+        'finish',
+        'clock',
+        'mega',
+        'smash',
+        'dock',
+        'kernel',
+        'unlock',
+        'clone',
+        'cache',
+        'tensor',
+      ].includes(type)
+    )
+      this.flash = t
   }
-  render(g: Game, settings: Settings, dt: number, alpha: number, best?: Run, student?: Student) {
+  render(
+    game: Game,
+    settings: Settings,
+    dt: number,
+    alpha: number,
+    best?: Run,
+    student?: Student,
+    reserve?: Student,
+    intro?: Flythrough,
+  ) {
+    const g = intro?.preview ?? game
     this.renderer.info.reset()
+    const flow = this.power.update(g, dt, settings.reduced)
     this.hopperRoot.visible = g.hopper
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
       art = stage(g.level)
+      this.power.wire(art.scenery)
       this.worlds.set(g.level, art)
       this.scene.add(art.root)
     }
     for (const [id, world] of this.worlds) world.root.visible = id === g.level
-    const sky = { hopper: 0x20385d, volta: 0x134751, ampere: 0x173b6a, blackwell: 0x402357 }[g.level]
+    const sky = {
+      hopper: 0x20385d,
+      volta: 0x134751,
+      ampere: 0x173b6a,
+      blackwell: 0x402357,
+      kepler: 0x185397,
+      maxwell: 0x642834,
+      pascal: 0x175357,
+      turing: 0x511c55,
+    }[g.level]
     ;(this.scene.background as T.Color).setHex(sky)
     this.scene.fog!.color.setHex(g.hopper ? 0x253e59 : sky)
+    for (const fan of art?.fans ?? []) fan.rotation.z = Math.sign(fan.position.x) * flow * 0.085
     const lifts = art?.lifts ?? [this.board.shuttle]
-    lifts.forEach((m, i) => m.position.copy(world(g.lifts[i])))
-    this.actors.update(g, student, settings.reduced)
+    lifts.forEach((m, i) => {
+      const s = g.lifts[i]
+      m.position.copy(world(s))
+      if (art && g.level === 'turing') {
+        const original = art.initial[i]
+        m.scale.set(s.w! / original.w!, 1, s.d! / original.d!)
+      }
+    })
+    let hw = this.hardware.get(g.level)
+    if (!hw) {
+      hw = new Hardware(g)
+      this.power.install(g, hw.root)
+      this.hardware.set(g.level, hw)
+      this.scene.add(hw.root)
+    }
+    for (const instance of this.hardware.values()) instance.root.visible = hw === instance
+    hw.update(g, student, settings.reduced, reserve, !!intro)
+    this.actors.update(g, student, settings.reduced, reserve)
     const ghost = settings.ghost && best && g.tick && !g.finished ? ghostAt(best, g.tick) : undefined
     if (ghost) {
       this.ghost.position.copy(world(ghost))
@@ -409,6 +480,7 @@ export class View {
       vz = g.v.z,
       travel = Math.hypot(vx, vz)
     const below = g.hopper && p.y < -0.65 && g.p.z > 0 && g.p.z < 29 && Math.abs(p.x) < 6.6
+    const slide = g.slide
     const rail = g.rail >= 0
     const mix = (rate: number) => 1 - Math.exp(-dt * rate)
     if (travel > 0.2) {
@@ -423,7 +495,8 @@ export class View {
       settings.reduced ? 0 : -vx * 0.014,
       'YXZ',
     )
-    this.lanes.visible = !g.mega
+    this.hero.visible = !g.cube
+    this.lanes.visible = !g.armored
     this.hero.scale.setScalar(g.mega ? 2.25 : 1)
     this.hero.scale.y *= settings.reduced ? 1 : 1 - 0.18 * Math.max(0, 1 - (t - this.landTime) * 6)
     this.lamps.forEach((m) =>
@@ -442,6 +515,7 @@ export class View {
     ;(art?.barriers ?? this.board.barriers).forEach(
       (b, i) => (b.visible = g.p.z < g.course.gates[i].z || Math.cos(this.yaw) < 0),
     )
+    this.shadow.visible = !g.tunnel
     this.shadow.scale.setScalar(Math.max(0.45, 1 - (p.y - shadow) * 0.055))
     this.pulse.visible = t - this.flash < 0.66
     this.pulse.position.copy(p)
@@ -475,14 +549,24 @@ export class View {
       const d = slot(n, g.tight)
       const size = 0.73 - 0.36 * g.tight
       const bob = settings.reduced ? 0 : Math.sin(t * 6 + n) * 0.04
-      if (rail) {
+      if (g.tunnel) {
+        const side = n % 2 ? 1 : -1
+        const row = (n - 1) >> 1
+        addLane(
+          p.x + side * (0.74 + (row % 4) * 0.19),
+          p.y + 0.26 + Math.floor(row / 4) * 0.27,
+          p.z + 0.3 + (row % 4) * 0.44,
+          0.27,
+          0xffc767,
+        )
+      } else if (rail) {
         const q = railAt(Math.max(0, g.rail - 1 - (n - 1) * 0.43))
         addLane(q.x, q.y + 0.32 + bob, -q.z, size, 0x90fff0)
       } else {
         const risk = support && !g.ground && g.v.y < 0 && p.y - shadow < 3 && !g.fits(support, g.p.x + d.x)
         addLane(
           p.x + d.x,
-          p.y + size * 0.58 + d.y + bob,
+          (slide ? section(slide, g.p.z + d.z).y : p.y) + size * 0.58 + d.y + bob,
           p.z - d.z,
           size,
           risk ? 0xff5244 : g.tight > 0.55 ? 0x90fff0 : 0xffffff,
@@ -505,15 +589,22 @@ export class View {
           d.visible = dots[j - 1].visible
         } else {
           d.position.copy(p)
-          d.visible = (!g.ground || rail) && !below
+          d.visible = (!g.ground || rail || !!slide) && !below
         }
         d.scale.setScalar(1 - j / dots.length)
       }
     } else this.trail.forEach((o) => (o.visible = false))
 
+    if (g.tunnel) {
+      tunnelCamera(this.camera, p, g, settings.reduced)
+      this.resetCamera = false
+      this.draw()
+      return
+    }
     const start =
       (1 - T.MathUtils.smoothstep(g.p.z, g.hopper ? -6 : 0, g.hopper ? 4 : 10)) *
-      Math.max(0, Math.cos(this.yaw))
+      Math.max(0, Math.cos(this.yaw)) *
+      (g.course.slides ? 0.52 : 1)
     const aim = this.aim
     aim.set(vx * 0.115, 0, -vz * 0.112)
     if (settings.reduced) aim.set(0, 0, 0)
@@ -526,7 +617,9 @@ export class View {
     this.focus.y = T.MathUtils.clamp(this.focus.y, p.y - 1.6, p.y + 0.55)
     const arm = below ? 6.6 : 11.2 - start * 1.65
     const lift = below ? 2.45 : 10.4 - start * 5.53
-    const offset = below ? -0.18 : -0.64 + start * 0.435
+    const offset = below
+      ? -0.18
+      : (g.course.slides ? -0.74 : g.level === 'pascal' ? -0.55 : -0.64) * (1 - start) - 0.205 * start
     const pos = this.focus
       .clone()
       .add(new T.Vector3(-Math.sin(this.yaw) * arm, lift, Math.cos(this.yaw) * arm))
@@ -561,7 +654,19 @@ export class View {
     const toHero = p.clone().sub(this.camera.position)
     const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))
     this.camera.rotation.x = T.MathUtils.clamp(this.camera.rotation.x, angle - 0.12, angle + 0.345)
-    if (this.low) this.renderer.render(this.scene, this.camera)
-    else this.bloom.draw(this.renderer, this.scene, this.camera)
+    this.draw(intro?.cameraFor(this.camera))
+  }
+  finish(g: Game, elapsed: number, dt: number) {
+    const s = g.course.terrain.find((q) => q.id === 'port')!
+    this.hardware.get(g.level)!.celebrate(elapsed)
+    const mix = 1 - Math.exp(-dt * 9)
+    this.camera.position.lerp(new T.Vector3(s.x, s.y + 5, -g.course.finish + 12), mix)
+    this.camera.rotation.x += (-0.07 - this.camera.rotation.x) * mix
+    this.camera.rotation.y += (-this.camera.rotation.y % (Math.PI * 2)) * mix
+    this.draw()
+  }
+  draw(camera = this.camera) {
+    if (this.low) this.renderer.render(this.scene, camera)
+    else this.bloom.draw(this.renderer, this.scene, camera)
   }
 }

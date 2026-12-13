@@ -145,7 +145,7 @@ export function board(scene: T.Group) {
   for (const z of [60, 100, 137, 180])
     add(scene, new T.PointLight(z === 180 ? amber : ice, 440, 40), x, 26, -z)
   batch(g)
-  return { shuttle, barriers }
+  return { shuttle, barriers, scenery: g }
 }
 
 export function barrierArt(scene: T.Group, gates: { x: number; y: number; z: number; width: number }[]) {

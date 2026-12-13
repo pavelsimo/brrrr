@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Clock, Game, ghostAt, entrance, throughput, slot } from '../src/sim.ts'
-import { HZ, highway, gates, deck, spindle } from '../src/course.ts'
+import { HZ, highway, gates, deck, spindle, cones, roofs } from '../src/course.ts'
 import { decode, Storage } from '../src/save.ts'
 import { frames, rail, tunnel, pads } from './routes.ts'
 
@@ -87,6 +87,51 @@ test('gathering slows travel and the final long gap needs speed', () => {
     replay(gather ? '100 wjg' : '100 wj', g)
     assert.equal(g.ground === 'sprint', !gather)
   }
+})
+test('a close jump onto Volta catches the lip even a couple of ticks after crossing its height', () => {
+  for (const runup of [81, 82, 83, 84]) {
+    const { g, events } = replay(runup + ' w,102 wj', new Game('volta'))
+    assert.equal(g.ground, 'bus', 'runup ' + runup)
+    assert.equal(g.p.y, 1)
+    assert.equal(events.filter((e) => e === 'land').length, 1)
+  }
+  assert.equal(replay('75 w,102 wj', new Game('volta')).g.ground, '')
+})
+test('descending onto the lip of a pink pad or roof gives stable footing', () => {
+  for (const s of [cones[2], roofs[1]]) {
+    const g = new Game()
+    g.tick = 1
+    g.ground = ''
+    g.p = { x: s.x + (s.r || s.w! / 2) + 0.35, z: s.z, y: s.y + 0.01 }
+    g.v = { x: -12, z: 0, y: -12 }
+    g.step({ x: -1 })
+    assert.equal(g.ground, s.id)
+    g.step()
+    assert.equal(g.p.y, s.y)
+    assert.equal(g.v.y, 0)
+  }
+})
+test('a carrier can catch a falling player as it slides under them', () => {
+  const g = new Game('ampere')
+  const s = g.lifts[0]
+  g.ground = ''
+  g.p = { x: s.x + s.w! / 2 + 0.34, z: s.z, y: s.y + 0.01 }
+  g.v.y = -10
+  g.step({ z: 1 })
+  assert.equal(g.ground, s.id)
+  const offset = g.p.x - g.lifts[0].x
+  g.step()
+  assert.ok(Math.abs(g.p.x - g.lifts[0].x - offset) < 1e-9)
+})
+test('a jump that peaks just under a platform does not snap through it', () => {
+  const g = new Game('volta')
+  g.tick = 1
+  g.ground = ''
+  g.p = { x: 0, z: 18, y: 0.9 }
+  g.v.y = 1
+  replay('20', g)
+  assert.equal(g.ground, '')
+  assert.ok(g.p.y < 0.9)
 })
 test('the ghost uses the same timeline regardless of render rate', () => {
   const expected = replay(tunnel).g

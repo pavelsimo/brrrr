@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BRRRR · Train Lane 08</title>
+    <title>BRRRR · Lane 08</title>
     <meta name="theme-color" content="#101c31" />
     <link
       rel="icon"
@@ -13,7 +13,7 @@
   <body>
     <canvas
       id="game"
-      aria-label="Train Lane 08. Move with WASD or arrows. Space jumps. Hold Shift to gather. Press Escape for help."
+      aria-label="Lane 08. Move with WASD or arrows. Space jumps. Hold Shift to gather. Press Escape for help."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
       <symbol id="sound" viewBox="0 0 24 24">
@@ -21,12 +21,22 @@
       </symbol>
       <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6" /></symbol>
       <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
+      <symbol id="retry" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" /></symbol>
+      <symbol id="tiles" viewBox="0 0 24 24">
+        <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+      </symbol>
+      <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20v-6m8 6V4m8 16V9" stroke-width="4" /></symbol>
+      <symbol id="flag" viewBox="0 0 24 24"><path d="M4 21V4q4-3 8-1t8 0v11q-4 2-8 0t-8 1" /></symbol>
+      <symbol id="cup" viewBox="0 0 24 24">
+        <path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2c0 5 1 6 5 7m11-7h4c0 5-1 6-5 7M12 16v5m-4 0h8" />
+      </symbol>
     </svg>
     <header>
       <div class="brand">
         <div class="logo"><i></i>BRRRR</div>
         <button id="choose" class="location" title="Choose course (L)" aria-label="Choose course">
-          <b id="course">Hopper</b> ▾<span>Train Lane 08</span>
+          <b id="course">Hopper</b> ▾<span>Lane 08</span>
         </button>
       </div>
       <div class="actions">
@@ -39,17 +49,30 @@
         <button class="round panel" id="mute" aria-label="Mute" title="Toggle sound">
           <svg><use href="#sound" /></svg>
         </button>
-        <button class="round panel" id="menu" aria-label="Pause and controls" title="Pause (Esc)">
+        <button class="round panel" id="menu" aria-label="Pause" title="Pause (Esc)">
           <svg><use href="#pause" /></svg>
         </button>
       </div>
     </header>
     <div id="tracker" class="panel">
-      <div><b id="version"></b><span id="status"></span></div>
+      <div class="gridtitle"><strong>GRID</strong><span id="gridBest">2 BLOCKS</span></div>
+      <div class="track"><b id="lead">07</b><span id="playerStatus"></span></div>
+      <div class="meter"><i id="playerProgress"></i></div>
+      <div class="track"><b id="partner"></b><span id="status"></span></div>
       <div class="meter"><i id="progress"></i></div>
+      <div id="reserve" hidden>
+        <div class="track"><b id="third"></b><span id="thirdStatus"></span></div>
+        <div class="meter"><i id="thirdProgress"></i></div>
+      </div>
+      <button id="plan" hidden></button>
     </div>
     <div id="effect" hidden></div>
     <div id="session" hidden>Session only</div>
+    <div id="rush" hidden>
+      <span id="rushCount"></span>
+      <strong id="rushCue"></strong>
+      <div class="meter"><i id="rushMeter"></i></div>
+    </div>
     <div id="toast" role="status" hidden></div>
 
     <footer>
@@ -57,7 +80,6 @@
         <div id="grid" aria-hidden="true"></div>
         <div><strong id="lanes">4</strong><span> / 32</span><small id="state">Lanes</small></div>
       </div>
-      <div id="cue" hidden></div>
       <div class="panel controls" id="controls"></div>
       <div class="panel record">
         <svg viewBox="0 0 24 24">
@@ -66,86 +88,192 @@
         <div><small>Best</small><b id="best">—</b> <span>lanes/s</span></div>
       </div>
     </footer>
-    <div id="load">
-      <div class="logo"><i></i>BRRRR</div>
-      <p>Loading Hopper</p>
-    </div>
-    <dialog id="pauseMenu">
-      <div class="dialogTitle">
-        <div class="logo"><i></i>BRRRR</div>
-        <span id="pausedCourse"></span>
+    <section id="intro" hidden aria-label="Course flythrough">
+      <div>
+        <div class="introLabel"><span id="introNumber"></span><span id="introTitle"></span></div>
+        <strong id="introName"></strong>
       </div>
-      <h1>Paused</h1>
-      <div class="buttons">
-        <button id="resume" autofocus>Resume</button><button id="restart">Restart</button>
-      </div>
-      <button class="switch" id="switch">Choose course · L</button>
-      <h2>Train Lane 08</h2>
-      <p>
-        You’re 07. Show the little blue bot how to reach the gold gate. Finish or restart after a checkpoint
-        to train 08 on your moves. Race its best model on your next run. Teach it all four courses to
-        graduate.
-      </p>
-      <p>
-        Rings wake four lanes each. Gather for tight landings and gates. Release for long jumps. Your score is
-        lanes delivered per second.
-      </p>
-      <details>
-        <summary id="routeTitle"></summary>
-        <p id="routeTip"></p>
-        <p>
-          Jump on red Dropouts. Purple Garbage Collectors steal lanes. Stomp the thief to rescue them. Gather
-          to slip past its vacuum.
-        </p>
-        <p>
-          Grab the blue lightning bolt for three seconds of full-speed gathering. Pink Megacore merges your
-          team into a giant that smashes bots for four seconds.
-        </p>
-      </details>
-      <details>
-        <summary>Controls &amp; settings</summary>
-        <p>
-          Move with WASD, arrows or the left stick. Drag or use the right stick to look. Q centers the view. L
-          opens courses. Keys 1–4 start a course. On a controller, A jumps, X gathers, Y restarts, Back opens
-          courses and Start pauses.
-        </p>
-        <div id="bindings"></div>
-        <div class="checks">
-          <label><input id="muted" type="checkbox" /> Mute</label
-          ><label><input id="hints" type="checkbox" /> Hints</label
-          ><label><input id="reduced" type="checkbox" /> Reduced motion</label
-          ><label><input id="low" type="checkbox" /> Low graphics</label
-          ><label><input id="ghost" type="checkbox" /> Show personal best ghost</label>
+      <button id="skip" class="panel"><kbd id="skipKey"></kbd> Skip</button>
+      <i id="introProgress"></i>
+    </section>
+    <dialog id="title" class="screen still" aria-labelledby="gameTitle" closedby="none">
+      <div class="splash">
+        <div class="flight" aria-hidden="true">
+          <img class="trails" src="./src/trails.svg" alt="" />
+          <img class="leader" src="./previews/runner.webp" alt="" />
+          <img class="student" src="./previews/pupil.webp" alt="" />
         </div>
-      </details>
+        <div class="lockup">
+          <h1 id="gameTitle">
+            <span class="logo"><i></i>BRRRR</span>
+            <span class="subtitle">Lane <em>08</em></span>
+          </h1>
+          <div class="prompt">
+            <div id="load" role="status">Loading Hopper…</div>
+            <button id="start" class="launch" hidden aria-describedby="startKeys">
+              <svg viewBox="0 0 32 24" aria-hidden="true">
+                <path fill="currentColor" stroke="none" d="M1 1l14 11L1 23zm15 0 14 11-14 11z" />
+              </svg>
+              Press Start
+            </button>
+            <div id="startKeys">
+              <kbd>Enter</kbd> / <kbd>Space</kbd>
+              <svg viewBox="0 0 28 24" aria-hidden="true">
+                <path
+                  d="M9 5h10q5 0 6 6l1 7q0 5-6-1l-2-2h-8l-2 2q-6 6-6 1l1-7q1-6 6-6zM7 10h4M9 8v4m9-1h.1m2-2h.1"
+                />
+              </svg>
+              <kbd>A</kbd> / <kbd>Start</kbd>
+            </div>
+          </div>
+        </div>
+      </div>
     </dialog>
-    <dialog id="result">
-      <div class="dialogTitle">
-        <div class="logo"><i></i>BRRRR</div>
-        <span id="route"></span>
+    <script>
+      // Cover the HUD while the game bundle downloads.
+      document.getElementById('title').showModal()
+    </script>
+    <dialog id="pauseMenu" class="screen" aria-labelledby="pauseTitle">
+      <div id="pauseHome">
+        <div class="pauseActions">
+          <div class="courseLabel"><span id="pausedCourse"></span><span id="pausedRoute"></span></div>
+          <h1 id="pauseTitle">Paused</h1>
+          <button id="resume" class="launch" autofocus>
+            <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>
+            Resume <kbd aria-hidden="true" id="resumeKey"></kbd>
+          </button>
+          <button id="restart">
+            <svg><use href="#retry" /></svg>Restart <kbd aria-hidden="true" id="restartKey"></kbd>
+          </button>
+          <button id="switch">
+            <svg><use href="#tiles" /></svg>Courses <kbd aria-hidden="true" id="coursesKey"></kbd>
+          </button>
+          <button id="settings" aria-controls="preferences">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M10 2h4l.5 2.5 2.7 1.6 2.5-.8 2 3.4-1.9 1.8v3l1.9 1.8-2 3.4-2.5-.8-2.7 1.6L14 22h-4l-.5-2.5-2.7-1.6-2.5.8-2-3.4 1.9-1.8v-3L2.3 8.7l2-3.4 2.5.8 2.7-1.6z"
+              />
+              <circle cx="12" cy="12" r="3.5" />
+            </svg>
+            Settings <svg class="chevron"><use href="#right" /></svg>
+          </button>
+        </div>
+        <div id="tips" role="group" aria-label="Game tips">
+          <div class="tipBar">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4" />
+            </svg>
+            Game tip
+            <button id="prevTip" aria-label="Previous tip">
+              <svg><use href="#right" /></svg>
+            </button>
+            <button id="nextTip" aria-label="Next tip">
+              <svg><use href="#right" /></svg>
+            </button>
+          </div>
+          <p id="tip"></p>
+        </div>
       </div>
-      <h1 id="verdict"></h1>
-      <div id="output">
-        <b id="report"></b>
-        <p id="validation"></p>
-        <div id="chips"></div>
+      <div id="preferences" hidden>
+        <button id="settingsBack">
+          <svg><use href="#right" /></svg>Back
+        </button>
+        <h1 id="settingsTitle">Settings</h1>
+        <div class="checks">
+          <label>Mute all<input id="muted" type="checkbox" /></label>
+          <label>Music<input id="music" type="checkbox" /></label>
+          <label>Hints<input id="hints" type="checkbox" /></label>
+          <label>Reduced motion<input id="reduced" type="checkbox" /></label>
+          <label>Low graphics<input id="low" type="checkbox" /></label>
+          <label>Show personal best ghost<input id="ghost" type="checkbox" /></label>
+        </div>
+        <div class="keySettings">
+          <h2>Keyboard</h2>
+          <div id="bindings"></div>
+          <p>Move with WASD or arrows. Drag to look and press Q to center. Press 1–8 to start a course.</p>
+          <p>
+            On a controller, move with the left stick and look with the right. A jumps, X gathers, Y restarts,
+            Back opens courses and Start pauses.
+          </p>
+        </div>
       </div>
-      <div id="score"></div>
-      <p id="math"></p>
-      <p id="stats"></p>
-      <p id="compare"></p>
-      <div class="buttons"><button id="again" autofocus>Race 08</button><button id="next"></button></div>
-      <button class="switch" id="browse">All courses</button>
     </dialog>
-    <dialog id="courses">
-      <div class="dialogTitle">
-        <div class="logo"><i></i>BRRRR</div>
-        <span id="count"></span>
+    <dialog id="result" class="screen" aria-labelledby="verdict">
+      <div class="victory">
+        <div class="heroArt" aria-hidden="true">
+          <div class="halo"></div>
+          <div class="pedestal"></div>
+          <img class="runner" src="./previews/runner.webp" alt="" />
+          <img class="pupil" src="./previews/pupil.webp" alt="" />
+          <div id="sparks"></div>
+        </div>
+        <div class="recap">
+          <div class="eyebrow">
+            <svg><use href="#flag" /></svg><span id="route"></span>
+          </div>
+          <h1 id="verdict"></h1>
+          <div id="summary">
+            <div class="outcome">
+              <svg><use href="#cup" /></svg><span id="highlight"></span>
+            </div>
+            <div class="totals">
+              <div><span id="laneTitle">Lanes</span><strong id="delivered"></strong></div>
+              <div><span id="timeTitle">Time</span><strong id="elapsed"></strong></div>
+              <div><span>Your score</span><strong id="score"></strong></div>
+            </div>
+          </div>
+          <div id="runDetails" hidden>
+            <strong id="gridResult"></strong>
+            <div id="blocks"></div>
+            <div id="gridNote"></div>
+            <div id="compare"></div>
+            <div id="math"></div>
+            <div id="stats"></div>
+          </div>
+          <div class="finishButtons">
+            <button id="again">
+              <svg><use href="#retry" /></svg><span></span>
+            </button>
+            <button id="next" class="launch" autofocus>
+              <span></span><svg><use href="#right" /></svg>
+            </button>
+          </div>
+          <div class="more">
+            <button id="browse">
+              <svg><use href="#tiles" /></svg>Courses
+            </button>
+            <button id="showDetails" aria-expanded="false" aria-controls="runDetails">
+              <svg><use href="#chart" /></svg><span>Run details</span>
+            </button>
+          </div>
+        </div>
       </div>
-      <h1>Choose course</h1>
-      <div id="list"></div>
-      <p>Starting a course ends this run. Lane 08 learns from your last checkpoint.</p>
-      <button id="back">Back</button>
+    </dialog>
+    <dialog id="courses" class="screen" aria-labelledby="pickerTitle">
+      <div class="picker">
+        <div class="pickerTop">
+          <div class="logo"><i></i>BRRRR</div>
+          <button id="back" aria-label="Close course selector" title="Back (Esc)">
+            <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
+          </button>
+        </div>
+        <h1 id="pickerTitle">Select <em>course</em></h1>
+        <div class="strip">
+          <div id="list" aria-label="Courses" role="group"></div>
+          <button id="prevCourse" class="step" aria-label="Previous course">
+            <svg><use href="#right" /></svg>
+          </button>
+          <button id="nextCourse" class="step" aria-label="Next course">
+            <svg><use href="#right" /></svg>
+          </button>
+        </div>
+        <div id="markers" role="group" aria-label="Jump to course"></div>
+        <div id="hook" aria-live="polite"></div>
+        <button id="play" class="launch" autofocus>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>Play course
+        </button>
+        <div id="warning" hidden>Starting a course ends this run.</div>
+      </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

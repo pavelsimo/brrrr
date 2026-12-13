@@ -1,0 +1,140 @@
+import { courses, levels, type Level } from './levels.ts'
+import { HZ } from './course.ts'
+import type { Storage } from './save.ts'
+
+const hooks: Record<Level, string> = {
+  hopper: 'A mint rail, pink launch pads and a shortcut under the switchyard.',
+  volta: 'Launch off copper coils into a four-gate speed tunnel.',
+  ampere: 'Surf the carriers or dodge sliding blocks on the narrow bridges.',
+  blackwell: 'Three routes to the summit. Two different docks unlock 09.',
+  kepler: 'Weave through patrols and red blocks on five downhill slides.',
+  maxwell: 'Ten moving platforms, stowaway bots and a speed tunnel.',
+  pascal: 'Time your climb past moving blocks and pulsing beams.',
+  turing: 'Six slides, shrinking pads and the fastest tunnel dodges.',
+}
+const el = (id: string) => document.getElementById(id)!
+const list = el('list'),
+  dialog = el('courses') as HTMLDialogElement
+const size = levels.length
+const wrap = (n: number) => ((n % size) + size) % size
+export const preview = (id: Level) => import.meta.env.BASE_URL + 'previews/' + id + '.webp'
+export const accent = (id: Level) => '#' + courses[id].color.toString(16).padStart(6, '0')
+
+export function coursePicker(storage: Storage, launch: (id: Level) => void) {
+  let selected = 0
+  const play = () => launch(levels[selected])
+  const cards = levels.map((id, i) => {
+    const card = document.createElement('button')
+    const course = courses[id]
+    card.style.setProperty('--chip', accent(id))
+    card.innerHTML = `
+      <img alt="" draggable="false" src="${preview(id)}">
+      <span class="number">Course ${String(i + 1).padStart(2, '0')}</span>
+      <span class="caption"><strong>${course.name}</strong><span>${course.title}</span></span>
+      <span class="fastest"></span>`
+    card.onclick = () => (i === selected ? play() : select(i))
+    list.append(card)
+    return card
+  })
+  const markers = levels.map((id, i) => {
+    const dot = document.createElement('button')
+    dot.setAttribute('aria-label', 'Preview ' + courses[id].name)
+    dot.onclick = () => select(i)
+    el('markers').append(dot)
+    return dot
+  })
+  function select(index: number) {
+    if (list.contains(document.activeElement)) el('play').focus({ preventScroll: true })
+    selected = wrap(index)
+    const id = levels[selected]
+    dialog.style.setProperty('--chip', accent(id))
+    dialog.style.setProperty('--scene', 'url("' + preview(id) + '")')
+    el('hook').textContent = hooks[id]
+    el('play').setAttribute('aria-label', 'Play ' + courses[id].name)
+    cards.forEach((card, i) => {
+      // Only the two neighbors are visible. Wrap cards on the far side offscreen.
+      const offset = wrap(i - selected + size / 2) - size / 2
+      card.style.setProperty('--offset', String(offset))
+      card.dataset.side = offset > 0 ? 'right' : 'left'
+      card.classList.toggle('near', Math.abs(offset) === 1)
+      card.classList.toggle('current', offset === 0)
+      card.classList.toggle('away', Math.abs(offset) > 1)
+      card.tabIndex = -1
+      card.inert = Math.abs(offset) > 1
+      card.setAttribute('aria-label', (offset ? 'Preview ' : 'Play ') + courses[levels[i]].name)
+      markers[i].setAttribute('aria-current', String(i === selected))
+    })
+  }
+  function move(delta: number) {
+    select(selected + delta)
+  }
+  el('prevCourse').onclick = () => move(-1)
+  el('nextCourse').onclick = () => move(1)
+  el('play').onclick = play
+  dialog.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      move(e.key === 'ArrowLeft' ? -1 : 1)
+      el('play').focus({ preventScroll: true })
+    }
+  }
+  let wheel = 0,
+    lastWheel = -Infinity
+  dialog.onwheel = (e) => {
+    if (e.ctrlKey || (dialog.scrollHeight > dialog.clientHeight && Math.abs(e.deltaY) > Math.abs(e.deltaX)))
+      return
+    e.preventDefault()
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+    if (e.timeStamp - lastWheel < 240) return
+    wheel += e.deltaMode ? delta * 32 : delta
+    if (Math.abs(wheel) < 36) return
+    move(Math.sign(wheel))
+    wheel = 0
+    lastWheel = e.timeStamp
+  }
+  let drag: { id: number; x: number } | undefined
+  let swiped = false
+  list.onpointerdown = (e) => {
+    if (e.button !== 0 || !e.isPrimary) return
+    swiped = false
+    drag = { id: e.pointerId, x: e.clientX }
+    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+  }
+  list.onpointermove = (e) => {
+    if (drag?.id !== e.pointerId) return
+    const dx = e.clientX - drag.x
+    if (Math.abs(dx) > 6) list.classList.add('dragging')
+    if (list.classList.contains('dragging')) list.style.setProperty('--drag', dx * 0.75 + 'px')
+  }
+  list.onpointerup = list.onpointercancel = (e) => {
+    if (drag?.id !== e.pointerId) return
+    const dx = e.clientX - drag.x
+    swiped = list.classList.contains('dragging')
+    drag = undefined
+    list.style.removeProperty('--drag')
+    list.classList.remove('dragging')
+    if (e.type === 'pointerup' && Math.abs(dx) > 36) move(-Math.sign(dx))
+  }
+  // An intentional swipe must never start a course on release.
+  list.addEventListener(
+    'click',
+    (e) => {
+      if (swiped && e.detail) e.stopPropagation()
+    },
+    true,
+  )
+
+  function open(level: Level, running: boolean) {
+    dialog.classList.toggle('still', storage.settings.reduced)
+    cards.forEach((card, i) => {
+      const best = storage.fastest[levels[i]]
+      const fastest = card.querySelector('.fastest')!
+      fastest.textContent = best ? 'Best  ' + (best / HZ).toFixed(2) + 's' : ''
+    })
+    el('warning').hidden = !running
+    select(levels.indexOf(level))
+    dialog.showModal()
+    el('play').focus({ preventScroll: true })
+  }
+  return { open, move, play }
+}

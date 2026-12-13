@@ -1,0 +1,48 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { Flythrough } from '../src/flythrough.ts'
+import { levels } from '../src/levels.ts'
+import { Game } from '../src/sim.ts'
+
+for (const level of levels) {
+  test(level + ' flies from the finish to the live camera without starting a run', () => {
+    const game = new Game(level)
+    const tour = new Flythrough(game)
+    const chase = new PerspectiveCamera()
+    chase.position.set(game.p.x, game.p.y + 6, 10 - game.p.z)
+    chase.rotation.x = -0.32
+    const start = chase.clone()
+    const previous = tour.cameraFor(chase).position.clone()
+    assert.ok(-previous.z > game.course.finish - 25)
+    for (let frame = 1; frame <= 300; frame++) {
+      tour.advance(tour.seconds / 300)
+      const camera = tour.cameraFor(chase)
+      assert.ok(camera.position.distanceTo(previous) < 3)
+      assert.ok(camera.getWorldDirection(new Vector3()).z < 0)
+      previous.copy(camera.position)
+    }
+    tour.advance(0.01)
+    assert.equal(tour.progress, 1)
+    const end = tour.cameraFor(chase)
+    assert.ok(end.position.distanceTo(start.position) < 1e-6)
+    assert.ok(end.quaternion.angleTo(start.quaternion) < 1e-6)
+    assert.deepEqual(chase.position, start.position)
+    assert.ok(chase.quaternion.equals(start.quaternion))
+    assert.deepEqual(tour.preview.lifts, game.lifts)
+    assert.deepEqual(tour.preview.encounters.bots, game.encounters.bots)
+    assert.deepEqual(game, new Game(level))
+  })
+}
+
+test('moving a landmark redirects the shot, and moving platforms animate independently', () => {
+  const game = new Game('ampere')
+  const chase = new PerspectiveCamera()
+  const original = new Flythrough(game)
+  const terrain = game.course.terrain.map((s) => (s.id === 'merge' ? { ...s, x: s.x + 6 } : s))
+  game.course = { ...game.course, terrain }
+  const edited = new Flythrough(game)
+  for (const tour of [original, edited]) tour.advance(tour.seconds * 0.25)
+  assert.ok(edited.cameraFor(chase).position.x > original.cameraFor(chase).position.x + 3)
+  assert.notDeepEqual(original.preview.lifts, game.lifts)
+})

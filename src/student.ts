@@ -1,3 +1,4 @@
+import { beamPhase, blockerX } from './hazards.ts'
 import { HZ } from './course.ts'
 import { Game, type Input } from './sim.ts'
 import { courses, type Level } from './levels.ts'
@@ -8,6 +9,7 @@ import { courses, type Level } from './levels.ts'
 type Action = [number, number, number, number] // stick x, stick z, camera yaw, buttons
 type Chunk = [number, ...Action]
 export type Lesson = {
+  sm?: string
   version: number
   chunks: Chunk[]
   reached: number
@@ -20,7 +22,6 @@ export class Demonstration {
   chunks: Chunk[] = []
   ticks = 0
   checkpoint = 0
-  jumps = 0
   record(i: Input) {
     if (this.ticks >= limit) return
     const x = i.x ?? 0,
@@ -81,12 +82,25 @@ function observe(g: Game) {
     g.flight * 0.04,
     g.coyote * 0.04,
     Number(g.mega),
+    Number(g.cube),
+    Number(g.clone),
+    g.hold * 0.03,
+    Number(!!g.ride),
     Number(g.encounters.effect === 'clock'),
   ]
 
-  for (const q of g.lifts) features.push(Math.abs(p.z - q.z) < 20 ? q.x * 0.5 : 0)
+  for (const q of g.lifts) {
+    const near = Math.abs(p.z - q.z) < 20
+    features.push(near ? q.x * 0.5 : 0)
+    if (g.level === 'pascal' || g.level === 'turing') {
+      features.push(near ? q.y - p.y : 0, near ? q.w! : 0)
+    }
+  }
   for (const b of g.encounters.bots)
     features.push(Math.abs(p.z - b.p.z) < 12 ? b.p.x * 0.4 : 0, b.caught * 0.25)
+  for (const q of g.course.beams ?? []) features.push(Math.abs(p.z - q.z) < 12 ? beamPhase(q, g.tick) : 0)
+  for (const q of g.course.blockers ?? [])
+    if (q.range) features.push(Math.abs(p.z - q.z) < 12 ? blockerX(q, g.tick) * 0.4 : 0)
   return features
 }
 type Example = { state: number[]; action: Input }
@@ -97,7 +111,7 @@ export class Policy {
     for (const [count, x, z, yaw, b] of chunks) {
       const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2) }
       for (let j = 0; j < count && !demo.finished; j++) {
-        const key = demo.ground
+        const key = demo.tunnel ? 'tunnel' : demo.ground
         const bucket = this.examples.get(key) ?? []
         const state = observe(demo)
         const last = bucket.at(-1)
@@ -109,7 +123,7 @@ export class Policy {
     }
   }
   act(g: Game): Input {
-    const bucket = this.examples.get(g.ground)
+    const bucket = this.examples.get(g.tunnel ? 'tunnel' : g.ground)
     if (!bucket) return { z: 1 }
     const state = observe(g)
     let distance = Infinity,
@@ -135,7 +149,9 @@ export class Student {
   out = false
   watching = false
   racing: boolean
+  plan: string
   constructor(level: Level, lesson?: Lesson) {
+    this.plan = lesson?.sm ?? ''
     this.racing = !!lesson?.passed
     this.game = new Game(level)
     this.policy = new Policy(level, lesson?.chunks)
@@ -188,6 +204,10 @@ export function train(level: Level, lesson: Lesson | undefined, demo: Demonstrat
   next.lanes = g.lanes
   next.ticks = g.tick
   next.passed = g.finished
+  next.sm = g.dock
+  return stronger(lesson, next)
+}
+export function stronger(lesson: Lesson | undefined, next: Lesson) {
   if (!lesson) return next
   if (lesson.passed)
     return next.passed && next.lanes / next.ticks > lesson.lanes / lesson.ticks ? next : lesson

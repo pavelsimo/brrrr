@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-800 0 2000 1000" fill="none">
+  <defs>
+    <linearGradient id="rail" x1="0" x2="1">
+      <stop stop-color="#1776ff" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#259cff"/>
+      <stop offset=".73" stop-color="#65faff"/>
+      <stop offset="1" stop-color="#1763ff"/>
+    </linearGradient>
+    <linearGradient id="jet" x1="0" x2="1">
+      <stop stop-color="#fffdd5"/>
+      <stop offset=".17" stop-color="#ffbe30"/>
+      <stop offset=".48" stop-color="#ff5d16"/>
+      <stop offset="1" stop-color="#ff485e" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <path id="track" d="M-800 844Q550 832 1160 280"/>
+    <path id="fire" d="M318 603Q566 591 1060 230"/>
+    <path id="ice" d="M641 242Q838 234 1100 30"/>
+    <path id="star" d="M0 -9Q1 -1 9 0Q1 1 0 9Q-1 1 -9 0Q-1 -1 0 -9" fill="#fff"/>
+    <linearGradient id="gold" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#fffdd9"/>
+      <stop offset=".45" stop-color="#ffe76b"/>
+      <stop offset=".75" stop-color="#ff9e22"/>
+      <stop offset="1" stop-color="#fff4a8"/>
+    </linearGradient>
+    <g id="ring">
+      <circle r="50" stroke="#ff8c17" stroke-width="24" filter="url(#glow)"/>
+      <circle r="50" stroke="#96381f" stroke-width="16" cx="7"/>
+      <circle r="50" stroke="url(#gold)" stroke-width="13"/>
+      <path d="M-21 -21h18v18h-18zm24 0h18v18h-18zm0 24h18v18h-18zm-24 0h18v18h-18z" fill="#ffef98"/>
+      <use href="#star" x="-26" y="-43"/>
+    </g>
+  </defs>
+  <g stroke="url(#rail)">
+    <use href="#track" stroke-width="16" filter="url(#glow)"/>
+    <use href="#track" stroke-width="4"/>
+    <use href="#track" y="-10"/>
+    <use href="#track" y="23" stroke-width="2" opacity=".6"/>
+    <use href="#track" y="65" stroke-width="14" opacity=".25" stroke-dasharray="110 12"/>
+    <use href="#track" y="87" stroke-width="2" opacity=".6"/>
+    <use href="#track" y="133" opacity=".5"/>
+    <use href="#track" y="-49" stroke-width="2" stroke-dasharray="90 25 4 25"/>
+    <use href="#track" y="-61" opacity=".4"/>
+  </g>
+  <g stroke="url(#jet)">
+    <use href="#fire" stroke-width="42" filter="url(#glow)"/>
+    <use href="#fire" stroke-width="12"/>
+    <use href="#fire" stroke-width="3" y="14"/>
+    <use href="#fire" stroke-width="2" y="-17"/>
+    <use href="#fire" stroke-width="4" y="36" stroke-dasharray="15 25 7 110 75 40"/>
+  </g>
+  <g stroke="#48faff">
+    <use href="#ice" stroke-width="19" filter="url(#glow)"/>
+    <use href="#ice" stroke-width="5"/>
+    <use href="#ice" y="12"/>
+  </g>
+  <g stroke-linecap="round" stroke="#74eaff">
+    <path d="M562 688l65 -25M520 706l12 -4M194 108l89 -37M303 63l12 -5M-377 116l108 -24M749 405l71 -41"/>
+    <path d="M62 275l118 -36M-756 545l115 -13M602 761l165 -76M441 148l120 -67" opacity=".55"/>
+    <path d="M127 162l27 -9M162 150l8 -3M669 650l30 -14M54 586l37 -6" stroke-width="3"/>
+  </g>
+  <g stroke="#ffb639" stroke-linecap="round" stroke-width="3">
+    <path d="M500 577l12 -4M664 514l23 -11M601 543l8 -3M453 605l4 -1M178 685l15 -2M722 63l16 -10"/>
+    <path d="M588 455l78 -34M465 640l47 -15M114 626l46 -9M209 659l24 -4M-694 662l80 -10" stroke-width="1"/>
+  </g>
+  <use href="#star" x="540" y="106"/>
+  <use href="#star" x="56" y="487"/>
+  <use href="#star" x="678" y="562"/>
+  <use href="#star" x="-571" y="166"/>
+  <use href="#star" x="251" y="704"/>
+  <use href="#ring" transform="translate(48 126) rotate(24) scale(.5 .73)"/>
+  <use href="#ring" transform="translate(696 710) rotate(-27) scale(1.05 1.53)"/>
+  <use href="#ring" transform="translate(482 765) rotate(-21) scale(.39 .58)"/>
+</svg>

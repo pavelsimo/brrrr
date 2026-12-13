@@ -4,7 +4,19 @@ import { HZ } from '../src/course.ts'
 import { Game } from '../src/sim.ts'
 import { Storage } from '../src/save.ts'
 import { Student, Demonstration, readLesson, train } from '../src/student.ts'
-import { frames, rail, pads, tunnel, volta, ampere, blackwell } from './routes.ts'
+import {
+  frames,
+  rail,
+  pads,
+  tunnel,
+  volta,
+  ampere,
+  blackwell,
+  kepler,
+  maxwell,
+  pascal,
+  turing,
+} from './routes.ts'
 import { type Level } from '../src/levels.ts'
 
 function teach(level: Level, script: string) {
@@ -23,6 +35,8 @@ function teach(level: Level, script: string) {
   }
   return { demo, g, contacts, events }
 }
+const series = (prefix: string, count: number, start = 0) =>
+  Array.from({ length: count }, (_, i) => prefix + (i + start))
 for (const [level, script, required] of [
   ['hopper', rail, ['02']],
   ['hopper', pads, ['06']],
@@ -30,6 +44,10 @@ for (const [level, script, required] of [
   ['volta', volta, ['pin1', 'pin2', 'pin3']],
   ['ampere', ampere, ['carrier', 'carrier2', 'carrier3']],
   ['blackwell', blackwell, ['shiftA', 'shiftB', 'shiftC', 'peak']],
+  ['kepler', kepler, series('slide', 5, 1)],
+  ['maxwell', maxwell, series('ferry', 10)],
+  ['pascal', pascal, series('piston', 12)],
+  ['turing', turing, [...series('slide', 6, 1), ...series('pulse', 6)]],
 ] as const) {
   test(
     level + ' via ' + required[0] + ': 07 and the saved student independently finish with 32 lanes',

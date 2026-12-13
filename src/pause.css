@@ -1,0 +1,310 @@
+/* Keep the last frame in view, including when a course tour is paused. */
+body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #session, #intro, #rush) {
+  visibility: hidden;
+}
+#pauseMenu {
+  --inset: clamp(24px, 7vw, 144px);
+  --column: clamp(260px, 24vw, 390px);
+  background:
+    linear-gradient(
+      90deg,
+      #040b1cf7,
+      #040c1ee8 var(--inset),
+      #060e20cd calc(var(--inset) + var(--column)),
+      transparent 72%
+    ),
+    linear-gradient(0deg, #040919fa, transparent 26%), #04091a26;
+}
+#pauseMenu::backdrop {
+  background: transparent;
+}
+#pauseMenu::before,
+#pauseMenu::after {
+  content: none;
+}
+#pauseHome,
+#preferences {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(20px, 5vh, 60px) var(--inset);
+}
+.pauseActions {
+  display: grid;
+  width: min(100%, var(--column));
+  gap: clamp(5px, 1.1vh, 14px);
+  margin-block: auto;
+}
+.courseLabel,
+.tipBar,
+#preferences h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--orange);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-size: clamp(12px, 1vw, 17px);
+}
+#pausedRoute {
+  color: #d3ddf2;
+  letter-spacing: 0.09em;
+  border-left: 1px solid #fff6;
+  padding-left: 10px;
+}
+#pauseTitle {
+  font-size: clamp(68px, min(8vw, 13vh), 138px);
+  margin: 0 0 0.22em -0.02em;
+}
+.pauseActions button {
+  justify-content: start;
+  padding: 8px 20px;
+  gap: 15px;
+  min-height: clamp(45px, 6.5vh, 68px);
+  font-size: clamp(17px, 1.45vw, 23px);
+  border: 0;
+  background: transparent;
+}
+.pauseActions button:not(.launch):is(:hover, :focus-visible),
+#preferences button:hover {
+  background: #bad6ff20;
+}
+#resume {
+  margin-bottom: 6px;
+  padding-inline: 20px;
+  font-size: clamp(24px, 2.2vw, 36px);
+}
+.pauseActions svg {
+  color: #c4d2ec;
+  width: 1.16em;
+  height: 1.16em;
+}
+#resume svg {
+  color: inherit;
+  width: 0.8em;
+}
+.pauseActions kbd,
+.pauseActions .chevron {
+  margin-left: auto;
+}
+.pauseActions kbd {
+  background: #0b182c88;
+  box-shadow: none;
+  min-width: 29px;
+  border-color: #b0caf655;
+  color: #c4d2ec;
+  font: 600 13px/1.3 'Space Grotesk';
+  letter-spacing: normal;
+  text-transform: none;
+}
+#resume kbd {
+  background: transparent;
+  border-color: #10162973;
+  color: inherit;
+  transform: skew(6deg);
+}
+.pauseActions .chevron {
+  width: 29px;
+  height: 17px;
+}
+#tips {
+  margin-top: clamp(20px, 5vh, 64px);
+  max-width: 42em;
+  font-size: clamp(15px, 1.2vw, 20px);
+}
+.tipBar {
+  gap: 7px;
+}
+.tipBar button {
+  padding: 0;
+  background: #17243b9e;
+  color: white;
+  border-radius: 50%;
+  height: 34px;
+  width: 34px;
+}
+.tipBar button svg {
+  width: 16px;
+  height: 16px;
+}
+#prevTip {
+  margin-left: 9px;
+}
+#prevTip svg,
+#settingsBack svg {
+  transform: rotate(180deg);
+}
+#tip {
+  margin: 6px 0 0;
+  line-height: 1.5;
+  min-height: 3em;
+  text-shadow: 0 2px 6px #000;
+}
+
+/* Settings replace the actions in the same modal. */
+#pauseMenu:has(#pauseHome[hidden]) {
+  --column: 460px;
+}
+#preferences {
+  max-width: calc(var(--column) + 2 * var(--inset));
+  font-size: clamp(14px, 1.15vw, 18px);
+}
+#pauseMenu.gamepad :focus {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+#settingsBack {
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  padding: 8px 10px 8px 0;
+  font-size: 15px;
+}
+#settingsBack svg {
+  width: 16px;
+}
+#settingsTitle {
+  font-size: clamp(48px, 8vh, 82px);
+  margin: 12px 0 20px;
+}
+#preferences label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-height: clamp(42px, 5.6vh, 60px);
+}
+.checks label {
+  border-bottom: 1px solid #bed9ff29;
+}
+.checks input {
+  appearance: none;
+  cursor: pointer;
+  margin: 0;
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+  background: #465672;
+  border-radius: 14px;
+}
+.checks input::before {
+  content: '';
+  display: block;
+  background: white;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+}
+.checks input:checked {
+  background: var(--orange);
+}
+.checks input:checked::before {
+  transform: translateX(18px);
+  background: #101729;
+}
+#preferences h2 {
+  margin: 26px 0 10px;
+}
+#bindings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 32px;
+}
+#bindings button {
+  padding: 6px 10px;
+  background: #22324b;
+  font-size: 14px;
+  border-radius: 7px;
+  min-width: 44px;
+}
+#preferences p {
+  margin: 12px 0 0;
+  color: #bccce4;
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (min-width: 740px) and (max-height: 680px) {
+  #pauseMenu:has(#pauseHome[hidden]) {
+    background: #060e20e8;
+  }
+  #preferences {
+    max-width: 1050px;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    column-gap: 6vw;
+    align-content: center;
+    padding-block: 14px;
+  }
+  #settingsBack,
+  #settingsTitle {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  #settingsTitle {
+    margin: 0 0 12px;
+  }
+  #preferences h2 {
+    margin-top: 0;
+  }
+  #bindings {
+    column-gap: 16px;
+  }
+}
+@media (max-width: 680px) {
+  #pauseMenu {
+    background:
+      linear-gradient(90deg, #040b1eea, #040b1e50), linear-gradient(0deg, #040b1ef5, transparent 45%);
+  }
+  #pauseMenu:has(#pauseHome[hidden]) {
+    background: #060e20eb;
+  }
+  #bindings {
+    column-gap: 16px;
+  }
+  #tip {
+    min-height: 6em;
+  }
+  .pauseActions {
+    margin-top: 3vh;
+  }
+  #tips {
+    margin-top: auto;
+  }
+}
+@media (max-height: 550px) {
+  #pauseHome {
+    padding-block: 16px;
+  }
+  .pauseActions {
+    gap: 3px;
+  }
+  #pauseTitle {
+    font-size: 52px;
+  }
+  #resume,
+  .pauseActions button {
+    min-height: 40px;
+    padding-block: 5px;
+  }
+  #tips {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  #pauseHome {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: end;
+    gap: 5vw;
+  }
+  #tips {
+    width: 40%;
+  }
+  #pauseMenu {
+    --column: 220px;
+    background-color: #04091988;
+  }
+}

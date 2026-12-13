@@ -1,4 +1,4 @@
-# Train Lane 08 · Desktop preview
+# Lane 08 · Desktop preview
 
 Use Node 26. The Vite base URL is `/brrrr/`.
 
@@ -13,22 +13,49 @@ BROWSER=firefox npm run smoke
 npm run preview
 ```
 
-Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chromium uses software rendering. `REPLAY=1` adds six reference runs, reload checks, graduation and a rematch to the production smoke test. `CAPTURE=1` saves canvas samples under `test-results/`. Run `node tests/perf.mjs` for frame timing on an accelerated desktop.
+Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chromium uses software rendering. `REPLAY=1` adds twelve route demonstrations, SM switching, reload checks, two- and three-block records, course bests and a rematch to the production smoke test. `CAPTURE=1` saves canvas samples under `test-results/`. Run `node tests/perf.mjs` for frame timing on an accelerated desktop.
 
 ## Runtime
 
-- [levels.ts](src/levels.ts) defines all four layouts and encounters. [course.ts](src/course.ts) provides surface helpers and Hopper's routes. Positive Z means forward, so Three.js negates Z. [board.ts](src/board.ts) and [stages.ts](src/stages.ts) build platform and scenery meshes. [view.ts](src/view.ts) loads the original study assets, caches stages and renders the formation. [actors.ts](src/actors.ts) draws 08, bots and pickups.
-- [encounters.ts](src/encounters.ts) handles patrols, stomps, capture and rescue, and the two timed powers. Each pickup is single use per run. A new pickup replaces the current effect.
+- [levels.ts](src/levels.ts) and [expansion.ts](src/expansion.ts) define all eight layouts and encounters. [course.ts](src/course.ts) provides surface helpers and Hopper's routes. Positive Z means forward, so Three.js negates Z. [board.ts](src/board.ts) and [stages.ts](src/stages.ts) build platform and scenery meshes. [view.ts](src/view.ts) loads the original study assets, caches stages and renders the formation. [actors.ts](src/actors.ts) draws 08, bots and pickups.
+- [encounters.ts](src/encounters.ts) handles patrols, stomps, capture and rescue, and five timed powers. [hazards.ts](src/hazards.ts) handles paired locks, cyclic heat, pulsing beams and sliding blocks. [hardware.ts](src/hardware.ts) builds the docks, route markers, streams, hazards, matrix display and animated turbines. Each pickup is single use per run. A new pickup replaces the current effect.
 - [sim.ts](src/sim.ts) runs at 120 Hz. The group spreads at 12 units per second and gathers at 6.2. A formation change takes 27 ticks. Each follower is tested for lateral clearance at the leader's landing line and at gates. Row depth is visual. The rail gathers the team automatically. Jump buffering and coyote time last 14 and 12 ticks respectively.
+- [slides.ts](src/slides.ts) supplies the same curved cross sections to collision detection and the meshes in [skyways.ts](src/skyways.ts). Slides accelerate toward 16 units per second, or 10 while braking. The last six units are flat. Leaving a side gives three ticks of jump grace. Moving platforms carry riders by their change in position each tick. Shrinking platforms check support against the new edges.
+- [tunnel.ts](src/tunnel.ts) inserts a speed tunnel at a wide checkpoint, shifting the rest of the layout forward. The direction list names each safe opening. Travel advances at 24 units per second along Z. The ship follows the tunnel centerline automatically, with steering relative to that path. [tunnel-view.ts](src/tunnel-view.ts) uses the same centerline for the housing, electrical barriers and camera. Reduced motion freezes the arcs. The student uses a separate observation bucket while flying. Run `node --test tests/tunnel.test.ts` to check flight, collisions and checkpoint handoffs.
+- [power.ts](src/power.ts) animates the circuit traces, capacitor arcs and meter banks. The display clock advances at the starting line, pauses in menus and freezes with Reduced motion. Lane count controls the animation speed. Launch, ring and dock events send waves along the course without changing simulation ticks.
 - [frame.ts](src/frame.ts) paints the pixel-art skyline behind the finish.
+
+## Editing a course flythrough
+
+Edit `flythrough` beside the course layout in [levels.ts](src/levels.ts) or [expansion.ts](src/expansion.ts). Set `seconds` for the whole shot. List `via` waypoints in order from the finish toward the start. [Flythrough](src/flythrough.ts) adds the opening shot of the port and ends at the gameplay camera automatically.
+
+```ts
+flythrough: {
+  seconds: 6,
+  via: [
+    { at: 'merge', side: -4, height: 11 },
+    { at: 'bank', back: 18 },
+  ],
+},
+```
+
+`at` accepts a terrain or lift ID, resolved at tick zero, or a point in course coordinates. The camera looks toward that landmark from `side` units to the right, `height` above and `back` behind it. Defaults are 0, 9 and 15. Kepler and Turing generate both the bend and exit shots from each slide. Select the course with 1–8 to check framing and clearance after edits.
+
+The camera follows a spline with eased starts and stops. A separate preview animates the lifts and patrols while the race, recording and training clocks stay idle. Run `node --test tests/flythrough.test.ts` to check every path and handoff.
 
 ## Local training and saves
 
 [student.ts](src/student.ts) builds a nearest-neighbor imitation policy per course. A demonstration stores runs of identical controls, including stick values, camera yaw and buttons. A private simulation reconstructs observations and actions up to the last checkpoint or finish. At each tick the student chooses the closest example for its current support or airborne state. Features include position, velocity, formation, jump state, nearby lifts and enemies. The student's own physics determine the outcome. Its fallback on unseen surfaces is to run forward.
 
-Training runs when the player finishes, restarts or changes course. Validation uses a fresh student, allows five extra seconds and ends after twelve seconds without forward progress. Recording and validation are bounded at four minutes per run. Pauses and mistakes can change the student's timing or leave it stuck. Keep a single demonstration per course, ranked by progress until a clear, then by lanes per second. Improved models increment that course's version. In practice the bot can switch into observation mode. A validated finisher races independently.
+Training runs when the player finishes, restarts or changes course. Validation uses a fresh student, allows five extra seconds and ends after twelve seconds without forward progress. Recording and validation are bounded at four minutes per run. Pauses and mistakes can change the student's timing or leave it stuck. Keep the best overall demonstration per course, ranked by progress until a clear, then by lanes per second. Retain the best clear for each SM separately. Improved models increment that course's version. In practice the bot can switch into observation mode. A validated finisher races independently.
 
-[save.ts](src/save.ts) writes the best demonstration and validation result to `brrrr.student.<course>`. No server or model download is involved. The optional personal ghost separately stores elapsed ticks, lane count and quantized positions at 15 Hz. Hopper retains `brrrr.warp.best`, with a course suffix for the other three. Settings live in `brrrr.warp.settings`. Old practice, campaign and settings keys remain untouched. Unavailable storage falls back to in-memory records.
+[save.ts](src/save.ts) writes the best demonstration and validation result to `brrrr.student.<course>`. No server or model download is involved. The optional personal ghost separately stores elapsed ticks, lane count and quantized positions at 15 Hz. Hopper retains `brrrr.warp.best`, with a course suffix for the other seven. Volta, Maxwell and Turing append `.tunnel2` to their course IDs in storage, keeping the earlier layouts and timings separate for all records and plans. Settings live in `brrrr.warp.settings`. Old practice, campaign and settings keys remain untouched. Unavailable storage falls back to in-memory records.
+
+## Grid scoring
+
+[grid.ts](src/grid.ts) tracks the first dock of each runner. The competitors use independent simulations. Docking a second block within 180 ticks on the same SM adds the remaining ticks to that block’s delivery. A simultaneous arrival favors 07. The penalty affects grid scoring only. After 07 crosses the gate, any trailing trained runners finish in accelerated simulation. Only a complete team records a grid time. Team time is the maximum of individual finish ticks plus individual delays. Ties favor more delivered lanes.
+
+Each successful path has a `brrrr.student.<course>.<sm>` key. Legacy demonstrations without a route are re-evaluated. The selected path uses `brrrr.plan.<course>`. Blackwell assigns a different validated route to 09 when two or more paths exist. Records use `brrrr.fastest.<course>`, `brrrr.grid.<course>` and `brrrr.grid.blackwell.trio`. [Grid tests](tests/grid.test.ts) exercise scoring, independent models, special jumps and hazards.
 
 ## Reference runs
 
@@ -39,23 +66,39 @@ The [input logs](tests/routes.ts) play from spawn without injecting game state. 
 | Mint rail | 23.30 s | 1.37 |
 | Pink pads | 23.03 s | 1.39 |
 | Tile tunnel | 19.525 s | 1.64 |
-| Volta | 13.425 s | 2.38 |
+| Volta | 20.358 s | 1.57 |
 | Ampere | 16.317 s | 1.96 |
-| Blackwell | 17.90 s | 1.79 |
+| Blackwell left | 17.90 s | 1.79 |
+| Blackwell right | 17.925 s | 1.79 |
+| Blackwell center | 18.00 s | 1.78 |
+| Kepler | 19.325 s | 1.66 |
+| Maxwell | 29.842 s | 1.07 |
+| Pascal | 38.108 s | 0.84 |
+| Turing | 39.017 s | 0.82 |
 
 ## Asset inventory
 
 | Runtime files | Source and terms |
 | --- | --- |
-| `public/lane.glb` | Unchanged project study `studies/Lane-07.glb`. The client normalizes orientation and foot height. |
-| `public/hopper.glb` | Selected objects from the supplied `studies/Experts.blend`, exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
+| `public/lane.glb` | Original Lane 07 model. The editable scene is [Lane-07.blend](art/Lane-07.blend). The client normalizes orientation and foot height. |
+| `public/hopper.glb` | Selected objects from [Experts.blend](art/Experts.blend), exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
+| `public/previews/*.webp` | Course camera views and transparent portraits rendered from the game’s Three.js scenes and character assets. |
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |
+| `public/music/*.ogg` | Eight original 24-bar stereo loops. [score.py](art/score.py) contains the compositions and synthesizer. |
 | Audio and sunrise | Synthesized effects and procedural pixel art. |
 | Fonts | Space Grotesk and Barlow Condensed from Fontsource, SIL Open Font License 1.1. |
 | Renderer and decoder | Three.js and meshoptimizer under MIT. Dependency and font notices ship in `public/licenses/`. |
 
-The GLBs are local runtime inputs. No exporter, source scene, PDF or reference artwork is required for CI. The supplied studies have no separate redistribution grant in this workspace. Confirm permission for public distribution before publishing.
+The game fetches the selected course’s loop on launch and plays it through the same Web Audio master gain as the effects. To render a track again, run `python art/score.py pascal` with NumPy, SciPy and FFmpeg with libvorbis installed. Omit the course name to render all eight.
 
-## Local scope
+The game loads the GLBs directly. The Blender scenes and music generator in `art/` are editable sources. CI needs only the exported assets in `public/` to build the game.
 
-Publication remains paused. The [previous prototype](archive/eighth-voice-source.tar.gz) contains its source, tests, documentation and workflow. It uses the same package files, runtime assets and studies as this checkout. Extract separately to avoid overwriting the current prototype.
+## Gameplay trailer
+
+The [trailer](docs/trailer.mp4) uses the game’s renderer and [reference runs](tests/routes.ts) with the HUD hidden. The Blackwell finale uses the left and right runs for 08 and 09 while 07 takes the center. The soundtrack combines Turing’s loop with game effects and an ending written for the cut. The video and [poster](docs/trailer.webp) live outside `public/` so Vite leaves them out of the game build.
+
+## Distribution
+
+The supplied models have no separate redistribution grant in this workspace. Confirm permission before publishing the game or footage. The [Pages workflow](.github/workflows/pages.yml) deploys successful builds from `main`.
+
+The earlier music prototype and concept artwork remain in Git history at `f057657`.

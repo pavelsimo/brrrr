@@ -1,3 +1,5 @@
+import { slot } from './sim.ts'
+import type { Power } from './levels.ts'
 import * as T from 'three'
 import { add, box, black, steel, metal, bright, cream, halo, batch, hoop, world, tau } from './geometry.ts'
 import type { Game } from './sim.ts'
@@ -10,31 +12,34 @@ const eyes = bright(0xffe682, 1.8),
   aqua = bright(0x47f8ff, 1.45),
   magenta = bright(0xfe6dff, 1.55)
 const ruby = bright(0xff3949, 1.45)
-function student() {
+function student(extra = false) {
+  const led = extra ? lime : aqua,
+    shell = extra ? metal(0x87bf20) : blue
   const g = new T.Group()
-  box(g, blue, 1.15, 0.88, 1, 0, 0.7, 0, 0.24)
+  box(g, shell, 1.15, 0.88, 1, 0, 0.7, 0, 0.24)
   box(g, cream, 1.05, 0.75, 1, 0, 0.74, 0, 0.21)
   box(g, black, 0.96, 0.58, 0.22, 0, 0.72, 0.44, 0.12)
-  box(g, blue, 0.76, 0.53, 0.17, 0, 0.73, -0.48, 0.08)
+  box(g, shell, 0.76, 0.53, 0.17, 0, 0.73, -0.48, 0.08)
   for (const sign of [-1, 1]) {
-    box(g, aqua, 0.104, 0.25, 0.06, sign * 0.204, 0.72, 0.565, 0.03)
-    box(g, blue, 0.21, 0.53, 0.5, sign * 0.565, 0.71, 0, 0.08)
-    box(g, aqua, 0.05, 0.22, 0.21, sign * 0.68, 0.72, 0)
+    box(g, led, 0.104, 0.25, 0.06, sign * 0.204, 0.72, 0.565, 0.03)
+    box(g, shell, 0.21, 0.53, 0.5, sign * 0.565, 0.71, 0, 0.08)
+    box(g, led, 0.05, 0.22, 0.21, sign * 0.68, 0.72, 0)
     box(g, steel, 0.14, 0.42, 0.12, sign * 0.39, 1.24, 0, 0.05).rotation.z = -sign * 0.4
-    box(g, aqua, 0.14, 0.14, 0.14, sign * 0.47, 1.45, 0, 0.05)
+    box(g, led, 0.14, 0.14, 0.14, sign * 0.47, 1.45, 0, 0.05)
   }
   box(g, black, 0.58, 0.22, 0.63, 0, 0.22, 0, 0.1)
-  box(g, aqua, 0.49, 0.09, 0.48, 0, 0.112, 0, 0.04)
+  box(g, led, 0.49, 0.09, 0.48, 0, 0.112, 0, 0.04)
   for (let n = 0; n < 2; n++) {
-    const x = n * 0.29 - 0.145
+    const x = 0.145 - n * 0.29
     for (const s of [-1, 1]) {
-      box(g, aqua, 0.205, 0.048, 0.03, x, 0.71 + s * 0.16, -0.58)
-      box(g, aqua, 0.046, 0.33, 0.03, x + s * 0.096, 0.71, -0.58)
+      box(g, led, 0.205, 0.048, 0.03, x, 0.71 + s * 0.16, -0.58)
+      const nine = extra && n === 1 && s === 1
+      box(g, led, 0.046, nine ? 0.17 : 0.33, 0.03, x + s * 0.096, nine ? 0.79 : 0.71, -0.58)
     }
-    if (!n) box(g, aqua, 0.205, 0.045, 0.03, x, 0.71, -0.58)
+    if (n) box(g, led, 0.205, 0.045, 0.03, x, 0.71, -0.58)
   }
-  hoop(g, aqua, 0.74, 0.03, 0.035)
-  halo(g, 0x28ebff, 2, 0.48, 0, 0.16)
+  hoop(g, led, 0.74, 0.03, 0.035)
+  halo(g, extra ? 0x98ff23 : 0x28ebff, 2, 0.48, 0, 0.16)
   batch(g)
   return g
 }
@@ -84,15 +89,31 @@ function enemy(vacuum: boolean) {
   batch(g)
   return { g, cargo, fan }
 }
-function power(mega: boolean) {
+const kinds = ['clock', 'mega', 'tensor', 'clone', 'cache'] as const
+const lime = bright(0xc9ff36, 1.3),
+  sun = bright(0xff9d19, 1.5),
+  purpleGlow = bright(0xc090ff, 1.65)
+function power(kind: Power['kind']) {
   const g = new T.Group(),
-    light = mega ? magenta : aqua
+    light = { mega: magenta, clock: aqua, cache: lime, tensor: sun, clone: purpleGlow }[kind]
   box(g, black, 1.23, 1.23, 0.48, 0, 0, 0, 0.14).rotation.z = Math.PI / 4
   for (let j = 0; j < 4; j++) {
     const a = (tau * (j + 0.5)) / 4
     box(g, light, 1.21, 0.09, 0.1, 0.61 * Math.sin(a), 0.61 * Math.cos(a), 0.23, 0.046).rotation.z = -a
   }
-  if (mega) {
+  if (kind === 'cache') {
+    for (const n of [-1, 1])
+      for (const side of [-1, 1])
+        box(g, light, 0.12, 0.43, 0.09, n * 0.2, side * 0.16, 0.28).rotation.z = side * 0.65
+  } else if (kind === 'tensor') {
+    for (let i = 0; i < 9; i++)
+      box(g, light, 0.178, 0.178, 0.09, ((i % 3) - 1) * 0.233, (Math.floor(i / 3) - 1) * 0.233, 0.28)
+  } else if (kind === 'clone') {
+    for (const side of [-1, 1]) {
+      box(g, light, 0.53, 0.53, 0.08, 0.14 * side, 0.14 * side, 0.33 + side * 0.07, 0.04)
+      box(g, black, 0.33, 0.33, 0.03, 0.14 * side, 0.14 * side, 0.38 + side * 0.07)
+    }
+  } else if (kind === 'mega') {
     box(g, light, 0.87, 0.61, 0.09, 0, 0, 0.26, 0.1)
     for (const s of [-1, 1]) box(g, black, 0.12, 0.23, 0.05, s * 0.18, 0, 0.32)
   } else {
@@ -105,23 +126,41 @@ function power(mega: boolean) {
     shape.lineTo(0.05, 0.09)
     add(g, new T.Mesh(new T.ShapeGeometry(shape), light), 0, 0, 0.28)
   }
-  halo(g, mega ? 0xf047ff : 0x18eaff, 4, 0.65)
+  halo(g, light.color.getHex(), 4, 0.65)
   batch(g)
   return g
 }
 export class Actors {
   pupil = student()
+  extra = student(true)
   bots = Array.from({ length: 10 }, () => [enemy(false), enemy(true)])
-  items = Array.from({ length: 5 }, () => [power(false), power(true)])
+  items = Array.from({ length: 6 }, () => kinds.map(power))
+  cube = new T.Group()
+  echoes = new T.InstancedMesh(
+    new T.BoxGeometry(0.37, 0.31, 0.36),
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.67, depthWrite: false }),
+    112,
+  )
   aura = new T.Group()
   shards = new T.InstancedMesh(new T.BoxGeometry(0.24, 0.24, 0.24), eyes, 12)
   constructor(scene: T.Scene) {
-    this.shards.frustumCulled = false
+    this.shards.frustumCulled = this.echoes.frustumCulled = false
+    scene.add(this.cube, this.echoes, this.extra)
+    box(this.cube, sun, 2.14, 2.14, 2.14)
+    for (let i = 0; i < 64; i++) {
+      const x = ((i % 4) - 1.5) * 0.57,
+        y = ((Math.floor(i / 4) % 4) - 1.5) * 0.57,
+        z = (Math.floor(i / 16) - 1.5) * 0.57
+      box(this.cube, i % 3 ? steel : cream, 0.515, 0.515, 0.515, x, y, z, 0.055)
+    }
+    for (const s of [-1, 1]) box(this.cube, sun, 0.18, 0.38, 0.07, s * 0.27, 0.02, 1.125, 0.03)
+    halo(this.cube, 0xff8822, 5, 0.54)
+    batch(this.cube)
     scene.add(this.shards, this.pupil, this.aura, ...this.bots.flat().map((b) => b.g), ...this.items.flat())
     for (let n = 0; n < 3; n++) hoop(this.aura, magenta, 1.18 + n * 0.21, 0.025, 0.13 + n * 0.16)
     halo(this.aura, 0xff38ff, 5, 0.44, 0, 1.2)
   }
-  update(game: Game, learner: Student | undefined, reduced: boolean) {
+  update(game: Game, learner: Student | undefined, reduced: boolean, reserve?: Student) {
     const t = game.tick / HZ,
       enc = game.encounters
     if (learner) {
@@ -139,7 +178,10 @@ export class Actors {
       this.pupil.position.y += reduced ? 0 : Math.sin(t * 5) * 0.07
       this.pupil.rotation.y = idle ? -0.25 : watching ? 0.65 : Math.PI + Math.atan2(-other.v.x, other.v.z)
     }
-    this.pupil.visible = !!learner && (learner.watching || !learner.out)
+    this.pupil.visible =
+      !!learner &&
+      (learner.watching || !learner.out) &&
+      (!game.tunnel || (!learner.watching && learner.game.p.z > game.p.z + 4))
     const hit = enc.bots.find((b) => b.dead && game.tick - b.smashedAt < 45)
     this.shards.visible = !!hit && !reduced
     if (hit && this.shards.visible) {
@@ -175,7 +217,7 @@ export class Actors {
     this.items.forEach((pair, i) => {
       const q = enc.items[i]
       pair.forEach((group, n) => {
-        group.visible = !!q && !enc.used.has(i) && Number(q.kind === 'mega') === n
+        group.visible = !!q && !enc.used.has(i) && q.kind === kinds[n]
         if (group.visible) {
           group.position.copy(world(q))
           group.position.y += reduced ? 0 : Math.sin(4 * t + i) * 0.17
@@ -183,6 +225,80 @@ export class Actors {
         }
       })
     })
+    this.cube.visible = game.cube
+    if (game.cube) {
+      this.cube.position.copy(world(game.p)).y += 1.36
+      this.cube.rotation.set(reduced ? 0 : -t * 4, reduced ? 0 : t * 2, 0)
+    }
+    let count = 0
+    const m = new T.Matrix4(),
+      color = new T.Color()
+    const echo = (x: number, y: number, z: number, col: number, size: number) => {
+      m.makeScale(size, size, size).setPosition(x, y, -z)
+      this.echoes.setMatrixAt(count, m)
+      this.echoes.setColorAt(count++, color.setHex(col))
+    }
+    if (learner?.racing && game.tick && this.pupil.visible) {
+      const team = learner.game
+      const p = team.p
+      const overlap = this.pupil.position.y - p.y > 1.5
+      for (let i = 1; i < team.lanes; i++) {
+        const d = slot(i, team.tight)
+        echo(
+          p.x + d.x * 0.72,
+          p.y + 0.37 + d.y + (overlap ? 1.95 : 0),
+          p.z + d.z * 0.72,
+          0x33efff,
+          overlap ? 0.52 : 0.83,
+        )
+      }
+    }
+    this.extra.visible = !!reserve
+    if (reserve) {
+      const team = reserve.game,
+        p = team.p
+      this.extra.position.copy(world(p))
+      const near =
+        this.extra.position.distanceToSquared(world(game.p)) < 4 ||
+        this.extra.position.distanceToSquared(this.pupil.position) < 4
+      if (!game.tick || near) this.extra.position.add(new T.Vector3(2.2, 1.6, -0.6))
+      this.extra.rotation.y = game.tick ? Math.PI + Math.atan2(-team.v.x, team.v.z) : 0.3
+      if (game.tick)
+        for (let i = 1; i < team.lanes; i++) {
+          const d = slot(i, team.tight),
+            pos = this.extra.position
+          echo(pos.x + d.x * 0.62, pos.y + 0.4 + d.y, -pos.z + d.z * 0.62, 0xafff33, near ? 0.52 : 0.83)
+        }
+    }
+    if (game.clone) {
+      for (let i = 0; i < game.lanes; i++) {
+        const d = slot(i || 1, game.tight)
+        echo(
+          game.p.x + (i ? d.x : 0),
+          game.p.y + 0.6 + d.y,
+          game.p.z - 2.2 + (i ? d.z : 0),
+          0xc48cff,
+          i ? 1.5 : 2.6,
+        )
+      }
+    }
+    if (!reduced && (game.ride || enc.effect === 'cache')) {
+      for (let i = 0; i < 14; i++) {
+        const p = game.p,
+          v = game.v,
+          f = (i + 1) * 0.024
+        echo(
+          p.x - v.x * f,
+          p.y + 0.85 - v.y * f,
+          p.z - v.z * f,
+          game.ride ? 0x34efff : 0xbdff21,
+          (14 - i) * 0.21,
+        )
+      }
+    }
+    this.echoes.count = count
+    this.echoes.instanceMatrix.needsUpdate = true
+    if (this.echoes.instanceColor) this.echoes.instanceColor.needsUpdate = true
     this.aura.visible = game.mega
     this.aura.position.copy(world(game.p))
   }

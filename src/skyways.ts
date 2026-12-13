@@ -1,0 +1,170 @@
+import { pistonBase, stroke } from './expansion.ts'
+import * as T from 'three'
+import { add, box, black, steel, copper, metal, bright, halo, drum, hoop, tau } from './geometry.ts'
+import { runout, section, type Slide } from './slides.ts'
+import { type Level, courses } from './levels.ts'
+
+// Strips share their sampling with collision and have continuous outside edges.
+function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
+  const n = (s.end - s.z) * 2,
+    lip = n - runout * 2,
+    w = s.width / 2
+  const samples = Array.from({ length: n + 1 }, (_, i) => section(s, s.z + i * 0.5))
+  function strip(mat: T.Material, left: number, right: number, h: number, start = 0, end = n, rise = 0) {
+    const vertices: number[] = [],
+      triangles: number[] = []
+    for (let i = start; i <= end; i++) {
+      const p = samples[i]
+      vertices.push(p.x + left, p.y + h, -p.z, p.x + right, p.y + h + rise, -p.z)
+      const k = (i - start) * 2
+      if (i < end) triangles.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    geo.setIndex(triangles)
+    geo.computeVertexNormals()
+    g.add(new T.Mesh(geo, mat))
+  }
+  strip(paint, -w, w, 0)
+  strip(steel, -w, -w, -0.6, 0, n, 0.6)
+  strip(steel, w, w, 0, 0, n, -0.6)
+  for (const sign of [-1, 1]) {
+    const x = sign * (w - 0.11)
+    strip(light, x - 0.11, x + 0.11, 0.04, 0, lip)
+    strip(gold, x - 0.11, x + 0.11, 0.04, lip)
+    strip(copper, x * 0.87 - 0.07, x * 0.87 + 0.07, 0.018)
+    strip(steel, x * 0.54 - 0.06, x * 0.54 + 0.06, 0.018)
+  }
+  for (let i = 1; i < lip; i += 4) {
+    strip(black, -w + 0.22, w - 0.22, 0.012, i, i + 1)
+    if (i % 12 === 1) {
+      for (const sign of [-1, 1]) {
+        const p = samples[i]
+        const a = box(g, light, 1.05, 0.05, 0.16, p.x + sign * 0.44, p.y + 0.065, -p.z)
+        a.rotation.order = 'XYZ'
+        a.rotation.x = Math.atan(samples[i + 1].y - samples[i - 1].y)
+        a.rotation.y = -sign * 0.51
+      }
+    }
+  }
+  for (let i = lip + 1; i <= n - 1; i += 3) {
+    for (const sign of [-1, 1]) {
+      const p = samples[i]
+      box(g, gold, 2.4, 0.05, 0.23, p.x + sign * 1.04, p.y + 0.06, -p.z).rotation.y = -sign * 0.43
+    }
+  }
+  for (let i = 4; i < n; i += 16) {
+    const p = samples[i]
+    box(g, steel, s.width, 0.6, 0.35, p.x, p.y - 0.33, -p.z)
+    box(g, black, 1.15, p.y + 16, 1.15, p.x, (p.y - 16) / 2 - 0.6, -p.z)
+    box(g, light, 0.12, p.y + 16, 0.1, p.x, (p.y - 16) / 2 - 0.6, -p.z + 0.6)
+  }
+}
+
+export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Material, gold: T.Material) {
+  const c = courses[level],
+    length = c.finish + 24
+  const ice = level === 'kepler',
+    forge = level === 'maxwell',
+    climb = level === 'pascal'
+  const paint = metal(ice ? 0x146ba5 : forge ? 0x7d2827 : climb ? 0x355346 : 0x9b2365, 0.36, 0.33)
+  const towers = metal(ice ? 0x21406d : forge ? 0x452a39 : climb ? 0x234a52 : 0x422055)
+  const dim = bright(c.color, 0.43),
+    accent = bright(ice ? 0xada6ff : forge ? 0xf9ca60 : climb ? 0x43f8e6 : 0x9d8aff, 1.38)
+  const base = (z: number) => (climb ? z * 0.303 : forge ? z * 0.056 : c.terrain[0].y * (1 - z / c.finish))
+  for (const s of c.slides ?? []) ribbon(g, s, paint, light, gold)
+  for (const [i, lift] of c.lifts(0).entries()) {
+    const { x, y, z } = lift
+    if (climb) {
+      const bottom = pistonBase(i)
+      for (const sign of [-1, 1]) {
+        const edge = x + sign * (lift.w! / 2 + 0.42)
+        box(g, steel, 0.49, 9, 0.71, edge, bottom + 0.7, -z)
+        box(g, accent, 0.18, stroke, 0.1, edge, bottom + stroke / 2, -z + 0.39)
+        for (let j = 0; j <= 4; j++)
+          box(g, j === 4 ? gold : light, 0.68, 0.11, 0.21, edge, bottom + (stroke * j) / 4, -z + 0.45)
+      }
+      drum(g, black, 1.58, bottom + 13, 0, 20).position.set(x, (bottom - 17) / 2, -z)
+      drum(g, copper, 2, 0.81, 0, 20).position.set(x, bottom - 1.99, -z)
+    } else if (!forge) {
+      for (const sign of [-1, 1]) {
+        box(g, dim, 12, 0.05, 0.1, x, y - 0.5, -z + sign * 5)
+        box(g, dim, 0.1, 0.05, 10, x + sign * 6, y - 0.5, -z)
+      }
+      for (let j = 0; j < 3; j++)
+        hoop(g, j === 1 ? accent : steel, 2 + j * 0.76, 0.085).position.set(x, y - 2 - j * 0.35, -z)
+    }
+  }
+  for (const sign of [-1, 1]) {
+    for (let j = 0; j < length / 7; j++) {
+      const z = 7 * j,
+        x = sign * (26 + 3 * Math.sin(j * 3.4)),
+        h = base(z) + 10 + 9 * Math.sin(j * 5.13 + sign)
+      if (ice) {
+        const crystal = add(
+          g,
+          new T.Mesh(new T.CylinderGeometry(0.1, 5, 21, 5), j % 3 ? paint : steel),
+          x,
+          h - 7,
+          -z,
+        )
+        crystal.rotation.z = sign * (0.1 + 0.2 * Math.sin(j))
+        drum(g, towers, 3.8, h + 10, 0, 8).position.set(x, (h - 22) / 2, -z)
+        for (let k = 0; k < 4; k++)
+          hoop(g, k % 2 ? dim : accent, 4, 0.09).position.set(x, h - 9 - k * 0.68, -z)
+      } else if (forge) {
+        drum(g, paint, 3, h + 16, 0, 18).position.set(x, (h - 16) / 2, -z)
+        for (let k = 0; k < 6; k++)
+          drum(g, k === 0 ? light : k % 2 ? steel : copper, 3.3, 0.55, 0, 18).position.set(
+            x,
+            h - k * 1.32,
+            -z,
+          )
+        halo(g, 0xff622b, 10, 0.56, x, h + 1, -z)
+        for (const side of [-1, 1])
+          box(g, accent, 0.19, h + 16, 0.14, x - sign * 3, (h - 16) / 2, -z + side * 0.77)
+      } else {
+        box(g, towers, 7, h + 16, 6.6, x, (h - 16) / 2, -z)
+        for (let k = 0; k < 7; k++) {
+          const a = x - sign * 3.55
+          if (climb) {
+            box(g, k % 3 ? steel : dim, 0.44, h + 16, 0.21, a, (h - 16) / 2, -z + k - 0.5 * 6)
+            box(g, k === 0 ? light : paint, 0.7, 0.25, 6.55, a, h - k * 1.5, -z)
+          } else {
+            box(g, k % 2 ? paint : steel, 0.74, 1.55, 5.9, a, h - k * 2.35, -z)
+            box(g, k % 2 ? dim : accent, 0.12, 0.17, 3.9, a - sign * 0.42, h - k * 2.35, -z)
+          }
+        }
+      }
+    }
+  }
+  for (let j = 0; j < length / 31; j++) {
+    const z = 18 + 31 * j,
+      y = base(z)
+    if (ice || level === 'turing') {
+      const count = ice ? 6 : 4
+      for (let i = 0; i < count; i++) {
+        const angle = ((i + 0.5) * tau) / count
+        const x = 17 * Math.sin(angle),
+          height = y + 17 * Math.cos(angle)
+        const span = 34 * Math.tan(Math.PI / count)
+        box(g, paint, span + 0.6, 1.2, 2, x, height, -z).rotation.z = -angle
+        box(g, j % 2 ? accent : light, span, 0.22, 0.33, x, height, -z + 1.04).rotation.z = -angle
+        box(g, dim, span, 0.17, 0.29, x, height, -z - 2).rotation.z = -angle
+      }
+    } else {
+      for (const sign of [-1, 1]) {
+        const x = sign * 17
+        box(g, steel, 1.4, y + 29, 1.5, x, (y - 3) / 2, -z)
+        for (let k = 0; k < 10; k++) {
+          box(g, k % 2 ? paint : copper, 1.8, 1, 1.8, x, y + 11 - 2.2 * k, -z)
+          box(g, light, 1.8, 0.14, 1.9, x, y + 11.5 - 2.2 * k, -z)
+        }
+      }
+      box(g, black, 36, 2, 1.5, 0, y + 14, -z)
+      for (let i = -16; i < 17; i++)
+        box(g, i % 2 ? accent : steel, 0.53, 1.6, 0.15, i, y + 14, -z + 0.82).rotation.z = 0.34
+    }
+    if (j % 2 === 0) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
+  }
+}
