@@ -64,6 +64,18 @@ function descent(pulse: boolean): Course {
     }
     const last = i === slides.length - 1
     if (pulse) pads.push(rect('pulse' + i, x, s.end + 9, y, 12, 10))
+    if (pulse && (i === 1 || i === 4)) {
+      // Take the outside edge of the gold strip. The return stays
+      // clear of the pulse even when the centre deck is fully open.
+      const side = i === 1 ? 1 : -1
+      terrain.push(
+        rect('cutIn' + i, x + side * 5, s.end + 2, y, 8, 4),
+        rect('cut' + i, x + side * 7.6, s.end + 9, y, 3.2, 10),
+        rect('cutOut' + i, x + side * 5, s.end + 14.5, y, 8, 1),
+      )
+      powers.push(item('cache', x + side * 7.5, s.end + 5.5, y))
+      rings.push(ring(x + side * 2.7, s.end, y), ring(x + side * 5.5, s.end + 15, y))
+    }
     if (i === 0) {
       const z = slides[1].z - 3
       terrain.push(...fork(z - 8.5, y), rect('join', 0, z, y, 19, 6))
@@ -99,6 +111,21 @@ function descent(pulse: boolean): Course {
     const s = section(slides[i], slides[i].z + offset)
     return { x: s.x + side, y: s.y, z: s.z, range: 0 }
   })
+  if (!pulse) {
+    // Bank into the outside line for protection through the patrols.
+    // The inside line is shorter but threads the moving shutters.
+    for (const [i, side, distance] of [
+      [1, -1, 11.5],
+      [3, -1, 10],
+      [4, -1, 7.5],
+    ]) {
+      const s = slides[i]
+      const entry = section(s, s.z + 5)
+      const exit = section(s, s.end - distance)
+      powers.push(item('tensor', entry.x + side * 2.7, entry.z, entry.y))
+      blockers.push({ x: exit.x + side * 1.65, y: exit.y, z: exit.z, range: 1.1 })
+    }
+  }
   terrain.push(end(finish, 0))
   return {
     name: pulse ? 'Turing' : 'Kepler',
@@ -114,7 +141,7 @@ function descent(pulse: boolean): Course {
     tips: pulse
       ? [
           'Jump from the gold stripes to the expanding pads, then jump again to a solid bank.',
-          'The pink outline shows how wide the landing pad gets when it fully expands.',
+          'Watch for rings on the outer edge. Run along that rim for a Cache boost past the moving pad.',
         ]
       : [
           'Dodge red patrols on the slides and jump from the gold stripes.',
@@ -186,7 +213,7 @@ function convoy(): Course {
     color: 0xff744b,
     tips: [
       'Bots ride the orange freight platforms with you. Stomp red patrols and gather near vacuums.',
-      'Grab Megacore to clear a whole convoy of bots.',
+      'When two orange decks line up, run across the seam. Grab Megacore to smash through the convoy.',
     ],
     terrain: [
       rect('runway', 0, 4, 0, 12, 18),
@@ -204,7 +231,9 @@ function convoy(): Course {
           z,
           y,
           i % 3 === 0 ? 10 : 9,
-          9,
+          // Ferries on the same floor share a lip. Cut across while
+          // aligned or jump diagonally as the next car sweeps away.
+          i === 4 || i === 5 ? 9 : 11,
         ),
       ),
     checkpoints: ['west', 'east', 'bank', 'sync', 'merge'],
