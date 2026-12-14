@@ -68,7 +68,7 @@ On **Hopper**, hit the first two gates and watch the rings turn mint. Press **Ri
 | Maxwell | Run from the fourth ferry onto the gold spring. Steer left in midair for Tensor. Later, take the upper catwalk or jump right onto the moving pallet for Cache. |
 | Pascal | Follow the outside springs around the piston stacks. Cut right for Tensor and steer left onto the anvil. |
 | Turing | Follow the rim around the pulsing pads. Steer around both sweepers on the late descent. |
-| Rubin | After the long drop, leap left for the shield and smash the lock. Dodge right, then cut back left for Cache. |
+| Rubin | After the long drop, grab the shield before takeoff. Leap left to smash the lock. Dodge right, then cut back left for Cache. |
 
 ## Break the dome
 

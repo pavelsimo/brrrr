@@ -243,7 +243,8 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       road('spire', 3.65, 24, 30, 5.1, 2)
       road('elbow', 0.6, 30, 35, 10, 2)
       road('throat', -1.7, 35, 40, 4.4, 2)
-      item('clone', -3, 12, 2)
+      // Collect before takeoff so the player can still choose either bypass.
+      item('clone', -0.5, 3.5)
       lock(-3, 16.3, 2)
       block(-3, 21.6, 0.95, 2)
       block(2, 25.8, 0.55, 2)
