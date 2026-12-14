@@ -78,6 +78,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   for (const [i, lift] of c.lifts(0).entries()) {
     const { x, y, z } = lift
     if (climb) {
+      if (!lift.id.startsWith('piston')) continue
       const bottom = pistonBase(i)
       for (const sign of [-1, 1]) {
         const edge = x + sign * (lift.w! / 2 + 0.42)
@@ -143,7 +144,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   for (let j = 0; j < length / 31; j++) {
     const z = 18 + 31 * j,
       y = base(z)
-    if (Math.abs(z - c.arena.z) < 23) continue
+    if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4
       for (let i = 0; i < count; i++) {

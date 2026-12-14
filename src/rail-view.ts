@@ -122,11 +122,17 @@ function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number
   }
 }
 
+// The cantilevers and motors need open space on both sides. Short
+// connecting rails weave between playable decks instead.
+const openSpan = (rail: Rail) => rail.path.at(-1)!.z - rail.path[0].z >= 28
+
 export function railArt(g: T.Group, rail: Rail) {
   const points = rail.path.map(world)
   const first = Math.sign(points[Math.round(points.length * 0.3)].x - points[0].x)
-  transformer(g, points, first, 0.304)
-  transformer(g, points, -first, 0.696)
+  if (openSpan(rail)) {
+    transformer(g, points, first, 0.304)
+    transformer(g, points, -first, 0.696)
+  }
   // Space the pipes along the horizontal normal even on the steepest slopes.
   const normals = points.map((p, i) => {
     const tangent = (points[i + 1] ?? p).clone().sub(points[i - 1] ?? p)
@@ -278,7 +284,7 @@ export function accelerators(root: T.Group, rails: Rail[]) {
   const fins = assembly(fin, 5)
   const housings = assembly(carrier, 2)
   const wheels = assembly(rotor, 2)
-  const stations = rails.flatMap((rail) => {
+  const stations = rails.filter(openSpan).flatMap((rail) => {
     const end = rail.path.at(-1)!.s
     return [0.135, 0.27, 0.4, 0.5, 0.59, 0.72, 0.82].map((fraction, i) => {
       const s = end * fraction

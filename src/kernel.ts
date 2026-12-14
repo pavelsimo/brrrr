@@ -1,20 +1,33 @@
 import { disc, rect, railAt, railLink } from './course.ts'
+import { finale, build } from './finale.ts'
 import type { Course, Level } from './levels.ts'
 
-// Each instruction spans three platform pitches. The last platform is a
-// checkpoint shared with the next instruction.
-type Section = 'forkL' | 'forkR' | 'rise' | 'fall' | 'left' | 'right' | 'dash' | 'slalom' | 'pins' | 'drop'
-const programs: Record<Level, Section[]> = {
-  rubin: ['forkL', 'drop', 'pins', 'dash'],
-  hopper: ['forkR', 'right', 'pins'],
-  volta: ['forkL', 'pins', 'dash', 'rise', 'left', 'fall'],
-  ampere: ['forkR', 'slalom', 'dash'],
-  blackwell: ['forkL', 'rise', 'slalom'],
-  kepler: ['forkR', 'dash', 'left', 'dash', 'right'],
-  maxwell: ['forkL', 'left', 'slalom', 'dash', 'forkR', 'pins', 'right'],
-  pascal: ['forkR', 'rise', 'pins', 'rise'],
-  turing: ['forkL', 'dash', 'right', 'rise', 'slalom', 'dash', 'forkR', 'left', 'fall', 'dash', 'pins'],
-}
+// Each section includes its exit checkpoint. The next one starts there.
+const programs = {
+  rubin: ['forkL', 'drop', 'skyline', 'helix'],
+  hopper: ['forkR', 'switchyard', 'deadlock'],
+  volta: ['forkL', 'capacitors', 'arc', 'transformer', 'overload', 'discharge'],
+  ampere: ['forkR', 'channel', 'bandwidth'],
+  blackwell: ['forkL', 'gravity', 'crossfire'],
+  kepler: ['forkR', 'iceBreak', 'crystals', 'frost', 'avalanche'],
+  maxwell: ['forkL', 'yard', 'furnace', 'firewall', 'forkR', 'transfer', 'crusher'],
+  pascal: ['forkR', 'liftOff', 'girders', 'penthouse'],
+  turing: [
+    'forkL',
+    'blink',
+    'flip',
+    'toggle',
+    'mirror',
+    'sweep',
+    'forkR',
+    'shift',
+    'cascade',
+    'surge',
+    'race',
+  ],
+} as const satisfies Record<Level, readonly string[]>
+
+export type FinaleSection = Exclude<(typeof programs)[Level][number], 'forkL' | 'forkR' | 'drop'>
 
 export function extend(level: Level, course: Course) {
   const start = course.terrain.find((s) => s.id === 'port')!
@@ -24,6 +37,8 @@ export function extend(level: Level, course: Course) {
   const rings = [...course.rings]
   const beams = [...(course.beams ?? [])]
   const links = [...(course.railLinks ?? [])]
+  const extra = finale(course)
+  const layout = { ...extra, terrain, powers, beams, railLinks: links }
   const x = start.x
   let { z, y } = start
   for (const [i, section] of programs[level].entries()) {
@@ -38,27 +53,8 @@ export function extend(level: Level, course: Course) {
     } else if (section === 'drop') {
       y -= 18
       links.push([checkpoints.at(-1)!, 'join' + id, -10])
-    } else if (section === 'dash') {
-      terrain.push(rect('burst' + id, x, z + 24, y, 12, 32))
-      powers.push({ kind: 'cache', x, z: z + 9, y: y + 1 })
-      for (const offset of [18, 34])
-        beams.push({ x, z: z + offset, y, width: 12, phase: i * 53 + offset * 9 })
     } else {
-      const rise = section === 'rise' ? 1.5 : section === 'fall' ? -1.5 : 0
-      const offset = section === 'left' ? -5 : section === 'right' ? 5 : section === 'slalom' ? 3 : 0
-      for (const n of [1, 2]) {
-        y += rise
-        const dx = n === 2 && section === 'slalom' ? -offset : offset
-        const width = section === 'pins' ? 4.5 : rise ? 8 : 7
-        terrain.push(rect('step' + id + '-' + n, x + dx, z + n * 16, y, width, 12))
-        if (n === 1)
-          powers.push({
-            kind: section === 'pins' ? 'clone' : rise ? 'tensor' : 'mega',
-            x: x + dx,
-            z: z + 16,
-            y: y + 1,
-          })
-      }
+      y += build(section, layout, { x, y, z })
     }
     z += 48
     const hub = rect('join' + id, x, z, y, 16, 16)
@@ -83,6 +79,13 @@ export function extend(level: Level, course: Course) {
   terrain.push(arena, rect('port', x, finish - 2, y, 16, 20))
   return {
     ...course,
+    slides: course.slides ? extra.slides : undefined,
+    enemies: extra.enemies,
+    locks: extra.locks,
+    lifts: extra.lifts,
+    pads: extra.pads,
+    blockers: extra.blockers,
+    heat: extra.heat,
     rails,
     terrain,
     arena,

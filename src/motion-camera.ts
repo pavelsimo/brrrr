@@ -21,7 +21,7 @@ export function railShot(path: Rail['path'], s: number) {
   const lift = MathUtils.lerp(3.1 - slope * 4.65, Math.max(0.18, behind.y - p.y + 1.72), dive)
   return {
     offset: new Vector3(-Math.sin(angle) * reach, lift, Math.cos(angle) * reach),
-    weight: MathUtils.smoothstep(s, 0, 6) * MathUtils.smoothstep(end - s, -10, -1),
+    weight: MathUtils.smoothstep(s, 0, 6) * (1 - MathUtils.smoothstep(s, end + 1, end + 10)),
     turn: turn * exit,
   }
 }
