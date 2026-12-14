@@ -871,3 +871,18 @@ kbd {
 .aligned #rushCue::before {
   content: '✓ ';
 }
+#split {
+  position: fixed;
+  top: calc(var(--pad) + 56px);
+  right: var(--pad);
+  pointer-events: none;
+  padding: 6px 12px;
+  background: #04152ee8;
+  color: var(--mint);
+  font: 700 22px/1 var(--display);
+  border-radius: 9px;
+  z-index: 2;
+}
+#split.behind {
+  color: #ffaf7a;
+}

@@ -1,3 +1,4 @@
+import { Splits } from './splits.ts'
 import { aligned, center } from './tunnel.ts'
 import { coach } from './coaching.ts'
 import { showMedals } from './medals.ts'
@@ -25,6 +26,8 @@ const storage = new Storage(),
 const result = el('result') as HTMLDialogElement
 const selector = el('courses') as HTMLDialogElement
 const title = el('title') as HTMLDialogElement
+let splits = new Splits(0)
+let splitUntil = 0
 let chain = new Chain()
 let gainUntil = 0
 const contact = el('contact')
@@ -181,6 +184,8 @@ function restart(course?: Level, bossOnly = !course && practice) {
     !practice && storage.reserve ? new Student(level, storage.reserve) : undefined,
   )
   toastUntil = gainUntil = 0
+  splits = new Splits(game.course.finish, practice ? undefined : storage.best)
+  splitUntil = 0
   chain = new Chain()
   view.signal('recover', 0, game.p.z)
   view.flash = view.landTime = view.springTime = -99
@@ -518,6 +523,8 @@ function hud() {
   el('tracker').hidden = practice || (!!game.tick && !student.racing && !grid.reserve)
   el('gain').hidden = game.tick >= gainUntil
   el('chain').hidden = !chain.count
+  el('split').hidden =
+    game.tick >= splitUntil || !settings.ghost || !!game.encounters.effect || game.boss.active
   el('time').textContent = (game.tick / HZ).toFixed(2).padStart(5, '0')
   const e = game.encounters,
     other = student.game
@@ -700,6 +707,15 @@ function step(input: Input) {
   view.last.set(game.p.x, game.p.y, -game.p.z)
   const action = { ...input, ...pending }
   const anchor = game.anchor.id
+  const split = splits.update(game.tick, game.p.z)
+  if (split) {
+    const { percent, delta } = split
+    const label = el('split')
+    label.textContent =
+      percent + '%  ·  ' + (delta === 0 ? 'Tied' : (delta > 0 ? '+' : '−') + seconds(Math.abs(delta)))
+    label.classList.toggle('behind', delta > 0)
+    splitUntil = game.tick + 2 * HZ
+  }
   game.step(action)
   if (!practice && game.tick) {
     demo.record(action)
