@@ -1,0 +1,200 @@
+import * as T from 'three'
+import { beamStart, clamp } from './boss.ts'
+import { add, batch, box, bright } from './geometry.ts'
+
+// Radius is always the tested footprint. The inner sweep counts down to
+// contact without expanding the apparent danger zone beyond the hitbox.
+export function target(parent: T.Group, radius: number, color: number) {
+  const uniforms = {
+    tint: {value:new T.Color(color)},
+    charge: {value:0},
+    strength: {value:1},
+    angle: {value:0},
+    warning: {value:0},
+  }
+  const scale = 2.45 * radius
+  const mesh = add(parent,new T.Mesh(new T.PlaneGeometry(scale,scale), new T.ShaderMaterial({
+    uniforms,
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    vertexShader:`
+      varying vec2 v;
+      void main() {
+        v = (uv - .5) * 2.45;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 v;
+      uniform vec3 tint;
+      uniform float charge,angle,strength,warning;
+      float band(float r, float d, float halfWidth) {
+        float aa = max(.004,fwidth(r)*.68);
+        return 1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(r-d));
+      }
+      void main(){
+        float r=length(v);
+        float a=atan(v.x,v.y+.00001);
+        float sweep=fract(.5+a/6.283185);
+        float sector=abs(fract((a+angle)*.63661977+.5)-.5);
+        float clock=1.-smoothstep(charge,charge+.008,sweep);
+        float outside=band(r,.99,.021);
+        float wash=pow(max(0.,1.-abs(.96-r)),9.);
+        float arc=band(r,.88,.052)*clock;
+        float wedge=1.-smoothstep(.0,.018,sector*2.7 + abs(1.115-r)*.58 - .061);
+        float pip=band(r,.76,.045)*step(.425,fract(24.*sweep))*step(.0,charge);
+        float inner=warning * step(r,.96)*(.1 + charge*.11 + .045*step(.6,fract(4.*(v.x+v.y))));
+        float light=outside+.43*wash+arc*.83+wedge+.23*pip+inner;
+        vec3 col=tint*light+vec3(.39)*(outside*clock+wedge*.45);
+        gl_FragColor=vec4(col,strength);
+        #include <colorspace_fragment>
+      }`,
+  })))
+  mesh.rotation.x=-Math.PI*.5
+  return (visible:boolean, x:number, z:number, t:number, charge=0, warning=false, y=.145, tint=color) => {
+    mesh.visible = visible
+    if(!visible) return
+    mesh.position.set(x,y,z)
+    uniforms.charge.value=charge
+    uniforms.angle.value=t
+    uniforms.tint.value.setHex(tint)
+    uniforms.warning.value=Number(warning)
+    uniforms.strength.value=warning ? .83+.16*charge : .73
+  }
+}
+
+// The lane shrinks behind a moving projectile and stops at the playable edge.
+export function lane(parent: T.Group, color: number, radius: number) {
+  const group = add(parent,new T.Group())
+  const surface = new T.MeshBasicMaterial({color,transparent:true,opacity:.11,depthWrite:false,blending:T.AdditiveBlending})
+  const line = new T.MeshBasicMaterial({color,transparent:true,opacity:.47,depthWrite:false,blending:T.AdditiveBlending})
+  const path = add(group, new T.Group())
+  box(path,surface,2*radius,.012,1,0,0,.5)
+  for(const s of [-1,1]) box(path,line,.055,.022,1,s*radius,0,.5)
+  batch(path)
+  const chevrons = add(group,new T.Group())
+  const light=bright(color,1.12)
+  for (let i=0;i<5;i++) for(const s of [-1,1])
+    box(chevrons,light,.54,.035,.092,.225*s,0,3*i+.21).rotation.y=s*.48
+  batch(chevrons)
+  return (visible:boolean, x:number, z:number, t:number, aligned:boolean, tint=color) => {
+    group.visible = visible
+    if(!visible)return
+    group.position.set(x,.124,z)
+    const length = Math.max(.01,Math.sqrt(12*12-x*x)-z)
+    path.scale.z=length
+    line.color.setHex(tint)
+    surface.color.setHex(tint)
+    light.color.setHex(tint)
+    surface.opacity = aligned?.17:.075
+    chevrons.position.z = length*.13
+    chevrons.scale.z = length*.063
+    chevrons.scale.x = aligned ? 1.24 : .94
+    light.color.multiplyScalar(.74+.26*Math.sin(t*7))
+  }
+}
+
+// A fixed pool of bright, irregular segments, updated in one draw. Endpoints
+// are dynamic, so electric arcs follow the hand and the moving projectile.
+export function arc(parent:T.Group,color:number) {
+  const count=16
+  const links=add(parent,new T.InstancedMesh(new T.BoxGeometry(),bright(color,1.32),count))
+  links.frustumCulled=false
+  const from = new T.Vector3(), to = new T.Vector3(), dir = new T.Vector3()
+  const z = new T.Vector3(0,0,1), q = new T.Quaternion(), matrix = new T.Matrix4(), scale = new T.Vector3()
+  return (visible:boolean,a:T.Vector3,b:T.Vector3,t:number,width:number,spread:number) => {
+    links.visible=visible
+    if(!visible) return
+    from.copy(a)
+    for(let i=0;i<count;i++) {
+      const u=(i+1)/count
+      const w=spread*Math.sin(u*Math.PI)
+      const phase=i*37.7+Math.floor(t*22)
+      to.lerpVectors(a,b,u)
+      to.x += w*Math.sin(phase*1.76)
+      to.y += w*Math.sin(phase*2.3)
+      to.z += w*Math.cos(phase*.66)
+      dir.subVectors(to,from)
+      scale.set(width,width,dir.length()+width*.42)
+      q.setFromUnitVectors(z,dir.normalize())
+      from.lerp(to,.5)
+      links.setMatrixAt(i,matrix.compose(from,q,scale))
+      from.copy(to)
+    }
+    links.instanceMatrix.needsUpdate=true
+  }
+}
+
+// Both axes share one local frame. +z points along travel. A striped pool
+// projects ahead of the hot edge during windup, even on a side sweep.
+export function firewall(parent:T.Group) {
+  const root=add(parent,new T.Group())
+  const uniforms={
+    span:{value:0}, time:{value:0}, power:{value:0}, origin:{value:0},
+  }
+  const vertexShader=`
+    varying vec2 v;
+    void main(){
+      v=uv;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`
+  const pool=add(root,new T.Mesh(new T.PlaneGeometry(28,6),new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader,
+    fragmentShader:`
+      varying vec2 v;
+      uniform float origin,time,power;
+      void main(){
+        float x=(v.x-.5)*28.;
+        float z=5.-v.y*6.;
+        float r=length(vec2(x,z+origin));
+        if(r>13.7) discard;
+        float halfStripe=abs(fract(x*.36+.5)-.5);
+        float wave=fract((z+halfStripe*1.17)*.40-time*1.56);
+        float edge=1.-smoothstep(.0,.51,abs(z));
+        float stripe=smoothstep(.71,.84,wave)*step(0.,z)*(1.-smoothstep(.18,.34,halfStripe));
+        float fade=smoothstep(-1.,.04,z)*(1.-smoothstep(2.,5.,z));
+        vec3 col=vec3(1.,.085,.019)*(edge*.76+fade*.23)
+            +vec3(1.,.28,.032)*stripe*fade*.87;
+        gl_FragColor=vec4(col,power);
+        #include <colorspace_fragment>
+      }`
+  })),0,.145,2)
+  pool.rotation.x=-Math.PI*.5
+  const heat=add(root,new T.Mesh(new T.PlaneGeometry(1,1.56),new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader,
+    fragmentShader:`
+      varying vec2 v;
+      uniform float span,time,power;
+      void main() {
+        vec2 p=vec2((v.x-.5)*span,v.y*1.56);
+        float a=sin(p.x*3.1+time*8.)*.46 + sin(p.x*9.3-time*11.)*.23;
+        float crest=.97+.20*a+.18*pow(.5+.5*cos(p.x*15.+a*2.+time*10.),2.);
+        float rim=1.-smoothstep(crest-.22,crest,p.y);
+        float band=.42+.42*sin(p.x*5.-time*9.+p.y*7.);
+        vec3 col=mix(vec3(.94,.025,.015),vec3(1.,.36,.018),band*.45+.32*p.y);
+        col+=vec3(.52,.3,.05)*smoothstep(.6,.9,p.y);
+        gl_FragColor=vec4(col,power*rim*.83);
+        #include <colorspace_fragment>
+      }`
+  })),0,.78,0)
+  heat.material.forceSinglePass=true
+  const edge=add(root,new T.Group())
+  box(edge,bright(0xff4808,1.7),1,.25,.5,0,.68)
+  box(edge,bright(0xffe075,1.65),1,.096,.56,0,.81)
+  box(edge,bright(0xff2b21,1.7),1,.105,.62,0,.19)
+  return (d:number,side:boolean,active:boolean,direction:number,phase:number,time:number)=>{
+    const launched=phase>=beamStart
+    const front=launched ? d*direction : -13
+    root.visible=active && Math.abs(front)<14
+    if(!root.visible)return
+    const power=clamp(phase/beamStart)
+    uniforms.origin.value=front
+    uniforms.time.value=time
+    uniforms.power.value=.27+.73*power
+    root.position.set(side?front*direction:0,0,side?0:-front*direction)
+    root.rotation.y=side?Math.PI*.5*direction:direction>0?Math.PI:0
+    const span=2*Math.sqrt(Math.max(0,196-front*front))
+    uniforms.span.value=span
+    edge.scale.set(span,launched?1:.17+.68*power,1)
+    heat.scale.set(span,edge.scale.y,1)
+    heat.position.y=.78*edge.scale.y
+  }
+}

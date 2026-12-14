@@ -7,6 +7,7 @@ import type { Game } from './sim.ts'
 // around the lip so targeting rings stay distinct anywhere on the playfield.
 const enamel = `
   varying vec2 p;
+  varying vec2 reflection;
   uniform vec3 tint, fill;
   uniform vec2 impact;
   uniform float seconds, strike, victory;
@@ -28,11 +29,13 @@ const enamel = `
     float plate=step(9.8,r)*(.32+.18*cos(floor(a*16.+.5)*7.));
     float light=pool((side-vec2(9.,6.))*vec2(.55,.18));
     float sheen=pool((p-vec2(-7.,-4.))*vec2(.15,.23));
-    float grain=sin(r*114.)*.04+sin(p.y*44.+p.x*1.3)*.035;
-    vec3 col=vec3(.017,.032,.066)*(1.+plate);
-    col+=mix(fill,tint,.28)*.013+vec3(.008,.015,.022)*sheen;
+    float grain=sin(r*44.)*.035+sin(p.y*25.+p.x*1.3)*.025;
+    vec3 col=vec3(.013,.023,.046)*(1.+plate);
+    col+=mix(fill,tint,.28)*.008+vec3(.008,.015,.022)*sheen;
     col+=fill*(.051*light+.024*sheen);
-    col+=tint*(.12*pool((side-vec2(11.6,2.))*vec2(.62,.27))+.11*pool((p-vec2(0.,11.))*vec2(.26,.64)));
+    col+=tint*(.12*pool((side-vec2(11.6,2.))*vec2(.62,.27))+.17*pool((p-vec2(0.,11.))*vec2(.26,.64)));
+    vec2 softbox=vec2(abs(reflection.x)-8.8,reflection.y-7.);
+    col+=mix(fill,vec3(1.),.29)*.11*pool(softbox*vec2(1.48,.29));
     col*=1.+grain-.21*line(seam,.002)-.63*cut;
     col+=vec3(.021,.033,.047)*(line(r-9.83,.012)+line(r-11.53,.014));
     float bevel=line(r-10.48,.018)+line(r-10.65,.015);
@@ -63,6 +66,7 @@ export const accents = {
 
 export function deck(arena: T.Group, game: Game) {
   const { color } = game.course
+  const unlocked = new T.Color(mint)
   const trim = bright(color)
   const detail = bright(color, 0.48)
   const floor = add(arena, new T.Group())
@@ -80,7 +84,7 @@ export function deck(arena: T.Group, game: Game) {
       [steel, 2.42, 0.12, 1.26, 12.84, 0.045],
       [black, 2.15, 0.06, 0.54, 12.88, 0.101],
       [i % 4 ? detail : trim, i % 4 ? 1.13 : 1.88, 0.04, 0.16, 12.9, 0.13],
-      [copper, 0.14, 0.08, 0.91, 12.9, 0.119],
+      [copper, 0.12, 0.08, 0.26, 12.39, 0.119],
     ] as const)
       box(floor, mat, w, h, d, r * x, y, r * z).rotation.y = a
   }
@@ -99,8 +103,12 @@ export function deck(arena: T.Group, game: Game) {
       uniforms,
       vertexShader: `
       varying vec2 p;
+  varying vec2 reflection;
       void main(){
         p=position.xy;
+        // Intersect the reflected sightline with the overhead light rack.
+        vec3 eye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
+        reflection=p-vec2(eye.x,-eye.z)*4./max(eye.y,3.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: enamel,
@@ -118,11 +126,11 @@ export function deck(arena: T.Group, game: Game) {
     box(door, plate, 7.92, 11.7, 0.48, s * 4.3, 4.63)
     for (let i = 0; i < 3; i++) {
       const radius = 4.32 + i * 0.62
-      const ring = new T.TorusGeometry(radius, i === 1 ? 0.06 : 0.22, 6, 40, s < 0 ? Math.PI : 0)
-      add(door, new T.Mesh(ring, i === 1 ? detail : black), 0, 4.64, 0.24).rotation.z = -Math.PI / 2
+      const ring = new T.TorusGeometry(radius, i === 1 ? 0.06 : 0.22, 6, 40, Math.PI)
+      add(door, new T.Mesh(ring, i === 1 ? detail : black), 0, 4.64, 0.24).rotation.z = (-s * Math.PI) / 2
     }
     for (let i = 0; i < 7; i++) {
-      const a = s * (i - 3) * 0.422
+      const a = (s * (i + 0.5) * Math.PI) / 7
       box(door, steel, 0.74, 1.21, 0.34, 5 * Math.sin(a), 4.64 + 5 * Math.cos(a), 0.28).rotation.z = -a
     }
     box(door, steel, 0.64, 11.7, 0.77, s * 8.15, 4.63)
@@ -132,19 +140,20 @@ export function deck(arena: T.Group, game: Game) {
     batch(door)
     return door
   })
-  return (g: Game, t: number, victory: number, reduced: boolean) => {
+  return (g: Game, t: number, victory: number, reduced: boolean, hit: number) => {
     const b = g.boss
     const unlock = reduced ? Number(b.clear) : T.MathUtils.smoothstep(victory, 0.37, 1)
     exit.visible = unlock > 0.72
     doors.forEach((door, i) => {
-      door.visible = unlock < 1
       door.position.x = (i ? 1 : -1) * 8.7 * unlock
+      door.position.z = -13.7 - 3.8 * unlock
     })
     uniforms.seconds.value = t
-    uniforms.strike.value = reduced ? 1 : Math.min(1, (b.age - b.lastHit) / 62)
-    uniforms.impact.value.set(b.impact.x, b.impact.z)
+    uniforms.strike.value = hit
+    if (g.level === 'volta') uniforms.impact.value.set(0, 8)
+    else uniforms.impact.value.set(b.impact.x, b.impact.z)
     uniforms.victory.value = reduced ? 0 : victory
-    trim.color.setHex(color).lerp(new T.Color(mint), unlock).multiplyScalar(1.02)
-    detail.color.copy(trim.color).multiplyScalar(0.37 + 0.38 * unlock)
+    trim.color.setHex(color).lerp(unlocked, unlock).multiplyScalar(1.02)
+    detail.color.copy(trim.color).multiplyScalar(0.27 + 0.36 * unlock)
   }
 }

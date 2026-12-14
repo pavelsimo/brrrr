@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { add, gold, halo, hoop, mint, shade } from './geometry.ts'
-import { clamp, reductionTicks } from './boss.ts'
+import { clamp, reductionTicks, returnTicks } from './boss.ts'
 import type { Game } from './sim.ts'
 
 const ease = (u: number) => T.MathUtils.smoothstep(u, 0, 1)
@@ -12,6 +12,8 @@ export function contactShadow(parent: T.Group, width: number, depth: number) {
   mesh.rotation.x = -Math.PI / 2
   mesh.renderOrder = -1
   return (x: number, z: number, height: number) => {
+    mesh.visible = height < 30
+    if (!mesh.visible) return
     mesh.position.set(x, 0.1, z)
     mesh.scale.setScalar(1 + height * 0.05)
     mesh.material.opacity = 0.78 / (1 + height * 0.24)
@@ -84,7 +86,7 @@ function armor(core: T.Object3D) {
           float extent = smoothstep(.0,.45,state.z * 2.3 - abs(offset + .25));
           outgoingLight += vec3(1.,.28,.045)*crack*extent*2.;
         }
-        outgoingLight = mix(outgoingLight, vec3(1.45,1.1,.86) + ion*rim, state.y);
+        outgoingLight += state.y * (outgoingLight*.89 + vec3(.51,.39,.29) + rim*ion*.5);
         #include <opaque_fragment>`)
     }
   })
@@ -152,13 +154,13 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     if (!b.active) return
     reset()
     const { phase, impact: q, defeated } = b
-    const hurt = b.age - b.lastHit
-    const u = defeated ? clamp(hurt / reductionTicks) : 0
+    const hurt = b.age - b.lastHit - (level === 'volta' ? returnTicks : 0)
+    const u = defeated ? clamp(hurt / (reductionTicks - (level === 'volta' ? returnTicks : 0))) : 0
     const clock = still ? 0 : t
     const dx = g.p.x-b.center.x
     const aim = Math.atan2(dx, Math.max(7,8+b.center.z-g.p.z))
-    const kick = still ? 0 : (1-ease(hurt / 56))*Math.sin(Math.min(1,hurt/56)*5.5)
-    const strain = b.hits / b.spec.hp
+    const kick = still || hurt < 0 ? 0 : (1-ease(hurt / 56))*Math.sin(Math.min(1,hurt/56)*5.5)
+    const strain = (b.hits - Number(hurt<0)) / b.spec.hp
     const body = b.level === 'ampere' && !defeated ? head : core
     const sway = Math.sin(clock*3.1)
     const charge = level==='blackwell' ? ease((phase-195)/100)
@@ -178,7 +180,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
       o.position.y = .28*beat + .74*cast
       o.position.z += flutter ? -.32*beat : .47*cast
     })
-    if (!defeated) encounter()
+    if (!defeated || hurt < 0) encounter()
     else {
       back.visible = false
       // Return the stunned machine from the actual contact point. Separated
@@ -212,11 +214,12 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     }
     const explosion = still ? 0 : ease((u-.54)/.45)
     const blink = still ? 0 : .82*(1-ease(Math.abs((b.age%293)-232)/8))
-    const flash = still ? 0 : Math.max(.94*(1-ease(hurt/17)),.96*(1-ease(Math.abs(u-.57)/.105)))
+    const flash = still || hurt < 0 ? 0 : Math.max(.73*(1-ease(hurt/17)),.96*(1-ease(Math.abs(u-.57)/.105)))
     paint(blink,flash,strain,explosion,.13*Math.sin(aim),-.04)
     const sh = level==='turing' && !defeated ? 100 : body.position.y + explosion*40
     shadow(body.position.x,body.position.z,sh)
-    hit(q.x,q.y,-q.z,still?1:hurt/51,4.6)
+    if(level==='volta')hit(0,4.6,-6.4,still?1:hurt/48,5.4)
+    else hit(q.x,q.y,-q.z,still?1:hurt/51,4.6)
     nova(0,4.55,-8,still?1:(u-.52)/.48,10)
   }
 }

@@ -597,9 +597,10 @@ function hud() {
     el('bossName').textContent = boss.spec.name
     if (hp.childElementCount !== boss.spec.hp)
       hp.replaceChildren(...Array.from({ length: boss.spec.hp }, () => document.createElement('i')))
+    const damage = boss.hits - Number(boss.contactAge < 0)
     for (let i = 0; i < hp.childElementCount; i++)
-      hp.children[i].classList.toggle('empty', i >= hp.childElementCount - boss.hits)
-    hp.classList.toggle('impact', !settings.reduced && boss.age - boss.lastHit < 22)
+      hp.children[i].classList.toggle('empty', i >= hp.childElementCount - damage)
+    hp.classList.toggle('impact', !settings.reduced && boss.contactAge >= 0 && boss.contactAge < 22)
     const cue = boss.cue(game)
     el('rushCount').textContent = cue.label
     el('rushCue').textContent = practice && !game.tick ? 'Move to start' : cue.action
@@ -644,7 +645,7 @@ function message(type: string, value: number) {
     case 'decoy':
       return 'Decoy! Watch the crown'
     case 'miss':
-      return 'Missed the tower'
+      return game.level === 'volta' ? 'Release on the gold pad' : 'Missed the tower'
     case 'clear':
       return 'Dome open · Run to the gate!'
     case 'charged':
@@ -692,6 +693,7 @@ function message(type: string, value: number) {
     case 'clock':
       return settings.hints ? 'Gather at full speed' : 'Overclock!'
     case 'mega':
+      if (game.boss.active) return
       return settings.hints ? 'Smash through bots' : 'Megacore!'
     case 'smash':
       return value ? 'Rescued ' + value + ' lanes' : 'Smash!'

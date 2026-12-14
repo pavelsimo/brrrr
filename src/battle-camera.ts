@@ -2,11 +2,6 @@ import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
 import { reductionTicks } from './boss.ts'
 import type { Game } from './sim.ts'
 
-// A short, damped impulse on the frame of contact. The return shot takes
-// a quarter second to cross Arc Flash's arena.
-export function contactAge(g: Game) {
-  return g.boss.age - g.boss.lastHit - (g.level === 'volta' ? 30 : 0)
-}
 function kick(age: number) {
   return age < 0 || age > 44 ? 0 : Math.sin(age * 0.21) * (1 - age / 44) ** 3
 }
@@ -28,7 +23,7 @@ export function battleCamera(
   const high = g.level === 'pascal' || wide
   const end = b.defeated && !still ? (b.age - b.lastHit) / reductionTicks : 0
   const finish = MathUtils.smoothstep(end, 0.02, 0.54) * (1 - MathUtils.smoothstep(end, 0.64, 1))
-  const hit = contactAge(g)
+  const hit = b.contactAge
   const slam = g.level === 'hopper' ? b.phase - 105 : g.level === 'blackwell' ? b.age - b.lastBlast : -1
   const impulse = still
     ? 0

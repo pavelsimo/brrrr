@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
-import { reductionTicks } from './boss.ts'
+import { reductionTicks, returnTicks } from './boss.ts'
+import { overdriveArt } from './overdrive-art.ts'
 import { encounterArt } from './boss-view.ts'
+import { scenery } from './arena-wings.ts'
 import { deck } from './arena-deck.ts'
 import { aperture } from './aperture.ts'
 import { materialize } from './materialize.ts'
@@ -55,6 +57,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
   const surface = deck(arena, game)
+  const machines = scenery(arena, game)
   const neon = bright(c.color, 0.8)
   const core = add(arena, model, 0, 4.7, -8.7)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
@@ -69,6 +72,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   }
   halo(back, c.color, 15, 0.41)
   const encounter = encounterArt(arena, game, core, wings)
+  const remix = overdriveArt(arena, game)
   const sparks = add(arena, new T.InstancedMesh(new T.OctahedronGeometry(0.23), amber, 32))
   sparks.frustumCulled = false
   const m = new T.Matrix4()
@@ -76,39 +80,32 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     const b = g.boss
     arena.visible = preview || g.p.z > b.center.z - 120
     if (!arena.visible) return
-    const age = b.age - b.lastHit
     const end = b.defeated
-    const collapse = end ? Math.min(1, age / reductionTicks) : 0
-    const recoil = t ? Math.max(0, 1 - age / 48) : 0
-    const windup = b.active && !end && b.cue(g).warning ? 1 : 0
-    const hit = end ? Math.max(0, 1 - Math.abs(collapse - 0.9) * 6) : recoil
-    surface(g, t, collapse, reduced)
+    const flight = g.level === 'volta'
+    const delay = flight ? returnTicks : 0
+    const since = b.contactAge
+    const duration = reductionTicks - delay
+    const collapse = end ? T.MathUtils.clamp(since / duration, 0, 1) : 0
+    const windup = b.active && !end && b.cue(g).warning
+    const hit = reduced || since < 0 ? 1 : Math.min(1, since / 62)
+    surface(g, t, collapse, reduced, hit)
+    machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup)
     core.visible = back.visible = b.active
     const progress = b.active ? appear(b, dt, reduced) : 0
     iris(b.center.z - g.p.z, b.clear ? 1 : progress, t, reduced)
     back.scale.setScalar(T.MathUtils.smoothstep(progress, 0, 0.88))
     back.position.x = 0
-    shield.material = windup > 0.3 ? hot : neon
+    shield.material = windup ? hot : neon
     back.rotation.z = t * 0.45
-    core.rotation.set(
-      -0.34 - hit * 0.27,
-      b.active ? Math.atan2(g.p.x - b.center.x, 13) * 0.75 : 0,
-      0.055 * Math.sin(t * 3),
-    )
-    core.position.set(0, 4.6 + 0.24 * Math.sin(t * 3) + hit * 0.72, -8.7 - hit * 0.82)
-    core.scale.setScalar(1 + windup * 0.09 - hit * 0.12 - Math.min(1, Math.max(0, collapse - 0.8) * 5) * 0.85)
-    wings.forEach((wing, i) => {
-      wing.rotation.z = (i ? 1 : -1) * (0.18 * Math.sin(t * 4) + 0.48 * windup + 0.5 * hit)
-      wing.position.z = -0.4 + 1.6 * windup
-    })
     encounter(g, t, back, reduced)
+    remix(g, t, reduced)
     // At each reduction stage adjacent values meet halfway. Only one
     // partial sum per pair continues into the next stage.
-    const u = Math.min(1, age / (end ? reductionTicks * 0.92 : 40))
-    sparks.visible = u < 1 && t > 0
+    const u = Math.min(1, since / (end ? duration * 0.92 : 40))
+    sparks.visible = (!flight || end) && u >= 0 && u < 1 && t > 0
     if (sparks.visible) {
-      const from = b.impact
-      const stage = end ? Math.min(5, (age * 6) / reductionTicks) : u * 2,
+      const from = flight ? { x: 0, y: 4.6, z: 8 } : b.impact
+      const stage = end ? Math.min(5, (since * 6) / duration) : u * 2,
         stride = 2 ** Math.floor(stage)
       sparks.count = 32 / stride
       for (let i = 0; i < sparks.count; i++) {
