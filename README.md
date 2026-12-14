@@ -4,6 +4,8 @@
 
 [Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer](docs/trailer.mp4) · 32 seconds
 
+**First run?** Press **T** or the controller’s **left bumper** on the title screen to play the tutorial.
+
 ## One warp, 32 threads
 
 You’re **07**, a **GPU thread** on two little legs. Every robot in your pack is a thread, and each thread has its own **lane** in the **warp**.

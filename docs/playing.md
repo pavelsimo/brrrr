@@ -2,6 +2,12 @@
 
 [Back to BRRRR](../README.md)
 
+## Play the tutorial
+
+Choose **Tutorial** on the title screen or at course select with **T** or the controller’s **left bumper**. The game waits for your input, even in midair. Follow 07 through the rings, ride the rail and practice two narrow landings. Then skip ahead to Deadlock for a one-hit fight and run through the gold gate.
+
+Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You can replay the tutorial at any time. It leaves medals, records, ghosts and teammate routes untouched.
+
 ## Start a run
 
 Press **Enter** twice to play Hopper, or **A** twice on a controller. Move to skip the flythrough and start racing.

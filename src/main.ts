@@ -3,6 +3,7 @@ import { Overdrive } from './overdrive.ts'
 import { guardians, overdriveTips } from './boss.ts'
 import { Splits } from './splits.ts'
 import { aligned, center } from './tunnel.ts'
+import { Tutorial } from './tutorial.ts'
 import { coach } from './coaching.ts'
 import { showMedals } from './medals.ts'
 import { Chain } from './chain.ts'
@@ -12,6 +13,7 @@ import './style.css'
 import './menus.css'
 import './title.css'
 import './pause.css'
+import './tutorial.css'
 import { accent, coursePicker, preview } from './carousel.ts'
 import { Clock, Game, direction, throughput, type Input } from './sim.ts'
 import { View } from './view.ts'
@@ -41,7 +43,7 @@ let game = new Game(),
 const nextCourse = () => levels[(levels.indexOf(game.level) + 1) % levels.length]
 const progress = (z: number, level: Level) =>
   Math.max(0, Math.min(99, Math.floor((100 * z) / courses[level].finish))) + '%'
-const picker = coursePicker(storage, restart)
+const picker = coursePicker(storage, (level, boss, round) => restart(level, boss ? 'boss' : undefined, round))
 const lights = Array.from({ length: 32 }, () => el('grid').appendChild(document.createElement('i')))
 const canvas = el('game') as HTMLCanvasElement
 const menu = el('pauseMenu') as HTMLDialogElement
@@ -56,15 +58,18 @@ let pending: Input = {},
 let toastUntil = 0,
   celebration = 0
 let ready = false
-let practice = false
+let practice: 'boss' | 'tutorial' | undefined
+let tutorial: Tutorial | undefined
 let rush: Overdrive | undefined
 const controller = () => navigator.getGamepads?.().find((o) => o?.connected)
 function controls() {
+  courseLabel()
   menu.classList.toggle('gamepad', padActive)
   el('resumeKey').textContent = padActive ? 'Start' : 'Esc'
   el('restartKey').textContent = padActive ? 'Y' : display(keys.restart)
   el('coursesKey').textContent = padActive ? 'Back' : 'L'
   el('skipKey').textContent = padActive ? 'A' : display(keys.jump)
+  el('courseTutorial').querySelector('kbd')!.textContent = padActive ? 'LB' : 'T'
   el('practice').querySelector('kbd')!.textContent = padActive ? 'X' : 'B'
   el('overdrive').querySelector('kbd')!.textContent = padActive ? 'Y' : 'G'
   el('bossKeys').textContent = padActive
@@ -95,11 +100,17 @@ function controls() {
   }
   el('controls').hidden = !settings.hints
 }
+function courseLabel() {
+  el('course').textContent = tutorial
+    ? (padActive ? 'Back' : 'L') + ' · Exit tutorial'
+    : rush
+      ? 'Overdrive · ' + rush.progress
+      : game.course.name + (practice ? ' · Practice' : '')
+}
 function refresh() {
-  const c = game.course
-  el('course').textContent = rush ? 'Overdrive · ' + rush.progress : c.name + (practice ? ' · Practice' : '')
-  el('tracker').hidden = practice
-  document.querySelector<HTMLElement>('.record')!.hidden = practice
+  courseLabel()
+  el('tracker').hidden = !!practice
+  document.querySelector<HTMLElement>('.record')!.hidden = !!practice
   const pb = grid.reserve ? storage.trio : storage.grids[game.level]
   el('gridBest').textContent = pb ? 'BEST  ' + seconds(pb.ticks) : grid.reserve ? '3 BLOCKS' : '2 BLOCKS'
   const route = docks[game.level].find((d) => d.id === student.plan)
@@ -140,10 +151,15 @@ selector.oncancel = (e) => {
 }
 el('choose').onclick = el('switch').onclick = el('browse').onclick = choose
 el('back').onclick = back
+function startTutorial() {
+  restart('hopper', 'tutorial')
+}
+el('tutorial').onclick = el('courseTutorial').onclick = startTutorial
 function advanceRound() {
+  if (tutorial) return restart('hopper')
   if (!rush) return restart(nextCourse(), practice)
   const next = rush.last ? new Overdrive(rush.next) : rush.bank(game)
-  restart(next.level, true, next)
+  restart(next.level, 'boss', next)
 }
 el('next').onclick = advanceRound
 el('plan').onclick = () => {
@@ -169,13 +185,16 @@ function showIntro(play: boolean) {
 el('skip').onclick = () => showIntro(false)
 
 // Explicit course launches play the tour. Quick retries and route changes stay instant.
-function restart(course?: Level, bossOnly = !course && practice, round = course ? undefined : rush) {
+function restart(course?: Level, mode = course ? undefined : practice, round = course ? undefined : rush) {
   rush = round
   const level = course ?? game.level
   if (selector.open) selector.close()
   if (title.open) title.close()
   if (!practice && !game.finished) storage.teach(demo)
-  practice = bossOnly
+  practice = mode
+  tutorial = mode === 'tutorial' ? new Tutorial() : undefined
+  document.body.classList.toggle('guided', !!tutorial)
+  el('guide').hidden = !tutorial
   storage.level = level
   demo = new Demonstration()
   student = new Student(level, practice ? undefined : storage.plan)
@@ -183,7 +202,7 @@ function restart(course?: Level, bossOnly = !course && practice, round = course 
   if (menu.open) menu.close()
   if (result.open) result.close()
   game = new Game(level)
-  if (practice) {
+  if (practice === 'boss') {
     const c = game.boss.center
     game.p = { x: c.x, y: c.y, z: c.z - 11 }
     game.anchor = { ...game.p, id: 'dome' }
@@ -259,7 +278,7 @@ function finish() {
     prev = storage.best
   const previous = storage.goals(game.level)
   const improved = !practice && storage.submit(run, chain.best)
-  el('earned').hidden = practice
+  el('earned').hidden = !!practice
   if (!practice) showMedals(el('earned'), storage.goals(game.level), previous)
   if (!practice) storage.teach(demo)
   const unlocked = !practice && !grid.reserve && !!storage.reserve
@@ -331,6 +350,13 @@ function finish() {
     el('compare').textContent = rush.last ? 'All guardians defeated' : 'Surviving lanes carry over'
     el('math').textContent = 'Started with ' + rush.lanes + ' lanes · Lost ' + (rush.lanes - game.lanes)
     el('stats').textContent = 'Retry restores the start of this fight.'
+  }
+  if (tutorial) {
+    el('route').textContent = 'Hopper / Tutorial'
+    el('verdict').innerHTML = 'Tutorial <em>clear!</em>'
+    el('highlight').textContent = run.lanes + ' lanes delivered · Ready to race'
+    el('again').querySelector('span')!.textContent = 'Replay tutorial'
+    el('next').querySelector('span')!.textContent = 'Play Hopper'
   }
   if (unlocked) el('highlight').textContent += ' · 09 unlocked'
   details(false)
@@ -407,11 +433,19 @@ window.addEventListener('keydown', (e) => {
     padActive = false
     controls()
   }
+  if (!e.repeat && (selector.open || title.open) && code === 'KeyT') {
+    e.preventDefault()
+    startTutorial()
+    return
+  }
   // The initial picker sits above the title and focuses Play immediately.
   // Only a fresh press should activate that button.
   if (title.open && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space')) {
     if (!selector.open || e.repeat) e.preventDefault()
-    if (!selector.open && !e.repeat) choose()
+    if (!selector.open && !e.repeat) {
+      if (e.target === el('tutorial')) startTutorial()
+      else choose()
+    }
     return
   }
   if (title.open && !selector.open) return
@@ -478,7 +512,7 @@ canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove = (e) => {
-  if (intro || game.tunnel || !canvas.hasPointerCapture(e.pointerId) || !ready) return
+  if (tutorial || intro || game.tunnel || !canvas.hasPointerCapture(e.pointerId) || !ready) return
   view.yaw += e.movementX * 0.005
   view.pitch = Math.min(0.18, Math.max(-0.55, view.pitch - e.movementY * 0.004))
 }
@@ -490,6 +524,11 @@ function poll(dt: number) {
   if ((!pad && padActive) || (usingPad && !padActive)) {
     padActive = !!usingPad
     controls()
+  }
+  if ((title.open || selector.open) && pressed(4)) {
+    startTutorial()
+    padButtons = b
+    return {}
   }
   if (selector.open) {
     if (pressed(1) || pressed(8)) back()
@@ -531,8 +570,9 @@ function poll(dt: number) {
         else pending.jump = true
       }
       if (pressed(3)) restart()
-      if (!intro && !game.tunnel && Math.abs(pad.axes[2]) > 0.2) view.yaw += pad.axes[2] * dt * 2.7
-      if (!intro && !game.tunnel && Math.abs(pad.axes[3]) > 0.2)
+      if (!tutorial && !intro && !game.tunnel && Math.abs(pad.axes[2]) > 0.2)
+        view.yaw += pad.axes[2] * dt * 2.7
+      if (!tutorial && !intro && !game.tunnel && Math.abs(pad.axes[3]) > 0.2)
         view.pitch = Math.max(-0.55, Math.min(0.18, view.pitch - pad.axes[3] * dt * 1.6))
     }
   }
@@ -555,8 +595,21 @@ const powers = {
   tensor: 'Tensor Core',
 }
 function hud() {
-  document.body.classList.toggle('running', !!game.tick)
-  el('tracker').hidden = practice || (!!game.tick && !student.racing && !grid.reserve)
+  document.body.classList.toggle('running', !!game.tick || !!tutorial)
+  if (tutorial) {
+    const [n, key, action, tip] = tutorial.prompt(
+      padActive,
+      padActive ? 'A' : display(keys.jump),
+      padActive ? 'X' : display(keys.gather),
+    )
+    if (el('guideAction').textContent !== action || el('guideKey').textContent !== key) {
+      el('guideProgress').textContent = 'Tutorial · ' + n + ' / 7'
+      el('guideKey').textContent = key
+      el('guideAction').textContent = action
+      el('guideTip').textContent = tip
+    }
+  }
+  el('tracker').hidden = !!practice || (!!game.tick && !student.racing && !grid.reserve)
   el('gain').hidden = game.tick >= gainUntil
   el('chain').hidden = !chain.count
   el('split').hidden =
@@ -611,7 +664,7 @@ function hud() {
   const wall = run?.tube.walls[run.next]
   const boss = game.boss
   const fork = game.mask !== undefined
-  el('rush').hidden = !wall && !boss.active && !fork
+  el('rush').hidden = !!tutorial || (!wall && !boss.active && !fork)
   const tip =
     settings.hints && !practice && !intro && !storage.best
       ? coach(game, padActive, padActive ? 'A' : display(keys.jump), padActive ? 'X' : display(keys.gather))
@@ -625,7 +678,8 @@ function hud() {
     prompt.firstElementChild!.textContent = tip[0]
     prompt.lastElementChild!.textContent = tip[1]
   }
-  el('controls').hidden = !settings.hints || !!tip || !!run || boss.active || fork || game.tick > HZ * 2
+  el('controls').hidden =
+    !!tutorial || !settings.hints || !!tip || !!run || boss.active || fork || game.tick > HZ * 2
   el('rush').classList.toggle('battle', boss.active)
   el('boss').hidden = !boss.active
   const briefing = el('briefing')
@@ -689,7 +743,7 @@ function hud() {
     el('rushMeter').style.width = (100 * (game.p.z - last)) / (wall.z - last) + '%'
   }
   el('toast').classList.toggle('combat', boss.active)
-  el('toast').hidden = game.finished || game.tick >= toastUntil
+  el('toast').hidden = !!tutorial || game.finished || game.tick >= toastUntil
 }
 function message(type: string, value: number) {
   switch (type) {
@@ -769,7 +823,10 @@ function message(type: string, value: number) {
 function step(input: Input) {
   if (game.finished) return
   view.last.set(game.p.x, game.p.y, -game.p.z)
-  const action = { ...input, ...pending }
+  const raw = { ...input, ...pending }
+  pending = {}
+  const action = tutorial ? tutorial.input(raw) : raw
+  if (!action) return
   const anchor = game.anchor.id
   const split = splits.update(game.tick, game.p.z)
   if (split) {
@@ -781,6 +838,10 @@ function step(input: Input) {
     splitUntil = game.tick + 2 * HZ
   }
   game.step(action)
+  if (tutorial) {
+    if (tutorial.stage === 'dome') view.signal('recover', game.tick / HZ, game.p.z)
+    tutorial.update(game)
+  }
   if (game.boss.active) battleSound(audio, game)
   if (rush && game.boss.clear) {
     game.finished = true
@@ -792,7 +853,6 @@ function step(input: Input) {
     grid.follow()
     if (game.anchor.id !== anchor || game.finished) demo.checkpoint = demo.ticks
   }
-  pending = {}
   if (chain.update(game)) {
     const n = chain.count
     el('chainCount').textContent = String(n)
@@ -920,6 +980,7 @@ async function boot() {
   padButtons = controller()?.buttons.map((k) => k.pressed) ?? []
   ready = true
   el('load').hidden = true
+  el('tutorial').hidden = false
   el('start').hidden = false
   el('start').focus({ preventScroll: true })
   requestAnimationFrame(frame)

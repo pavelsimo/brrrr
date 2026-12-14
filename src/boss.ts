@@ -97,7 +97,7 @@ export const clamp = (n: number) => Math.max(0, Math.min(1, n))
 // All attack positions are local to the dome, with +z towards the exit.
 // The renderer and simulation use these same trajectories on the 120 Hz clock.
 export class Boss {
-  spec
+  spec: { name: string; hp: number; sides: number; tip: string }
   level: Level
   center: Surface
   overdrive = false

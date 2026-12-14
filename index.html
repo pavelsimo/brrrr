@@ -101,6 +101,14 @@
         <div><strong id="lanes">4</strong><span> / 32</span><small id="state">Lanes</small></div>
       </div>
       <div class="panel controls" id="controls"></div>
+      <section id="guide" hidden role="status" aria-atomic="true">
+        <kbd id="guideKey"></kbd>
+        <div>
+          <small id="guideProgress"></small>
+          <strong id="guideAction"></strong>
+          <span id="guideTip"></span>
+        </div>
+      </section>
       <div id="chain" hidden>
         <span>Clean chain</span><strong id="chainCount"></strong>
         <div id="chainLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -148,6 +156,7 @@
               </svg>
               <kbd>A</kbd> / <kbd>Start</kbd>
             </div>
+            <button id="tutorial" class="tutorialButton" hidden><kbd>T</kbd> Tutorial <kbd>LB</kbd></button>
           </div>
         </div>
       </div>
@@ -278,6 +287,7 @@
       <div class="picker">
         <div class="pickerTop">
           <div class="logo"><i></i>BRRRR</div>
+          <button id="courseTutorial" class="tutorialButton"><kbd>T</kbd> Tutorial</button>
           <div class="collection" aria-label="Course medals">
             <svg><use href="#medal" /></svg><span id="medalTotal"></span>
           </div>
