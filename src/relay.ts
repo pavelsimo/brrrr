@@ -4,6 +4,8 @@ import type { Game } from './sim.ts'
 
 // A pressure switch reads the width of the whole warp. The half-speed
 // branch intentionally lets you change formation without losing momentum.
+export const jawGap = 2.05
+export const padReach = 2.55
 const patterns: Record<Level, string> = {
   hopper: 'GSG',
   volta: 'SGS',
@@ -15,10 +17,11 @@ const patterns: Record<Level, string> = {
   turing: 'GSGSG',
   rubin: 'SGSGS',
 }
-export function switches(level: Level, deck: Surface) {
+function switches(level: Level, deck: Surface, center: number) {
   const pattern = deck.id === 'mask0' ? patterns[level] : level === 'turing' ? 'SGSGS' : 'SGSG'
   return Array.from(pattern, (mode, index) => ({
     gather: mode === 'G',
+    x: deck.x + Math.sign(center - deck.x) * 1.1,
     z: deck.z - 10 + (20 * index) / (pattern.length - 1),
   }))
 }
@@ -27,17 +30,25 @@ export class Relay {
   deck: Surface
   gates: ReturnType<typeof switches>
   results: { tick: number; hit: boolean }[] = []
-  constructor(level: Level, deck: Surface) {
+  constructor(level: Level, deck: Surface, center: number) {
     this.deck = deck
-    this.gates = switches(level, deck)
+    this.gates = switches(level, deck, center)
   }
   get next() {
     return this.gates[this.results.length]
   }
-  aligned(tight: number) {
-    return this.next && (this.next.gather ? tight >= 0.7 : tight <= 0.3)
+  aligned(tight: number, x: number) {
+    if (!this.next) return false
+    const off = Math.abs(x - this.next.x)
+    // The tight column fits between the shoes, the outer rows touch
+    // both amber switches. Use the same slot radii as the simulation.
+    const wing = 3.88 * (1 - tight) + 0.49 * tight
+    return this.next.gather ? off + wing <= jawGap : wing >= padReach + off
   }
-  cross(g: Game) {
+  cross(g: Game, previousZ: number) {
+    // Cutting across from the mint path should never trigger a missed
+    // switch behind the runner. Skipping one forfeits the perfect bonus.
+    while (this.next && this.next.z <= previousZ) this.results.push({ tick: -1, hit: false })
     if (
       !this.next ||
       g.p.z < this.next.z ||
@@ -45,7 +56,7 @@ export class Relay {
       g.p.y < this.deck.y - 0.2
     )
       return
-    const hit = this.aligned(g.tight)
+    const hit = this.aligned(g.tight, g.p.x)
     this.results.push({ tick: g.tick, hit })
     if (hit) {
       g.emit('dodge', this.results.length)

@@ -2,7 +2,7 @@ import { HZ } from './course.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, copper, halo, hoop, metal, steel } from './geometry.ts'
 import type { Game } from './sim.ts'
-import type { Relay } from './relay.ts'
+import { jawGap, padReach, type Relay } from './relay.ts'
 
 const mint = bright(0x48ffdf, 1.65)
 const amber = bright(0xffad33, 1.65)
@@ -15,7 +15,7 @@ const fault = bright(0xff134b, 1.6)
 export function relayArt(root: T.Group, relay: Relay) {
   const { deck, gates } = relay
   const group = add(root, new T.Group(), deck.x, deck.y, -deck.z)
-  const stations = gates.map(({ gather, z }) => {
+  const stations = gates.map(({ gather, z, x }) => {
     const gate = add(group, new T.Group(), 0, 0, deck.z - z)
     const lamp = gather ? mint : amber
     const stripe = box(gate, lamp, 10.7, 0.048, 0.14, 0, 0.09)
@@ -35,11 +35,35 @@ export function relayArt(root: T.Group, relay: Relay) {
       box(rail, ivory, 0.24, 0.24, 0.11, x, 1.67, 0.66).rotation.z = Math.PI / 4
     }
     batch(rail)
+    const center = x - deck.x
+    const shoes = [-1, 1].map((sign) => {
+      const shoe = add(gate, new T.Group())
+      if (gather) {
+        const length = 5 - sign * center - jawGap
+        const mid = (sign * length) / 2
+        box(shoe, black, length, 2.18, 0.82, mid, 1.14, 0, 0.11)
+        box(shoe, ceramic, length, 1.52, 0.92, mid, 1.22, 0)
+        box(shoe, copper, length, 0.22, 0.96, mid, 0.31)
+        box(shoe, mint, length, 0.095, 0.93, mid, 2.17)
+        box(shoe, ivory, 0.13, 2.13, 1, 0, 1.15)
+        for (let j = 0.36; j < length; j += 0.44)
+          box(shoe, mint, 0.15, 0.36, 0.14, sign * j, 0.34, 0.47).rotation.z = sign * 0.4
+      } else {
+        const pad = sign * 0.95
+        box(shoe, black, 2.1, 0.08, 2, pad, 0.1, 0.38, 0.04)
+        hoop(shoe, amber, 0.86, 0.085, 0.18).position.set(pad, 0.18, 0.38)
+        hoop(shoe, ivory, 0.47, 0.05, 0.18).position.set(pad, 0.18, 0.38)
+        box(shoe, amber, 0.42, 0.09, 0.42, pad, 0.15, 0.38).rotation.y = Math.PI / 4
+      }
+      batch(shoe)
+      shoe.position.x = center + sign * (gather ? jawGap : padReach)
+      return shoe
+    })
     const arrows = [-1, 1].map((sign) => {
       const strip = add(gate, new T.Group())
       const inward = gather ? sign : -sign
-      for (let j = 0; j < 3; j++) {
-        const x = sign * j * 0.86
+      for (let j = 0; j < (gather ? 2 : 3); j++) {
+        const x = sign * j * 0.74
         for (const d of [-1, 1]) {
           const tilt = -d * inward * 0.68
           box(strip, black, 0.39, 1, 0.16, x, 1.47 + d * 0.32).rotation.z = tilt
@@ -51,23 +75,28 @@ export function relayArt(root: T.Group, relay: Relay) {
       halo(strip, gather ? 0x00ffd8 : 0xff8300, 3.4, 0.48, sign, 1.5)
       return strip
     })
-    return { arrows, gate, stripe, lamp }
+    return { arrows, gate, stripe, lamp, shoes, center }
   })
   return (g: Game, _: unknown, time: number) => {
     group.visible = Math.abs(g.p.z - deck.z) < 84
     if (!group.visible) return
     const live = g.relays.get(deck)!
-    stations.forEach(({ arrows, gate, stripe, lamp }, i) => {
+    stations.forEach(({ arrows, gate, stripe, lamp, shoes, center }, i) => {
       const result = live.results[i]
-      const age = result ? (g.tick - result.tick) / HZ : 0
+      const age = result?.tick === -1 ? 1 : result ? (g.tick - result.tick) / HZ : 0
       const { gather, z } = gates[i]
       gate.visible = g.p.z < z + 6
       stripe.material = result ? (result.hit ? ivory : fault) : lamp
       const phase = time ? Math.sin(time * 6 - i) * 0.36 : 0
       for (const [j, strip] of arrows.entries()) {
         strip.visible = !result || (!!time && age < 0.34)
-        const offset = (gather ? 1.3 - phase : 2 + phase) + 6 * age
-        strip.position.set(j ? offset : -offset, result?.hit ? 5 * age : -4 * age, 0)
+        const sign = j ? 1 : -1
+        const extension = time ? T.MathUtils.smoothstep(g.p.z - z, -10, -3) : 1
+        const reach = 1 - T.MathUtils.smoothstep(age, 0.04, 0.38)
+        shoes[j].scale.x = gather ? Math.max(0.01, (0.25 + 0.75 * extension) * reach) : 1
+        if (gather) shoes[j].position.x = sign * 5 + (center + sign * (jawGap - 5)) * shoes[j].scale.x
+        const offset = (gather ? 1.52 - phase : 1.55 + phase) + 6 * age
+        strip.position.set(center + sign * offset, result?.hit ? 5 * age : -4 * age, gather ? 0.64 : 0)
         strip.scale.y = Math.max(0.01, 1 - 2.8 * age)
       }
     })

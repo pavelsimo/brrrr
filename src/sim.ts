@@ -107,7 +107,7 @@ export class Game {
     this.level = level
     this.course = courses[level]
     for (const deck of this.course.terrain)
-      if (deck.id.startsWith('mask')) this.relays.set(deck, new Relay(level, deck))
+      if (deck.id.startsWith('mask')) this.relays.set(deck, new Relay(level, deck, this.course.arena.x))
     this.boss = new Boss(level, this.course.arena)
     this.encounters = new Encounters(this.course)
     this.lifts = this.course.lifts(0)
@@ -501,7 +501,7 @@ export class Game {
     }
     if (hit) this.land(hit)
     else this.ground = ''
-    this.relay?.cross(this)
+    this.relay?.cross(this, prevZ)
     this.encounters.touch(this, before.y)
     if (this.fell()) this.recover()
     else enterTunnel(this)

@@ -615,7 +615,16 @@ function hud() {
       const key = padActive ? 'X' : display(keys.gather)
       el('rushCount').textContent =
         (game.mask ? 'Odd' : 'Even') + ' lanes · ' + relay.results.length + ' / ' + relay.gates.length
-      el('rushCue').textContent = !gate ? 'Rejoin' : gate.gather ? 'Hold ' + key : 'Release ' + key
+      const off = gate && game.p.x - gate.x
+      el('rushCue').textContent = !gate
+        ? 'Rejoin'
+        : off && Math.abs(off) > 1.32
+          ? off > 0
+            ? '← Left'
+            : 'Right →'
+          : gate.gather
+            ? 'Hold ' + key
+            : 'Release ' + key
       el('rushMeter').style.width =
         Math.max(0, Math.min(100, (100 * (game.p.z - start)) / ((gate?.z ?? relay.deck.z + 16) - start))) +
         '%'
@@ -625,7 +634,7 @@ function hud() {
   el('rush').classList.toggle(
     'aligned',
     !!(run && wall && aligned(game.p, center(run.tube, game.p.z), wall.opening)) ||
-      !!game.relay?.aligned(game.tight),
+      !!game.relay?.aligned(game.tight, game.p.x),
   )
   if (run && wall) {
     const { walls, entry } = run.tube
