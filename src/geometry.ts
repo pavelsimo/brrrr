@@ -94,6 +94,7 @@ export function batch(g: T.Group) {
     let geo = m.geometry as T.BufferGeometry
     geo = geo.index ? geo.toNonIndexed() : geo.clone()
     for (const key of Object.keys(geo.attributes)) {
+      if (key === 'plate' || key === 'ink') continue
       if (!['position', 'normal'].includes(key)) {
         geo.deleteAttribute(key)
         continue

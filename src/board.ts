@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { deckFace } from './deck.ts'
 import { sunrise } from './frame.ts'
-import { highway, gates, shuttleAt, exitX, roofs, type Surface } from './course.ts'
+import { highway, gates, shuttleAt, exitX, roofs, runway, type Surface } from './course.ts'
 import {
   add,
   box,
@@ -49,7 +50,7 @@ export function slab(group: T.Group, s: Surface, rim: T.Material) {
     y = s.y,
     z = -s.z
   box(group, black, w, 1.3, d, x, y - 0.7, z, 0.14)
-  box(group, dark, w - 0.12, 0.13, d - 0.1, x, y - 0.065, z, 0.05)
+  deckFace(group, rim, w - 0.12, d - 0.1, x, y, z)
   for (const side of [-1, 1]) {
     box(group, steel, w * 0.94, 0.3, 0.11, x, y - 0.8, z + (side * d) / 2)
     box(group, rim, w - 0.12, 0.1, 0.09, x, y - 0.17, z + (side * d) / 2)
@@ -69,8 +70,6 @@ export function slab(group: T.Group, s: Surface, rim: T.Material) {
       )
     }
   }
-  for (let k = 1; k < Math.floor(w) - 1; k++)
-    box(group, black, 0.046, 0.014, d - 0.4, x + k - (Math.floor(w) - 1) / 2, y, z)
   for (let k = 0; k < Math.floor(w) - 1; k++)
     box(group, copper, 0.35, 0.45, 0.12, x + k - (Math.floor(w) - 2) / 2, y - 0.88, z + d / 2)
 }
@@ -79,6 +78,7 @@ export function board(scene: T.Group, finish: number) {
     shuttle = new T.Group()
   scene.add(g, shuttle)
   const x = exitX
+  deckFace(g, orange, runway.w! - 0.45, runway.d! - 0.23, runway.x, runway.y + 0.008, -runway.z)
   slab(shuttle, { ...shuttleAt(0), x: 0, y: 0, z: 0 }, orange)
   batch(shuttle)
   for (const s of highway) {

@@ -71,9 +71,9 @@ export class Bloom {
       float dusk = smoothstep(13.,88.,z);
       float valley = smoothstep(13.,38.,-dir.y*z);
       float sun = max(dot(dir,normalize(vec3(-.25,.25,-1.))),0.);
-      vec3 haze = sky * (.53 + 1.5*smoothstep(-.55,.1,dir.y))
-                 + vec3(.34,.127,.066)*pow(sun,23.);
-      float falloff = min(.94,dusk*.93+valley*.6);
+      vec3 haze = sky * vec3(.51,.76,1.32) * (.54 + 1.3*smoothstep(-.55,.1,dir.y))
+                 + vec3(.37,.105,.034)*pow(sun,42.);
+      float falloff = min(.94,dusk*.9+valley*.45);
       c = max(vec3(.002),c*1.07-.008) + light;
       c = mix(c,haze,falloff);
       vec2 edge = 2.*v-1.;
