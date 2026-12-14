@@ -26,7 +26,8 @@ export class Bloom {
         ray: { value: new T.Matrix4() },
       },
       vertexShader: 'varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: 'varying vec2 v; uniform sampler2D source,bloom,depth; uniform vec2 pixel;' + fragmentShader,
+      fragmentShader:
+        'varying vec2 v; uniform sampler2D source,bloom,depth; uniform vec2 pixel;' + fragmentShader,
     })
   }
   pre = this.material(`
@@ -75,7 +76,7 @@ export class Bloom {
                  + vec3(.37,.105,.034)*pow(sun,42.);
       float falloff = min(.94,dusk*.9+valley*.45);
       c = max(vec3(.002),c*1.07-.008) + light;
-      c = mix(c,haze,falloff);
+      if (texture2D(depth,v).r < 1.) c = mix(c,haze,falloff);
       vec2 edge = 2.*v-1.;
       c *= 1.-.2*smoothstep(.35,1.8,dot(edge,edge));
       gl_FragColor = vec4(c,1.);
@@ -98,7 +99,7 @@ export class Bloom {
     u.sky.value.copy(scene.fog!.color)
     const scale = camera.far / (camera.far - camera.near)
     u.lens.value.set(camera.near * scale, scale)
-    u.ray.value.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse)
+    u.ray.value.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse)
     r.setRenderTarget(null)
     r.render(this.quad, this.camera)
   }

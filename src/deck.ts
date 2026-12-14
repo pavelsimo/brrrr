@@ -3,7 +3,7 @@ import { box, metal } from './geometry.ts'
 
 // Each enamel face keeps its own coordinates when the stage is batched.
 // The same pattern scales from narrow pins to the dispatch platform.
-const enamel = metal(0x224466, 0.32, 0.37)
+const enamel = metal(0x224466, 0.37, 0.53)
 enamel.onBeforeCompile = (shader) => {
   const panel = 'varying vec4 vPlate; varying vec3 vInk;\n'
   shader.vertexShader =
@@ -44,7 +44,7 @@ enamel.onBeforeCompile = (shader) => {
       float chamfer = band(seam-.04,.012,aa);
       float shade = mod(floor(panelUV.x)+floor(panelUV.y),2.);
       float pocket = band(face,.033,aa);
-      vec3 body = vec3(.034,.083,.162) + vInk*.064;
+      vec3 body = vec3(.023,.055,.119) + vInk*.043;
       body *= .68+.32*middle;
       body += side * (vec3(.007,.012,.023) + vInk*.19);
       body *= 1. - middle*shade*.063;
@@ -86,9 +86,9 @@ export function deckFace(
   const plate = new T.BufferAttribute(new Float32Array(p.count * 4), 4)
   const ink = new T.BufferAttribute(new Float32Array(p.count * 3), 3)
   for (let i = 0; i < p.count; i++) {
-    plate.setXYZW(i,p.getX(i),p.getZ(i),w/2,d/2)
-    ink.setXYZ(i,tint.r,tint.g,tint.b)
+    plate.setXYZW(i, p.getX(i), p.getZ(i), w / 2, d / 2)
+    ink.setXYZ(i, tint.r, tint.g, tint.b)
   }
-  geo.setAttribute('plate',plate)
-  geo.setAttribute('ink',ink)
+  geo.setAttribute('plate', plate)
+  geo.setAttribute('ink', ink)
 }

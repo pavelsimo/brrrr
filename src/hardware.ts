@@ -1,3 +1,5 @@
+import { express } from './freight.ts'
+import { horizon } from './horizon.ts'
 import { circuit, dome } from './dome.ts'
 import { buildTunnel } from './tunnel-view.ts'
 import * as T from 'three'
@@ -122,10 +124,13 @@ export class Hardware {
   private machine = new T.Group()
   celebrate: (t: number) => void
   ticks: ((g: Game, b: Student | undefined, t: number, third?: Student) => void)[] = []
+  private freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
   constructor(game: Game, model: T.Object3D) {
     const c = game.course,
       root = this.root
+    horizon(root, c.color)
+    if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
     this.combat = dome(root, game, model)
     for (const q of c.terrain) {
@@ -408,6 +413,7 @@ export class Hardware {
     third?: Student,
     preview = false,
   ) {
+    this.freight?.(game, reduced)
     this.combat(game, reduced ? 0 : game.tick / HZ, preview, dt, reduced)
     this.machine.visible = preview || game.p.z > game.course.finish - 92
     for (const tick of this.ticks) tick(game, student, reduced ? 0 : game.tick / HZ, third)
