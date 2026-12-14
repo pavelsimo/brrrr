@@ -25,6 +25,7 @@ const selector = el('courses') as HTMLDialogElement
 const title = el('title') as HTMLDialogElement
 let chain = new Chain()
 let gainUntil = 0
+const contact = el('contact')
 let game = new Game(),
   student = new Student('hopper', storage.plan),
   grid = new Grid(game, student),
@@ -566,7 +567,7 @@ function hud() {
   const boss = game.boss
   const fork = game.mask !== undefined
   el('rush').hidden = !wall && !boss.active && !fork
-  el('controls').hidden = !settings.hints || !!run || boss.active || fork || game.tick > HZ * 4
+  el('controls').hidden = !settings.hints || !!run || boss.active || fork || game.tick > HZ * 2
   el('rush').classList.toggle('battle', boss.active)
   el('boss').hidden = !boss.active
   if (boss.active) {
@@ -704,6 +705,7 @@ function step(input: Input) {
       const gain = el('gain')
       gain.textContent = game.lanes === 32 ? 'Full warp!' : '+' + value + ' lanes'
       gainUntil = game.tick + 100
+      contact.textContent = '+' + value
       if (!settings.reduced) {
         gain.animate(
           [
@@ -773,6 +775,20 @@ function frame(now: number) {
       grid.reserve,
       intro,
     )
+    const age = game.tick - (gainUntil - 100)
+    contact.hidden = age >= 46 || settings.reduced || !!intro
+    if (!contact.hidden) {
+      const point = view.hero.position.clone().project(view.camera)
+      contact.style.left = (point.x + 1) * 50 + '%'
+      contact.style.top = (1 - point.y) * 50 + '%'
+      contact.style.transform =
+        'translate(1.35em,' +
+        (-1.6 - age / 27) +
+        'em) scale(' +
+        (1 + 0.35 * Math.sin(Math.min(1, age / 18) * Math.PI)) +
+        ')'
+      contact.style.opacity = String(Math.min(1, (46 - age) / 17))
+    }
   } else if (menu.open && !selector.open) {
     paused.advance(dt)
   } else if (result.open && celebration < 1.3) {

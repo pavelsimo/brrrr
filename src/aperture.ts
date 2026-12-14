@@ -53,17 +53,21 @@ export function aperture(arena: T.Group, sides: number, color: number) {
   const transform = new T.Matrix4(),
     scale = new T.Vector3()
   return (distance: number, formation: number, time: number, reduced: boolean) => {
-    root.visible = distance < 58 && formation < 0.35
+    root.visible = distance < 58 && formation < 0.78
     if (!root.visible) return
     const near = T.MathUtils.smoothstep(42 - distance, 0, 28)
-    const u = T.MathUtils.smoothstep(formation, 0, 0.35)
+    const u = T.MathUtils.smoothstep(formation, 0, 0.42)
     const t = reduced ? 0 : time
     root.position.set(0, 2.1 + near * 0.9 + u * 1.6, 6.7 - 17.35 * u)
     root.rotation.x = -1.24 + 0.24 * near + 0.68 * u
-    root.scale.setScalar(T.MathUtils.smoothstep(58 - distance, 0, 16) * (1 - u))
+    root.scale.setScalar(
+      T.MathUtils.smoothstep(58 - distance, 0, 16) *
+        (1 - 0.18 * u) *
+        (1 - T.MathUtils.smoothstep(formation, 0.48, 0.78)),
+    )
     dial.rotation.z = 0.62 * t + (reduced ? 0 : near * near * 1.6 + u * 2.2)
     lens.scale.y = reduced ? 1 : 0.22 + 0.78 * T.MathUtils.smoothstep(near, 0, 0.64)
-    shafts.visible = !reduced
+    shafts.visible = !reduced && formation < 0.45
     if (reduced) return
     for (let i = 0; i < 32; i++) {
       const a = (i * tau) / 32 + t * 0.18

@@ -811,3 +811,21 @@ kbd {
     white-space: nowrap;
   }
 }
+#contact {
+  position: fixed;
+  z-index: 2;
+  color: #ffe184;
+  font: italic 900 clamp(28px, 3.8vw, 72px)/1 var(--display);
+  text-shadow:
+    0 3px #8f3c14,
+    0 5px 8px #030819;
+  pointer-events: none;
+}
+.running .clock strong {
+  font-size: clamp(23px, 2.7vw, 42px);
+}
+@media (min-width: 760px) {
+  .running .clock {
+    min-width: clamp(120px, 11vw, 190px);
+  }
+}
