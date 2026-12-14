@@ -44,7 +44,7 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   // Advance the actual browser loop with a deterministic clock. No game state is injected.
-  await page.addInitScript(() => {
+  const init = () => {
     let callbacks = [],
       time = 0
     window.requestAnimationFrame = (cb) => callbacks.push(cb)
@@ -75,7 +75,8 @@ try {
         return mix
       }
     }
-  })
+  }
+  await page.addInitScript(init)
   await page.goto(server.resolvedUrls.local[0])
   const loaded = async () => {
     await page.waitForFunction(() => document.querySelector('#load')?.hidden, null, {
@@ -640,6 +641,61 @@ try {
     assert.equal(await page.locator('#course').textContent(), 'Hopper')
   }
   assert.equal(await saved(), beforeTutorial)
+  assert.ok(await page.locator('#stick').isHidden())
+  if (!ff) {
+    // Send real, simultaneous touch points through Chromium's hit testing.
+    const mobile = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    mobile.on('pageerror', (e) => errors.push(e.message))
+    await mobile.addInitScript(init)
+    await mobile.goto(server.resolvedUrls.local[0])
+    await mobile.locator('#start').waitFor({ timeout: 45000 })
+    const session = await mobile.context().newCDPSession(mobile)
+    const send = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const point = async (selector, id = 1, y = 0.5) => {
+      const box = await mobile.locator(selector).boundingBox()
+      assert.ok(box, selector)
+      return { id, x: box.x + box.width / 2, y: box.y + box.height * y }
+    }
+    const tap = async (selector) => {
+      await send('touchStart', await point(selector))
+      await send('touchEnd')
+    }
+    const ticks = (n) => mobile.evaluate((n) => window.advance(n), n)
+    await tap('#tutorial')
+    await ticks(1)
+    assert.equal(await mobile.locator('#guideKey').textContent(), 'Stick ↑')
+    await send('touchStart', await point('#stick', 1, 0.15))
+    await ticks(16)
+    await send('touchCancel')
+    const time = () => mobile.locator('#time').textContent()
+    const stopped = await time()
+    assert.notEqual(stopped, '00.00')
+    await ticks(16)
+    assert.equal(await time(), stopped)
+
+    await mobile.setViewportSize({ width: 667, height: 375 })
+    await tap('#choose')
+    await tap('#play')
+    await tap('#skip')
+    await ticks(1)
+    await send('touchStart', await point('#stick', 1, 0.15), await point('#gather', 2))
+    await ticks(24)
+    assert.equal(await mobile.locator('#state').textContent(), 'Gathered')
+    await send('touchEnd')
+    await ticks(24)
+    assert.equal(await mobile.locator('#state').textContent(), 'Warp lanes')
+    await tap('#menu')
+    await tap('#restart')
+    await ticks(8)
+    assert.equal(await time(), '00.00')
+    await tap('#jump')
+    await ticks(8)
+    assert.notEqual(await time(), '00.00')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

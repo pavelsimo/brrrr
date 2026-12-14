@@ -13,7 +13,7 @@
   <body>
     <canvas
       id="game"
-      aria-label="BRRRR. Move with WASD or arrows. Space jumps. Hold Shift to gather. Press Escape for help."
+      aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Hold Gather or Shift. Pause for help."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
       <symbol id="medal" viewBox="0 0 24 24">
@@ -120,6 +120,16 @@
         <div><small>Best</small><b id="best">—</b> <span>lanes/s</span></div>
       </div>
     </footer>
+    <div id="touchControls" role="group" aria-label="Touch controls">
+      <div id="stick" role="group" aria-label="Drag to move">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M44 15l6-6 6 6M85 44l6 6-6 6M44 85l6 6 6-6M15 44l-6 6 6 6" />
+        </svg>
+        <i></i>
+      </div>
+      <button id="gather">Gather</button>
+      <button id="jump">Jump</button>
+    </div>
     <section id="intro" hidden aria-label="Course flythrough">
       <div>
         <div class="introLabel"><span id="introNumber"></span><span id="introTitle"></span></div>

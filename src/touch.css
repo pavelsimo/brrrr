@@ -1,0 +1,174 @@
+#touchControls {
+  display: none;
+}
+.touch:not(.touring):not(:has(dialog[open])) #touchControls {
+  display: block;
+}
+.touch {
+  --stick: clamp(110px, 32vmin, 154px);
+  --edge: max(var(--pad), env(safe-area-inset-bottom));
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#touchControls > * {
+  position: fixed;
+  z-index: 3;
+  bottom: var(--edge);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid #cfeaff88;
+  background: #05132b99;
+  box-shadow:
+    0 4px 12px #020a1c66,
+    inset 0 0 12px #b5ebff22;
+}
+#stick {
+  left: max(var(--pad), env(safe-area-inset-left));
+  width: var(--stick);
+  display: grid;
+  place-items: center;
+}
+#stick svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  color: #e2f5ff;
+  stroke-width: 3;
+}
+#stick i {
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #cdeaffcf;
+  border: 2px solid white;
+  box-shadow: 0 4px 10px #0006;
+}
+#stick.pressed i {
+  background: var(--mint);
+}
+#touchControls button {
+  right: max(var(--pad), env(safe-area-inset-right));
+  width: calc(var(--stick) * 0.64);
+  font: italic 900 clamp(21px, 6vmin, 30px)/1 var(--display);
+  text-transform: uppercase;
+  color: #101b30;
+  background: linear-gradient(#ffc359, var(--orange));
+  border-color: #ffe6b4;
+  box-shadow:
+    0 4px #ac491d,
+    0 6px 16px #020a1c66;
+  filter: none;
+}
+#touchControls #gather {
+  bottom: calc(var(--edge) + var(--stick) * 0.58);
+  margin-right: calc(var(--stick) * 0.56);
+  background: #092737e6;
+  color: var(--mint);
+  border-color: var(--mint);
+  box-shadow:
+    0 4px #08746d,
+    0 6px 16px #020a1c66;
+  font-size: clamp(16px, 4.7vmin, 23px);
+}
+#touchControls button.pressed {
+  transform: translateY(3px) scale(0.94);
+  filter: brightness(1.35);
+}
+
+.touch :is(#startKeys, .screen kbd, #skipKey, #controls, .record, #bossKeys) {
+  display: none;
+}
+.touch #tutorial {
+  justify-content: center;
+}
+.touch .warp {
+  position: fixed;
+  top: calc(var(--pad) + 56px);
+  right: var(--pad);
+  left: auto;
+  height: 44px;
+  min-width: 0;
+  padding: 0 10px;
+}
+.touch #gain {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.touch :is(#effect, #split) {
+  top: calc(var(--pad) + 106px);
+}
+.touch #chain {
+  position: fixed;
+  left: var(--pad);
+  bottom: calc(var(--edge) + var(--stick) + 10px);
+}
+.touch #chain span {
+  display: none;
+}
+.touch footer {
+  justify-content: center;
+}
+.touch :is(#coach, #rush, #rush.battle:has(#briefing:not([hidden]))) {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--edge);
+}
+.touch #guide,
+.touch #coach,
+.touch #rush {
+  max-width: calc(100vw - 2.5 * var(--stick) - 2 * var(--pad));
+  white-space: normal;
+}
+.touch #coach kbd,
+.touch #guideKey {
+  flex: none;
+  white-space: nowrap;
+}
+.touch #coach {
+  width: max-content;
+}
+@media (max-width: 740px) and (max-height: 480px) {
+  .touch #guideTip {
+    display: none;
+  }
+  .touch #guide strong {
+    font-size: 15px;
+  }
+}
+@media (max-width: 520px), (max-width: 680px) and (min-height: 481px) {
+  .touch footer,
+  .touch :is(#coach, #rush, #rush.battle:has(#briefing:not([hidden]))) {
+    bottom: calc(var(--edge) + var(--stick) * 1.22 + 12px);
+  }
+  .touch #guide,
+  .touch #coach,
+  .touch #rush {
+    max-width: calc(100vw - 2 * var(--pad));
+  }
+  .touch #chain {
+    bottom: var(--edge);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 390px) {
+  .touch .clock svg,
+  .touch .warp span {
+    display: none;
+  }
+  .touch .location {
+    font-size: 16px;
+  }
+  .touch .warp {
+    gap: 5px;
+    padding: 0 6px;
+  }
+  .touch .warp small {
+    font-size: 9px;
+  }
+}

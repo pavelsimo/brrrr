@@ -14,6 +14,7 @@ import './menus.css'
 import './title.css'
 import './pause.css'
 import './tutorial.css'
+import { touchControls } from './touch.ts'
 import { accent, coursePicker, preview } from './carousel.ts'
 import { Clock, Game, direction, throughput, type Input } from './sim.ts'
 import { View } from './view.ts'
@@ -53,8 +54,13 @@ let view: View
 let intro: Flythrough | undefined
 let pending: Input = {},
   held = new Set<string>(),
-  padButtons: boolean[] = [],
-  padActive = false
+  padButtons: boolean[] = []
+const touch = touchControls(() => (pending.jump = true))
+const defaultDevice = () => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard')
+type Device = 'touch' | 'keyboard' | 'gamepad'
+let device: Device = defaultDevice()
+let jumpKey = '',
+  gatherKey = ''
 let toastUntil = 0,
   celebration = 0
 let ready = false
@@ -62,13 +68,23 @@ let practice: 'boss' | 'tutorial' | undefined
 let tutorial: Tutorial | undefined
 let rush: Overdrive | undefined
 const controller = () => navigator.getGamepads?.().find((o) => o?.connected)
+function useDevice(next: Device) {
+  if (device === next) return
+  touch.clear()
+  device = next
+  controls()
+}
 function controls() {
+  const padActive = device === 'gamepad'
+  document.body.classList.toggle('touch', device === 'touch')
+  jumpKey = device === 'touch' ? 'Jump' : padActive ? 'A' : display(keys.jump)
+  gatherKey = device === 'touch' ? 'Gather' : padActive ? 'X' : display(keys.gather)
   courseLabel()
   menu.classList.toggle('gamepad', padActive)
   el('resumeKey').textContent = padActive ? 'Start' : 'Esc'
   el('restartKey').textContent = padActive ? 'Y' : display(keys.restart)
   el('coursesKey').textContent = padActive ? 'Back' : 'L'
-  el('skipKey').textContent = padActive ? 'A' : display(keys.jump)
+  el('skipKey').textContent = jumpKey
   el('courseTutorial').querySelector('kbd')!.textContent = padActive ? 'LB' : 'T'
   el('practice').querySelector('kbd')!.textContent = padActive ? 'X' : 'B'
   el('overdrive').querySelector('kbd')!.textContent = padActive ? 'Y' : 'G'
@@ -101,8 +117,9 @@ function controls() {
   el('controls').hidden = !settings.hints
 }
 function courseLabel() {
+  const exitKey = device === 'touch' ? '' : device === 'gamepad' ? 'Back · ' : 'L · '
   el('course').textContent = tutorial
-    ? (padActive ? 'Back' : 'L') + ' · Exit tutorial'
+    ? exitKey + 'Exit tutorial'
     : rush
       ? 'Overdrive · ' + rush.progress
       : game.course.name + (practice ? ' · Practice' : '')
@@ -391,6 +408,7 @@ result.oncancel = (e) => {
 }
 function clear() {
   held.clear()
+  touch.clear()
   pending = {}
   clock.fraction = 0
 }
@@ -429,10 +447,7 @@ for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const)
 window.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !ready) return
   const code = e.code
-  if (padActive) {
-    padActive = false
-    controls()
-  }
+  useDevice('keyboard')
   if (!e.repeat && (selector.open || title.open) && code === 'KeyT') {
     e.preventDefault()
     startTutorial()
@@ -493,7 +508,8 @@ window.addEventListener('keydown', (e) => {
   if (code === keys.restart) restart()
   if (code === keys.jump) pending.jump = true
 })
-window.addEventListener('pointerdown', () => {
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') useDevice('touch')
   if (!title.open && !menu.open && !selector.open && !result.open && ready) audio.unlock()
 })
 window.addEventListener('keyup', (e) => held.delete(e.code))
@@ -521,10 +537,8 @@ function poll(dt: number) {
   const b = pad?.buttons.map((k) => k.pressed) ?? []
   const pressed = (n: number) => b[n] && !padButtons[n]
   const usingPad = pad && (b.some(Boolean) || pad.axes.some((a) => Math.abs(a) > 0.2))
-  if ((!pad && padActive) || (usingPad && !padActive)) {
-    padActive = !!usingPad
-    controls()
-  }
+  if (usingPad) useDevice('gamepad')
+  else if (!pad && device === 'gamepad') useDevice(defaultDevice())
   if ((title.open || selector.open) && pressed(4)) {
     startTutorial()
     padButtons = b
@@ -581,9 +595,13 @@ function poll(dt: number) {
   const x = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft')
   const z = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')
   return {
-    x: x || pad?.axes[0] || 0,
-    z: z || -(pad?.axes[1] ?? 0),
-    gather: held.has(keys.gather) || (keys.gather === 'ShiftLeft' && held.has('ShiftRight')) || b[2],
+    x: x || touch.input.x || pad?.axes[0] || 0,
+    z: z || touch.input.z || -(pad?.axes[1] ?? 0),
+    gather:
+      touch.input.gather ||
+      held.has(keys.gather) ||
+      (keys.gather === 'ShiftLeft' && held.has('ShiftRight')) ||
+      b[2],
     yaw: game.boss.active ? 0 : view.yaw,
   }
 }
@@ -602,11 +620,7 @@ function hudText(id: string, value: string) {
 function hud() {
   document.body.classList.toggle('running', !!game.tick || !!tutorial)
   if (tutorial) {
-    const [n, key, action, tip] = tutorial.prompt(
-      padActive,
-      padActive ? 'A' : display(keys.jump),
-      padActive ? 'X' : display(keys.gather),
-    )
+    const [n, key, action, tip] = tutorial.prompt(device !== 'keyboard', jumpKey, gatherKey)
     if (el('guideAction').textContent !== action || el('guideKey').textContent !== key) {
       el('guideProgress').textContent = 'Tutorial · ' + n + ' / 7'
       el('guideKey').textContent = key
@@ -675,7 +689,7 @@ function hud() {
   el('rush').hidden = !!tutorial || (!wall && !boss.active && !fork)
   const tip =
     settings.hints && !practice && !intro && !storage.best
-      ? coach(game, padActive, padActive ? 'A' : display(keys.jump), padActive ? 'X' : display(keys.gather))
+      ? coach(game, device !== 'keyboard', jumpKey, gatherKey)
       : undefined
   const prompt = el('coach')
   prompt.hidden = !tip
@@ -715,7 +729,7 @@ function hud() {
       const relay = game.relay!
       const gate = relay.next
       const start = relay.gates[relay.results.length - 1]?.z ?? relay.deck.z - 16
-      const key = padActive ? 'X' : display(keys.gather)
+      const key = gatherKey
       hudText(
         'rushCount',
         (game.mask ? 'Odd' : 'Even') + ' lanes · ' + relay.results.length + ' / ' + relay.gates.length,
@@ -764,7 +778,7 @@ function message(type: string, value: number) {
       return 'Warp reunited'
     case 'tunnel':
       return settings.hints
-        ? padActive
+        ? device !== 'keyboard'
           ? 'Steer with the left stick'
           : 'Hold WASD or arrows to steer'
         : undefined

@@ -12,7 +12,9 @@ Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You
 
 Press **Enter** twice to play Hopper, or **A** twice on a controller. Move to skip the flythrough and start racing.
 
-To try another course, use the arrows or D-pad after the first press. All nine courses are open.
+On a touchscreen, tap **Press Start**, then **Play course**. Tap **Skip** to skip the flythrough. Drag the stick on the left to steer, tap **Jump** and hold **Gather** to pull the pack together. Drag outside the controls to look around. Tap the pause icon to restart or change courses.
+
+To try another course, swipe across the cards or use the arrows or D-pad after the first press. All nine courses are open.
 
 | Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |

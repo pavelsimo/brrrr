@@ -4,7 +4,9 @@
 
 [Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer](docs/trailer.mp4) · 32 seconds
 
-**First run?** Press **T** or the controller’s **left bumper** on the title screen to play the tutorial.
+**First run?** Tap **Tutorial** on the title screen, press **T** or use the controller’s **left bumper**.
+
+On a touchscreen, drag the left stick to move. Tap **Jump** and hold **Gather** with your other thumb.
 
 ## One warp, 32 threads
 
@@ -20,7 +22,7 @@ Want to go straight to the bosses? Press **Enter**, then **G** for **Overdrive**
 
 ## Play locally
 
-Use Node.js 26 and a desktop browser with WebGL 2.
+Use Node.js 26 and a browser with WebGL 2.
 
 ```sh
 npm ci
