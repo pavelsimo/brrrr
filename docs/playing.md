@@ -38,14 +38,37 @@ Gather as you reach your first numbered dock to save up to four lanes at later g
 
 Every course offers three medals. Deliver 32 lanes, reach the clean chain target and finish under the time shown in the course picker. You can earn them on separate runs. Finish to bank your medals and longest chain.
 
-Land a forward jump on new ground, dodge an NVLink barrier, smash a bot or hit a boss to build your chain. Each step adds a note. Falling, taking damage, spending shared memory to save a lane or missing a boss target breaks the chain. Your best streak stays on the results screen under **Run details**.
+Land a forward jump on new ground, bank through a rail turn, clear a relay gate, dodge an NVLink barrier, smash a bot or hit a boss to build your chain. Each step adds a note. Falling, taking damage, spending shared memory to save a lane or missing a boss target breaks the chain. Your best streak stays on the results screen under **Run details**.
 
 Turn on **Best ghost and splits** in Settings to race your highest-scoring run. At every tenth of the course, a negative time means you reached that point first. A positive time means the ghost got there first. Your fastest time and highest score can come from different runs.
+
+## Leave the rail early
+
+Lean in the direction of the gold arrows as you pass them to boost. You can also let the rail carry you.
+
+- **Hopper** has three turns. Lean left, right, then left. On the last boost, press **Jump** when the sign lights up to fly to 02. Hold forward for the launch to 04.
+- **Rubin** has a gold shortcut to SM 81. Lean left into the first motor, jump left when the sign appears, then hold forward across the small landing. Stay on the main rail if you want to choose between both rooftop docks.
 
 ## Choose a branch
 
 - **Mint** is narrow. Gather before you step on and grab the blue bolt to stay fast.
-- **Purple** is wide but runs at half speed. Even and odd lanes take turns until they rejoin.
+- **Purple** runs at half speed. Steer between the gates. Hold **Gather** to slip through the mint jaws and release it to spread across both amber switches. A miss can cost two lanes. Hit every gate to fill shared memory.
+
+On **Hopper**, hit the first two gates and watch the rings turn mint. Press **Right + Gather** to launch across to the fast lane, then hold forward. Stay on purple for the final gate if you want shared memory.
+
+## Routes worth trying
+
+| Course | Try this on your next run |
+| --- | --- |
+| Hopper | Run the right bend after 04. Later, take Megacore through the convoy or weave past three blockers on the left. |
+| Volta | Cut through the gardens. After the relay, turn left onto the first coil and catch Cache above the gap. |
+| Ampere | Chain three speed boosts down the low road. Take the outside rail to bypass the S-bend. |
+| Blackwell | Break both locks on the stairs, then look for the outside terrace near the dome. |
+| Kepler | Carve left for Tensor on the second slide. Look for an outside rail near the end. |
+| Maxwell | Run between ferries when they line up. Later, take the upper catwalk or jump right onto the moving pallet for Cache. |
+| Pascal | Follow the outside springs around the piston stacks. Grab Tensor before you land on the anvil. |
+| Turing | Follow the rim around the pulsing pads. Steer around both sweepers on the late descent. |
+| Rubin | After the long drop, leap left onto the shield, cut right through the lock and turn back left for Cache. |
 
 ## Break the dome
 
@@ -85,7 +108,7 @@ Before moving, click the route in the grid panel to change 08’s dock. Look for
 - **Race results** show who finished first.
 - **Grid time** stops at the last delivery. Docks take 1.5 seconds to recharge, so aim for different ones. More lanes break a tie.
 
-Open **Run details** for individual times, dock delays and rescues. Your browser saves routes and records locally. If you see **Session only**, reloading clears new progress.
+Open **Run details** for individual times, dock delays and rescues. Your browser saves routes and records locally. When the course changes, 08 tries each saved route again. Only routes that still finish can enter a race. If you see **Session only**, reloading clears new progress.
 
 ## NVLink
 

@@ -16,6 +16,7 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string) {
     if (g.nextBank?.side === -1) return [left, 'Lean left for the gold shortcut']
   }
   if (!g.hopper) return
+  if (g.railExit && g.anchor.id === 'dispatch') return [forward, 'Straight ahead for a speed boost']
   if (g.rail >= 0 || g.railExit) {
     if (canCutHopper(g)) return [jump, 'Launch to 02 now']
     if (g.nextBank && g.nextBank === g.banks.get(undefined)?.at(-1))

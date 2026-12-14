@@ -1,4 +1,4 @@
-import type { Surface } from './course.ts'
+import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
 
@@ -36,6 +36,17 @@ export class Relay {
   }
   get next() {
     return this.gates[this.results.length]
+  }
+  // Two clean beats open Hopper's crossover. Taking it trades the
+  // shared-memory bonus for a catapult onto the adjacent mint runway.
+  canCross(g: Game) {
+    return (
+      g.hopper &&
+      g.ground === this.deck.id &&
+      this.results.length === 2 &&
+      this.results.every((r) => r.hit) &&
+      g.tick - this.results[1].tick < HZ * 0.75
+    )
   }
   aligned(tight: number, x: number) {
     if (!this.next) return false

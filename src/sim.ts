@@ -1,5 +1,5 @@
 import { banks } from './banking.ts'
-import { atSpur, canCutHopper, cutHopper, cutRubin } from './rail-cuts.ts'
+import { atSpur, canCutHopper, crossRelay, cutHopper, cutRubin } from './rail-cuts.ts'
 import { Relay } from './relay.ts'
 import { Boss } from './boss.ts'
 import { enterTunnel, fly, type Tunnel } from './tunnel.ts'
@@ -293,6 +293,7 @@ export class Game {
     this.tight = approach(this.tight, tight ? 1 : 0, dt * 4.5)
     if (this.tick % sampleInterval === 0)
       this.trace.push(...[this.p.x, this.p.z, this.p.y].map((n) => Math.round(n * 100)))
+    const transfer = !i.jump && i.gather && dir.x > 0.45 && this.relay?.canCross(this)
     this.tick++
     this.fallen = this.fallen.filter((q) => this.tick - q.tick < 90)
     if (this.hopper) this.moving = tiles(this.tick)
@@ -305,6 +306,11 @@ export class Game {
     }
     if (this.ride) {
       this.rideStep()
+      return
+    }
+    if (transfer) {
+      crossRelay(this)
+      this.after()
       return
     }
     const catapult = this.hopper && ['02', '06'].includes(this.ground) && dir.z > 0.92
@@ -547,6 +553,10 @@ export class Game {
   }
   land(s: Surface) {
     const { p, v } = this
+    if (this.railExit && s.id === 'uniform0') {
+      v.x = 0
+      this.encounters.activate(this, 'cache')
+    }
     this.railExit = false
     const impact = !this.ground && v.y < -4.5
     if (impact) this.emit('land', -v.y)

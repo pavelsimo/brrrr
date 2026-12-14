@@ -12,9 +12,26 @@ const fault = bright(0xff134b, 1.6)
 
 // Two banks of chevrons meet for Gather and peel apart for Spread.
 // The switch spans the whole deck so the player can pick any running line.
-export function relayArt(root: T.Group, relay: Relay) {
+export function relayArt(root: T.Group, relay: Relay, crossover?: number) {
   const { deck, gates } = relay
   const group = add(root, new T.Group(), deck.x, deck.y, -deck.z)
+  // The crossover wakes up on the first beat and lights up on the second.
+  const hoops =
+    crossover === undefined
+      ? []
+      : [0.28, 0.53, 0.78].map((t) => {
+          const ring = add(group, new T.Group())
+          const start = gates[1].x
+          ring.position.set(start + (crossover - start) * t - deck.x, 1 + 10 * t * (1 - t), -2 - 10 * t)
+          ring.rotation.y = -0.75
+          hoop(ring, black, 1.68, 0.16, 0, false)
+          const light = hoop(ring, amber, 1.67, 0.092, 0, false)
+          light.position.z = 0.13
+          for (const sign of [-1, 1]) {
+            box(ring, ivory, 0.25, 0.7, 0.23, -1.65, 0.23 * sign, 0.21).rotation.z = sign * 0.7
+          }
+          return { ring, light, z: deck.z - ring.position.z }
+        })
   const stations = gates.map(({ gather, z, x }) => {
     const gate = add(group, new T.Group(), 0, 0, deck.z - z)
     const lamp = gather ? mint : amber
@@ -81,6 +98,13 @@ export function relayArt(root: T.Group, relay: Relay) {
     group.visible = Math.abs(g.p.z - deck.z) < 84
     if (!group.visible) return
     const live = g.relays.get(deck)!
+    for (const { ring, light, z } of hoops) {
+      const launched = g.railExit && g.p.z >= deck.z && g.p.z < z
+      const ready = live.canCross(g)
+      ring.visible =
+        launched || ready || (g.branch === deck && live.results.length === 1 && live.results[0].hit)
+      light.material = ready || launched ? mint : amber
+    }
     stations.forEach(({ arrows, gate, stripe, lamp, shoes, center }, i) => {
       const result = live.results[i]
       const age = result?.tick === -1 ? 1 : result ? (g.tick - result.tick) / HZ : 0

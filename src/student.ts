@@ -10,12 +10,19 @@ type Action = [number, number, number, number] // stick x, stick z, camera yaw, 
 type Chunk = [number, ...Action]
 export type Lesson = {
   sm?: string
+  layout?: number
   version: number
   chunks: Chunk[]
   reached: number
   ticks: number
   lanes: number
   passed: boolean
+}
+// Bump when course geometry, physics or the policy changes. The lesson's
+// version counts training generations and survives a layout migration.
+const lessonLayout = 1
+export function currentLesson(lesson: Lesson) {
+  return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
 const limit = HZ * 240
 export class Demonstration {
@@ -59,7 +66,10 @@ export function readLesson(raw: string | null): Lesson | undefined {
         return
       total += a[0]
     }
-    if (total > 0 && total <= limit) return v
+    if (total > 0 && total <= limit) {
+      if (!currentLesson(v)) v.passed = false
+      return v
+    }
   } catch {
     return
   }
@@ -156,7 +166,7 @@ export class Student {
   plan: string
   constructor(level: Level, lesson?: Lesson) {
     this.plan = lesson?.sm ?? ''
-    this.racing = !!lesson?.passed
+    this.racing = !!lesson?.passed && currentLesson(lesson)
     this.game = new Game(level)
     this.policy = new Policy(level, lesson?.chunks)
   }
@@ -193,9 +203,13 @@ export function train(level: Level, lesson: Lesson | undefined, demo: Demonstrat
     remaining -= n
     if (remaining <= 0) break
   }
+  return stronger(lesson, validateLesson(level, chunks, (lesson?.version ?? 0) + 1))
+}
+export function validateLesson(level: Level, chunks: Chunk[], version: number): Lesson {
   const next: Lesson = {
     chunks,
-    version: (lesson?.version ?? 0) + 1,
+    version,
+    layout: lessonLayout,
     reached: 0,
     lanes: 0,
     ticks: 0,
@@ -203,13 +217,14 @@ export function train(level: Level, lesson: Lesson | undefined, demo: Demonstrat
   }
   const trial = new Student(level, next)
   const g = trial.game
-  for (let i = 0; i < demo.checkpoint + HZ * 5 && !trial.out && !g.finished; i++) trial.step()
+  const checkpoint = chunks.reduce((n, chunk) => n + chunk[0], 0)
+  for (let i = 0; i < checkpoint + HZ * 5 && !trial.out && !g.finished; i++) trial.step()
   next.reached = Math.min(courses[level].finish, trial.farthest)
   next.lanes = g.lanes
   next.ticks = g.tick
   next.passed = g.finished
   next.sm = g.dock
-  return stronger(lesson, next)
+  return next
 }
 export function stronger(lesson: Lesson | undefined, next: Lesson) {
   if (!lesson) return next

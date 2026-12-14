@@ -136,7 +136,8 @@ export class Hardware {
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
     if (game.banks.size) this.ticks.push(bankMarkers(root, game))
-    for (const relay of game.relays.values()) this.ticks.push(relayArt(root, relay))
+    const crossover = game.hopper ? c.terrain.find((s) => s.id === 'uniform0')?.x : undefined
+    for (const relay of game.relays.values()) this.ticks.push(relayArt(root, relay, crossover))
     this.combat = dome(root, game, model)
     for (const q of c.terrain) {
       const split = q.id.startsWith('mask')

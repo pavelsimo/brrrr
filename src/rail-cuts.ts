@@ -35,6 +35,12 @@ export function cutRubin(g: Game) {
   launchTo(g, target, 74)
 }
 
+export function crossRelay(g: Game) {
+  const mint = g.course.terrain.find((s) => s.id === 'uniform0')!
+  g.branch = undefined
+  launchTo(g, { ...mint, z: mint.z + 12 }, 95)
+}
+
 function launchTo(g: Game, target: Point, ticks: number) {
   const seconds = ticks / HZ
   g.railExit = true

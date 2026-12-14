@@ -242,3 +242,37 @@ test('the outside switches reward steering as well as a change of formation', ()
     [true, false],
   )
 })
+
+test('two clean Hopper gates open a three-quarter second transfer to mint in place of shared memory', () => {
+  function approach(miss = false) {
+    const g = new Game()
+    const deck = g.course.terrain.find((s) => s.id === 'mask0')!
+    g.lanes = g.awake = 32
+    g.p = { ...deck, z: deck.z - 12 }
+    g.land(deck)
+    for (let n = 0; n < 300 && g.relay!.results.length < 2; n++) g.step({ z: 1, gather: !miss && n < 60 })
+    return g
+  }
+  for (const delay of [0, 40, 89]) {
+    const g = approach()
+    for (let n = 0; n < delay; n++) g.step({ z: 1 })
+    assert.ok(g.relay?.canCross(g))
+    g.step({ z: 1, x: 1, gather: true })
+    assert.equal(g.mask, undefined)
+    assert.ok(g.railExit)
+    for (let n = 0; n < 100; n++) g.step({ z: 1 })
+    assert.equal(g.ground, 'uniform0')
+    assert.equal(g.encounters.effect, 'cache')
+    assert.equal(g.lanes, 32)
+    assert.equal(g.shared, 0)
+    for (let n = 0; n < 40; n++) g.step({ z: 1 })
+    assert.equal(g.ground, 'join0')
+  }
+  for (const missed of [false, true]) {
+    const g = approach(missed)
+    if (!missed) for (let n = 0; n < 90; n++) g.step({ z: 1 })
+    assert.equal(g.relay?.canCross(g), false)
+    g.step({ z: 1, x: 1, gather: true })
+    assert.equal(g.ground, 'mask0')
+  }
+})

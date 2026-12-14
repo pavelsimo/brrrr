@@ -662,6 +662,7 @@ function hud() {
           : gate.gather
             ? 'Hold ' + key
             : 'Release ' + key
+      if (relay.canCross(game)) el('rushCue').textContent = '→ + ' + key + ' to launch'
       el('rushMeter').style.width =
         Math.max(0, Math.min(100, (100 * (game.p.z - start)) / ((gate?.z ?? relay.deck.z + 16) - start))) +
         '%'
@@ -711,7 +712,9 @@ function message(type: string, value: number) {
     case 'exit':
       return 'Transfer complete · ' + value + ' / ' + game.course.tunnel!.walls.length
     case 'rail':
-      return hopperRoutes.rail
+      return settings.hints ? 'Lean into the arrows to boost' : hopperRoutes.rail
+    case 'dodge':
+      return game.rail >= 0 ? 'Rail boost!' : undefined
     case 'slide':
       return 'Shader Pipeline · ' + game.ground.slice(5) + ' / ' + game.course.slides!.length
     case 'busy':

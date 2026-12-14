@@ -1,7 +1,15 @@
 import { medals } from './medals.ts'
 import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
 import { levels, type Level } from './levels.ts'
-import { stronger, train, readLesson, type Lesson, Demonstration } from './student.ts'
+import {
+  currentLesson,
+  stronger,
+  train,
+  validateLesson,
+  readLesson,
+  type Lesson,
+  type Demonstration,
+} from './student.ts'
 import { throughput, sampleInterval, type Run } from './sim.ts'
 export const defaults = {
   muted: false,
@@ -141,25 +149,7 @@ export class Storage {
           this.full.add(level)
         const ticks = Number(localStorage.getItem('brrrr.fastest.' + layout(level)))
         this.fastest[level] = Number.isSafeInteger(ticks) && ticks > 0 ? ticks : this.records[level]?.ticks
-        for (const dock of docks[level]) {
-          const lesson = readLesson(localStorage.getItem(modelKey(level) + '.' + dock.id))
-          if (lesson?.passed && lesson.sm === dock.id) this.paths[level].set(dock.id, lesson)
-          if (localStorage.getItem('brrrr.plan.' + layout(level)) === JSON.stringify(dock.id))
-            this.plans[level] = dock.id
-        }
-        const saved = readLesson(window.localStorage.getItem(modelKey(level)))
-        this.lessons[level] = saved
-        // Previous versions had a single demonstration without an SM tag.
-        // Re-evaluate the controls under the current course physics.
-        if (saved && saved.sm === undefined) {
-          const demo = new Demonstration()
-          demo.chunks = saved.chunks
-          demo.checkpoint = demo.ticks = saved.chunks.reduce((n, chunk) => n + chunk[0], 0)
-          const updated = train(level, undefined, demo)!
-          updated.version = saved.version
-          this.lessons[level] = updated
-          if (updated.passed && updated.sm) this.paths[level].set(updated.sm, updated)
-        }
+        this.loadLessons(level)
       }
       const saved = localStorage.getItem(prefs)
       const p = JSON.parse(saved ?? localStorage.getItem('brrrr.settings') ?? '{}')
@@ -170,6 +160,38 @@ export class Storage {
     } catch {
       this.sessionOnly = true
     }
+  }
+  private loadLessons(level: Level) {
+    // The best demonstration usually also occupies an SM slot. Replay each
+    // old set of inputs once and cache failures as well as successful runs.
+    const trials = new Map<string, Lesson>()
+    const load = (key: string) => {
+      const saved = readLesson(localStorage.getItem(key))
+      if (!saved || currentLesson(saved)) return saved
+      const inputs = JSON.stringify(saved.chunks)
+      const trial = trials.get(inputs) ?? validateLesson(level, saved.chunks, saved.version)
+      trials.set(inputs, trial)
+      const updated = { ...trial, version: saved.version }
+      this.write(key, updated)
+      return updated
+    }
+    const model = modelKey(level)
+    const saved = load(model)
+    let best = saved
+    const plan = localStorage.getItem('brrrr.plan.' + layout(level))
+    for (const dock of docks[level]) {
+      const lesson = load(model + '.' + dock.id)
+      if (lesson?.passed && lesson.sm === dock.id) {
+        this.paths[level].set(dock.id, lesson)
+        best = stronger(best, lesson)
+      }
+      if (plan === JSON.stringify(dock.id)) this.plans[level] = dock.id
+    }
+    // A legacy save may only have one demonstration, without any SM slots.
+    if (saved?.passed && saved.sm) {
+      this.paths[level].set(saved.sm, stronger(this.paths[level].get(saved.sm), saved))
+    }
+    this.lessons[level] = best
   }
   writeSettings() {
     try {
