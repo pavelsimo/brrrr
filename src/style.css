@@ -607,46 +607,75 @@ kbd {
   background: #866ba8;
 }
 #rush.battle {
-  min-width: min(270px, 48vw);
-  border-color: #65ffdc;
+  --signal: var(--mint);
+  min-width: min(250px, 46vw);
+  background: linear-gradient(90deg, transparent, #030f24ed 16% 84%, transparent);
+  padding: 5px 26px 8px;
+  border: none;
+  border-radius: 0;
+  text-shadow: 0 2px 3px #010817;
+}
+#rush.battle .meter {
+  height: 4px;
+  border-radius: 0;
+  transform: skew(-22deg);
+}
+#rush.battle #rushMeter {
+  background: var(--signal);
+}
+#rush.battle #rushCount {
+  color: var(--signal);
 }
 #rush.battle #rushCue {
-  font-size: clamp(20px, 3vw, 30px);
+  font-size: clamp(18px, min(3vw, 4.1vh), 34px);
 }
 #rush.warning {
-  border-color: #ff5757;
+  --signal: #ff8875;
 }
 #rush.warning #rushCue {
-  color: #ff977c;
+  color: #ffcfad;
+}
+body:has(#boss:not([hidden])) header .logo,
+body:has(#boss:not([hidden])) #tracker {
+  display: none;
+}
+body:has(#boss:not([hidden])) .brand {
+  margin: 0;
+}
+body:has(#boss:not([hidden])) .location {
+  border: 0;
+  padding: 0;
+  font: italic 900 clamp(14px, 1.4vw, 22px)/1 var(--display);
+  color: #d3deef;
+  letter-spacing: 0.06em;
 }
 #boss {
   position: fixed;
   z-index: 2;
-  top: var(--pad);
-  left: 50%;
-  transform: translateX(-50%);
-  width: clamp(170px, 24vw, 340px);
-  background: #070f23ed;
-  padding: 6px 14px 10px;
+  left: var(--pad);
+  top: calc(var(--pad) + clamp(18px, 1.8vw, 26px));
+  width: clamp(150px, 18vw, 322px);
   pointer-events: none;
-  border: 1px solid #ff647b80;
-  border-radius: 12px;
-  text-align: center;
-  font: italic 900 clamp(18px, 2vw, 26px)/1 var(--display);
+  text-shadow:
+    0 3px 2px #030919,
+    0 0 14px #000;
+  font: italic 900 clamp(24px, 3.2vw, 52px)/1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 #health {
   display: flex;
-  gap: 4px;
-  margin-top: 6px;
-  transform: skew(-12deg);
+  gap: 5px;
+  margin-top: 7px;
+  transform: skew(-16deg);
+  padding: 3px;
+  background: #070e20;
+  box-shadow: 0 2px 6px #0009;
 }
 #health i {
-  background: #ff4867;
-  box-shadow: 0 0 8px #ff486799;
+  background: linear-gradient(#ffab9d 18%, #ff4d65 20% 75%, #c81e4b 78%);
+  box-shadow: 0 0 8px #ff486766;
   flex: 1;
-  height: 6px;
+  height: clamp(6px, 0.7vw, 12px);
 }
 #health.impact i {
   background: white;
@@ -656,38 +685,28 @@ kbd {
   box-shadow: none;
 }
 #toast.combat {
-  top: 68%;
+  top: auto;
+  bottom: calc(var(--pad) + 72px);
+  font-size: 14px;
+  padding: 5px 10px;
 }
-@media (max-width: 1060px) {
-  body:has(#boss:not([hidden])) header .logo {
+@media (max-height: 480px) {
+  #rush.battle {
+    bottom: 4px;
+    padding-block: 0 4px;
+  }
+  #rush.battle #rushCount {
     display: none;
   }
-  body:has(#boss:not([hidden])) .location {
-    border: 0;
-    padding-left: 0;
-    font-size: 18px;
-  }
 }
-@media (max-height: 460px) and (min-width: 551px) {
-  #rush.battle {
-    bottom: 8px;
-    padding-block: 4px 6px;
-  }
-  #rush.battle #rushCue {
-    font-size: 20px;
-  }
-}
-@media (max-width: 800px) {
+@media (max-width: 660px) {
   #boss {
-    top: 5px;
-    width: 175px;
-    font-size: 16px;
-    padding: 4px 8px 7px;
+    top: var(--pad);
+    width: min(36vw, 160px);
+    font-size: clamp(14px, 4.4vw, 22px);
   }
-}
-@media (max-width: 650px) {
-  #boss {
-    top: 68px;
+  #health {
+    margin-top: 3px;
   }
 }
 #tracker[hidden],

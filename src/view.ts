@@ -1,3 +1,4 @@
+import { battleCamera } from './battle-camera.ts'
 import { Exhaust, Touchdown, Slipstream, bossLocator } from './motion-fx.ts'
 import { accelerators } from './rail-view.ts'
 import { railShot, railTransfer } from './motion-camera.ts'
@@ -129,6 +130,11 @@ export class View {
     new T.MeshBasicMaterial({ color: 0x000008, map: shade, transparent: true, depthWrite: false }),
   )
   lanes = companions()
+  laneShadows = new T.InstancedMesh(
+    new T.PlaneGeometry(2.6, 2.4).rotateX(-Math.PI / 2),
+    this.shadow.material.clone(),
+    31,
+  )
   rim: T.InstancedMesh
   focus = world(entrance)
   last = world(entrance)
@@ -177,6 +183,7 @@ export class View {
       this.hero,
       this.ghost,
       this.lanes,
+      this.laneShadows,
       this.glow,
       this.shadow,
       ...this.coins,
@@ -199,6 +206,7 @@ export class View {
       this.record,
       new T.InstancedMesh(new RoundedBoxGeometry(1.05, 0.145, 1.46, 2, 0.045), cream, 32),
     )
+    this.laneShadows.frustumCulled = false
     this.rim.frustumCulled = this.lanes.frustumCulled = false
     this.record.position.set(0, 1.78, -17)
     const trims = new T.Group()
@@ -657,6 +665,9 @@ export class View {
       coin.position.y += 0.105 * Math.sin(t * 3 + n)
       coin.rotation.y = -this.yaw + 0.44 * Math.sin(t * 2.6 + n * 0.52)
     })
+    const shadows = this.laneShadows
+    shadows.visible = g.boss.active && !g.armored && !settings.low
+    shadows.material.opacity = 0.88 / (1 + Math.max(0, p.y - shadow) * 0.64)
     let index = 0
     const mat = new T.Matrix4(),
       scale = new T.Vector3(),
@@ -673,6 +684,10 @@ export class View {
       roll = 0,
     ) => {
       if (index >= 31) return
+      if (shadows.visible) {
+        mat.makeScale(size, 1, size).setPosition(x + 0.09, shadow + 0.071, z)
+        shadows.setMatrixAt(index, mat)
+      }
       mat
         .makeRotationFromEuler(rotation.set(-pitch, Math.PI + this.face + yaw, -roll))
         .scale(scale.setScalar(size))
@@ -733,6 +748,8 @@ export class View {
         moving ? age * 12 * Math.sign(q.x - p.x) : 0,
       )
     }
+    shadows.count = index
+    if (shadows.visible) shadows.instanceMatrix.needsUpdate = true
     this.lanes.count = index
     this.lanes.instanceMatrix.needsUpdate = true
     if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
@@ -779,6 +796,8 @@ export class View {
     )
     this.slipstream.update(t, moving && !settings.low && !g.boss.active ? rush : 0, this.bank)
     const nextFov = this.baseFov + speedFov
+    // Clip the last overhead gantry when pulling back for a dome entrance.
+    this.camera.near = g.boss.active ? 7 : 0.08
     this.camera.fov += (nextFov - this.camera.fov) * (this.resetCamera || !moving ? 1 : mix(8))
     this.camera.updateProjectionMatrix()
     if (g.tunnel) {
@@ -788,16 +807,8 @@ export class View {
       return
     }
     if (g.boss.active) {
-      const center = world(g.boss.center)
       this.yaw = this.pitch = 0
-      // Widen the shot at the rear lip to fit the entrance below the health bar
-      // while keeping 07 above the prompt.
-      const back = Math.max(0, p.z - center.z - 5)
-      const position = center.clone().add(new T.Vector3(0, 18 + back * 0.5, 21 + back * 0.7))
-      center.z += back * 0.56 - 1.4
-      position.lerp(center, -back * 0.04)
-      this.camera.position.lerp(position, this.resetCamera || settings.reduced ? 1 : mix(8))
-      this.camera.lookAt(center)
+      battleCamera(this.camera, p, g, this.resetCamera, settings.reduced, dt)
       this.focus.copy(p)
       this.resetCamera = false
       this.draw()
