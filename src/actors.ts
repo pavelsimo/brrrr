@@ -147,33 +147,47 @@ export class Actors {
     new T.MeshBasicMaterial({ transparent: true, opacity: 0.67, depthWrite: false }),
     112,
   )
-  // The purple guard stays intact through a glancing hit, then breaks
-  // into individual segments where a lock consumes the clone.
-  guard = new T.InstancedMesh(new T.BoxGeometry(), purpleGlow, 20)
+  // The shield splits in two as you line up a lock. Each half follows
+  // its own casing out of the way, taking the purple copies with it.
+  guard = new T.InstancedMesh(new T.BoxGeometry(), purpleGlow, 32)
   private shield(game: Game, reduced: boolean) {
-    const { shieldHit, shattered } = game.encounters.hazards
-    const age = shattered && !game.clone ? (game.tick - shattered.tick) / (HZ * 0.42) : 0
-    const breaking = !!shattered && !game.clone && !reduced && age < 1
+    const { shieldHit, shattered, locks } = game.encounters.hazards
+    const age = shattered && !game.clone ? (game.tick - shattered.tick) / HZ : 0
+    const breaking = !!shattered && !game.clone && !reduced && age < 0.48
     this.guard.visible = game.clone || breaking
     if (!this.guard.visible) return
+    const p = breaking ? shattered : game.p
+    const lock = breaking
+      ? locks.find((q) => q.impact?.tick === shattered.tick)
+      : locks.find(
+          (q) =>
+            !q.broken && q.z >= p.z && q.z - p.z < 7 && Math.abs(q.x - p.x) < 5 && Math.abs(q.y - p.y) < 3,
+        )
+    const smooth = T.MathUtils.smoothstep
+    const aim = !lock
+      ? 0
+      : breaking
+        ? 1
+        : (1 - smooth(lock.z - p.z, 1.25, 7)) * (1 - smooth(Math.abs(lock.x - p.x), 3.15, 5))
     const pulse = reduced || breaking ? 0 : Math.max(0, 1 - (game.tick - shieldHit) / (HZ * 0.26))
-    this.guard.position.copy(world(breaking ? shattered : game.p))
+    this.guard.position.copy(world(p))
     this.guard.material = pulse > 0.58 ? aqua : purpleGlow
     const m = new T.Matrix4(),
       size = new T.Vector3()
+    const fade = 1 - smooth(age, 0.18, 0.48)
     for (let i = 0; i < this.guard.count; i++) {
-      const a = (i * tau) / this.guard.count
-      const r = 1.49 + 0.38 * pulse + age * (3 + (i % 3))
-      const x = Math.sin(a) * r
-      const y = 1.08 + Math.cos(a) * r * 0.85 + age * (5 - 8 * age)
-      const z = -0.75 + age * ((i % 5) - 2)
-      size.set(0.39, 0.09 + 0.13 * pulse + age * 0.24, 0.24).multiplyScalar(1 - age)
-      m.makeRotationZ(-a + age * 6)
-        .scale(size)
-        .setPosition(x, y, z)
+      const side = i % 2 ? 1 : -1
+      const a = (i * tau) / this.guard.count + age * side * 4
+      const r = 1.49 + 0.38 * pulse - 0.16 * aim + age
+      const x = Math.sin(a) * r + aim * ((lock?.x ?? p.x) - p.x + side * (1.52 + age * 10))
+      const y = 1.08 + Math.cos(a) * r * 0.85 + aim * ((lock?.y ?? p.y) - p.y) + age * (8 - 17 * age)
+      const z = -0.75 + aim * (p.z - (lock?.z ?? p.z) + 1.85) - age * 5
+      size.set(0.25 + 0.23 * aim, 0.1 + 0.13 * pulse + aim * 0.09, 0.24).multiplyScalar(fade)
+      m.makeRotationZ(-a).scale(size).setPosition(x, y, z)
       this.guard.setMatrixAt(i, m)
     }
     this.guard.instanceMatrix.needsUpdate = true
+    if (lock && aim > 0) return { lock, aim, age, fade }
   }
   aura = new T.Group()
   burst = new T.InstancedMesh(new T.BoxGeometry(), aqua, 32)
@@ -338,7 +352,7 @@ export class Actors {
         }
       })
     })
-    this.shield(game, reduced)
+    const strike = this.shield(game, reduced)
     const u = this.activation(game, reduced)
     this.cube.visible = game.cube
     this.cube.scale.setScalar(0.12 + 0.88 * Math.min(1, u * 2.5))
@@ -386,16 +400,23 @@ export class Actors {
           echo(pos.x + d.x * 0.62, pos.y + 0.4 + d.y, -pos.z + d.z * 0.62, 0xafff33, near ? 0.52 : 0.83)
         }
     }
-    if (game.clone) {
+    if (game.clone || strike) {
       for (let i = 0; i < game.lanes; i++) {
         const d = slot(i || 1, game.tight)
-        echo(
-          game.p.x + (i ? d.x : 0),
-          game.p.y + 0.6 + d.y,
-          game.p.z - 2.2 * Math.min(1, u * 1.65) + (i ? d.z : 0),
-          0xc48cff,
-          i ? 1.5 : 2.6,
-        )
+        let x = game.p.x + (i ? d.x : 0)
+        let y = game.p.y + 0.6 + d.y
+        let z = game.p.z - 2.2 * Math.min(1, u * 1.65) + (i ? d.z : 0)
+        let size = i ? 1.5 : 2.6
+        if (strike) {
+          const { lock, aim, age, fade } = strike
+          const side = i % 2 ? 1 : -1
+          const blend = T.MathUtils.lerp
+          x = blend(x, lock.x + side * (1.52 + age * 10) + (((i >> 1) % 4) - 1.5) * 0.45, aim)
+          y = blend(y, lock.y + 1.1 + ((i >> 3) - 1.5) * 0.41 + age * (8 - 17 * age), aim)
+          z = blend(z, lock.z - 1.1 + age * 5, aim)
+          size = blend(size, 1.2, aim) * fade
+        }
+        echo(x, y, z, 0xc48cff, size)
       }
     }
     if (!reduced && (game.ride || enc.effect === 'cache')) {
