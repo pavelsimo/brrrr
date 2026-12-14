@@ -501,7 +501,7 @@ try {
     assert.match(await page.locator('#gridNote').textContent(), /recharging/)
     assert.equal(
       await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.volta.dome2')).ticks),
-      6840,
+      (await lesson('volta')).ticks + 180, // Tied at the same dock, plus one full recharge.
     )
     await page.keyboard.press('5')
     for (const [name, script] of Object.entries({ kepler, maxwell, pascal, turing, rubin })) {
