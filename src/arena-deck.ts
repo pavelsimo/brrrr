@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { add, batch, black, box, bright, copper, drum, hoop, metal, mint, steel, tau } from './geometry.ts'
+import { blastTick, lockTick } from './boss.ts'
 import { arrows } from './board.ts'
 import type { Game } from './sim.ts'
 
@@ -11,6 +12,10 @@ const enamel = `
   uniform vec3 tint, fill;
   uniform vec2 impact;
   uniform float seconds, strike, victory;
+  #ifdef GRAVITY_WELL
+    uniform vec3 towers[3];
+    uniform vec4 laser, scorch;
+  #endif
   float line(float d,float w) {
     return 1.-smoothstep(w,w+max(.012,fwidth(d)*.8),abs(d));
   }
@@ -42,6 +47,41 @@ const enamel = `
     float connector=line(abs(edge)-.27,.022)*step(10.49,r)*step(r,11.43);
     col+=fill*(bevel*.065+connector*.082);
     col+=vec3(.035,.05,.07)*line(abs(edge)-.25,.04)*line(r-9.98,.058);
+    #ifdef GRAVITY_WELL
+      // Ground the towers in a field of bevelled, interlocking hex plates.
+      vec2 h = vec2(1.,1.73205);
+      vec2 cell = p*.35;
+      vec2 c1 = mod(cell,h)-.5*h;
+      vec2 c2 = mod(cell+.5*h,h)-.5*h;
+      vec2 c = dot(c1,c1)<dot(c2,c2) ? c1 : c2;
+      vec2 normal=abs(c);
+      float hex=max(normal.x,dot(normal,vec2(.5,.866025)));
+      float facet=fract(dot(cell-c,vec2(.243,.831)));
+      float field=1.-smoothstep(8.7,9.78,r);
+      col+=vec3(.039,.032,.066)*(.53+facet*.46)*field;
+      col*=1.-field*(.57*smoothstep(.472,.497,hex)+.13*smoothstep(.413,.433,hex));
+      col+=field*vec3(.032,.026,.057)*line(hex-.464,.001)*smoothstep(-.28,.19,c.y);
+      for(int i=0;i<3;i++){
+        vec2 q=p-towers[i].xy;
+        float on=towers[i].z;
+        // Project a tapered cast shadow from each tower away from the backlight.
+        vec2 axis=normalize(towers[i].xy-vec2(-3.6+1.6*sin(.93*seconds),10.));
+        float projection=clamp(dot(q,axis),0.,3.45);
+        float shade=length(q-axis*projection);
+        float umbra=1.-smoothstep(.65,1.52,shade);
+        float d=length(q);
+        col+=on*vec3(.20,.083,.012)*pool(vec2((d-1.6)*2.1,0.));
+        col*=1.-on*.83*umbra;
+      }
+      vec2 ground=p-laser.xy;
+      float radius=length(ground);
+      vec3 beamColor=mix(vec3(1.,.51,.03),vec3(1.,.01,.036),laser.z);
+      col+=beamColor*laser.w*(.14*pool(ground*.63)+.69*pool(ground*3.2));
+      vec2 scar=p-scorch.xy;
+      float melted=length(scar)+.12*sin(17.*scar.x)*cos(scar.y*9.);
+      col*=1.-scorch.z*.89*(1.-smoothstep(1.17,2.28,melted));
+      col+=scorch.w*vec3(.78,.106,.017)*exp(-abs(melted-1.6)*6.);
+    #endif
     col+=tint*(.1+.05*cos(a*25.13+seconds*1.2))*exp(-abs(r-12.)*2.7);
     float burst=length(p-impact);
     float echo=1.-smoothstep(0.,1.5,abs(burst-22.*strike));
@@ -91,6 +131,9 @@ export function deck(arena: T.Group, game: Game) {
   batch(floor)
   const uniforms = {
     tint: { value: new T.Color(color) },
+    towers: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
+    laser: { value: new T.Vector4() },
+    scorch: { value: new T.Vector4() },
     fill: { value: new T.Color(accents[game.level]) },
     impact: { value: new T.Vector2() },
     seconds: { value: 0 },
@@ -101,9 +144,10 @@ export function deck(arena: T.Group, game: Game) {
     new T.CircleGeometry(12, 128),
     new T.ShaderMaterial({
       uniforms,
+      defines: game.level === 'blackwell' ? { GRAVITY_WELL: 1 } : {},
       vertexShader: `
       varying vec2 p;
-  varying vec2 reflection;
+      varying vec2 reflection;
       void main(){
         p=position.xy;
         // Intersect the reflected sightline with the overhead light rack.
@@ -148,6 +192,26 @@ export function deck(arena: T.Group, game: Game) {
       door.position.x = (i ? 1 : -1) * 8.7 * unlock
       door.position.z = -13.7 - 3.8 * unlock
     })
+    if (g.level === 'blackwell') {
+      const age = b.age - b.lastBlast
+      const power = T.MathUtils.smoothstep(b.phase, lockTick, blastTick)
+      uniforms.towers.value.forEach((v, i) => {
+        const q = b.tower(i)
+        v.set(q.x, q.z, Number(b.active && !b.broken.has(i)))
+      })
+      uniforms.laser.value.set(
+        b.lock.x,
+        b.lock.z,
+        Number(b.phase >= lockTick),
+        b.active && !b.defeated && age > 17 ? 0.42 + power : 0,
+      )
+      uniforms.scorch.value.set(
+        b.blast.x,
+        b.blast.z,
+        1 - T.MathUtils.smoothstep(age, 93, 260),
+        reduced ? 0 : 1 - T.MathUtils.smoothstep(age, 0, 116),
+      )
+    }
     uniforms.seconds.value = t
     uniforms.strike.value = hit
     if (g.level === 'volta') uniforms.impact.value.set(0, 8)

@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { add, gold, halo, hoop, mint, shade } from './geometry.ts'
-import { clamp, reductionTicks, returnTicks } from './boss.ts'
 import type { Game } from './sim.ts'
 
 const ease = (u: number) => T.MathUtils.smoothstep(u, 0, 1)
@@ -188,7 +187,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     reset()
     const { phase, impact: q, defeated } = b
     const hurt = b.contactAge
-    const u = defeated ? clamp(hurt / (reductionTicks - (level === 'volta' ? returnTicks : 0))) : 0
+    const u = b.collapse
     const clock = still ? 0 : t
     const dx = g.p.x - b.center.x
     const aim = Math.atan2(dx, Math.max(7, 8 + b.center.z - g.p.z))

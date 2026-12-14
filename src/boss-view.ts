@@ -264,6 +264,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const socket = new T.Vector3(),
           elbow = new T.Vector3()
         const power = target(parts, 1.65, 0xff67f5)
+        const groundHit = impact(parts, 0xc283ff)
         return (g, time, back, reduced) => {
           const b = g.boss
           const pickupPos = b.reactor
@@ -272,26 +273,55 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           pickup.rotation.y = 0.33 * Math.sin(time * 3)
           power(!g.mega, pickupPos.x, -pickupPos.z, time * 2)
           const age = b.age - b.lastHit
-          const open = b.hits < 2 ? 0 : reduced ? 1 : smooth((age - 5) / 27)
           const scan = Math.atan2(g.p.x - b.center.x, 13)
+          const side = Math.sign(b.impact.x)
+          const exposed = b.hits === 2
           const flinch = reduced ? 0 : smooth(age / 11) * (1 - smooth((age - 19) / 43))
-          const turn = flinch * Math.sign(b.impact.x)
+          const turn = flinch * side
           core.position.set(0, 0, 0)
           core.rotation.set(0, 0, 0)
           core.scale.setScalar(1)
-          head.position.set(
-            turn * 1.52,
-            4.16 + 0.2 * Math.sin(time * 3) - 2.01 * open - 0.54 * flinch,
-            -8.7 + 3.46 * open + 0.68 * flinch,
-          )
-          head.rotation.set(
-            -0.29 + 0.19 * flinch,
-            scan * (0.74 - 0.54 * open) + turn * 0.39,
-            0.058 * Math.sin(time * 4) - turn * 0.83,
-          )
-          back.position.x = turn * 1.14
-          head.scale.setScalar(1.27 - 0.18 * open)
-          back.visible = b.hits < 2
+          back.visible = !exposed
+          // The last gauntlet braces. Losing it yanks Surge away from the
+          // runner, hangs the chassis on one corner, then drops it hard.
+          const second = exposed && !reduced
+          const rise = second ? 1 - (1 - clamp(age / 8)) ** 3 : 1
+          const drop = second ? clamp((age - 14) / 16) : 1
+          const stagger = rise * (1 - smooth(drop))
+          const thud = second && age >= 30 ? Math.cos((age - 30) * 0.25) * (1 - smooth((age - 30) / 36)) : 0
+          const lean = second ? 0.35 * smooth(drop) : 0
+          groundHit(0, 0.43, -4.95, second ? (age - 30) / 38 : 1, 3.55)
+          if (exposed) {
+            head.position.set(
+              side * (0.5 * (1 - rise) - 2.34 * stagger),
+              4.12 + 0.32 * rise - 2.24 * drop * drop - 0.42 * thud,
+              -8.7 + 3.46 * smooth(drop) + 0.54 * stagger,
+            )
+            head.rotation.set(
+              -0.29 - 0.31 * stagger + 0.15 * thud,
+              0.21 * scan - side * 0.5 * stagger,
+              side * (0.98 * stagger + lean - 0.19 * thud),
+            )
+            head.scale.set(
+              1.27 - 0.16 * drop + 0.13 * thud,
+              1.27 - 0.16 * drop - 0.19 * thud,
+              1.27 - 0.16 * drop,
+            )
+          } else {
+            const windup = !reduced && b.hits === 1 && g.mega ? smooth((age - 47) / 25) : 0
+            head.position.set(
+              turn * 1.52 - side * 0.5 * windup,
+              4.16 + 0.2 * Math.sin(time * 3) - 0.54 * flinch,
+              -8.7 + 0.68 * flinch,
+            )
+            head.rotation.set(
+              -0.29 + 0.19 * flinch,
+              scan * 0.74 + turn * 0.39,
+              0.058 * Math.sin(time * 4) - turn * 0.83 + side * 0.16 * windup,
+            )
+            back.position.x = turn * 1.14
+            head.scale.setScalar(1.27)
+          }
           wings.forEach((wing, i) => {
             const s = i ? 1 : -1
             const broken = b.broken.has(i)
@@ -301,24 +331,42 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             const speed = Math.max(1, Math.hypot(ram.x, ram.z))
             const approach = clamp(1 - Math.hypot(g.p.x - b.center.x - fists[i].x, g.p.z - b.center.z) / 7)
             const brace = g.mega ? approach : 0
+            const guard = !reduced && !broken && b.hits === 1 ? smooth((age - 27) / 29) * brace : 0
             const float = 0.28 * Math.sin(time * 4 + i)
             wing.visible = !broken || flying
             wing.position.set(
               s * (3.17 + 2.32 * Math.sin(Math.PI * t)) + ((t * ram.x) / speed) * 7.7,
-              2.06 + float + 17 * t * (1 - t),
+              2.06 + float + 0.74 * guard + (second ? 21 : 17) * t * (1 - t),
               -1.74 - 0.27 * brace - ((t * ram.z) / speed) * 7.7,
             )
             wing.rotation.set(
-              -0.26 + 0.2 * brace + 4 * t,
+              -0.26 + 0.2 * brace + 0.34 * guard + 4 * t,
               -0.12 * s * brace + s * t * 4.2,
-              0.14 * Math.cos(time * 3 + i) - s * (0.22 * brace + t * 1.4),
+              0.14 * Math.cos(time * 3 + i) - s * (0.22 * brace + t * (second ? 3.25 : 1.4) - guard * 0.68),
             )
             wing.scale.setScalar((1.11 + 0.072 * brace) * (1 - smooth((t - 0.58) / 0.42)))
             wing.scale.z *= 1 - 0.34 * Math.sin(Math.PI * clamp(t * 3))
             shadow[i](fists[i].x, 0, broken ? 100 : 1.75)
             socket.set(head.position.x + s * 2.15, head.position.y, -7.76)
             elbow.set(s * 4.1, 2.45 + float, -2.36)
-            coils[i](!reduced && !broken && b.age > 95, socket, elbow, time + i, 0.068, 0.25)
+            if (second) {
+              // A broken lead spits a brief arc down the exposed side.
+              socket.set(
+                head.position.x + s * 1.65,
+                head.position.y + s * side * 0.54,
+                head.position.z + 0.92,
+              )
+              elbow.set(head.position.x + s * (2.56 + stagger), 0.34 + 2.42 * stagger, head.position.z + 1.24)
+            }
+            const sparking = second && age < 72 && (age < 34 || Math.sin(time * 28 + i * 3) > 0.32)
+            coils[i](
+              sparking || (!reduced && !broken && b.age > 95),
+              socket,
+              elbow,
+              time + i,
+              0.068,
+              second ? 0.42 : 0.25,
+            )
           })
           marks.forEach((m, i) => {
             const active = !b.broken.has(i) && (i < 2 || b.hits === 2)
@@ -338,14 +386,36 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         }
       }
       case 'blackwell': {
+        const brass = metal(0xd38b34, 0.58, 0.28)
+        const enamel = metal(0x483454, 0.36, 0.34)
         const nodes = towers.map(() => {
           const tower = add(parts, new T.Group())
-          const pad = contactShadow(tower, 4.45, 4.34)
-          pad(0, 0, 0.4)
-          drum(tower, steel, 1.49, 0.18, 0.11, 8)
-          drum(tower, black, 1.29, 0.43, 0.21, 8)
+          const lamps = bright(gold, 0.94)
+          // Stepped flanges and four braced feet sit outside the central coil.
+          // Keep the entire footprint inside the tested 2.6-unit lock radius.
+          drum(tower, black, 1.94, 0.17, 0.12, 12)
+          drum(tower, steel, 1.86, 0.13, 0.22, 12)
+          add(tower, new T.Mesh(new T.CylinderGeometry(1.34, 1.77, 0.32, 12), enamel), 0, 0.41)
+          drum(tower, brass, 1.38, 0.11, 0.55, 12)
+          drum(tower, black, 1.24, 0.12, 0.62, 12)
+          for (let i = 0; i < 8; i++) {
+            const a = (tau * i) / 8
+            const x = Math.sin(a),
+              z = Math.cos(a)
+            if (i % 2) {
+              box(tower, brass, 0.53, 0.42, 1.07, 1.46 * x, 0.41, 1.46 * z, 0.08).rotation.set(
+                0.3,
+                a,
+                0,
+                'YXZ',
+              )
+              box(tower, black, 0.26, 0.16, 0.28, 1.68 * x, 0.55, 1.68 * z, 0.047).rotation.y = a
+            } else {
+              box(tower, lamps, 0.69, 0.08, 0.14, 1.57 * x, 0.455, 1.57 * z).rotation.y = a
+            }
+          }
           drum(tower, copper, 0.87, 1.78, 1, 8)
-          for (const y of [0.53, 1.12, 1.69]) hoop(tower, yellow, 0.92, 0.085, y)
+          for (const y of [0.81, 1.23, 1.66]) hoop(tower, lamps, 0.92, 0.08, y)
           for (let i = 0; i < 4; i++) {
             const a = (tau * i) / 4 + 0.785
             box(
@@ -375,12 +445,15 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           drum(tower, black, 1.07, 0.27, 1.91, 8)
           hoop(tower, yellow, 0.78, 0.076, 2.06)
           batch(tower)
+          // Textured contact planes must be added after batching, which
+          // discards UVs on the solid meshes.
+          contactShadow(tower, 5.64, 5.46)(0, 0, 0)
           const gem = add(tower, new T.Mesh(new T.OctahedronGeometry(0.73), yellow), 0, 2.89)
           const glow = halo(tower, gold, 5, 0.65, 0, 2.62)
-          return { tower, gem, glow }
+          return { tower, gem, glow, lamps }
         })
         const track = target(parts, 3.2, gold)
-        const armed = target(parts, 1.68, mint)
+        const armed = target(parts, 2.13, mint)
         const laser = new T.MeshBasicMaterial({
           transparent: true,
           opacity: 0.73,
@@ -416,23 +489,29 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           scale = new T.Vector3(),
           spin = new T.Euler()
         const debris = impact(parts, 0xff442a)
-        return ({ boss: b }, time, _, reduced) => {
+        return ({ boss: b, p }, time, _, reduced) => {
           const age = b.age - b.lastBlast
           const live = !b.defeated
           const { x, z } = b.lock
           const locked = b.phase >= lockTick
           const power = clamp((b.phase - lockTick) / (blastTick - lockTick))
           const tint = locked ? 0xff2444 : gold
-          let aim = -1
-          nodes.forEach(({ tower, gem, glow }, i) => {
+          const aim = b.targetedTower
+          nodes.forEach(({ tower, gem, glow, lamps }, i) => {
             const q = b.tower(i)
             tower.position.set(q.x, 0, -q.z)
             tower.visible = live && !b.broken.has(i)
-            const focus = tower.visible && Math.hypot(x - q.x, z - q.z) < 2.6
-            if (focus) aim = i
+            const focus = i === aim
+            // The socket sinks under the player. Its floating crystal stays
+            // above their head, keeping both silhouettes clear at lock-on.
+            const gap = Math.hypot(p.x - b.center.x - q.x, p.z - b.center.z - q.z)
+            const sink = 1 - T.MathUtils.smoothstep(gap, 1.65, 3.75)
+            tower.position.y = -1.93 * sink
+            glow.position.y = 2.62 + 2.92 * sink
+            lamps.color.setHex(focus && locked ? 0xff5235 : gold).multiplyScalar(focus ? 1.32 : 0.93)
             gem.material = focus && locked ? scarlet : yellow
             gem.scale.setScalar(focus ? 1.26 : 1)
-            gem.position.y = 2.92 + 0.19 * Math.sin(time * 5 + i)
+            gem.position.y = 2.92 + 2.92 * sink + 0.19 * Math.sin(time * 5 + i)
             gem.rotation.y = time * 2.7
             glow.material.opacity = focus ? 0.98 : 0.56
             glow.material.color.setHex(focus ? tint : gold)
@@ -592,18 +671,29 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             crown.position.y = 0.12 + lift * 1.52
             landing(true, pad.x, -pad.z, time, exposed ? 0 : 1, false, 0.435 + lift * 1.52)
             jet(pad.x, 0.54, -pad.z, b.launched && !reduced ? b.launchAge / 44 : 1, 3.8)
-            const slide = reduced ? 1 : smooth((b.age - b.lastHit) / 32)
+            // Keep the eye clear through launch. The first contact frame
+            // knocks the head back and throws the two guards apart.
+            const open = exposed && !reduced ? smooth(b.launchAge / 18) : 0
+            const recoil = reduced ? 0 : 1 - smooth(b.contactAge / 25)
+            const slide = reduced ? 1 : smooth((b.contactAge - 9) / 31)
             const x = T.MathUtils.lerp(b.impact.x, b.highEyeX, slide)
             const y = 4.4 + 0.12 * Math.sin(time * 4)
-            core.position.set(x, y, -6.2)
-            core.scale.setScalar(1.09)
+            core.position.set(x, y + 0.69 * recoil, -6.2 - 1.24 * recoil)
+            core.scale.setScalar(1.09 - 0.09 * recoil)
+            core.rotation.set(-0.21 - 0.33 * recoil, 0, 0.34 * recoil * Math.sign(b.highEyeX - b.impact.x))
             back.position.x = x
-            core.rotation.set(-0.21, 0, (1 - slide) * 0.2)
+            wings.forEach((wing, i) => {
+              const side = i ? 1 : -1
+              wing.position.x += side * (0.7 * open + 1.19 * recoil)
+              wing.position.y -= 0.94 * open - 0.87 * recoil
+              wing.rotation.z += side * (0.52 * recoil - 0.27 * open)
+            })
             eye.position.set(x, y + 0.55, -3.67)
             eye.rotation.set(Math.PI / 2 - 0.21, time * 1.65, 0)
-            eye.scale.setScalar(exposed ? 1.23 : 1)
+            eye.visible = focus.visible = reduced || b.contactAge >= 23
+            eye.scale.setScalar((exposed ? 1.06 : 1) * (reduced ? 1 : smooth((b.contactAge - 23) / 17)))
             focus.position.copy(eye.position)
-            focus.material.opacity = exposed ? 0.84 : 0.25
+            focus.material.opacity = exposed ? 0.63 : 0.25
           } else {
             core.position.y -= firing * 0.62
             core.rotation.z += side ? -0.13 * b.beamDirection * firing : 0
@@ -651,22 +741,32 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           core.visible = back.visible = false
           crown.visible = b.phase < reveal
           const ready = b.phase >= b.shuffled
-          const air =
-            reduced || ready || b.phase <= reveal
-              ? 0
-              : Math.abs(Math.sin(((b.phase - reveal) / 126) * Math.PI))
+          // Crossing moths fly over the pair moving one slot. Keep both
+          // flights clear of 07, and land exactly on the playable rings.
+          const flying = b.phase > reveal && !ready
+          const duration = (b.shuffled - reveal) / (b.overdrive ? 2 : 1)
+          const air = flying ? Math.abs(Math.sin(((b.phase - reveal) / duration) * Math.PI)) : 0
+          const lift = smooth((b.phase - reveal) / 22) * smooth((b.shuffled - b.phase) / 22)
+          const rightToLeft = b.hits === 1 && b.phase < reveal + duration
           moths.forEach(({ body, wings, shadow, mark }, i) => {
             const q = b.moth(i)
+            const high = flying ? Math.max(0, ((q.z - 1) * (rightToLeft ? 1 : -1)) / 3) : 0
             const recoil = reduced || q.x !== b.impact.x ? 0 : Math.sin(Math.PI * clamp(b.contactAge / 43))
-            const beat = Math.sin(time * 11 + i * 2)
-            body.position.set(q.x, 2.31 + 0.2 * beat + air * 0.91 + recoil * 1.19, -q.z - recoil * 0.84)
+            const beat = reduced ? 0 : Math.sin(time * 11 + i * 2)
+            const x = q.x * (1 + 0.19 * air)
+            const z = 1 + 0.57 * lift + 4.76 * high
+            body.position.set(
+              x,
+              2.31 + 0.17 * beat + 0.91 * lift + 2.52 * high + recoil * 1.19,
+              -z - recoil * 0.84,
+            )
             body.rotation.set(
               -0.37 - recoil * 0.52,
-              -0.027 * q.x,
-              0.11 * beat + air * (i - 1) * 0.39 - recoil * 0.65,
+              -0.027 * x,
+              0.11 * beat + (reduced ? 0 : air * (i - 1) * 0.28) - recoil * 0.65,
             )
-            body.scale.setScalar(0.54 + 0.055 * recoil)
-            shadow(q.x, -q.z, body.position.y)
+            body.scale.setScalar(0.54 + 0.055 * recoil - 0.042 * air)
+            shadow(x, -z, body.position.y)
             mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - b.shuffled) / 360))
             if (i === b.real) {
               crown.position.set(q.x, body.position.y + 2.88, -q.z)

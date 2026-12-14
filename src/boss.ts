@@ -134,8 +134,19 @@ export class Boss {
   get clear() {
     return this.defeated && this.age - this.lastHit >= reductionTicks
   }
+  get collapseTicks() {
+    return reductionTicks - (this.level === 'volta' ? returnTicks : 0)
+  }
+  get collapse() {
+    return this.defeated ? clamp(this.contactAge / this.collapseTicks) : 0
+  }
   get reducing() {
-    return 32 >> Math.min(5, Math.floor(((this.age - this.lastHit) * 6) / reductionTicks))
+    return 32 >> Math.min(5, Math.floor(this.collapse * 6))
+  }
+  get targetedTower() {
+    return towers.findIndex(
+      (_, i) => !this.broken.has(i) && distance(this.lock.x, this.lock.z, this.tower(i)) < 2.6,
+    )
   }
   get slam() {
     if (this.overdrive) return { x: [-4, 5, -5][this.hits] ?? 0, z: this.hits === 1 ? 1 : -4 }
@@ -350,9 +361,7 @@ export class Boss {
         if (t === blastTick) {
           this.lastBlast = this.age
           this.blast = this.lock
-          const i = towers.findIndex(
-            (_, i) => !this.broken.has(i) && distance(this.lock.x, this.lock.z, this.tower(i)) < 2.6,
-          )
+          const i = this.targetedTower
           if (distance(x, z, this.lock) < 3.2) this.hurt(g)
           if (i >= 0) {
             this.broken.add(i)
@@ -446,7 +455,7 @@ export class Boss {
       return hint(
         this.reducing + ' partial ' + (this.reducing === 1 ? 'sum' : 'sums'),
         'Parallel reduction',
-        (this.age - this.lastHit) / reductionTicks,
+        this.collapse,
       )
     switch (this.level) {
       case 'rubin': {
@@ -489,9 +498,11 @@ export class Boss {
             )
           : hint(this.overdrive ? 'One ram per core' : 'Armor required', 'Grab Megacore', 1)
       case 'blackwell':
-        return t < lockTick
-          ? hint('Tracking', this.overdrive ? 'Follow a tower' : 'Aim at a tower', t / lockTick)
-          : hint('Target locked', 'Dodge!', (blastTick - t) / (blastTick - lockTick), true)
+        if (t >= lockTick)
+          return hint('Target locked', 'Dodge!', (blastTick - t) / (blastTick - lockTick), true)
+        if (this.targetedTower >= 0)
+          return hint('On target', this.overdrive ? 'Stay with it' : 'Hold here', t / lockTick)
+        return hint('Tracking', this.overdrive ? 'Follow a tower' : 'Aim at a tower', t / lockTick)
       case 'kepler':
         return hint(this.overdrive ? 'Spiral ice' : 'Avoid red ice', 'Gather through blue', g.tight)
       case 'maxwell':

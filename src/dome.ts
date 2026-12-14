@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
-import { reductionTicks, returnTicks } from './boss.ts'
 import { overdriveArt } from './overdrive-art.ts'
 import { encounterArt } from './boss-view.ts'
 import { scenery } from './arena-wings.ts'
@@ -82,10 +81,9 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     if (!arena.visible) return
     const end = b.defeated
     const flight = g.level === 'volta'
-    const delay = flight ? returnTicks : 0
     const since = b.contactAge
-    const duration = reductionTicks - delay
-    const collapse = end ? T.MathUtils.clamp(since / duration, 0, 1) : 0
+    const duration = b.collapseTicks
+    const collapse = b.collapse
     const windup = b.active && !end && b.cue(g).warning
     const hit = reduced || since < 0 ? 1 : Math.min(1, since / 62)
     surface(g, t, collapse, reduced, hit)
@@ -111,9 +109,11 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
       for (let i = 0; i < sparks.count; i++) {
         const pair = i % 2 ? -0.5 : 0.5
         const x = ((i + 0.5 + pair * (stage % 1)) * stride) / 32 - 0.5
-        m.makeScale(1 + stage * 0.32, 1 + stage * 0.32, 1 + stage * 0.32).setPosition(
-          (from.x + x * 8) * (1 - u),
-          from.y * (1 - u) + u * 4.6 + Math.sin(u * Math.PI) * 2,
+        const size = end ? 1 + stage * 0.32 : 0.49 * (1 - u)
+        const lift = end ? 2 : 1.55 + 1.12 * Math.sin(i * 2.39)
+        m.makeScale(size, size, size).setPosition(
+          (from.x + x * (end ? 8 : 4)) * (1 - u),
+          from.y * (1 - u) + u * 4.6 + Math.sin(u * Math.PI) * lift,
           -from.z * (1 - u) - 8 * u,
         )
         sparks.setMatrixAt(i, m)

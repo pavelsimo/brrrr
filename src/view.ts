@@ -619,6 +619,26 @@ export class View {
       this.hero.scale.y *= 1 + m.stretch
       this.hero.scale.x *= 1 - 0.52 * m.stretch
       this.hero.scale.z *= 1 - 0.32 * m.stretch
+      // A ram buckles the shell before its suspension springs back out.
+      // Keep the shadow at the true contact point and the controller live.
+      const b = g.boss
+      if (g.level === 'ampere' && b.contactAge < 38) {
+        const age = b.contactAge
+        const load = 1 - T.MathUtils.smoothstep(age, 4, 14)
+        const bounce = Math.sin(Math.PI * T.MathUtils.clamp((age - 4) / 34, 0, 1))
+        const give = T.MathUtils.smoothstep(age, 0, 10) * (1 - T.MathUtils.smoothstep(age, 10, 34))
+        const speed = Math.max(1, Math.hypot(b.ram.x, b.ram.z))
+        this.hero.position.x -= (b.ram.x / speed) * give * 0.95
+        this.hero.position.z += (b.ram.z / speed) * give * 0.95
+        this.hero.position.y += bounce * 0.77
+        this.hull.rotation.x += 0.32 * load - 0.41 * bounce
+        this.hull.rotation.z += Math.sign(b.ram.x) * 0.35 * give
+        const size = b.overdrive && !g.mega ? 1 + 1.25 * (1 - T.MathUtils.smoothstep(age, 4, 27)) : 1
+        this.hero.scale.multiplyScalar(size)
+        this.hero.scale.y *= 1 - 0.25 * load + 0.13 * bounce
+        this.hero.scale.x *= 1 + 0.23 * load
+        this.hero.scale.z *= 1 - 0.34 * load
+      }
     }
     this.lamps.forEach((m) =>
       m.color
@@ -696,8 +716,23 @@ export class View {
       this.lanes.setMatrixAt(index, mat)
       this.lanes.setColorAt(index++, tint.setHex(color))
     }
+    // On the piston jump the pack follows in a low arc, leaving the eye
+    // and the lead lane visible above the rear ranks until impact.
+    const pistonLift = g.boss.active && g.level === 'pascal' ? Math.max(0, p.y - g.boss.center.y) : 0
+    const evade =
+      g.boss.active && g.level === 'blackwell'
+        ? 1 -
+          T.MathUtils.smoothstep(
+            Math.hypot(p.x - g.boss.center.x - g.boss.lock.x, p.z + g.boss.center.z + g.boss.lock.z),
+            0,
+            5,
+          )
+        : 0
     for (let n = 1; n < g.lanes; n++) {
       const d = slot(n, g.tight)
+      d.y -= pistonLift * Math.min(0.9, 0.43 - 0.13 * d.z)
+      // Split around the sight rather than marching through the laser.
+      d.x += Math.sign(d.x) * evade * (1 - g.tight) * 1.35
       const size = (0.73 - 0.36 * g.tight) * (g.boss.active ? 0.68 : 1)
       const f = moving
         ? follower(n, clock, g.tight, m, t - this.landTime, n >= g.lanes - 4 ? t - this.wakeTime : 99)

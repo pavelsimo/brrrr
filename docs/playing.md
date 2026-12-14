@@ -67,6 +67,14 @@ For **Boss practice**, select a course and press **B** on the keyboard or **X** 
 
 Getting hit costs up to two lanes. You can still win with just 07. When the dome opens, run through the gold gate.
 
+## Take on Overdrive
+
+Select a course and press **G** on the keyboard or **Y** on a controller. You start there with 32 lanes and fight all nine bosses in order, wrapping from Rubin to Hopper. Read the tip before you move. The clock waits for you.
+
+Every fight has a twist. Deadlock slides after landing. Arc Flash makes you carry the charge to a gold pad before releasing Gather. Surge burns one Megacore per ram. Watch for moving towers, spiraling ice, crossing firewalls, diagonal piston jumps, a second moth shuffle and hoops that curve across the arena.
+
+**Next** carries your surviving lanes and time into the next fight. **Retry** restores the lanes and time you had at the start of this fight. Dodge every hit to earn a perfect fight. Overdrive leaves your course records, ghosts and teammate routes untouched.
+
 ## Race with 08
 
 Reach a checkpoint, then finish, retry or switch courses to let 08 practice your route. Once 08 can finish on its own, choose **Run together** after a solo run.

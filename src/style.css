@@ -919,6 +919,13 @@ body:has(#boss:not([hidden])) .location {
   background: #071024e8;
   border-bottom: 2px solid #ff8464;
 }
+@media (min-width: 850px) {
+  #rush.battle:has(#briefing:not([hidden])) {
+    left: auto;
+    right: var(--pad);
+    transform: none;
+  }
+}
 @media (max-height: 530px) {
   #briefing {
     max-width: 50vw;

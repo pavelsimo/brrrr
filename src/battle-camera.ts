@@ -1,5 +1,4 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
-import { reductionTicks } from './boss.ts'
 import type { Game } from './sim.ts'
 
 function kick(age: number) {
@@ -21,22 +20,28 @@ export function battleCamera(
   const rear = Math.max(0, p.z + z - 3)
   const wide = g.level === 'turing' || g.level === 'kepler' || g.level === 'blackwell'
   const high = g.level === 'pascal' || wide
-  const end = b.defeated && !still ? (b.age - b.lastHit) / reductionTicks : 0
+  const end = still ? 0 : b.collapse
   const finish = MathUtils.smoothstep(end, 0.02, 0.54) * (1 - MathUtils.smoothstep(end, 0.64, 1))
   const hit = b.contactAge
   const slam = g.level === 'hopper' ? b.phase - 105 : g.level === 'blackwell' ? b.age - b.lastBlast : -1
   const impulse = still
     ? 0
-    : kick(hit) + 0.62 * kick(slam) + (b.defeated ? 1.15 * kick(end * reductionTicks - 61) : 0)
+    : kick(hit) + 0.62 * kick(slam) + (b.defeated ? 1.15 * kick(hit - b.collapseTicks * 0.55) : 0)
   const weight = still ? 0 : MathUtils.smoothstep(Math.abs(p.x - x), 0, 9)
   const shift = (p.x - x) * (0.28 + weight * 0.16)
-  const height = (high ? 14 : 11.6) + rear * 0.49 - finish * 1.65
-  const reach = (wide ? 19 : 17.6) + rear * 1.09 - 1.35 * finish
+  const duel = g.level === 'ampere' && !still ? 1 - MathUtils.smoothstep(rear, 0, 6) : 0
+  const siege = g.level === 'blackwell'
+  const height = (siege ? 17 : high ? 14 : 11.6) + rear * 0.49 - finish * 1.65 - duel * 2.45
+  const reach = (siege ? 20 : wide ? 19 : 17.6) + rear * 1.09 - 1.35 * finish - duel * 2.65
   const position = new Vector3(x + shift, y + height, -z + reach)
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
-  const aim = new Vector3(x + shift * 0.6, y + 3.32 + finish * 0.8, -z + 1.4 + rear * 0.35)
+  const aim = new Vector3(
+    x + shift * 0.6,
+    y + 3.32 + finish * 0.8 - duel * 0.42,
+    -z + (siege ? 3.2 : 1.4) + rear * 0.35,
+  )
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   const feet = Math.atan2(camera.position.y - y, camera.position.z - p.z)

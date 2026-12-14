@@ -102,3 +102,22 @@ test('an early jump between shuffles cannot hit any moth', () => {
   assert.equal(g.boss.attempts, 0)
   assert.equal(g.lanes, 32)
 })
+
+test('the final relay bolt reaches the visor before the first pair of lanes merges', () => {
+  const g = practice('volta')
+  const b = g.boss
+  const sums = new Set<number>()
+  for (const input of frames(runs.volta)) {
+    g.step(input)
+    if (!b.defeated) continue
+    if (b.contactAge < 0) {
+      assert.equal(b.cue(g).label, 'Return shot')
+      assert.equal(b.collapse, 0)
+    } else {
+      sums.add(b.reducing)
+      assert.equal(b.cue(g).progress, b.collapse)
+    }
+  }
+  assert.deepEqual([...sums], [32, 16, 8, 4, 2, 1])
+  assert.equal(b.collapse, 1)
+})

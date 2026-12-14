@@ -1,5 +1,5 @@
 import type { Audio } from './audio.ts'
-import { beamStart, blastTick, clamp, lockTick, reductionTicks, returnTicks, reveal } from './boss.ts'
+import { beamStart, blastTick, clamp, distance, lockTick, returnTicks, reveal, towers } from './boss.ts'
 import { HZ } from './course.ts'
 import { airBuffer } from './race-audio.ts'
 import type { Game } from './sim.ts'
@@ -17,6 +17,7 @@ function instrument(ctx: AudioContext, master: GainNode) {
     pan: number,
     { delay = 0, attack = 0.003, endPan = pan } = {},
   ) {
+    if (gain <= 0) return
     const at = ctx.currentTime + delay
     const end = at + duration
     const env = ctx.createGain()
@@ -88,6 +89,12 @@ export function battleSound(audio: Audio, game: Game) {
       play('sine', 116, 41, 0.36, 0.16, contact)
       play('triangle', steel, steel * 0.91, 0.32, 0.077, contact, { delay: 0.012 })
       play('sine', steel * 3.17, steel * 3.1, 0.47, 0.055, contact, { delay: 0.035 })
+      if (level === 'ampere' && !b.defeated) {
+        // Follow the detached fist along the player's actual ram vector.
+        const speed = Math.hypot(b.ram.x, b.ram.z)
+        const endPan = pan(b.impact.x + (7.7 * b.ram.x) / Math.max(1, speed))
+        play('air', 1760, 350, 0.42, 0.17, contact, { attack: 0.073, endPan })
+      }
     } else if (level === 'kepler' || level === 'turing' || level === 'rubin') {
       const pitch = level === 'kepler' ? 1319 : level === 'turing' ? 784 : 587
       for (const [i, ratio] of [1, 1.5, 2.03, 2.5].entries()) {
@@ -114,7 +121,7 @@ export function battleSound(audio: Audio, game: Game) {
   if (b.defeated) {
     // Match the lift and second flash in guardianRig, including Volta's
     // shorter collapse. Leave the existing clear arpeggio room to enter.
-    const burst = Math.round((reductionTicks - (level === 'volta' ? returnTicks : 0)) * 0.55)
+    const burst = Math.round(b.collapseTicks * 0.55)
     if (b.contactAge === 0) {
       const attack = burst / HZ
       play('air', 170, 3350, attack + 0.042, 0.19, contact, { attack, endPan: 0 })
@@ -175,7 +182,13 @@ export function battleSound(audio: Audio, game: Game) {
     case 'blackwell': {
       const left = blastTick - t
       const side = pan(b.lock.x)
-      if (t > 0 && t < lockTick && (lockTick - t) % 45 === 0) play('sine', 740, 988, 0.093, 0.052, side)
+      if (t > 0 && t < lockTick && (lockTick - t) % 45 === 0) {
+        const aligned = towers.some(
+          (_, i) => !b.broken.has(i) && distance(b.lock.x, b.lock.z, b.tower(i)) < 2.6,
+        )
+        play('sine', 740, 988, 0.093, 0.052, side)
+        if (aligned) play('sine', 1480, 1480, 0.12, 0.046, side, { delay: 0.055 })
+      }
       if (t >= lockTick && left % (left > 48 ? 24 : 12) === 0) play('triangle', 988, 1480, 0.09, 0.073, side)
       if (left === 42) play('air', 430, 4600, 0.38, 0.23, side, { attack: 0.34 })
       break
