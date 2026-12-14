@@ -1,4 +1,4 @@
-import { HZ, rect, type Surface } from './course.ts'
+import { HZ, disc, rect, type Surface } from './course.ts'
 import type { Course, EnemySpec, Power } from './levels.ts'
 import { chute, section, slideDrop, type Slide } from './slides.ts'
 
@@ -246,6 +246,7 @@ function ascent(): Course {
   const checkpoints = ['west', 'east'],
     rings = [ring(0, 6, 0), ring(-5, 21, 1), ring(5, 21, 1)]
   const towers: Surface[] = [],
+    pads: string[] = [],
     powers: Power[] = []
   const offsets = [-2, 0, 3, 4, 1, -2, -4, -1, 2, 4, 1, 0]
   for (let i = 0; i < 12; i++) {
@@ -253,6 +254,13 @@ function ascent(): Course {
       z = 33 + i * 11 + Math.floor(i / 3) * 12,
       y = pistonBase(i)
     towers.push(rect('piston' + i, x, z, y, i < 6 ? 10 : 8.5, 8.5))
+    // Bank round the outside of each stack. A coil gains a storey in
+    // roughly twelve forward units. Steer back in on the third bounce.
+    const side = i % 6 < 3 ? 1 : -1
+    const coil = disc('coil' + i, x + side * (i % 3 === 1 ? 12 : 9), z, y, 2.85)
+    terrain.push(coil)
+    pads.push(coil.id)
+    if (i % 3 === 1) rings.push(ring(coil.x, z - 1, y + 1))
     if (i % 3 === 2 && i < 11) {
       const id = 'ledge' + i
       terrain.push(rect(id, x, z + 11.5, y + 5, 15, 12))
@@ -279,15 +287,15 @@ function ascent(): Course {
     title: 'Skyline lift',
     color: 0xc2ff54,
     tips: [
-      'Ride each piston up and jump near the top. Aim for the next lift while it’s low.',
-      'Each wide ledge saves your climb. Take a moment there to time the next jump.',
+      'Ride the pistons or jump from the right dock onto the gold coils for a faster climb.',
+      'Steer inward on the third bounce. The next set of coils starts on the opposite side.',
     ],
     terrain,
     powers,
     rings,
     finish,
     beams: [
-      { x: 3, z: 63, y: pistonBase(2) + 5, width: 14, phase: 10 },
+      { x: 3, z: 62, y: pistonBase(2) + 5, width: 14, phase: 10 },
       { x: -2, z: 108, y: pistonBase(5) + 5, width: 14, phase: 110 },
       { x: 2, z: 153, y: pistonBase(8) + 5, width: 14, phase: 15 },
     ],
@@ -304,7 +312,7 @@ function ascent(): Course {
     heat: [],
     gates: [],
     enemies: [],
-    pads: [],
+    pads,
     locks: [],
     lifts: (t) =>
       towers.map((p, i) => {
