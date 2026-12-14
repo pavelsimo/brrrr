@@ -189,7 +189,7 @@ export class Circuitry {
         bridge(terminal(side * edge, y, z + 3.5), terminal(side * (edge + 3.2), y + 0.85, z))
       }
     }
-    batch(g)
+    batch(g, 'course')
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))

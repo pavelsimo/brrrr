@@ -1,10 +1,11 @@
 import * as T from 'three'
-import { box, metal } from './geometry.ts'
+import { box, metal, localLights } from './geometry.ts'
 
 // Each enamel face keeps its own coordinates when the stage is batched.
 // The same pattern scales from narrow pins to the dispatch platform.
 const enamel = metal(0x224466, 0.37, 0.53)
-enamel.onBeforeCompile = (shader) => {
+enamel.onBeforeCompile = (shader, renderer) => {
+  localLights(shader, renderer)
   const panel = 'varying vec4 vPlate; varying vec3 vInk;\n'
   shader.vertexShader =
     panel +

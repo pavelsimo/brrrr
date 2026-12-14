@@ -97,7 +97,7 @@ export function stage(level: Level) {
   if (extra || level === 'rubin') {
     if (level === 'rubin') skyline(g, length, neon)
     else skyway(level, g, root, neon, gold)
-    batch(g)
+    batch(g, 'course')
     return { root, barriers, lifts, initial, scenery: g, fans }
   }
   for (const sign of [-1, 1]) {
@@ -190,6 +190,6 @@ export function stage(level: Level) {
     }
     add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
   }
-  batch(g)
+  batch(g, 'course')
   return { root, barriers, lifts, initial, scenery: g, fans }
 }

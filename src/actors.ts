@@ -83,11 +83,18 @@ function enemy(vacuum: boolean) {
     hoop(cargo, magenta, 0.72, 0.045, 2.25)
     batch(cargo)
     batch(fan)
-    g.add(cargo, fan)
   }
   halo(g, vacuum ? 0xc22cff : 0xff1525, 2, 0.45, 0, 0.18)
   batch(g)
-  return { g, cargo, fan }
+  // Instances share geometry and materials, but each collector spins and
+  // carries its own cargo independently.
+  return () => {
+    const bot = g.clone(),
+      load = cargo.clone(),
+      rotor = fan.clone()
+    if (vacuum) bot.add(load, rotor)
+    return { g: bot, cargo: load, fan: rotor }
+  }
 }
 const kinds = ['clock', 'mega', 'tensor', 'clone', 'cache'] as const
 const lime = bright(0xc9ff36, 1.3),
@@ -131,15 +138,18 @@ function power(kind: Power['kind']) {
   batch(g)
   return g
 }
+const pickups = kinds.map(power)
+const dropout = enemy(false),
+  collector = enemy(true)
 export class Actors {
   pupil = student()
   extra = student(true)
   bots = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.enemies.length)) }, () => [
-    enemy(false),
-    enemy(true),
+    dropout(),
+    collector(),
   ])
   items = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.powers.length)) }, () =>
-    kinds.map(power),
+    pickups.map((p) => p.clone()),
   )
   cube = new T.Group()
   echoes = new T.InstancedMesh(

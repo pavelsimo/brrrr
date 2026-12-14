@@ -117,7 +117,7 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number) {
       }
     }
   }
-  batch(shell)
+  batch(shell, 'faces')
   // Bend every longitudinal strip and rib at its own depth. All sides
   // share the same samples so bends have continuous seams.
   for (const part of shell.children) {

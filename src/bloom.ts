@@ -16,6 +16,8 @@ export class Bloom {
   quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial())
   material(fragmentShader: string) {
     return new T.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
       uniforms: {
         source: { value: this.sceneTarget.texture },
         depth: { value: this.sceneTarget.depthTexture },
@@ -61,7 +63,8 @@ export class Bloom {
     }
     void main(){
       vec3 c = texture2D(source,v).rgb;
-      float z = distanceAt(v);
+      float depthHere = texture2D(depth,v).r;
+      float z = lens.x/(lens.y-depthHere);
       vec2 d = pixel * clamp(16./z,.7,2.5);
       float ao = crease(z,d*vec2(1.,0.))+crease(z,d*vec2(0.,1.))
                 +crease(z,d*vec2(1.7,-1.7))+crease(z,d*vec2(1.7,1.7));
@@ -76,7 +79,7 @@ export class Bloom {
                  + vec3(.37,.105,.034)*pow(sun,42.);
       float falloff = min(.94,dusk*.9+valley*.45);
       c = max(vec3(.002),c*1.07-.008) + light;
-      if (texture2D(depth,v).r < 1.) c = mix(c,haze,falloff);
+      if (depthHere < 1.) c = mix(c,haze,falloff);
       vec2 edge = 2.*v-1.;
       c *= 1.-.2*smoothstep(.35,1.8,dot(edge,edge));
       gl_FragColor = vec4(c,1.);
@@ -89,6 +92,9 @@ export class Bloom {
     this.light.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     r.setRenderTarget(this.sceneTarget)
     r.render(scene, camera)
+    // Both passes overwrite every pixel and never touch depth.
+    const clear = r.autoClear
+    r.autoClear = false
     this.quad.material = this.pre
     this.pre.uniforms.pixel.value.set(4 / w, 4 / h)
     r.setRenderTarget(this.light)
@@ -102,5 +108,6 @@ export class Bloom {
     u.ray.value.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse)
     r.setRenderTarget(null)
     r.render(this.quad, this.camera)
+    r.autoClear = clear
   }
 }

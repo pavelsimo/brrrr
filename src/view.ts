@@ -19,7 +19,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { bake, roundedBox } from './batch.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { courses } from './levels.ts'
 import { railAt, cones, roofs, runway, vent, spring, steps, spin, HZ } from './course.ts'
@@ -35,6 +35,7 @@ import {
   gold,
   ice,
   metal,
+  localLights,
   bright,
   steel,
   black,
@@ -60,6 +61,7 @@ function pickup() {
   batch(g)
   return g
 }
+const ringModel = pickup()
 function companions() {
   const body = new T.Group()
   box(body, cream, 0.86, 0.68, 0.69, 0, 0, 0, 0.15)
@@ -78,16 +80,15 @@ function companions() {
   box(body, bright(mint), 0.08, 0.08, 0.08, 0, 0.52)
   const geos = body.children.map((m) => {
     const part = m as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
-    part.updateMatrix()
-    const geo = (part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()).applyMatrix4(
-      part.matrix,
-    )
+    const geo = bake(part)
     const attr = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3)
     const { r, g, b } = part.material.color
     for (let j = 0; j < attr.count; j++) attr.setXYZ(j, r, g, b)
     return geo.setAttribute('color', attr)
   })
-  return new T.InstancedMesh(mergeGeometries(geos), new T.MeshStandardMaterial({ vertexColors: true }), 31)
+  const mat = new T.MeshStandardMaterial({ vertexColors: true })
+  mat.onBeforeCompile = localLights
+  return new T.InstancedMesh(mergeGeometries(geos), mat, 31)
 }
 export class View {
   scene = new T.Scene()
@@ -123,7 +124,9 @@ export class View {
   freight: T.Group[] = []
   glow = new T.PointLight(amber, 5, 4)
   lamps = [bright(amber), bright(amber)]
-  coins = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.rings.length)) }, pickup)
+  coins = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.rings.length)) }, () =>
+    ringModel.clone(),
+  )
   eye?: T.Object3D
   nozzle?: T.Object3D
   shadow = new T.Mesh(
@@ -170,6 +173,7 @@ export class View {
       alpha: false,
       powerPreference: 'high-performance',
     })
+    this.scene.matrixWorldAutoUpdate = false
     this.scene.background = new T.Color(0x20385d)
     this.scene.fog = new T.FogExp2(0x253e59, 0.016)
     const pmrem = new T.PMREMGenerator(this.renderer),
@@ -203,12 +207,9 @@ export class View {
     add(this.scene, new T.PointLight(0xff9858, 110, 24), 6, 8, -3)
     add(this.scene, new T.PointLight(0x4eaaff, 220, 22), 0, -6, -10)
     this.shadow.rotation.x = -Math.PI / 2
-    this.rim = add(
-      this.record,
-      new T.InstancedMesh(new RoundedBoxGeometry(1.05, 0.145, 1.46, 2, 0.045), cream, 32),
-    )
+    this.rim = add(this.record, new T.InstancedMesh(roundedBox(1.05, 0.145, 1.46, 0.045), cream, 32))
     this.laneShadows.frustumCulled = false
-    this.rim.frustumCulled = this.lanes.frustumCulled = false
+    this.lanes.frustumCulled = false
     this.record.position.set(0, 1.78, -17)
     const trims = new T.Group()
     for (let n = 0; n < 32; n++) {
@@ -274,6 +275,7 @@ export class View {
     model.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
       const mat = o.material as T.MeshStandardMaterial
+      mat.onBeforeCompile = localLights
       if (mat.name === 'Porcelain') {
         mat.color.setHex(0xeddcc4)
         mat.metalness = 0.22
@@ -442,6 +444,10 @@ export class View {
     )
   }
   resize(low: boolean) {
+    if (low && !this.low) {
+      this.bloom.sceneTarget.dispose()
+      this.bloom.light.dispose()
+    }
     this.low = low
     this.camera.aspect = innerWidth / innerHeight
     this.camera.fov = this.baseFov = Math.max(49, (2 * Math.atan(0.76 / this.camera.aspect) * 180) / Math.PI)
@@ -696,7 +702,7 @@ export class View {
     this.coins.forEach((coin, n) => {
       const q = g.course.rings[n]
       coin.visible = !!q && g.awake < 32 && !g.taken.has(n)
-      if (!q) return
+      if (!coin.visible) return
       coin.position.copy(world(q))
       coin.position.y += 0.105 * Math.sin(t * 3 + n)
       coin.rotation.y = -this.yaw + 0.44 * Math.sin(t * 2.6 + n * 0.52)
@@ -967,6 +973,9 @@ export class View {
     this.draw()
   }
   draw(camera = this.camera) {
+    // The default scene update also walks every cached course and hidden
+    // actor. Update visible branches parent-first, including newly shown ones.
+    this.scene.traverseVisible((object) => object.updateWorldMatrix(false, false, true))
     if (this.low) this.renderer.render(this.scene, camera)
     else this.bloom.draw(this.renderer, this.scene, camera)
   }

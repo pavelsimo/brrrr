@@ -594,6 +594,11 @@ const powers = {
   clone: 'Warp Clone',
   tensor: 'Tensor Core',
 }
+// Replacing unchanged text nodes still invalidates HUD layout.
+function hudText(id: string, value: string) {
+  const node = el(id)
+  if (node.textContent !== value) node.textContent = value
+}
 function hud() {
   document.body.classList.toggle('running', !!game.tick || !!tutorial)
   if (tutorial) {
@@ -614,41 +619,44 @@ function hud() {
   el('chain').hidden = !chain.count
   el('split').hidden =
     game.tick >= splitUntil || !settings.ghost || !!game.encounters.effect || game.boss.active
-  el('time').textContent = ((game.tick + (rush?.ticks ?? 0)) / HZ).toFixed(2).padStart(5, '0')
+  hudText('time', ((game.tick + (rush?.ticks ?? 0)) / HZ).toFixed(2).padStart(5, '0'))
   const e = game.encounters,
     other = student.game
   el('effect').hidden = !e.effect
-  if (e.effect)
-    el('effect').textContent = powers[e.effect] + '  ' + ((e.until - game.tick) / HZ).toFixed(1) + 's'
+  if (e.effect) hudText('effect', powers[e.effect] + '  ' + ((e.until - game.tick) / HZ).toFixed(1) + 's')
   const pct = other.finished ? '100%' : progress(student.watching ? game.p.z : student.farthest, game.level)
   el('progress').style.width = pct
   el('playerProgress').style.width = game.finished ? '100%' : progress(game.p.z, game.level)
-  el('lead').textContent = '07' + (game.dock ? ' · SM ' + game.dock : ' · You')
-  el('playerStatus').textContent = game.delay ? '+' + seconds(game.delay) : game.lanes + ' lanes'
-  el('partner').textContent = student.racing && other.dock ? '08 · SM ' + other.dock : '08'
+  hudText('lead', '07' + (game.dock ? ' · SM ' + game.dock : ' · You'))
+  hudText('playerStatus', game.delay ? '+' + seconds(game.delay) : game.lanes + ' lanes')
+  hudText('partner', student.racing && other.dock ? '08 · SM ' + other.dock : '08')
   el('plan').hidden = !!game.tick || !student.plan || !student.racing
   let status = student.racing ? 'Race ready' : 'Ready'
   if (student.watching) status = 'Following'
   else if (other.finished) status = '✓ ' + (other.tick / HZ).toFixed(2) + 's'
   else if (game.tick) status = other.delay ? '+' + seconds(other.delay) : other.lanes + ' lanes'
-  el('status').textContent = status
+  hudText('status', status)
   el('reserve').hidden = !grid.reserve
   if (grid.reserve) {
     const third = grid.reserve
-    el('third').textContent = '09 · SM ' + third.plan
-    el('thirdStatus').textContent = third.game.finished
-      ? '✓ ' + seconds(third.game.tick)
-      : third.game.lanes + ' lanes'
+    hudText('third', '09 · SM ' + third.plan)
+    hudText(
+      'thirdStatus',
+      third.game.finished ? '✓ ' + seconds(third.game.tick) : third.game.lanes + ' lanes',
+    )
     el('thirdProgress').style.width = third.game.finished ? '100%' : progress(third.farthest, game.level)
   }
-  el('state').textContent = game.shared
-    ? 'Shared +' + game.shared
-    : game.armored
-      ? 'Merged'
-      : game.tight > 0.55
-        ? 'Gathered'
-        : 'Warp lanes'
-  el('lanes').textContent = String(game.lanes)
+  hudText(
+    'state',
+    game.shared
+      ? 'Shared +' + game.shared
+      : game.armored
+        ? 'Merged'
+        : game.tight > 0.55
+          ? 'Gathered'
+          : 'Warp lanes',
+  )
+  hudText('lanes', String(game.lanes))
   lights.forEach((lamp, n) => {
     const state =
       n < game.lanes
@@ -689,7 +697,7 @@ function hud() {
     briefing.textContent = overdriveTips[game.level]
   if (boss.active) {
     const hp = el('health')
-    el('bossName').textContent = boss.spec.name
+    hudText('bossName', boss.spec.name)
     if (hp.childElementCount !== boss.spec.hp)
       hp.replaceChildren(...Array.from({ length: boss.spec.hp }, () => document.createElement('i')))
     const damage = boss.hits - Number(boss.contactAge < 0)
@@ -697,8 +705,8 @@ function hud() {
       hp.children[i].classList.toggle('empty', i >= hp.childElementCount - damage)
     hp.classList.toggle('impact', !settings.reduced && boss.contactAge >= 0 && boss.contactAge < 22)
     const cue = boss.cue(game)
-    el('rushCount').textContent = rush && !game.tick ? 'Overdrive · ' + rush.progress : cue.label
-    el('rushCue').textContent = practice && !game.tick ? 'Move to start' : cue.action
+    hudText('rushCount', rush && !game.tick ? 'Overdrive · ' + rush.progress : cue.label)
+    hudText('rushCue', practice && !game.tick ? 'Move to start' : cue.action)
     el('rushMeter').style.width = cue.progress * 100 + '%'
     el('rush').classList.toggle('warning', cue.warning)
   } else {
@@ -708,19 +716,16 @@ function hud() {
       const gate = relay.next
       const start = relay.gates[relay.results.length - 1]?.z ?? relay.deck.z - 16
       const key = padActive ? 'X' : display(keys.gather)
-      el('rushCount').textContent =
-        (game.mask ? 'Odd' : 'Even') + ' lanes · ' + relay.results.length + ' / ' + relay.gates.length
+      hudText(
+        'rushCount',
+        (game.mask ? 'Odd' : 'Even') + ' lanes · ' + relay.results.length + ' / ' + relay.gates.length,
+      )
       const off = gate && game.p.x - gate.x
-      el('rushCue').textContent = !gate
-        ? 'Rejoin'
-        : off && Math.abs(off) > 1.32
-          ? off > 0
-            ? '← Left'
-            : 'Right →'
-          : gate.gather
-            ? 'Hold ' + key
-            : 'Release ' + key
-      if (relay.canCross(game)) el('rushCue').textContent = '→ + ' + key + ' to launch'
+      let cue = 'Rejoin'
+      if (relay.canCross(game)) cue = '→ + ' + key + ' to launch'
+      else if (off && Math.abs(off) > 1.32) cue = off > 0 ? '← Left' : 'Right →'
+      else if (gate) cue = (gate.gather ? 'Hold ' : 'Release ') + key
+      hudText('rushCue', cue)
       el('rushMeter').style.width =
         Math.max(0, Math.min(100, (100 * (game.p.z - start)) / ((gate?.z ?? relay.deck.z + 16) - start))) +
         '%'
@@ -736,10 +741,10 @@ function hud() {
     const { walls, entry } = run.tube
     const last = walls[run.next - 1]?.z ?? entry.z
     const cues = { left: '← Left', right: 'Right →', up: '↑ Up', down: '↓ Down' }
-    el('rushCount').textContent = 'NVLink · ' + (run.next + 1) + ' / ' + walls.length
-    el('rushCue').textContent = cues[wall.opening]
+    hudText('rushCount', 'NVLink · ' + (run.next + 1) + ' / ' + walls.length)
+    hudText('rushCue', cues[wall.opening])
     const next = walls[run.next + 1]
-    el('rushNext').textContent = next ? 'Next  ' + cues[next.opening] : 'Last gate'
+    hudText('rushNext', next ? 'Next  ' + cues[next.opening] : 'Last gate')
     el('rushMeter').style.width = (100 * (game.p.z - last)) / (wall.z - last) + '%'
   }
   el('toast').classList.toggle('combat', boss.active)

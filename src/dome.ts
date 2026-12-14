@@ -47,7 +47,7 @@ export function circuit(root: T.Group, game: Game) {
       }
     }
   }
-  batch(g)
+  batch(g, 'course')
   goal(root, c.arena.x, c.finish, c.arena.y)
 }
 
@@ -60,7 +60,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const neon = bright(c.color, 0.8)
   const core = add(arena, model, 0, 4.7, -8.7)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
-  for (const part of core.children) batch(part as T.Group)
+  for (const part of core.children) batch(part as T.Group, 'faces')
   const iris = aperture(arena, game.boss.spec.sides, c.color)
   const appear = materialize(core, game.level)
   const back = add(arena, new T.Group(), 0, 4.6, -10.65)
