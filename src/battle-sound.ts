@@ -1,0 +1,220 @@
+import type { Audio } from './audio.ts'
+import { beamStart, blastTick, clamp, lockTick, reductionTicks, returnTicks, reveal } from './boss.ts'
+import { HZ } from './course.ts'
+import { airBuffer } from './race-audio.ts'
+import type { Game } from './sim.ts'
+
+// Only short voices, so a restart or a switch out of practice never leaves a
+// motor running. The shared master handles mute, pause and peak limiting.
+function instrument(ctx: AudioContext, master: GainNode) {
+  const noise = airBuffer(ctx)
+  return function play(
+    wave: 'sine' | 'triangle' | 'air',
+    from: number,
+    to: number,
+    duration: number,
+    gain: number,
+    pan: number,
+    { delay = 0, attack = 0.003, endPan = pan } = {},
+  ) {
+    const at = ctx.currentTime + delay
+    const end = at + duration
+    const env = ctx.createGain()
+    const stereo = ctx.createStereoPanner()
+    const source = wave === 'air' ? new AudioBufferSourceNode(ctx, { buffer: noise }) : ctx.createOscillator()
+    let pitch: AudioParam
+    if (source instanceof OscillatorNode) {
+      source.type = wave === 'triangle' ? 'triangle' : 'sine'
+      source.connect(env)
+      pitch = source.frequency
+    } else {
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      filter.Q.value = 0.78
+      source.connect(filter).connect(env)
+      pitch = filter.frequency
+    }
+    pitch.setValueAtTime(from, at)
+    pitch.exponentialRampToValueAtTime(to, at + Math.max(attack, duration * 0.6))
+    stereo.pan.setValueAtTime(pan, at)
+    stereo.pan.linearRampToValueAtTime(endPan, end)
+    env.gain.setValueAtTime(0, at)
+    env.gain.linearRampToValueAtTime(gain, at + attack)
+    env.gain.exponentialRampToValueAtTime(gain * 0.035, end - 0.008)
+    env.gain.linearRampToValueAtTime(0, end)
+    env.connect(stereo).connect(master)
+    if (source instanceof OscillatorNode) source.start(at)
+    else source.start(at, at % 1.5)
+    source.stop(end)
+  }
+}
+
+const instruments = new WeakMap<GainNode, ReturnType<typeof instrument>>()
+
+export function battleSound(audio: Audio, game: Game) {
+  const { ctx, master } = audio
+  const { boss: b, level } = game
+  if (!ctx || !master || audio.muted || !game.tick || !b.active) return
+  let play = instruments.get(master)
+  if (!play) {
+    play = instrument(ctx, master)
+    instruments.set(master, play)
+  }
+  const t = b.phase
+  const x = game.p.x - b.center.x
+  const z = game.p.z - b.center.z
+  const pan = (worldX: number) => Math.tanh((worldX - x * 0.4) / 7)
+  const contact = level === 'volta' ? 0 : pan(b.impact.x)
+
+  // The return travels for a quarter second before the strike lands.
+  if (b.contactAge < 0) {
+    if (b.age === b.lastHit) {
+      const flight = returnTicks / HZ
+      const sweep = { attack: flight * 0.65, endPan: 0 }
+      play('triangle', 254, 1175, flight, 0.086, pan(x), sweep)
+      play('air', 620, 4800, flight, 0.22, pan(x), sweep)
+    }
+    return
+  }
+
+  for (const { type } of game.events) {
+    if (type === 'crash') play('air', 4400, 340, 0.26, 0.26, pan(x))
+    if (type !== 'strike') continue
+    // Keep the existing pitched hit confirmation above a short, dry crack
+    // and the slower resonances of the material that broke.
+    play('air', level === 'kepler' ? 6600 : 2800, 410, 0.16, 0.27, contact)
+    if (level === 'ampere' || level === 'hopper' || level === 'pascal') {
+      const steel = level === 'ampere' ? 225 : level === 'hopper' ? 330 : 494
+      play('sine', 116, 41, 0.36, 0.16, contact)
+      play('triangle', steel, steel * 0.91, 0.32, 0.077, contact, { delay: 0.012 })
+      play('sine', steel * 3.17, steel * 3.1, 0.47, 0.055, contact, { delay: 0.035 })
+    } else if (level === 'kepler' || level === 'turing' || level === 'rubin') {
+      const pitch = level === 'kepler' ? 1319 : level === 'turing' ? 784 : 587
+      for (const [i, ratio] of [1, 1.5, 2.03, 2.5].entries()) {
+        const hz = pitch * ratio
+        play('sine', hz, hz * 0.99, 0.47 - i * 0.06, 0.068 / (1 + i * 0.45), contact, {
+          delay: 0.018 + i * i * 0.014,
+          endPan: i % 2 ? 0.94 : -0.94,
+        })
+      }
+    } else if (level === 'volta') {
+      for (let i = 0; i < 3; i++)
+        play('triangle', 1730 - 312 * i, 114, 0.085, 0.072, (i - 1) * 0.6, { delay: i * 0.043 })
+    } else if (level === 'maxwell') {
+      play('air', 630, 2600, 0.36, 0.27, contact, { attack: 0.052 })
+    }
+  }
+
+  if (b.lastBlast === b.age) {
+    const side = pan(b.blast.x)
+    play('sine', 142, 36, 0.53, 0.17, side)
+    play('air', 1360, 110, 0.58, 0.38, side, { delay: 0.025 })
+  }
+
+  if (b.defeated) {
+    // Match the lift and second flash in guardianRig, including Volta's
+    // shorter collapse. Leave the existing clear arpeggio room to enter.
+    const burst = Math.round((reductionTicks - (level === 'volta' ? returnTicks : 0)) * 0.55)
+    if (b.contactAge === 0) {
+      const attack = burst / HZ
+      play('air', 170, 3350, attack + 0.042, 0.19, contact, { attack, endPan: 0 })
+      play('sine', 98, 784, attack + 0.042, 0.059, contact, { attack, endPan: 0 })
+    }
+    if (b.contactAge === burst) {
+      play('sine', 122, 34, 0.64, 0.21, 0)
+      for (const side of [-1, 1]) {
+        play('air', 2450, 190, 0.52, 0.26, 0, { delay: side < 0 ? 0 : 0.019, endPan: side })
+        play('triangle', 392, 98 + side, 0.39, 0.059, side * 0.43)
+      }
+    }
+    return
+  }
+
+  switch (level) {
+    case 'rubin': {
+      const ring = b.hoop
+      const hz = ring.high ? 784 : 392
+      if (t === 39) play('sine', hz / 3, hz, 0.52, 0.046, pan(ring.x), { attack: 0.42 })
+      if (t >= 90 && (t - 90) % 23 === 0) {
+        const near = clamp(1 - Math.abs(ring.z - z) / 13)
+        play('air', hz, hz * 2, 0.26, 0.08 + near * 0.17, pan(ring.x), { attack: 0.08 })
+      }
+      break
+    }
+    case 'hopper': {
+      const side = pan(b.slam.x)
+      if (t === 45) play('air', 2240, 480, 0.55, 0.39, 0, { attack: 0.48, endPan: side })
+      if (t === 105) {
+        play('sine', 148, 32, 0.47, 0.22, side)
+        play('air', 2200, 130, 0.39, 0.44, side)
+        play('triangle', 184, 70, 0.32, 0.12, side, { delay: 0.058 })
+      }
+      if (t === 139 || t === 229) play('sine', 660, 988, 0.23, 0.058, pan(b.eye.x))
+      break
+    }
+    case 'volta': {
+      if (b.caught) {
+        const age = b.age - b.caught
+        if (age % (age > 125 ? 12 : 24) === 0) {
+          const hz = 196 * 2 ** (age / 100)
+          play('triangle', hz, hz * 1.45, 0.17, 0.063, pan(b.overdrive ? b.relay.x : x))
+        }
+      } else if (t === 72) {
+        play('triangle', 1175, 185, 0.31, 0.081, pan(b.bolt.x))
+        play('air', 4100, 680, 0.42, 0.24, pan(b.bolt.x))
+      }
+      break
+    }
+    case 'ampere': {
+      if (game.mega && t % 18 === 0) {
+        const speed = clamp(Math.hypot(game.v.x, game.v.z) / 14)
+        play('triangle', 76 + 42 * speed, 59, 0.21, 0.065 * speed, pan(x), { attack: 0.035 })
+      }
+      break
+    }
+    case 'blackwell': {
+      const left = blastTick - t
+      const side = pan(b.lock.x)
+      if (t > 0 && t < lockTick && (lockTick - t) % 45 === 0) play('sine', 740, 988, 0.093, 0.052, side)
+      if (t >= lockTick && left % (left > 48 ? 24 : 12) === 0) play('triangle', 988, 1480, 0.09, 0.073, side)
+      if (left === 42) play('air', 430, 4600, 0.38, 0.23, side, { attack: 0.34 })
+      break
+    }
+    case 'kepler': {
+      if (game.ground && t % 21 === 0) {
+        const speed = clamp(Math.hypot(game.v.x, game.v.z) / 10)
+        if (speed > 0.2) play('air', 3900, 1700, 0.31, 0.094 * speed, pan(x), { attack: 0.086 })
+      }
+      break
+    }
+    case 'maxwell':
+    case 'pascal': {
+      if (b.launched === b.age) {
+        play('triangle', 240, 56, 0.18, 0.12, pan(x))
+        play('air', 620, 3300, 0.33, 0.26, pan(x), { attack: 0.066, endPan: pan(b.highEyeX) })
+      }
+      if (t >= beamStart && (t - beamStart) % 18 === 0) {
+        const pair = level === 'maxwell' && b.overdrive
+        for (let i = 0; i < (pair ? 2 : 1); i++) {
+          if (b.crossed & (1 << i)) continue
+          const sideways = (b.beamAxis === 'x') !== !!i
+          const front = i ? b.crossFront : b.front
+          const near = clamp(1 - Math.abs(front - (sideways ? x : z)) / 13)
+          play('air', 290 + 970 * near, 180, 0.32, 0.12 + 0.21 * near, sideways ? pan(front) : 0, {
+            attack: 0.083,
+          })
+        }
+      }
+      break
+    }
+    case 'turing': {
+      if (t === 36 || t === 81) play('sine', 988, 1319, 0.29, 0.056, pan(b.moth(b.real).x))
+      if (t >= reveal && t < b.shuffled && (t - reveal) % 21 === 0) {
+        const side = pan(b.moth(b.real).x)
+        play('air', 2160, 660, 0.19, 0.16, side, { attack: 0.047 })
+        play('sine', 660, 494, 0.14, 0.034, side)
+      }
+      break
+    }
+  }
+}

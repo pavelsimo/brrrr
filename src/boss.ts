@@ -65,7 +65,8 @@ export const overdriveTips: Record<Level, string> = {
   volta: 'Gather to catch the charge. Hold it to the gold pad, then release Gather on the pad.',
   ampere: 'Each Megacore powers one ram. Grab the next pink core after each fist, then ram the visor.',
   blackwell: 'Follow a moving tower until the crosshair turns red. The towers freeze at lock. Dash away!',
-  kepler: 'The ice spirals in and out. Cut across the blue crystals at speed while gathered. Jump red shards.',
+  kepler:
+    'The ice spirals in and out. Cut across the blue crystals at speed while gathered. Jump red shards.',
   maxwell: 'Jump both firewalls. Stay near the center to clear the crossing in one jump.',
   pascal: 'Ride the piston, then steer diagonally toward the gold eye. Jump the low sweep on your way back.',
   turing: 'Remember the crowned moth through two shuffles. Jump into it once the rings light up.',
@@ -310,8 +311,7 @@ export class Boss {
               g.emit('miss')
               this.retry()
             }
-          }
-          else if (this.age - this.caught > 185) {
+          } else if (this.age - this.caught > 185) {
             this.hurt(g)
             this.retry()
           }
@@ -379,6 +379,8 @@ export class Boss {
         if (this.level === 'pascal') {
           if (g.ground && distance(x, z, this.piston) < 1.8) {
             this.launched = this.age
+            // The angled piston redirects backward momentum on a return landing.
+            if (this.overdrive) g.v.z = Math.max(4, g.v.z)
             g.launch(21)
           }
           if (
@@ -460,8 +462,7 @@ export class Boss {
       case 'hopper':
         if (this.overdrive && t >= 45 && t <= 324) {
           const gap = distance(g.p.x - this.center.x, g.p.z - this.center.z, this.slam) - this.shock
-          if (t <= 105 || gap >= -0.5)
-            return hint('Shockwave', 'Jump the ring', t / 105, gap < 6)
+          if (t <= 105 || gap >= -0.5) return hint('Shockwave', 'Jump the ring', t / 105, gap < 6)
           return hint('Sliding eye', 'Chase and stomp', (324 - t) / 219)
         }
         return t < 45 || t > 324
@@ -470,7 +471,11 @@ export class Boss {
             ? hint('Incoming dive', 'Jump the slam', t / 105, true)
             : hint('Eye exposed', 'Stomp the eye', (360 - t) / 255)
       case 'volta':
-        if (this.overdrive && this.caught && distance(g.p.x - this.center.x, g.p.z - this.center.z, this.relay) >= 2)
+        if (
+          this.overdrive &&
+          this.caught &&
+          distance(g.p.x - this.center.x, g.p.z - this.center.z, this.relay) >= 2
+        )
           return hint('Hold Gather', 'Carry to gold', 1 - (this.age - this.caught) / 185)
         return this.caught
           ? hint('Charge caught', 'Release Gather', 1 - (this.age - this.caught) / 185, true)
@@ -499,15 +504,26 @@ export class Boss {
             (this.crossFront - (this.beamAxis === 'x' ? g.p.z - this.center.z : g.p.x - this.center.x)) *
             this.crossDirection
           const near = [d, cross].some((n, i) => !(this.crossed & (1 << i)) && n < 0 && n > -5)
-          return hint(this.crossed ? 'One wall left' : 'Crossfire',
+          return hint(
+            this.crossed ? 'One wall left' : 'Crossfire',
             near && g.ground ? 'Jump now!' : this.crossed ? 'Clear the next' : 'Jump both walls',
-            t / (beamStart + this.beamDuration), near)
+            t / (beamStart + this.beamDuration),
+            near,
+          )
         }
         if (t > beamStart && d < 0 && d > -5 && g.ground)
           return hint('Firewall', 'Jump now!', 1 + d / 5, true)
         if (this.level === 'pascal')
           return this.launched && !g.ground
-            ? hint('Eye exposed', this.overdrive ? (this.highEyeX > this.piston.x ? 'Aim up-right' : 'Aim up-left') : 'Steer forward', this.launchAge / 130)
+            ? hint(
+                'Eye exposed',
+                this.overdrive
+                  ? this.highEyeX > this.piston.x
+                    ? 'Aim up-right'
+                    : 'Aim up-left'
+                  : 'Steer forward',
+                this.launchAge / 130,
+              )
             : hint('High eye', 'Ride the piston', 1)
         return hint(
           this.beamAxis === 'z'
@@ -523,7 +539,11 @@ export class Boss {
         return t < reveal
           ? hint('Find the crown', 'Remember the moth', t / reveal)
           : t < this.shuffled
-            ? hint(this.overdrive ? (t < shuffled ? 'Shuffle 1 of 2' : 'Shuffle 2 of 2') : 'Warp Shuffle', 'Track the moth', (t - reveal) / (this.shuffled - reveal))
+            ? hint(
+                this.overdrive ? (t < shuffled ? 'Shuffle 1 of 2' : 'Shuffle 2 of 2') : 'Warp Shuffle',
+                'Track the moth',
+                (t - reveal) / (this.shuffled - reveal),
+              )
             : hint('Decoys active', 'Jump into the real one', 1 - (t - this.shuffled) / 360)
     }
   }

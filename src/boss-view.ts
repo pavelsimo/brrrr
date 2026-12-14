@@ -73,218 +73,423 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
   function build(): Update {
     switch (level) {
       case 'rubin': {
-        const high = hoop(parts, yellow, 1.8, 0.16, 0, false)
-        const low = hoop(parts, glow, 1.8, 0.16, 0, false)
-        const shadow = marker(parts, glow, 1.8)
-        return ({ boss: b }, time) => {
-          const { x, z, high: jump } = b.hoop
-          high.visible = jump
-          low.visible = !jump
-          const ring = jump ? high : low
-          ring.position.set(x, jump ? 2.95 : 0.96, -z)
-          shadow.position.set(x, 0.09, -z)
+        const ring = add(parts, new T.Group())
+        const light = bright(gold, 1.52)
+        hoop(ring, copper, 1.98, 0.17, 0, false)
+        hoop(ring, light, 1.8, 0.114, 0, false)
+        hoop(ring, light, 2.1, 0.053, 0, false)
+        for (let i = 0; i < 8; i++) {
+          const a = (tau * i) / 8
+          box(ring, steel, 0.48, 0.51, 0.48, 1.99 * Math.sin(a), 1.99 * Math.cos(a), 0, 0.085).rotation.z = -a
+          box(ring, light, 0.26, 0.38, 0.095, 1.99 * Math.sin(a), 1.99 * Math.cos(a), 0.25).rotation.z = -a
+        }
+        batch(ring)
+        const guide = lane(parts, gold, 1.8)
+        const footprint = target(parts, 1.8, gold)
+        const burst = impact(parts, mint)
+        return (g, time, _, reduced) => {
+          const b = g.boss
+          const { x, z, high } = b.hoop
+          const tint = high ? gold : mint
+          const ready = Math.abs(g.p.x - b.center.x - x) < 1.8
+          const cast = smooth((b.phase - 63) / 27)
+          guide(!b.overdrive, x, -z, time, ready, tint)
+          footprint(true, x, -z, time, clamp(b.phase / 90), false, 0.15, tint)
+          light.color.setHex(tint).multiplyScalar(1.62)
+          ring.position.set(x, high ? 2.95 : 0.96, -z)
+          ring.rotation.z = time * (high ? 1 : -1) * 1.57
+          ring.scale.setScalar(reduced ? 1 : 0.76 + 0.24 * cast)
+          burst(x, high ? 2.95 : 0.96, -7, reduced ? 1 : (b.phase - 90) / 25, 2.2)
           wings.forEach((wing, i) => {
-            wing.rotation.x = (i ? -1 : 1) * 0.63
-            wing.rotation.z += (i ? -1 : 1) * time
+            const s = i ? 1 : -1
+            wing.rotation.set(
+              s * (0.55 + 0.21 * Math.sin(time * 3)),
+              s * 0.25 * Math.sin(time * 2),
+              s * (time * 1.52 + (reduced ? 0 : cast * tau)),
+            )
+            wing.position.set(0, 0, 0)
           })
         }
       }
       case 'hopper': {
-        const danger = target(parts,3.2,0xff2647)
-        const eye = target(parts,1.85,mint)
-        const slam = impact(parts,0xff832e)
-        const lens=halo(parts,mint,4.7,.58)
-        const point=new T.Vector3()
+        const danger = target(parts, 3.2, 0xff2647)
+        const eye = target(parts, 1.85, mint)
+        const slam = impact(parts, 0xff832e)
+        const lens = halo(parts, mint, 4.7, 0.58)
+        const point = new T.Vector3()
         return ({ boss: b }, time, back, reduced) => {
           const t = b.phase
           const returning = 1 - smooth((b.age - b.lastHit) / 40)
-          const flight = clamp((t-42)/63)
-          const landing = 1-smooth((t-324)/36)
-          const dive = returning + smooth(flight)*landing
-          const settle=t-105
-          const shock=reduced||settle<0 ? 0 : (1-smooth(settle/34))*Math.cos(settle*.26)
-          const {x,z}=b.eye
-          danger(t<105,x,-z,time*1.72,clamp(t/105),true)
-          slam(b.slam.x,.64,-b.slam.z,reduced ? 1 : settle/44, b.overdrive ? 3.2 : 5.2)
-          back.visible = dive < .3
+          const flight = clamp((t - 42) / 63)
+          const landing = 1 - smooth((t - 324) / 36)
+          const dive = returning + smooth(flight) * landing
+          const settle = t - 105
+          const shock = reduced || settle < 0 ? 0 : (1 - smooth(settle / 34)) * Math.cos(settle * 0.26)
+          const { x, z } = b.eye
+          danger(t < 105, x, -z, time * 1.72, clamp(t / 105), true)
+          slam(b.slam.x, 0.64, -b.slam.z, reduced ? 1 : settle / 44, b.overdrive ? 3.2 : 5.2)
+          back.visible = dive < 0.3
           const q = returning ? b.impact : b.eye
-          const crouch = reduced ? 0 : smooth((t-14)/27)*(1-smooth((t-42)/17))
-          const vault = reduced ? 0 : Math.sin(flight*Math.PI)*landing
-          core.position.lerp(point.set(q.x,.26,-q.z),dive)
-          core.position.y += (2.96*flight+1.16)*vault - .69*crouch
-          core.rotation.x += (-Math.PI/2 - core.rotation.x)*dive + .36*vault
-          core.rotation.y *= 1-dive
-          core.rotation.z *= 1-dive
-          const span = 1.15+.09*shock + .08*crouch - .08*vault
-          core.scale.set(span,span-.13*crouch,1.12-.46*dive-.10*shock)
-          wings.forEach((wing,i)=>{
-            const s=i?1:-1
-            wing.rotation.set(-.27*vault,0,s*(.42*crouch+.64*vault+.18*shock+.055*Math.sin(time*5)))
-            wing.position.z = -.37+.63*crouch-.86*vault
+          const crouch = reduced ? 0 : smooth((t - 14) / 27) * (1 - smooth((t - 42) / 17))
+          const vault = reduced ? 0 : Math.sin(flight * Math.PI) * landing
+          core.position.lerp(point.set(q.x, 0.26, -q.z), dive)
+          core.position.y += (2.96 * flight + 1.16) * vault - 0.69 * crouch
+          core.rotation.x += (-Math.PI / 2 - core.rotation.x) * dive + 0.36 * vault
+          core.rotation.y *= 1 - dive
+          core.rotation.z *= 1 - dive
+          const span = 1.15 + 0.09 * shock + 0.08 * crouch - 0.08 * vault
+          core.scale.set(span, span - 0.13 * crouch, 1.12 - 0.46 * dive - 0.1 * shock)
+          wings.forEach((wing, i) => {
+            const s = i ? 1 : -1
+            wing.rotation.set(
+              -0.27 * vault,
+              0,
+              s * (0.42 * crouch + 0.64 * vault + 0.18 * shock + 0.055 * Math.sin(time * 5)),
+            )
+            wing.position.z = -0.37 + 0.63 * crouch - 0.86 * vault
           })
-          const exposed=t>=105 && t<=324
-          eye(exposed,x,-z,-time*2.6,clamp((324-t)/219),false,1.86)
-          lens.visible=exposed
-          lens.position.set(x,1.9,-z)
-          lens.material.opacity=.41+.13*Math.sin(time*11)
+          const exposed = t >= 105 && t <= 324
+          eye(exposed, x, -z, -time * 2.6, clamp((324 - t) / 219), false, 1.86)
+          lens.visible = exposed
+          lens.position.set(x, 1.9, -z)
+          lens.material.opacity = 0.41 + 0.13 * Math.sin(time * 11)
         }
       }
       case 'volta': {
         const orb = add(parts, new T.Group())
-        const plasma = bright(0x43caff,1.9)
-        const brightCore = bright(0xfaffff,1.6)
-        const spark = new T.MeshBasicMaterial({color:0x43caff,transparent:true,opacity:.37,blending:T.AdditiveBlending,depthWrite:false})
-        add(orb, new T.Mesh(new T.IcosahedronGeometry(.63,1),brightCore))
-        add(orb, new T.Mesh(new T.IcosahedronGeometry(.86,1),spark))
-        for (let i=0;i<3;i++) {
-          const orbit=hoop(orb,plasma,1.03+.08*i,.06,0,false)
-          orbit.rotation.set(i*.85,i*1.12,i*.45)
+        const plasma = bright(0x43caff, 1.9)
+        const brightCore = bright(0xfaffff, 1.6)
+        const spark = new T.MeshBasicMaterial({
+          color: 0x43caff,
+          transparent: true,
+          opacity: 0.37,
+          blending: T.AdditiveBlending,
+          depthWrite: false,
+        })
+        add(orb, new T.Mesh(new T.IcosahedronGeometry(0.63, 1), brightCore))
+        add(orb, new T.Mesh(new T.IcosahedronGeometry(0.86, 1), spark))
+        for (let i = 0; i < 3; i++) {
+          const orbit = hoop(orb, plasma, 1.03 + 0.08 * i, 0.06, 0, false)
+          orbit.rotation.set(i * 0.85, i * 1.12, i * 0.45)
         }
-        const light=halo(orb,0x24cdff,6.6,.95)
-        const path=lane(parts,0x43caff,1.9)
-        const ring=target(parts,1.9,0x43caff)
-        const bolts=wings.map(()=>arc(parts,0x42ebff))
-        const source=new T.Vector3()
-        const trail=add(parts,new T.InstancedMesh(new T.IcosahedronGeometry(.66,0),spark,9))
-        trail.frustumCulled=false
-        const matrix=new T.Matrix4()
-        const pos=new T.Vector3()
+        const light = halo(orb, 0x24cdff, 6.6, 0.95)
+        const path = lane(parts, 0x43caff, 1.9)
+        const ring = target(parts, 1.9, 0x43caff)
+        const bolts = wings.map(() => arc(parts, 0x42ebff))
+        const source = new T.Vector3()
+        const trail = add(parts, new T.InstancedMesh(new T.IcosahedronGeometry(0.66, 0), spark, 9))
+        trail.frustumCulled = false
+        const matrix = new T.Matrix4()
+        const pos = new T.Vector3()
         return (g, time, _, reduced) => {
-          const b=g.boss, q=b.bolt
-          const held=!!b.caught
-          const age=b.age-b.lastHit
-          const returning=age<returnTicks
-          const u=clamp(age/returnTicks)
-          const draw=smooth((b.phase-15)/57)
-          const overload=held ? clamp((b.age-b.caught)/185) : 0
-          const aligned=Math.abs(g.p.x-b.center.x-q.x)<1.9
-          const tint=returning||held ? overload>.68 ? 0xff1d45 : gold : 0x43caff
-          const incoming=!held && !returning
-          path(incoming,q.x,-q.z,time,aligned,aligned&&g.tight>.55 ? mint:0x43caff)
-          ring(incoming || held, held ? g.p.x-b.center.x:q.x,held ? b.center.z-g.p.z:-q.z,time*2,held?1-overload:clamp(b.phase/72),overload>.68,.16,tint)
-          const flight=(p:T.Vector3,f:number) => {
-            const v=clamp(f)
-            p.set(b.impact.x*(1-v),2.55 + 2.12*v + .82*Math.sin(v*Math.PI),-b.impact.z*(1-v)-6.4*v)
+          const b = g.boss,
+            q = b.bolt
+          const held = !!b.caught
+          const age = b.age - b.lastHit
+          const returning = b.contactAge < 0
+          const u = clamp(age / returnTicks)
+          const draw = smooth((b.phase - 15) / 57)
+          const overload = held ? clamp((b.age - b.caught) / 185) : 0
+          const aligned = Math.abs(g.p.x - b.center.x - q.x) < 1.9
+          const tint = returning || held ? (overload > 0.68 ? 0xff1d45 : gold) : 0x43caff
+          const incoming = !held && !returning
+          path(incoming, q.x, -q.z, time, aligned, aligned && g.tight > 0.55 ? mint : 0x43caff)
+          ring(
+            incoming || held,
+            held ? g.p.x - b.center.x : q.x,
+            held ? b.center.z - g.p.z : -q.z,
+            time * 2,
+            held ? 1 - overload : clamp(b.phase / 72),
+            overload > 0.68,
+            0.16,
+            tint,
+          )
+          const flight = (p: T.Vector3, f: number) => {
+            const v = clamp(f)
+            p.set(
+              b.impact.x * (1 - v),
+              2.55 + 2.12 * v + 0.82 * Math.sin(v * Math.PI),
+              -b.impact.z * (1 - v) - 6.4 * v,
+            )
           }
-          if(returning) flight(orb.position,u)
-          else if(held) orb.position.set(g.p.x-b.center.x,g.p.y-b.center.y+2.55,b.center.z-g.p.z)
-          else orb.position.set(q.x,1.12 + 3.48*(1-draw),-q.z)
-          const charge=returning||held ? 1 : smooth((age-returnTicks)/18)*(.62+.38*smooth(b.phase/52))
-          orb.scale.setScalar(charge*(1+overload*.26+.045*Math.sin(time*17)))
-          orb.rotation.set(time*4,time*2,time*3)
+          if (returning) flight(orb.position, u)
+          else if (held) orb.position.set(g.p.x - b.center.x, g.p.y - b.center.y + 2.55, b.center.z - g.p.z)
+          else orb.position.set(q.x, 1.12 + 3.48 * (1 - draw), -q.z)
+          const charge =
+            returning || held ? 1 : smooth((age - returnTicks) / 18) * (0.62 + 0.38 * smooth(b.phase / 52))
+          orb.scale.setScalar(charge * (1 + overload * 0.26 + 0.045 * Math.sin(time * 17)))
+          orb.rotation.set(time * 4, time * 2, time * 3)
           light.material.color.setHex(tint)
           plasma.color.setHex(tint).multiplyScalar(1.7)
           spark.color.setHex(tint)
-          trail.visible = !reduced && (returning || (incoming && b.phase>72))
-          if(trail.visible){
-            for(let i=0;i<trail.count;i++){
-              const d=(i+1)/trail.count
-              if(returning) flight(pos,u-d*.34)
-              else pos.set(q.x,1.12,-q.z-Math.min(d*3.1,(b.phase-72)*.09))
-              const s=1-d*.86
-              matrix.makeScale(s,s,s).setPosition(pos)
-              trail.setMatrixAt(i,matrix)
+          trail.visible = !reduced && (returning || (incoming && b.phase > 72))
+          if (trail.visible) {
+            for (let i = 0; i < trail.count; i++) {
+              const d = (i + 1) / trail.count
+              if (returning) flight(pos, u - d * 0.34)
+              else pos.set(q.x, 1.12, -q.z - Math.min(d * 3.1, (b.phase - 72) * 0.09))
+              const s = 1 - d * 0.86
+              matrix.makeScale(s, s, s).setPosition(pos)
+              trail.setMatrixAt(i, matrix)
             }
-            trail.instanceMatrix.needsUpdate=true
+            trail.instanceMatrix.needsUpdate = true
           }
-          bolts.forEach((bolt,i)=>{
-            const side=i?1:-1
-            source.set(3.9*side,4.35,-7.2)
-            if(held) source.set(orb.position.x+side*.54,orb.position.y-1.42,orb.position.z)
-            bolt(!reduced && !returning && (held || (b.phase<72 && charge>.2)),source,orb.position,time+i*.27,.062,held?.24:.48)
+          bolts.forEach((bolt, i) => {
+            const side = i ? 1 : -1
+            source.set(3.9 * side, 4.35, -7.2)
+            if (held) source.set(orb.position.x + side * 0.54, orb.position.y - 1.42, orb.position.z)
+            bolt(
+              !reduced && !returning && (held || (b.phase < 72 && charge > 0.2)),
+              source,
+              orb.position,
+              time + i * 0.27,
+              0.062,
+              held ? 0.24 : 0.48,
+            )
           })
         }
       }
       case 'ampere': {
-        const pink=bright(0xf961ff,1.75)
-        const pickup=add(parts,new T.Group())
-        box(pickup,pink,1.6,1.6,.57,0,0,0,.12).rotation.z=Math.PI/4
-        box(pickup,black,1.1,.72,.28,0,0,.28,.13)
-        for(const s of [-1,1]) box(pickup,pink,.15,.33,.13,s*.23,0,.43)
-        halo(pickup,0xff38ff,6,.78)
+        const pink = bright(0xf961ff, 1.75)
+        const pickup = add(parts, new T.Group())
+        box(pickup, pink, 1.6, 1.6, 0.57, 0, 0, 0, 0.12).rotation.z = Math.PI / 4
+        box(pickup, black, 1.1, 0.72, 0.28, 0, 0, 0.28, 0.13)
+        for (const s of [-1, 1]) box(pickup, pink, 0.15, 0.33, 0.13, s * 0.23, 0, 0.43)
+        halo(pickup, 0xff38ff, 6, 0.78)
         batch(pickup)
-        const marks=fists.map(()=>target(parts,2.1,mint))
-        const head=core.getObjectByName('ampereHead')!
-        const shadow=wings.map(()=>contactShadow(parts,4.3,4.8))
-        const coils=wings.map(()=>arc(parts,0xb064ff))
-        const socket=new T.Vector3(),elbow=new T.Vector3()
-        const power=target(parts,1.65,0xff67f5)
-        return (g,time,back,reduced)=>{
-          const b=g.boss
-          const pickupPos=b.reactor
-          pickup.visible=!g.mega
-          pickup.position.set(pickupPos.x,1.4+.22*Math.sin(time*5),-pickupPos.z)
-          pickup.rotation.y=.33*Math.sin(time*3)
-          power(!g.mega,pickupPos.x,-pickupPos.z,time*2)
-          const age=b.age-b.lastHit
-          const open=b.hits<2?0:reduced?1:smooth((age-5)/27)
-          const scan=Math.atan2(g.p.x-b.center.x,13)
-          core.position.set(0,0,0)
-          core.rotation.set(0,0,0)
+        const marks = fists.map(() => target(parts, 2.1, mint))
+        const head = core.getObjectByName('ampereHead')!
+        const shadow = wings.map(() => contactShadow(parts, 4.3, 4.8))
+        const coils = wings.map(() => arc(parts, 0xb064ff))
+        const socket = new T.Vector3(),
+          elbow = new T.Vector3()
+        const power = target(parts, 1.65, 0xff67f5)
+        return (g, time, back, reduced) => {
+          const b = g.boss
+          const pickupPos = b.reactor
+          pickup.visible = !g.mega
+          pickup.position.set(pickupPos.x, 1.4 + 0.22 * Math.sin(time * 5), -pickupPos.z)
+          pickup.rotation.y = 0.33 * Math.sin(time * 3)
+          power(!g.mega, pickupPos.x, -pickupPos.z, time * 2)
+          const age = b.age - b.lastHit
+          const open = b.hits < 2 ? 0 : reduced ? 1 : smooth((age - 5) / 27)
+          const scan = Math.atan2(g.p.x - b.center.x, 13)
+          const flinch = reduced ? 0 : smooth(age / 11) * (1 - smooth((age - 19) / 43))
+          const turn = flinch * Math.sign(b.impact.x)
+          core.position.set(0, 0, 0)
+          core.rotation.set(0, 0, 0)
           core.scale.setScalar(1)
-          head.position.set(0,4.16+.2*Math.sin(time*3)-2.01*open,-8.7+3.46*open)
-          head.rotation.set(-.29,scan*(.74-.54*open),.058*Math.sin(time*4))
-          head.scale.setScalar(1.27-.18*open)
-          back.visible=b.hits<2
-          wings.forEach((wing,i)=>{
-            const s=i?1:-1
-            const broken=b.broken.has(i)
-            const flying=broken && !reduced && b.impact.x===fists[i].x && age<65
-            const t=flying ? clamp(age/65):0
-            const ram=b.ram
-            const speed=Math.max(1,Math.hypot(ram.x,ram.z))
-            const approach=clamp(1-Math.hypot(g.p.x-b.center.x-fists[i].x,g.p.z-b.center.z)/7)
-            const brace=g.mega ? approach : 0
-            const float=.28*Math.sin(time*4+i)
-            wing.visible=!broken||flying
-            wing.position.set(s*3.17 + t*ram.x/speed*7.7, 2.06+float+17*t*(1-t),-1.74-.27*brace-t*ram.z/speed*7.7)
-            wing.rotation.set(-.26+.2*brace+4*t, -.12*s*brace+s*t*4.2, .14*Math.cos(time*3+i)-s*(.22*brace+t*1.4))
-            wing.scale.setScalar((1.11+.072*brace)*(1-smooth((t-.58)/.42)))
-            wing.scale.z *= 1-.34*Math.sin(Math.PI*clamp(t*3))
-            shadow[i](fists[i].x,0,broken?100:1.75)
-            socket.set(s*2.15,head.position.y,-7.76)
-            elbow.set(s*4.1,2.45+float,-2.36)
-            coils[i](!reduced && !broken && b.age>95,socket,elbow,time+i,.068,.25)
+          head.position.set(
+            turn * 1.52,
+            4.16 + 0.2 * Math.sin(time * 3) - 2.01 * open - 0.54 * flinch,
+            -8.7 + 3.46 * open + 0.68 * flinch,
+          )
+          head.rotation.set(
+            -0.29 + 0.19 * flinch,
+            scan * (0.74 - 0.54 * open) + turn * 0.39,
+            0.058 * Math.sin(time * 4) - turn * 0.83,
+          )
+          back.position.x = turn * 1.14
+          head.scale.setScalar(1.27 - 0.18 * open)
+          back.visible = b.hits < 2
+          wings.forEach((wing, i) => {
+            const s = i ? 1 : -1
+            const broken = b.broken.has(i)
+            const flying = broken && !reduced && b.impact.x === fists[i].x && age < 65
+            const t = flying ? clamp(age / 65) : 0
+            const ram = b.ram
+            const speed = Math.max(1, Math.hypot(ram.x, ram.z))
+            const approach = clamp(1 - Math.hypot(g.p.x - b.center.x - fists[i].x, g.p.z - b.center.z) / 7)
+            const brace = g.mega ? approach : 0
+            const float = 0.28 * Math.sin(time * 4 + i)
+            wing.visible = !broken || flying
+            wing.position.set(
+              s * (3.17 + 2.32 * Math.sin(Math.PI * t)) + ((t * ram.x) / speed) * 7.7,
+              2.06 + float + 17 * t * (1 - t),
+              -1.74 - 0.27 * brace - ((t * ram.z) / speed) * 7.7,
+            )
+            wing.rotation.set(
+              -0.26 + 0.2 * brace + 4 * t,
+              -0.12 * s * brace + s * t * 4.2,
+              0.14 * Math.cos(time * 3 + i) - s * (0.22 * brace + t * 1.4),
+            )
+            wing.scale.setScalar((1.11 + 0.072 * brace) * (1 - smooth((t - 0.58) / 0.42)))
+            wing.scale.z *= 1 - 0.34 * Math.sin(Math.PI * clamp(t * 3))
+            shadow[i](fists[i].x, 0, broken ? 100 : 1.75)
+            socket.set(head.position.x + s * 2.15, head.position.y, -7.76)
+            elbow.set(s * 4.1, 2.45 + float, -2.36)
+            coils[i](!reduced && !broken && b.age > 95, socket, elbow, time + i, 0.068, 0.25)
           })
-          marks.forEach((m,i)=>{
-            const active=!b.broken.has(i)&&(i<2||b.hits===2)
-            const q=fists[i]
-            const imminent=Math.hypot(g.p.x-b.center.x-q.x,g.p.z-b.center.z-q.z)
-            m(active,q.x,-q.z,time*1.5,g.mega ? clamp(1-imminent/8):0,!g.mega,.14,g.mega?mint:0xff4353)
+          marks.forEach((m, i) => {
+            const active = !b.broken.has(i) && (i < 2 || b.hits === 2)
+            const q = fists[i]
+            const imminent = Math.hypot(g.p.x - b.center.x - q.x, g.p.z - b.center.z - q.z)
+            m(
+              active,
+              q.x,
+              -q.z,
+              time * 1.5,
+              g.mega ? clamp(1 - imminent / 8) : 0,
+              !g.mega,
+              0.14,
+              g.mega ? mint : 0xff4353,
+            )
           })
         }
       }
       case 'blackwell': {
-        const nodes = towers.map((q) => {
-          const g = add(parts, new T.Group(), q.x, 0, -q.z)
-          drum(g, black, 1.26, 0.42, 0.2, 8)
-          drum(g, copper, 0.86, 1.9, 1, 8)
-          for (const y of [0.5, 1.1, 1.7]) hoop(g, yellow, 0.92, 0.09, y)
-          add(g, new T.Mesh(new T.OctahedronGeometry(0.8), yellow), 0, 2.7)
-          halo(g, gold, 5, 0.65, 0, 2.6)
-          batch(g)
-          return g
-        })
-        const track = marker(parts, yellow, 3.2),
-          locked = marker(parts, scarlet, 3.2)
-        const laser = drum(parts, scarlet, 0.05, 12, 6)
-        const blast = drum(parts, bright(0xffbd63, 1.8), 3.2, 12, 6)
-        return ({ boss: b }, time) => {
-          nodes.forEach((o, i) => {const q=b.tower(i); o.position.set(q.x,0,-q.z);o.visible = !b.broken.has(i)})
-          const { x, z } = b.lock
-          track.visible = b.phase < lockTick
-          locked.visible = !track.visible
-          for (const m of [track, locked]) {
-            m.position.set(x, 0.18, -z)
-            m.rotation.y = time * 2
+        const nodes = towers.map(() => {
+          const tower = add(parts, new T.Group())
+          const pad = contactShadow(tower, 4.45, 4.34)
+          pad(0, 0, 0.4)
+          drum(tower, steel, 1.49, 0.18, 0.11, 8)
+          drum(tower, black, 1.29, 0.43, 0.21, 8)
+          drum(tower, copper, 0.87, 1.78, 1, 8)
+          for (const y of [0.53, 1.12, 1.69]) hoop(tower, yellow, 0.92, 0.085, y)
+          for (let i = 0; i < 4; i++) {
+            const a = (tau * i) / 4 + 0.785
+            box(
+              tower,
+              steel,
+              0.36,
+              1.69,
+              0.34,
+              0.92 * Math.sin(a),
+              1.16,
+              0.92 * Math.cos(a),
+              0.068,
+            ).rotation.y = a
+            box(
+              tower,
+              copper,
+              0.56,
+              0.67,
+              0.67,
+              1.04 * Math.sin(a),
+              0.43,
+              1.04 * Math.cos(a),
+              0.09,
+            ).rotation.y = a
+            box(tower, yellow, 0.13, 0.55, 0.09, 1.1 * Math.sin(a), 1.12, 1.1 * Math.cos(a)).rotation.y = a
           }
-          laser.position.set(x, 6, -z)
-          const r = 0.06 + clamp((b.phase - lockTick) / (blastTick - lockTick)) ** 3 * 0.36
-          laser.scale.set(r / 0.05, 1, r / 0.05)
+          drum(tower, black, 1.07, 0.27, 1.91, 8)
+          hoop(tower, yellow, 0.78, 0.076, 2.06)
+          batch(tower)
+          const gem = add(tower, new T.Mesh(new T.OctahedronGeometry(0.73), yellow), 0, 2.89)
+          const glow = halo(tower, gold, 5, 0.65, 0, 2.62)
+          return { tower, gem, glow }
+        })
+        const track = target(parts, 3.2, gold)
+        const armed = target(parts, 1.68, mint)
+        const laser = new T.MeshBasicMaterial({
+          transparent: true,
+          opacity: 0.73,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        })
+        const beam = add(parts, new T.Mesh(new T.CylinderGeometry(1, 1, 1, 8), laser))
+        const flare = halo(parts, 0xff2647, 4, 0.86)
+        const impactPoint = new T.Vector3(),
+          source = new T.Vector3(),
+          axis = new T.Vector3(),
+          up = new T.Vector3(0, 1, 0)
+        const explosion = add(parts, new T.Group())
+        const flame = hoop(explosion, bright(0xffdd85, 1.36), 1, 0.067, 0.25)
+        const scorch = new T.MeshBasicMaterial({
+          color: 0xff2914,
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        })
+        const shock = add(
+          explosion,
+          new T.Mesh(new T.CylinderGeometry(3.2, 2.1, 1.68, 24, 1, true), scorch),
+          0,
+          0.87,
+        )
+        const casing = add(
+          explosion,
+          new T.InstancedMesh(new T.BoxGeometry(0.38, 0.37, 0.93), metal(0xff9842, 0.32), 12),
+        )
+        casing.frustumCulled = false
+        const matrix = new T.Matrix4(),
+          scale = new T.Vector3(),
+          spin = new T.Euler()
+        const debris = impact(parts, 0xff442a)
+        return ({ boss: b }, time, _, reduced) => {
           const age = b.age - b.lastBlast
-          blast.position.set(b.blast.x, 6, -b.blast.z)
-          blast.visible = age < 22
-          blast.scale.setScalar(1 - clamp(age / 22))
+          const live = !b.defeated
+          const { x, z } = b.lock
+          const locked = b.phase >= lockTick
+          const power = clamp((b.phase - lockTick) / (blastTick - lockTick))
+          const tint = locked ? 0xff2444 : gold
+          let aim = -1
+          nodes.forEach(({ tower, gem, glow }, i) => {
+            const q = b.tower(i)
+            tower.position.set(q.x, 0, -q.z)
+            tower.visible = live && !b.broken.has(i)
+            const focus = tower.visible && Math.hypot(x - q.x, z - q.z) < 2.6
+            if (focus) aim = i
+            gem.material = focus && locked ? scarlet : yellow
+            gem.scale.setScalar(focus ? 1.26 : 1)
+            gem.position.y = 2.92 + 0.19 * Math.sin(time * 5 + i)
+            gem.rotation.y = time * 2.7
+            glow.material.opacity = focus ? 0.98 : 0.56
+            glow.material.color.setHex(focus ? tint : gold)
+          })
+          const q = aim >= 0 ? b.tower(aim) : b.lock
+          armed(aim >= 0, q.x, -q.z, time * 2, 1, false, 0.15, locked ? 0xff2342 : mint)
+          const show = live && age > 17
+          track(
+            show,
+            x,
+            -z,
+            locked ? 0 : -time * 2,
+            locked ? 1 - power : b.phase / lockTick,
+            locked,
+            0.16,
+            tint,
+          )
+          beam.visible = flare.visible = show
+          if (show) {
+            core.updateMatrix()
+            source.set(0, 1.9, 1.8).applyMatrix4(core.matrix)
+            impactPoint.set(x, 0.16, -z)
+            axis.subVectors(impactPoint, source)
+            const w = locked ? 0.083 + 0.22 * power ** 3 : 0.043
+            beam.scale.set(w, axis.length(), w)
+            beam.position.lerpVectors(impactPoint, source, 0.5)
+            beam.quaternion.setFromUnitVectors(up, axis.normalize())
+            laser.color.setHex(tint)
+            flare.position.copy(source)
+            flare.material.color.setHex(tint)
+            flare.scale.setScalar(3.2 + power * 4)
+          }
+          explosion.visible = age < 22
+          if (explosion.visible) {
+            explosion.position.set(b.blast.x, 0, -b.blast.z)
+            const u = 1 - smooth(age / 22)
+            flame.scale.setScalar(0.52 + 2.7 * (1 - u))
+            shock.scale.set(1 - u * 0.58, u, 1 - u * 0.58)
+            shock.position.y = 0.87 * u
+            scorch.opacity = 0.63 * u
+            casing.visible = !reduced && age === b.contactAge
+            if (casing.visible) {
+              const d = age / 22
+              for (let i = 0; i < 12; i++) {
+                const a = (tau * i) / 12
+                const r = 0.94 + d * (1.55 + (i % 3))
+                const y = 0.43 + d * (5 + (i % 4) - 5 * d)
+                matrix.makeRotationFromEuler(spin.set(a + d * 4, a - d * 2.4, i + d * 3))
+                casing.setMatrixAt(
+                  i,
+                  matrix.scale(scale.setScalar(u)).setPosition(r * Math.sin(a), y, r * Math.cos(a)),
+                )
+              }
+              casing.instanceMatrix.needsUpdate = true
+            }
+          }
+          debris(b.blast.x, 0.53, -b.blast.z, reduced || age === b.contactAge ? 1 : age / 49, 5)
         }
       }
       case 'kepler': {
@@ -298,16 +503,26 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           0.07,
         )
         ice.rotation.x = -Math.PI / 2
-        const track=hoop(parts, blue, 6, 0.045, 0.11)
-        track.position.z=2
+        const track = hoop(parts, blue, 6, 0.045, 0.11)
+        track.position.z = 2
+        const frost = metal(0x23beff, 0.23, 0.16)
+        frost.emissive.setHex(0x063e9c)
+        const dangerIce = metal(0xf4174a, 0.19, 0.26)
+        dangerIce.emissive.setHex(0x910e24)
         const shards = Array.from({ length: 6 }, (_, i) => {
           const g = add(parts, new T.Group()),
             mat = i % 2 ? scarlet : blue
           if (i % 2) {
-            for (const sign of [-1, 1])
-              box(g, mat, 0.34, 2.25, 0.45, 0, 1.1, 0, 0.07).rotation.z = sign * 0.76
+            for (const sign of [-1, 1]) {
+              const spike = add(g, new T.Mesh(new T.OctahedronGeometry(1), dangerIce), sign * 0.38, 1.03)
+              spike.scale.set(0.51, 1.56, 0.54)
+              spike.rotation.z = -sign * 0.44
+              box(g, mat, 0.19, 1.58, 0.2, 0, 1.08, 0.54, 0.055).rotation.z = sign * 0.76
+            }
           } else {
-            add(g, new T.Mesh(new T.OctahedronGeometry(1), mat), 0, 1.25).scale.y = 1.32
+            add(g, new T.Mesh(new T.OctahedronGeometry(1.09), frost), 0, 1.56).scale.y = 1.33
+            for (const sign of [-1, 1])
+              box(g, blue, 0.14, 1.09, 0.12, sign * 0.43, 1.32, 0.56).rotation.z = -sign * 0.7
             hoop(g, glow, 1.31, 0.064, 1.2)
           }
           hoop(g, mat, 1.45, 0.055, 0.15)
@@ -316,7 +531,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           return g
         })
         return ({ boss: b }, time) => {
-          track.visible=!b.overdrive
+          track.visible = !b.overdrive
+          core.position.x = 2.16 * Math.sin(time * 1.2)
+          core.rotation.z = 0.14 * Math.cos(time * 1.2)
+          wings.forEach((wing, i) => (wing.rotation.z += (i ? 1 : -1) * 0.34 * Math.sin(time * 5.1)))
           shards.forEach((s, i) => {
             const q = b.crystal(i)
             s.visible = !b.broken.has(i)
@@ -327,101 +545,137 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
       }
       case 'maxwell':
       case 'pascal': {
-        const wall=firewall(parts)
-        const piston=add(parts,new T.Group())
-        const crown=add(piston,new T.Group())
-        drum(piston,black,1.94,.27,.12,12)
-        drum(crown,steel,1.83,.5,0,12)
-        drum(crown,black,1.5,.04,.26,12)
-        hoop(crown,glow,1.71,.105,.29)
-        arrows(crown,0,.29,.45,0,glow)
-        for(let i=0;i<8;i++){
-          const a=i*tau/8
-          box(crown,i%2?steel:glow,.26,1.53,.32,1.24*Math.sin(a),-.81,1.24*Math.cos(a)).rotation.y=a
+        const wall = firewall(parts)
+        const piston = add(parts, new T.Group())
+        const crown = add(piston, new T.Group())
+        drum(piston, black, 1.94, 0.27, 0.12, 12)
+        drum(crown, steel, 1.83, 0.5, 0, 12)
+        drum(crown, black, 1.5, 0.04, 0.26, 12)
+        hoop(crown, glow, 1.71, 0.105, 0.29)
+        arrows(crown, 0, 0.29, 0.45, 0, glow)
+        for (let i = 0; i < 8; i++) {
+          const a = (i * tau) / 8
+          box(
+            crown,
+            i % 2 ? steel : glow,
+            0.26,
+            1.53,
+            0.32,
+            1.24 * Math.sin(a),
+            -0.81,
+            1.24 * Math.cos(a),
+          ).rotation.y = a
         }
         batch(crown)
-        const eye=marker(parts,yellow,1.32)
-        const jet=impact(parts,mint)
-        const focus=halo(parts,gold,6,.45)
-        const coils=wings.map(()=>arc(parts,0xff842e))
-        const hand=new T.Vector3(), edge=new T.Vector3()
-        const landing=target(parts,1.8,mint)
-        return (g,time,back,reduced)=>{
-          const b=g.boss
-          const d=b.front, side=b.beamAxis==='x'
-          const age=b.phase-beamStart
-          wall(d,side,!(b.crossed&1),b.beamDirection,b.phase,time)
-          const jumping=level==='pascal'
-          piston.visible=eye.visible=focus.visible=jumping
-          const firing=reduced?0:smooth((age+10)/12)*(1-smooth((age-2)/34))
-          if(jumping){
-            const pad=b.piston
-            const exposed=b.launched && b.launchAge<130 && !g.ground
-            const lift=b.launched && !reduced ? smooth(b.launchAge/7)*(1-smooth((b.launchAge-7)/31)):0
-            piston.position.set(pad.x,0,-pad.z)
-            crown.position.y=.12+lift*1.52
-            landing(true,pad.x,-pad.z,time,exposed?0:1,false,.435+lift*1.52)
-            jet(pad.x,.54,-pad.z,b.launched&&!reduced?b.launchAge/44:1,3.8)
-            const slide=reduced ? 1:smooth((b.age-b.lastHit)/32)
-            const x=T.MathUtils.lerp(b.impact.x,b.highEyeX,slide)
-            const y=4.4+.12*Math.sin(time*4)
-            core.position.set(x,y,-6.2)
+        const eye = marker(parts, yellow, 1.32)
+        const jet = impact(parts, mint)
+        const focus = halo(parts, gold, 6, 0.45)
+        const coils = wings.map(() => arc(parts, 0xff842e))
+        const hand = new T.Vector3(),
+          edge = new T.Vector3()
+        const landing = target(parts, 1.8, mint)
+        return (g, time, back, reduced) => {
+          const b = g.boss
+          const d = b.front,
+            side = b.beamAxis === 'x'
+          const age = b.phase - beamStart
+          wall(d, side, !(b.crossed & 1), b.beamDirection, b.phase, time)
+          const jumping = level === 'pascal'
+          piston.visible = eye.visible = focus.visible = jumping
+          const firing = reduced ? 0 : smooth((age + 10) / 12) * (1 - smooth((age - 2) / 34))
+          if (jumping) {
+            const pad = b.piston
+            const exposed = b.launched && b.launchAge < 130 && !g.ground
+            const lift =
+              b.launched && !reduced ? smooth(b.launchAge / 7) * (1 - smooth((b.launchAge - 7) / 31)) : 0
+            piston.position.set(pad.x, 0, -pad.z)
+            crown.position.y = 0.12 + lift * 1.52
+            landing(true, pad.x, -pad.z, time, exposed ? 0 : 1, false, 0.435 + lift * 1.52)
+            jet(pad.x, 0.54, -pad.z, b.launched && !reduced ? b.launchAge / 44 : 1, 3.8)
+            const slide = reduced ? 1 : smooth((b.age - b.lastHit) / 32)
+            const x = T.MathUtils.lerp(b.impact.x, b.highEyeX, slide)
+            const y = 4.4 + 0.12 * Math.sin(time * 4)
+            core.position.set(x, y, -6.2)
             core.scale.setScalar(1.09)
-            back.position.x=x
-            core.rotation.set(-.21,0,(1-slide)*.2)
-            eye.position.set(x,y+.55,-3.67)
-            eye.rotation.set(Math.PI/2-.21,time*1.65,0)
-            eye.scale.setScalar(exposed?1.23:1)
+            back.position.x = x
+            core.rotation.set(-0.21, 0, (1 - slide) * 0.2)
+            eye.position.set(x, y + 0.55, -3.67)
+            eye.rotation.set(Math.PI / 2 - 0.21, time * 1.65, 0)
+            eye.scale.setScalar(exposed ? 1.23 : 1)
             focus.position.copy(eye.position)
-            focus.material.opacity=exposed?.84:.25
+            focus.material.opacity = exposed ? 0.84 : 0.25
+          } else {
+            core.position.y -= firing * 0.62
+            core.rotation.z += side ? -0.13 * b.beamDirection * firing : 0
           }
-          else{
-            core.position.y-=firing*.62
-            core.rotation.z+=side?-.13*b.beamDirection*firing:0
-          }
-          wings.forEach((wing,i)=>{
-            const s=i?1:-1
-            const cast=!side || s===-b.beamDirection ? firing : .35*firing
-            wing.position.z+=cast*1.58
-            wing.position.y-=cast*.89
-            wing.rotation.x+=cast*.46
-            wing.rotation.z-=s*cast*.28
-            const zap=cast>.03 && !jumping
-            if(zap){
+          wings.forEach((wing, i) => {
+            const s = i ? 1 : -1
+            const cast = !side || s === -b.beamDirection ? firing : 0.35 * firing
+            wing.position.z += cast * 1.58
+            wing.position.y -= cast * 0.89
+            wing.rotation.x += cast * 0.46
+            wing.rotation.z -= s * cast * 0.28
+            const zap = cast > 0.03 && !jumping
+            if (zap) {
               wing.updateMatrix()
               core.updateMatrix()
-              hand.set(1.7*s,-.58,2.59).applyMatrix4(wing.matrix).applyMatrix4(core.matrix)
-              const front=Math.abs(d)>13?-b.beamDirection*13:d
-              const tip=Math.sqrt(196-front*front)*s
-              edge.set(side?front:tip,.73,side?tip:-front)
+              hand
+                .set(1.7 * s, -0.58, 2.59)
+                .applyMatrix4(wing.matrix)
+                .applyMatrix4(core.matrix)
+              const front = Math.abs(d) > 13 ? -b.beamDirection * 13 : d
+              const tip = Math.sqrt(196 - front * front) * s
+              edge.set(side ? front : tip, 0.73, side ? tip : -front)
             }
-            coils[i](zap,hand,edge,time+.3*i,.105*cast,.32)
+            coils[i](zap, hand, edge, time + 0.3 * i, 0.105 * cast, 0.32)
           })
         }
       }
       case 'turing': {
-        const copies = [core.clone(), core.clone(), core.clone()]
         const crown = add(parts, new T.Group())
-        for (const s of [-1, 0, 1])
-          box(crown, yellow, 0.4, s ? 0.81 : 1.15, 0.42, s * 0.54, 0, 0, 0.06).rotation.z = -s * 0.32
-        box(crown, yellow, 1.6, 0.27, 0.54, 0, -0.43, 0)
-        halo(crown, gold, 5, 0.7)
-        for (const o of copies) parts.add(o)
-        const rings = copies.map(() => marker(parts, glow, 1.93))
-        return ({ boss: b }, time, back) => {
+        for (const s of [-1, 0, 1]) {
+          const h = s ? 0.87 : 1.24
+          box(crown, yellow, 0.41, h, 0.4, s * 0.61, 0, 0, 0.068).rotation.z = -s * 0.32
+          add(crown, new T.Mesh(new T.OctahedronGeometry(0.2), yellow), s * 0.8, h * 0.5 + 0.13)
+        }
+        box(crown, yellow, 1.73, 0.28, 0.54, 0, -0.43, 0, 0.06)
+        add(crown, new T.Mesh(new T.OctahedronGeometry(0.27), scarlet), 0, -0.22, 0.31)
+        halo(crown, gold, 5.6, 0.74)
+        batch(crown)
+        const moths = Array.from({ length: 3 }, () => {
+          const body = add(parts, core.clone())
+          const wings = ['Left', 'Right'].map((s) => body.getObjectByName('turing' + s)!)
+          return { body, wings, shadow: contactShadow(parts, 5.8, 2.9), mark: target(parts, 2, mint) }
+        })
+        return ({ boss: b }, time, back, reduced) => {
           core.visible = back.visible = false
           crown.visible = b.phase < reveal
-          copies.forEach((o, i) => {
+          const ready = b.phase >= b.shuffled
+          const air =
+            reduced || ready || b.phase <= reveal
+              ? 0
+              : Math.abs(Math.sin(((b.phase - reveal) / 126) * Math.PI))
+          moths.forEach(({ body, wings, shadow, mark }, i) => {
             const q = b.moth(i)
-            o.position.set(q.x, 2.25 + 0.16 * Math.sin(time * 4), -q.z)
-            o.rotation.set(-0.39, 0, 0)
-            o.scale.setScalar(0.52)
-            rings[i].visible = b.phase >= b.shuffled
-            rings[i].position.set(q.x, 0.09, -q.z)
-            if (i === b.real) crown.position.set(q.x, 5, -q.z)
-            for (const sign of [-1, 1])
-              o.getObjectByName(sign < 0 ? 'turingLeft' : 'turingRight')!.rotation.y =
-                sign * 0.43 * Math.sin(time * 7)
+            const recoil = reduced || q.x !== b.impact.x ? 0 : Math.sin(Math.PI * clamp(b.contactAge / 43))
+            const beat = Math.sin(time * 11 + i * 2)
+            body.position.set(q.x, 2.31 + 0.2 * beat + air * 0.91 + recoil * 1.19, -q.z - recoil * 0.84)
+            body.rotation.set(
+              -0.37 - recoil * 0.52,
+              -0.027 * q.x,
+              0.11 * beat + air * (i - 1) * 0.39 - recoil * 0.65,
+            )
+            body.scale.setScalar(0.54 + 0.055 * recoil)
+            shadow(q.x, -q.z, body.position.y)
+            mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - b.shuffled) / 360))
+            if (i === b.real) {
+              crown.position.set(q.x, body.position.y + 2.88, -q.z)
+              crown.rotation.z = beat * 0.12
+            }
+            wings.forEach((wing, j) => {
+              const side = j ? 1 : -1
+              wing.rotation.set(0, side * (0.66 * beat + 0.34 * air), side * 0.16 * beat)
+            })
           })
         }
       }
@@ -429,7 +683,9 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
   }
   const update = build()
   return (g, time, back, reduced = false) => {
-    parts.visible = g.boss.active && (!g.boss.defeated || (level === 'volta' && g.boss.age - g.boss.lastHit < returnTicks))
+    const b = g.boss
+    parts.visible =
+      b.active && (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
     perform(g, time, back, reduced, () => update(g, time, back, reduced))
   }
 }

@@ -6,23 +6,29 @@ import { add, batch, box, bright } from './geometry.ts'
 // contact without expanding the apparent danger zone beyond the hitbox.
 export function target(parent: T.Group, radius: number, color: number) {
   const uniforms = {
-    tint: {value:new T.Color(color)},
-    charge: {value:0},
-    strength: {value:1},
-    angle: {value:0},
-    warning: {value:0},
+    tint: { value: new T.Color(color) },
+    charge: { value: 0 },
+    strength: { value: 1 },
+    angle: { value: 0 },
+    warning: { value: 0 },
   }
   const scale = 2.45 * radius
-  const mesh = add(parent,new T.Mesh(new T.PlaneGeometry(scale,scale), new T.ShaderMaterial({
-    uniforms,
-    transparent:true, depthWrite:false, blending:T.AdditiveBlending,
-    vertexShader:`
+  const mesh = add(
+    parent,
+    new T.Mesh(
+      new T.PlaneGeometry(scale, scale),
+      new T.ShaderMaterial({
+        uniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        vertexShader: `
       varying vec2 v;
       void main() {
         v = (uv - .5) * 2.45;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
-    fragmentShader:`
+        fragmentShader: `
       varying vec2 v;
       uniform vec3 tint;
       uniform float charge,angle,strength,warning;
@@ -47,98 +53,138 @@ export function target(parent: T.Group, radius: number, color: number) {
         gl_FragColor=vec4(col,strength);
         #include <colorspace_fragment>
       }`,
-  })))
-  mesh.rotation.x=-Math.PI*.5
-  return (visible:boolean, x:number, z:number, t:number, charge=0, warning=false, y=.145, tint=color) => {
+      }),
+    ),
+  )
+  mesh.rotation.x = -Math.PI * 0.5
+  return (
+    visible: boolean,
+    x: number,
+    z: number,
+    t: number,
+    charge = 0,
+    warning = false,
+    y = 0.145,
+    tint = color,
+  ) => {
     mesh.visible = visible
-    if(!visible) return
-    mesh.position.set(x,y,z)
-    uniforms.charge.value=charge
-    uniforms.angle.value=t
+    if (!visible) return
+    mesh.position.set(x, y, z)
+    uniforms.charge.value = charge
+    uniforms.angle.value = t
     uniforms.tint.value.setHex(tint)
-    uniforms.warning.value=Number(warning)
-    uniforms.strength.value=warning ? .83+.16*charge : .73
+    uniforms.warning.value = Number(warning)
+    uniforms.strength.value = warning ? 0.83 + 0.16 * charge : 0.73
   }
 }
 
 // The lane shrinks behind a moving projectile and stops at the playable edge.
 export function lane(parent: T.Group, color: number, radius: number) {
-  const group = add(parent,new T.Group())
-  const surface = new T.MeshBasicMaterial({color,transparent:true,opacity:.11,depthWrite:false,blending:T.AdditiveBlending})
-  const line = new T.MeshBasicMaterial({color,transparent:true,opacity:.47,depthWrite:false,blending:T.AdditiveBlending})
+  const group = add(parent, new T.Group())
+  const surface = new T.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.11,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  })
+  const line = new T.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.47,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  })
   const path = add(group, new T.Group())
-  box(path,surface,2*radius,.012,1,0,0,.5)
-  for(const s of [-1,1]) box(path,line,.055,.022,1,s*radius,0,.5)
+  box(path, surface, 2 * radius, 0.012, 1, 0, 0, 0.5)
+  for (const s of [-1, 1]) box(path, line, 0.055, 0.022, 1, s * radius, 0, 0.5)
   batch(path)
-  const chevrons = add(group,new T.Group())
-  const light=bright(color,1.12)
-  for (let i=0;i<5;i++) for(const s of [-1,1])
-    box(chevrons,light,.54,.035,.092,.225*s,0,3*i+.21).rotation.y=s*.48
+  const chevrons = add(group, new T.Group())
+  const light = bright(color, 1.12)
+  for (let i = 0; i < 5; i++)
+    for (const s of [-1, 1])
+      box(chevrons, light, 0.54, 0.035, 0.092, 0.225 * s, 0, 3 * i + 0.21).rotation.y = s * 0.48
   batch(chevrons)
-  return (visible:boolean, x:number, z:number, t:number, aligned:boolean, tint=color) => {
+  return (visible: boolean, x: number, z: number, t: number, aligned: boolean, tint = color) => {
     group.visible = visible
-    if(!visible)return
-    group.position.set(x,.124,z)
-    const length = Math.max(.01,Math.sqrt(12*12-x*x)-z)
-    path.scale.z=length
+    if (!visible) return
+    group.position.set(x, 0.124, z)
+    const length = Math.max(0.01, Math.sqrt(12 * 12 - x * x) - z)
+    path.scale.z = length
     line.color.setHex(tint)
     surface.color.setHex(tint)
     light.color.setHex(tint)
-    surface.opacity = aligned?.17:.075
-    chevrons.position.z = length*.13
-    chevrons.scale.z = length*.063
-    chevrons.scale.x = aligned ? 1.24 : .94
-    light.color.multiplyScalar(.74+.26*Math.sin(t*7))
+    surface.opacity = aligned ? 0.17 : 0.075
+    chevrons.position.z = length * 0.13
+    chevrons.scale.z = length * 0.063
+    chevrons.scale.x = aligned ? 1.24 : 0.94
+    light.color.multiplyScalar(0.74 + 0.26 * Math.sin(t * 7))
   }
 }
 
 // A fixed pool of bright, irregular segments, updated in one draw. Endpoints
 // are dynamic, so electric arcs follow the hand and the moving projectile.
-export function arc(parent:T.Group,color:number) {
-  const count=16
-  const links=add(parent,new T.InstancedMesh(new T.BoxGeometry(),bright(color,1.32),count))
-  links.frustumCulled=false
-  const from = new T.Vector3(), to = new T.Vector3(), dir = new T.Vector3()
-  const z = new T.Vector3(0,0,1), q = new T.Quaternion(), matrix = new T.Matrix4(), scale = new T.Vector3()
-  return (visible:boolean,a:T.Vector3,b:T.Vector3,t:number,width:number,spread:number) => {
-    links.visible=visible
-    if(!visible) return
+export function arc(parent: T.Group, color: number) {
+  const count = 16
+  const links = add(parent, new T.InstancedMesh(new T.BoxGeometry(), bright(color, 1.32), count))
+  links.frustumCulled = false
+  const from = new T.Vector3(),
+    to = new T.Vector3(),
+    dir = new T.Vector3()
+  const z = new T.Vector3(0, 0, 1),
+    q = new T.Quaternion(),
+    matrix = new T.Matrix4(),
+    scale = new T.Vector3()
+  return (visible: boolean, a: T.Vector3, b: T.Vector3, t: number, width: number, spread: number) => {
+    links.visible = visible
+    if (!visible) return
     from.copy(a)
-    for(let i=0;i<count;i++) {
-      const u=(i+1)/count
-      const w=spread*Math.sin(u*Math.PI)
-      const phase=i*37.7+Math.floor(t*22)
-      to.lerpVectors(a,b,u)
-      to.x += w*Math.sin(phase*1.76)
-      to.y += w*Math.sin(phase*2.3)
-      to.z += w*Math.cos(phase*.66)
-      dir.subVectors(to,from)
-      scale.set(width,width,dir.length()+width*.42)
-      q.setFromUnitVectors(z,dir.normalize())
-      from.lerp(to,.5)
-      links.setMatrixAt(i,matrix.compose(from,q,scale))
+    for (let i = 0; i < count; i++) {
+      const u = (i + 1) / count
+      const w = spread * Math.sin(u * Math.PI)
+      const phase = i * 37.7 + Math.floor(t * 22)
+      to.lerpVectors(a, b, u)
+      to.x += w * Math.sin(phase * 1.76)
+      to.y += w * Math.sin(phase * 2.3)
+      to.z += w * Math.cos(phase * 0.66)
+      dir.subVectors(to, from)
+      scale.set(width, width, dir.length() + width * 0.42)
+      q.setFromUnitVectors(z, dir.normalize())
+      from.lerp(to, 0.5)
+      links.setMatrixAt(i, matrix.compose(from, q, scale))
       from.copy(to)
     }
-    links.instanceMatrix.needsUpdate=true
+    links.instanceMatrix.needsUpdate = true
   }
 }
 
 // Both axes share one local frame. +z points along travel. A striped pool
 // projects ahead of the hot edge during windup, even on a side sweep.
-export function firewall(parent:T.Group) {
-  const root=add(parent,new T.Group())
-  const uniforms={
-    span:{value:0}, time:{value:0}, power:{value:0}, origin:{value:0},
+export function firewall(parent: T.Group) {
+  const root = add(parent, new T.Group())
+  const uniforms = {
+    span: { value: 0 },
+    time: { value: 0 },
+    power: { value: 0 },
+    origin: { value: 0 },
   }
-  const vertexShader=`
+  const vertexShader = `
     varying vec2 v;
     void main(){
       v=uv;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`
-  const pool=add(root,new T.Mesh(new T.PlaneGeometry(28,6),new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader,
-    fragmentShader:`
+  const pool = add(
+    root,
+    new T.Mesh(
+      new T.PlaneGeometry(28, 6),
+      new T.ShaderMaterial({
+        uniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        vertexShader,
+        fragmentShader: `
       varying vec2 v;
       uniform float origin,time,power;
       void main(){
@@ -155,12 +201,25 @@ export function firewall(parent:T.Group) {
             +vec3(1.,.28,.032)*stripe*fade*.87;
         gl_FragColor=vec4(col,power);
         #include <colorspace_fragment>
-      }`
-  })),0,.145,2)
-  pool.rotation.x=-Math.PI*.5
-  const heat=add(root,new T.Mesh(new T.PlaneGeometry(1,1.56),new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader,
-    fragmentShader:`
+      }`,
+      }),
+    ),
+    0,
+    0.145,
+    2,
+  )
+  pool.rotation.x = -Math.PI * 0.5
+  const heat = add(
+    root,
+    new T.Mesh(
+      new T.PlaneGeometry(1, 1.56),
+      new T.ShaderMaterial({
+        uniforms,
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        vertexShader,
+        fragmentShader: `
       varying vec2 v;
       uniform float span,time,power;
       void main() {
@@ -173,28 +232,33 @@ export function firewall(parent:T.Group) {
         col+=vec3(.52,.3,.05)*smoothstep(.6,.9,p.y);
         gl_FragColor=vec4(col,power*rim*.83);
         #include <colorspace_fragment>
-      }`
-  })),0,.78,0)
-  heat.material.forceSinglePass=true
-  const edge=add(root,new T.Group())
-  box(edge,bright(0xff4808,1.7),1,.25,.5,0,.68)
-  box(edge,bright(0xffe075,1.65),1,.096,.56,0,.81)
-  box(edge,bright(0xff2b21,1.7),1,.105,.62,0,.19)
-  return (d:number,side:boolean,active:boolean,direction:number,phase:number,time:number)=>{
-    const launched=phase>=beamStart
-    const front=launched ? d*direction : -13
-    root.visible=active && Math.abs(front)<14
-    if(!root.visible)return
-    const power=clamp(phase/beamStart)
-    uniforms.origin.value=front
-    uniforms.time.value=time
-    uniforms.power.value=.27+.73*power
-    root.position.set(side?front*direction:0,0,side?0:-front*direction)
-    root.rotation.y=side?Math.PI*.5*direction:direction>0?Math.PI:0
-    const span=2*Math.sqrt(Math.max(0,196-front*front))
-    uniforms.span.value=span
-    edge.scale.set(span,launched?1:.17+.68*power,1)
-    heat.scale.set(span,edge.scale.y,1)
-    heat.position.y=.78*edge.scale.y
+      }`,
+      }),
+    ),
+    0,
+    0.78,
+    0,
+  )
+  heat.material.forceSinglePass = true
+  const edge = add(root, new T.Group())
+  box(edge, bright(0xff4808, 1.7), 1, 0.25, 0.5, 0, 0.68)
+  box(edge, bright(0xffe075, 1.65), 1, 0.096, 0.56, 0, 0.81)
+  box(edge, bright(0xff2b21, 1.7), 1, 0.105, 0.62, 0, 0.19)
+  return (d: number, side: boolean, active: boolean, direction: number, phase: number, time: number) => {
+    const launched = phase >= beamStart
+    const front = launched ? d * direction : -13
+    root.visible = active && Math.abs(front) < 14
+    if (!root.visible) return
+    const power = clamp(phase / beamStart)
+    uniforms.origin.value = front
+    uniforms.time.value = time
+    uniforms.power.value = 0.27 + 0.73 * power
+    root.position.set(side ? front * direction : 0, 0, side ? 0 : -front * direction)
+    root.rotation.y = side ? Math.PI * 0.5 * direction : direction > 0 ? Math.PI : 0
+    const span = 2 * Math.sqrt(Math.max(0, 196 - front * front))
+    uniforms.span.value = span
+    edge.scale.set(span, launched ? 1 : 0.17 + 0.68 * power, 1)
+    heat.scale.set(span, edge.scale.y, 1)
+    heat.position.y = 0.78 * edge.scale.y
   }
 }

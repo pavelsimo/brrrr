@@ -905,3 +905,23 @@ body:has(#boss:not([hidden])) .location {
 #split.behind {
   color: #ffaf7a;
 }
+
+#briefing {
+  display: block;
+  max-width: min(390px, 44vw);
+  margin: 6px auto 0;
+  font-size: clamp(12px, 1.1vw, 16px);
+  color: #e6f4ff;
+  text-transform: none;
+  text-wrap: balance;
+}
+#rush.battle:has(#briefing:not([hidden])) {
+  background: #071024e8;
+  border-bottom: 2px solid #ff8464;
+}
+@media (max-height: 530px) {
+  #briefing {
+    max-width: 50vw;
+    font-size: 11px;
+  }
+}

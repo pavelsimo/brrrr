@@ -1,3 +1,4 @@
+import { overdriveTips } from './boss.ts'
 import type { Settings, Storage } from './save.ts'
 import type { Game } from './sim.ts'
 
@@ -28,7 +29,11 @@ function gameTips(game: Game) {
     'The blue bolt lets you gather at full speed for three seconds. Pink Megacore turns you into a giant for four seconds.',
     'Green Cache Hit boosts your speed. Orange Tensor Core rolls through enemies. Purple Warp Clone shields your lanes.',
   )
-  tips.splice(game.boss.active ? 0 : tips.length, 0, game.boss.spec.tip)
+  tips.splice(
+    game.boss.active ? 0 : tips.length,
+    0,
+    game.boss.overdrive ? overdriveTips[game.level] : game.boss.spec.tip,
+  )
   tips.splice(
     game.branch ? 0 : tips.length,
     0,

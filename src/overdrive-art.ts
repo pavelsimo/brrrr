@@ -29,15 +29,19 @@ export function overdriveArt(arena: T.Group, game: Game) {
       }
       case 'hopper': {
         // Clip the expanding ring at the lip of the deck.
-        const wave = add(part, new T.Mesh(new T.CircleGeometry(13.9, 96), new T.ShaderMaterial({
-          uniforms: { center: { value: new T.Vector2() }, radius: { value: 0 } },
-          vertexShader: `
+        const wave = add(
+          part,
+          new T.Mesh(
+            new T.CircleGeometry(13.9, 96),
+            new T.ShaderMaterial({
+              uniforms: { center: { value: new T.Vector2() }, radius: { value: 0 } },
+              vertexShader: `
             varying vec2 p;
             void main() {
               p = position.xy;
               gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
             }`,
-          fragmentShader: `
+              fragmentShader: `
             varying vec2 p;
             uniform vec2 center;
             uniform float radius;
@@ -48,8 +52,13 @@ export function overdriveArt(arena: T.Group, game: Game) {
               gl_FragColor = vec4(vec3(1.,.04,.08) + vec3(1.,.55,.15)*band, max(band, trail*.84));
               #include <colorspace_fragment>
             }`,
-          transparent: true, depthWrite: false,
-        })), 0, .23)
+              transparent: true,
+              depthWrite: false,
+            }),
+          ),
+          0,
+          0.23,
+        )
         wave.rotation.x = -Math.PI / 2
         return ({ boss: b }) => {
           wave.visible = b.phase >= 105 && b.shock < 22
@@ -59,49 +68,54 @@ export function overdriveArt(arena: T.Group, game: Game) {
       }
       case 'volta': {
         const pad = add(part, new T.Group())
-        drum(pad, steel, 1.94, .08, .11, 16)
-        const ring = hoop(pad, amber, 1.95, .115, .24)
-        const glow = halo(pad, gold, 6, .6, 0, .45)
+        drum(pad, steel, 1.94, 0.08, 0.11, 16)
+        const ring = hoop(pad, amber, 1.95, 0.115, 0.24)
+        const glow = halo(pad, gold, 6, 0.6, 0, 0.45)
         for (let i = 0; i < 8; i++) {
-          const a = i * tau / 8
-          box(pad, amber, .22, .1, .58, 1.45 * Math.sin(a), .19, 1.45 * Math.cos(a)).rotation.y = a
+          const a = (i * tau) / 8
+          box(pad, amber, 0.22, 0.1, 0.58, 1.45 * Math.sin(a), 0.19, 1.45 * Math.cos(a)).rotation.y = a
         }
-        for (const sign of [-1, 1]) box(pad, amber, .85, .09, .3, .24 * sign, .22).rotation.y = sign * .85
+        for (const sign of [-1, 1])
+          box(pad, amber, 0.85, 0.09, 0.3, 0.24 * sign, 0.22).rotation.y = sign * 0.85
         return (g, time) => {
           const b = g.boss
           pad.visible = !!b.caught
           if (!pad.visible) return
           pad.position.set(b.relay.x, 0, -b.relay.z)
           ring.material = distance(g.p.x - b.center.x, g.p.z - b.center.z, b.relay) < 2 ? green : amber
-          glow.material.opacity = .64 + .13 * Math.sin(time * 9)
+          glow.material.opacity = 0.64 + 0.13 * Math.sin(time * 9)
         }
       }
       case 'blackwell': {
-        const track = bright(gold, .43)
-        const orbits = towers.map(q => add(part, new T.Group(), q.x, .1, -q.z))
+        const track = bright(gold, 0.43)
+        const orbits = towers.map((q) => add(part, new T.Group(), q.x, 0.1, -q.z))
         for (const orbit of orbits) {
           for (let i = 0; i < 20; i++) {
-            const a = tau * i / 20
-            box(orbit, track, .42, .04, .09, 2.4 * Math.sin(a), 0, 2.4 * Math.cos(a)).rotation.y = a
+            const a = (tau * i) / 20
+            box(orbit, track, 0.42, 0.04, 0.09, 2.4 * Math.sin(a), 0, 2.4 * Math.cos(a)).rotation.y = a
           }
           batch(orbit)
         }
-        return ({ boss: b }) => orbits.forEach((o, i) => o.visible = !b.broken.has(i))
+        return ({ boss: b }) => orbits.forEach((o, i) => (o.visible = !b.broken.has(i)))
       }
       case 'kepler': {
         // Plot a second of the actual future trajectory to show the turn on ice.
-        const dots = add(part, new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 48))
+        const dots = add(
+          part,
+          new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 48),
+        )
         dots.frustumCulled = false
         const matrix = new T.Matrix4()
-        const red = new T.Color(0xff374b), blue = new T.Color(0x5aeaff)
+        const red = new T.Color(0xff374b),
+          blue = new T.Color(0x5aeaff)
         return ({ boss: b }) => {
           let count = 0
           for (let i = 0; i < 6; i++) {
             if (b.broken.has(i)) continue
             for (let n = 1; n <= 8; n++) {
               const q = b.crystal(i, b.age + n * 15)
-              const size = .19 - .014 * n
-              matrix.makeScale(size, .056, size).setPosition(q.x, .135, -q.z)
+              const size = 0.19 - 0.014 * n
+              matrix.makeScale(size, 0.056, size).setPosition(q.x, 0.135, -q.z)
               dots.setMatrixAt(count, matrix)
               dots.setColorAt(count++, i % 2 ? red : blue)
             }
@@ -119,7 +133,13 @@ export function overdriveArt(arena: T.Group, game: Game) {
         const guide = add(part, new T.Group())
         for (let i = 1; i < 8; i++) {
           const u = i / 8
-          add(guide, new T.Mesh(new T.OctahedronGeometry(.13), amber), u*5, .5 + u * (12 - 7*u), -6.65*u)
+          add(
+            guide,
+            new T.Mesh(new T.OctahedronGeometry(0.13), amber),
+            u * 5,
+            0.5 + u * (12 - 7 * u),
+            -6.65 * u,
+          )
         }
         batch(guide)
         return ({ boss: b }) => {
@@ -127,7 +147,8 @@ export function overdriveArt(arena: T.Group, game: Game) {
           guide.scale.x = Math.sign(b.highEyeX - b.piston.x)
         }
       }
-      default: return () => {}
+      default:
+        return () => {}
     }
   }
   const draw = build()

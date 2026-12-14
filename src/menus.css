@@ -984,3 +984,41 @@
     display: none;
   }
 }
+
+#overdrive {
+  border: 1px solid #ffa997;
+  background: linear-gradient(110deg, #622248, #b23342);
+  box-shadow: 0 4px #4e102d;
+  min-height: clamp(50px, 7.3vh, 76px);
+  transform: skew(-6deg);
+  padding: 5px 1.15em;
+  font: italic 900 clamp(18px, 1.8vw, 28px)/1 var(--display);
+  text-transform: uppercase;
+}
+#overdrive:is(:hover, :focus-visible) {
+  background: #d13c47;
+}
+#overdrive kbd {
+  font: 600 14px 'Space Grotesk';
+  background: #570f2a;
+}
+#overdrive small {
+  display: block;
+  font: 600 10px 'Space Grotesk';
+  color: #ffe3b7;
+  letter-spacing: 0.14em;
+  margin-top: 2px;
+}
+@media (max-height: 570px) {
+  #overdrive {
+    min-height: 42px;
+  }
+}
+@media (min-width: 521px) and (max-width: 740px) {
+  .courseActions :is(#play, #practice, #overdrive) {
+    min-width: 0;
+    padding-inline: 10px;
+    font-size: 17px;
+    gap: 6px;
+  }
+}

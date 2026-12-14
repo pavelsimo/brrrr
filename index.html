@@ -87,6 +87,7 @@
       <span id="rushCount"></span>
       <strong id="rushCue"></strong>
       <div class="meter"><i id="rushMeter"></i></div>
+      <span id="briefing" hidden></span>
       <span id="rushNext" hidden></span>
     </div>
     <div id="contact" aria-hidden="true" hidden></div>
@@ -240,7 +241,7 @@
             <div class="totals">
               <div><span id="laneTitle">Lanes</span><strong id="delivered"></strong></div>
               <div><span id="timeTitle">Time</span><strong id="elapsed"></strong></div>
-              <div><span>Your score</span><strong id="score"></strong></div>
+              <div><span id="scoreTitle">Your score</span><strong id="score"></strong></div>
             </div>
             <div class="medals" id="earned" aria-label="Course medals"></div>
           </div>
@@ -299,6 +300,9 @@
             <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>Play course
           </button>
           <button id="practice" title="Boss practice (B or gamepad X)"><kbd>B</kbd> Boss practice</button>
+          <button id="overdrive" title="Start here. Fight nine remixed bosses with one warp.">
+            <kbd>G</kbd><span>Overdrive<small>9-boss rush</small></span>
+          </button>
         </div>
         <div id="warning" hidden>Starting a course ends this run.</div>
       </div>

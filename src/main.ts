@@ -1,3 +1,6 @@
+import { battleSound } from './battle-sound.ts'
+import { Overdrive } from './overdrive.ts'
+import { guardians, overdriveTips } from './boss.ts'
 import { Splits } from './splits.ts'
 import { aligned, center } from './tunnel.ts'
 import { coach } from './coaching.ts'
@@ -54,6 +57,7 @@ let toastUntil = 0,
   celebration = 0
 let ready = false
 let practice = false
+let rush: Overdrive | undefined
 const controller = () => navigator.getGamepads?.().find((o) => o?.connected)
 function controls() {
   menu.classList.toggle('gamepad', padActive)
@@ -62,6 +66,7 @@ function controls() {
   el('coursesKey').textContent = padActive ? 'Back' : 'L'
   el('skipKey').textContent = padActive ? 'A' : display(keys.jump)
   el('practice').querySelector('kbd')!.textContent = padActive ? 'X' : 'B'
+  el('overdrive').querySelector('kbd')!.textContent = padActive ? 'Y' : 'G'
   const entries = padActive
     ? [
         ['L', 'Move'],
@@ -89,7 +94,7 @@ function controls() {
 }
 function refresh() {
   const c = game.course
-  el('course').textContent = c.name + (practice ? ' · Practice' : '')
+  el('course').textContent = rush ? 'Overdrive · ' + rush.progress : c.name + (practice ? ' · Practice' : '')
   el('tracker').hidden = practice
   document.querySelector<HTMLElement>('.record')!.hidden = practice
   const pb = grid.reserve ? storage.trio : storage.grids[game.level]
@@ -132,7 +137,12 @@ selector.oncancel = (e) => {
 }
 el('choose').onclick = el('switch').onclick = el('browse').onclick = choose
 el('back').onclick = back
-el('next').onclick = () => restart(nextCourse(), practice)
+function advanceRound() {
+  if (!rush) return restart(nextCourse(), practice)
+  const next = rush.last ? new Overdrive(rush.next) : rush.bank(game)
+  restart(next.level, true, next)
+}
+el('next').onclick = advanceRound
 el('plan').onclick = () => {
   if (game.tick || menu.open || selector.open || result.open) return
   const routes = [...storage.paths[game.level].keys()]
@@ -156,7 +166,8 @@ function showIntro(play: boolean) {
 el('skip').onclick = () => showIntro(false)
 
 // Explicit course launches play the tour. Quick retries and route changes stay instant.
-function restart(course?: Level, bossOnly = !course && practice) {
+function restart(course?: Level, bossOnly = !course && practice, round = course ? undefined : rush) {
+  rush = round
   const level = course ?? game.level
   if (selector.open) selector.close()
   if (title.open) title.close()
@@ -174,8 +185,10 @@ function restart(course?: Level, bossOnly = !course && practice) {
     game.p = { x: c.x, y: c.y, z: c.z - 11 }
     game.anchor = { ...game.p, id: 'dome' }
     game.ground = 'dome'
-    game.awake = game.lanes = 32
-    game.route = 'Boss practice'
+    game.awake = 32
+    game.lanes = rush?.lanes ?? 32
+    game.boss.overdrive = !!rush
+    game.route = rush ? 'Overdrive · ' + rush.progress : 'Boss practice'
     game.boss.step(game)
   }
   grid = new Grid(
@@ -297,6 +310,24 @@ function finish() {
         ? 'Full warp delivered'
         : 'Block 07 delivered'
   if (practice) el('highlight').textContent = game.boss.spec.name + ' defeated'
+  el('scoreTitle').textContent = rush ? 'Perfect fights' : 'Your score'
+  if (rush) {
+    const total = rush.bank(game)
+    el('timeTitle').textContent = 'Total time'
+    el('elapsed').innerHTML = seconds(total.ticks).slice(0, -1) + '<small>s</small>'
+    el('score').innerHTML = total.perfect + '<small> / ' + rush.round + '</small>'
+    el('verdict').innerHTML = rush.last ? 'Rush <em>clear!</em>' : 'Boss <em>clear!</em>'
+    el('highlight').textContent =
+      game.boss.spec.name + (game.boss.lastDamage < 0 ? ' · Perfect!' : ' defeated')
+    el('again').querySelector('span')!.textContent = 'Retry fight'
+    el('next').querySelector('span')!.textContent = rush.last
+      ? 'New rush'
+      : 'Next · ' + guardians[rush.next].name
+    el('gridNote').textContent = 'Fight ' + rush.progress + ' · ' + game.boss.spec.name
+    el('compare').textContent = rush.last ? 'All guardians defeated' : 'Surviving lanes carry over'
+    el('math').textContent = 'Started with ' + rush.lanes + ' lanes · Lost ' + (rush.lanes - game.lanes)
+    el('stats').textContent = 'Retry restores the start of this fight.'
+  }
   if (unlocked) el('highlight').textContent += ' · 09 unlocked'
   details(false)
   refresh()
@@ -460,6 +491,7 @@ function poll(dt: number) {
     if (pressed(1) || pressed(8)) back()
     else if (pressed(0)) picker.play()
     else if (pressed(2)) picker.practice()
+    else if (pressed(3)) picker.overdrive()
     else if (pressed(12) || pressed(14)) picker.move(-1)
     else if (pressed(13) || pressed(15)) picker.move(1)
     padButtons = b
@@ -477,7 +509,7 @@ function poll(dt: number) {
   }
   if (result.open) {
     if (pressed(1)) details(!el('summary').hidden)
-    else if (pressed(2)) restart(nextCourse(), practice)
+    else if (pressed(2)) advanceRound()
     else if (pressed(0) || pressed(3)) restart()
     padButtons = b
     return {}
@@ -525,7 +557,7 @@ function hud() {
   el('chain').hidden = !chain.count
   el('split').hidden =
     game.tick >= splitUntil || !settings.ghost || !!game.encounters.effect || game.boss.active
-  el('time').textContent = (game.tick / HZ).toFixed(2).padStart(5, '0')
+  el('time').textContent = ((game.tick + (rush?.ticks ?? 0)) / HZ).toFixed(2).padStart(5, '0')
   const e = game.encounters,
     other = student.game
   el('effect').hidden = !e.effect
@@ -592,6 +624,10 @@ function hud() {
   el('controls').hidden = !settings.hints || !!tip || !!run || boss.active || fork || game.tick > HZ * 2
   el('rush').classList.toggle('battle', boss.active)
   el('boss').hidden = !boss.active
+  const briefing = el('briefing')
+  briefing.hidden = !(rush && !game.tick && boss.active)
+  if (!briefing.hidden && briefing.textContent !== overdriveTips[game.level])
+    briefing.textContent = overdriveTips[game.level]
   if (boss.active) {
     const hp = el('health')
     el('bossName').textContent = boss.spec.name
@@ -602,7 +638,7 @@ function hud() {
       hp.children[i].classList.toggle('empty', i >= hp.childElementCount - damage)
     hp.classList.toggle('impact', !settings.reduced && boss.contactAge >= 0 && boss.contactAge < 22)
     const cue = boss.cue(game)
-    el('rushCount').textContent = cue.label
+    el('rushCount').textContent = rush && !game.tick ? 'Overdrive · ' + rush.progress : cue.label
     el('rushCue').textContent = practice && !game.tick ? 'Move to start' : cue.action
     el('rushMeter').style.width = cue.progress * 100 + '%'
     el('rush').classList.toggle('warning', cue.warning)
@@ -737,6 +773,11 @@ function step(input: Input) {
     splitUntil = game.tick + 2 * HZ
   }
   game.step(action)
+  if (game.boss.active) battleSound(audio, game)
+  if (rush && game.boss.clear) {
+    game.finished = true
+    game.emit('finish')
+  }
   if (!practice && game.tick) {
     demo.record(action)
     if (game.tick === 1) game.emit('kernel')
