@@ -608,16 +608,23 @@ function hud() {
   } else {
     el('rush').classList.remove('warning')
     if (fork) {
-      el('rushCount').textContent = 'Warp divergence · ½ speed'
-      el('rushCue').textContent = game.mask ? 'Odd lanes' : 'Even lanes'
+      const relay = game.relay!
+      const gate = relay.next
+      const start = relay.gates[relay.results.length - 1]?.z ?? relay.deck.z - 16
+      const key = padActive ? 'X' : display(keys.gather)
+      el('rushCount').textContent =
+        (game.mask ? 'Odd' : 'Even') + ' lanes · ' + relay.results.length + ' / ' + relay.gates.length
+      el('rushCue').textContent = !gate ? 'Rejoin' : gate.gather ? 'Hold ' + key : 'Release ' + key
       el('rushMeter').style.width =
-        Math.max(0, Math.min(100, 50 + (100 * (game.p.z - game.branch!.z)) / game.branch!.d!)) + '%'
+        Math.max(0, Math.min(100, (100 * (game.p.z - start)) / ((gate?.z ?? relay.deck.z + 16) - start))) +
+        '%'
     }
   }
   el('rushNext').hidden = !wall
   el('rush').classList.toggle(
     'aligned',
-    !!(run && wall && aligned(game.p, center(run.tube, game.p.z), wall.opening)),
+    !!(run && wall && aligned(game.p, center(run.tube, game.p.z), wall.opening)) ||
+      !!game.relay?.aligned(game.tight),
   )
   if (run && wall) {
     const { walls, entry } = run.tube
@@ -640,6 +647,8 @@ function message(type: string, value: number) {
       return 'Missed the tower'
     case 'clear':
       return 'Dome open · Run to the gate!'
+    case 'charged':
+      return 'Perfect relay · Shared memory full'
     case 'rejoin':
       return 'Warp reunited'
     case 'tunnel':

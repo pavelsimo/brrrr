@@ -1,3 +1,4 @@
+import { relayArt } from './relay-view.ts'
 import { express } from './freight.ts'
 import { horizon } from './horizon.ts'
 import { circuit, dome } from './dome.ts'
@@ -132,6 +133,7 @@ export class Hardware {
     horizon(root, c.color)
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
+    for (const relay of game.relays.values()) this.ticks.push(relayArt(root, relay))
     this.combat = dome(root, game, model)
     for (const q of c.terrain) {
       const split = q.id.startsWith('mask')
@@ -146,7 +148,7 @@ export class Hardware {
         -q.z + 11,
       )
       this.ticks.push((g) => {
-        sign.visible = g.p.z < q.z - 12
+        sign.visible = g.p.z < q.z - 16
       })
     }
     if (game.hopper) {

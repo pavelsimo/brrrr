@@ -33,14 +33,15 @@ test('the split masks even and odd lanes in turn, then restores full throughput'
   g.p = { ...s, z: s.z - 12 }
   g.land(s)
   assert.equal(g.mask, 0)
-  for (let n = 0; n < 270; n++) g.step({ z: 1 })
+  for (let n = 0; n < 270; n++) g.step({ z: 1, gather: n < 60 })
   assert.equal(g.mask, 1)
   assert.equal(g.v.z, 6)
-  for (let n = 0; n < 320; n++) g.step({ z: 1 })
+  for (let n = 0; n < 320; n++) g.step({ z: 1, gather: n > 100 && n < 190 })
   assert.equal(g.mask, undefined)
   assert.equal(g.v.z, 12)
   assert.equal(g.lanes, 32)
   assert.equal(g.ground, 'join0')
+  assert.equal(g.shared, 4)
 })
 test('the uniform path rewards gathering before crossing the seam', () => {
   for (const tight of [0, 1]) {
@@ -208,4 +209,22 @@ test('Helix rejects ground contact on a high hoop and an open formation on a low
     assert.equal(g.lanes, 30)
     assert.equal(g.boss.phase, 0)
   }
+})
+
+test('missing a relay beat costs two lanes once, even if the player doubles back', () => {
+  const g = new Game()
+  const deck = g.course.terrain.find((q) => q.id === 'mask0')!
+  g.lanes = g.awake = 32
+  g.p = { ...deck, z: deck.z - 12 }
+  g.land(deck)
+  for (let n = 0; n < 60; n++) g.step({ z: 1 })
+  assert.equal(g.lanes, 30)
+  for (let n = 0; n < 38; n++) g.step({ z: -1 })
+  assert.ok(g.p.z < deck.z - 10)
+  for (let n = 0; n < 40; n++) g.step({ z: 1, gather: true })
+  assert.equal(g.lanes, 30)
+  assert.equal(g.relay?.results.length, 1)
+  assert.equal(g.relay?.results[0].hit, false)
+  g.recover()
+  assert.equal(g.relay, undefined)
 })
