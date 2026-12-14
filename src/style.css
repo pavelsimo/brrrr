@@ -701,7 +701,6 @@ body:has(#boss:not([hidden])) .location {
 }
 @media (max-width: 660px) {
   #boss {
-    top: var(--pad);
     width: min(36vw, 160px);
     font-size: clamp(14px, 4.4vw, 22px);
   }
@@ -919,16 +918,31 @@ body:has(#boss:not([hidden])) .location {
   background: #071024e8;
   border-bottom: 2px solid #ff8464;
 }
-@media (min-width: 850px) {
+@media (min-width: 550px) {
   #rush.battle:has(#briefing:not([hidden])) {
     left: auto;
     right: var(--pad);
     transform: none;
   }
 }
+@media (min-width: 550px) and (max-width: 960px) {
+  #rush.battle:has(#briefing:not([hidden])) {
+    min-width: 0;
+    width: 36vw;
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 549px) {
+  #rush.battle:has(#briefing:not([hidden])) {
+    width: min(92vw, 330px);
+    padding-inline: 12px;
+  }
+  #briefing {
+    max-width: none;
+  }
+}
 @media (max-height: 530px) {
   #briefing {
-    max-width: 50vw;
     font-size: 11px;
   }
 }
