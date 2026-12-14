@@ -22,11 +22,25 @@ To try another course, use the arrows or D-pad after the first press. All nine c
 
 Pause for tips or open **Settings** to change keys, hints, graphics and sound. **Reduced motion** skips the flythrough, stops tips rotating and stills the circuit lights.
 
+## Your first run on Hopper
+
+Hold **W** through the spring and the three rings. When you reach the turntable, release W and hold **A** to catch the mint rail. Ride it to 02, then hold **W** to launch to 04. At the first narrow gap, jump near the edge at full speed. Hold **Shift** in midair to gather before you land.
+
+With **Hints** on, the controls change as you approach these turns. The prompts retire after your first clear on that course.
+
 ## Keep the warp together
 
 If the outer robots turn red, they’re about to miss the landing. Hold **Gather** to pull them in. Release it to build speed for the next jump. If you fall, you return to a checkpoint and the clock keeps running.
 
 Gather as you reach your first numbered dock to save up to four lanes at later gates and landings.
+
+## Chase a clean run
+
+Every course offers three medals. Deliver 32 lanes, reach the clean chain target and finish under the time shown in the course picker. You can earn them on separate runs. Finish to bank your medals and longest chain.
+
+Land a forward jump on new ground, dodge an NVLink barrier, smash a bot or hit a boss to build your chain. Each step adds a note. Falling, taking damage, spending shared memory to save a lane or missing a boss target breaks the chain. Your best streak stays on the results screen under **Run details**.
+
+Turn on **Best ghost and splits** in Settings to race your highest-scoring run. At every tenth of the course, a negative time means you reached that point first. A positive time means the ghost got there first. Your fastest time and highest score can come from different runs.
 
 ## Choose a branch
 
@@ -67,7 +81,7 @@ Open **Run details** for individual times, dock delays and rescues. Your browser
 
 ## NVLink
 
-On Volta, Maxwell and Turing, 07 enters NVLink and follows its bends at twice normal speed. Hold the direction of the green arrows to avoid the purple electricity. W and S steer up and down, A and D steer left and right. Release to center or hold two directions to move diagonally. The meter fills as you approach each barrier. A shock costs up to four lanes. After the last barrier you land at a checkpoint and regain normal controls.
+On Volta, Maxwell and Turing, 07 enters NVLink and follows its bends at twice normal speed. Hold the direction of the green arrows to avoid the purple electricity. W and S steer up and down, A and D steer left and right. Release to center or hold two directions to move diagonally. A check mark means you’re lined up. Keep steering until the meter fills, then follow the next direction shown below it. A shock costs up to four lanes. After the last barrier you land at a checkpoint and regain normal controls.
 
 ## Hazards and powers
 

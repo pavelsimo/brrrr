@@ -2,7 +2,7 @@
 
 [![07 collects gold rings, gathers the pack for a narrow landing, then stomps Deadlock.](docs/trailer.gif)](docs/trailer.mp4)
 
-[Watch the gameplay trailer](docs/trailer.mp4) · 32 seconds
+[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer](docs/trailer.mp4) · 32 seconds
 
 ## One warp, 32 threads
 
@@ -11,6 +11,8 @@ You’re **07**, a **GPU thread** on two little legs. Every robot in your pack i
 You and three other robots start awake. Each gold ring wakes four more until all 32 of you are running together.
 
 A jump that’s easy for you can leave half the warp in the gap. Spread out to build speed, then hold **Gather** in midair to pull everyone in for a narrow landing. Your score is **lanes delivered per second**. Sometimes the faster run scores less.
+
+Earn **27 medals** across nine courses. Deliver a full warp, string together clean jumps and dodges, and beat the clock. Each medal stays yours across runs.
 
 ## Play locally
 
