@@ -532,6 +532,7 @@ try {
   await page.keyboard.press('b')
   await advance(2)
   assert.equal(await page.locator('#bossName').textContent(), 'Deadlock')
+  assert.equal(await page.locator('#rushCue').textContent(), 'Move to start')
   assert.ok(await page.locator('#tracker').isHidden())
   await play('72 w,1 j,70', 'stomp')
   assert.equal(await page.locator('#health .empty').count(), 1)

@@ -1,3 +1,4 @@
+import { coach } from './coaching.ts'
 import { showMedals } from './medals.ts'
 import { Chain } from './chain.ts'
 import { Flythrough } from './flythrough.ts'
@@ -567,7 +568,20 @@ function hud() {
   const boss = game.boss
   const fork = game.mask !== undefined
   el('rush').hidden = !wall && !boss.active && !fork
-  el('controls').hidden = !settings.hints || !!run || boss.active || fork || game.tick > HZ * 2
+  const tip =
+    settings.hints && !practice && !intro && !storage.best
+      ? coach(game, padActive, padActive ? 'A' : display(keys.jump), padActive ? 'X' : display(keys.gather))
+      : undefined
+  const prompt = el('coach')
+  prompt.hidden = !tip
+  if (
+    tip &&
+    (prompt.firstElementChild!.textContent !== tip[0] || prompt.lastElementChild!.textContent !== tip[1])
+  ) {
+    prompt.firstElementChild!.textContent = tip[0]
+    prompt.lastElementChild!.textContent = tip[1]
+  }
+  el('controls').hidden = !settings.hints || !!tip || !!run || boss.active || fork || game.tick > HZ * 2
   el('rush').classList.toggle('battle', boss.active)
   el('boss').hidden = !boss.active
   if (boss.active) {
@@ -580,7 +594,7 @@ function hud() {
     hp.classList.toggle('impact', !settings.reduced && boss.age - boss.lastHit < 22)
     const cue = boss.cue(game)
     el('rushCount').textContent = cue.label
-    el('rushCue').textContent = cue.action
+    el('rushCue').textContent = practice && !game.tick ? 'Move to start' : cue.action
     el('rushMeter').style.width = cue.progress * 100 + '%'
     el('rush').classList.toggle('warning', cue.warning)
   } else {
