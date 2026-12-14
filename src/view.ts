@@ -622,6 +622,20 @@ export class View {
       // A ram buckles the shell before its suspension springs back out.
       // Keep the shadow at the true contact point and the controller live.
       const b = g.boss
+      // Stick to the visor for a few frames, then spring off. Input and
+      // the landing tick stay live while the shell compresses.
+      if (g.level === 'pascal' && b.contactAge < 32) {
+        const push = 1 - T.MathUtils.smoothstep(b.contactAge, 10, 32)
+        this.hero.position.lerp(
+          new T.Vector3(b.center.x + b.impact.x, b.center.y + b.impact.y, -b.center.z - b.impact.z),
+          push,
+        )
+        this.hero.scale.y *= 1 - 0.26 * push
+        this.hero.scale.x *= 1 + 0.23 * push
+        this.hull.rotation.x -= push * 0.51
+        this.locator.position.copy(this.hero.position)
+        this.locator.position.y += this.hull.position.y
+      }
       if (g.level === 'ampere' && b.contactAge < 38) {
         const age = b.contactAge
         const load = 1 - T.MathUtils.smoothstep(age, 4, 14)

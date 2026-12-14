@@ -323,7 +323,8 @@ function finish() {
     el('next').querySelector('span')!.textContent = rush.last
       ? 'New rush'
       : 'Next · ' + guardians[rush.next].name
-    el('gridNote').textContent = 'Fight ' + rush.progress + ' · ' + game.boss.spec.name
+    el('gridResult').textContent = game.boss.spec.name + ' · ' + seconds(game.tick)
+    el('gridNote').textContent = 'Fight ' + rush.progress + ' · Best chain ' + chain.best
     el('compare').textContent = rush.last ? 'All guardians defeated' : 'Surviving lanes carry over'
     el('math').textContent = 'Started with ' + rush.lanes + ' lanes · Lost ' + (rush.lanes - game.lanes)
     el('stats').textContent = 'Retry restores the start of this fight.'

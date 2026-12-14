@@ -574,6 +574,40 @@ try {
     assert.ok(changed > 100, await page.locator('#bossName').textContent())
     assert.equal(await timer(), '00.00')
   }
+  if (long) {
+    // Start from the last course and wrap through the entire rush. Use the
+    // real result buttons to check that Retry doesn't bank a second win.
+    const { runs } = await import('./overdrive-routes.ts')
+    const { levels } = await import('../src/levels.ts')
+    const before = await saved()
+    await page.keyboard.press('l')
+    await page.keyboard.press('g')
+    for (const [i, level] of [...levels.slice(-1), ...levels.slice(0, -1)].entries()) {
+      await advance(8)
+      assert.ok(await page.locator('#briefing').isVisible())
+      assert.equal(
+        await page
+          .locator('#course')
+          .innerText()
+          .then((s) => s.toLowerCase()),
+        'overdrive · ' + (i + 1) + ' / 9',
+      )
+      await play(runs[level], 'rush-' + level)
+      assert.equal(await page.locator('#score').textContent(), i + 1 + ' / ' + (i + 1))
+      assert.equal(await page.locator('#delivered').textContent(), '32 / 32')
+      if (i === 1) {
+        const time = await page.locator('#elapsed').textContent()
+        await page.locator('#again').evaluate((e) => e.click())
+        await advance(8)
+        await play(runs[level], 'rush-retry')
+        assert.equal(await page.locator('#elapsed').textContent(), time)
+        assert.equal(await page.locator('#score').textContent(), '2 / 2')
+      }
+      if (i < levels.length - 1) await page.locator('#next').evaluate((e) => e.click())
+    }
+    assert.equal(await page.locator('#verdict').textContent(), 'Rush clear!')
+    assert.equal(await saved(), before)
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

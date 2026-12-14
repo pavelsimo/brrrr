@@ -522,6 +522,8 @@ export class Boss {
             near,
           )
         }
+        if (this.level === 'pascal' && this.contactAge < 30)
+          return hint('Direct hit', 'Rebound!', this.contactAge / 30)
         if (t > beamStart && d < 0 && d > -5 && g.ground)
           return hint('Firewall', 'Jump now!', 1 + d / 5, true)
         if (this.level === 'pascal')

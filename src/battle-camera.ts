@@ -30,16 +30,17 @@ export function battleCamera(
   const weight = still ? 0 : MathUtils.smoothstep(Math.abs(p.x - x), 0, 9)
   const shift = (p.x - x) * (0.28 + weight * 0.16)
   const duel = g.level === 'ampere' && !still ? 1 - MathUtils.smoothstep(rear, 0, 6) : 0
+  const vault = g.level === 'pascal' && !still ? MathUtils.smoothstep(p.y - y, 0, 4.5) : 0
   const siege = g.level === 'blackwell'
-  const height = (siege ? 17 : high ? 14 : 11.6) + rear * 0.49 - finish * 1.65 - duel * 2.45
-  const reach = (siege ? 20 : wide ? 19 : 17.6) + rear * 1.09 - 1.35 * finish - duel * 2.65
+  const height = (siege ? 17 : high ? 14 : 11.6) + rear * 0.49 - finish * 1.65 - duel * 2.45 - vault * 2.3
+  const reach = (siege ? 20 : wide ? 19 : 17.6) + rear * 1.09 - 1.35 * finish - duel * 2.65 - vault * 3.2
   const position = new Vector3(x + shift, y + height, -z + reach)
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
   const aim = new Vector3(
     x + shift * 0.6,
-    y + 3.32 + finish * 0.8 - duel * 0.42,
+    y + 3.32 + finish * 0.8 - duel * 0.42 + vault * 0.85,
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   camera.lookAt(aim)
