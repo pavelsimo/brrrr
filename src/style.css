@@ -854,3 +854,20 @@ kbd {
     height: auto;
   }
 }
+#rushNext {
+  display: block;
+  margin-top: 6px;
+  color: #b6c8e5;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+#rush.aligned {
+  border-color: var(--mint);
+  background: #013735ef;
+}
+.aligned #rushCue {
+  color: var(--mint);
+}
+.aligned #rushCue::before {
+  content: '✓ ';
+}

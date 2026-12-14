@@ -93,6 +93,12 @@ export function enterTunnel(g: Game) {
   g.emit('tunnel')
 }
 
+// The HUD and the impact test use the same local coordinates, even on bends.
+export function aligned(p: Point, axis: { x: number; y: number }, opening: Opening) {
+  const dir = openings[opening]
+  return (p.x - axis.x) * dir.x + (p.y - (axis.y - 0.8)) * dir.y >= edge + 0.6
+}
+
 export function fly(g: Game, input: Input) {
   const run = g.tunnel!
   const { entry, walls, end, exit } = run.tube
@@ -105,7 +111,6 @@ export function fly(g: Game, input: Input) {
   const previous = center(run.tube, g.p.z)
   const axis = center(run.tube, z)
   // Carry the current steering offset around bends, even on a reversal.
-  const centerY = axis.y - 0.8
   g.v.x = move(g.p.x, previous.x + steer(input.x)) + (axis.x - previous.x) * HZ
   g.v.y = move(g.p.y, wall ? previous.y - 0.8 + steer(input.z) : entry.y) + (axis.y - previous.y) * HZ
   g.v.z = tunnelSpeed
@@ -113,10 +118,8 @@ export function fly(g: Game, input: Input) {
   g.p.y += g.v.y / HZ
   g.p.z = z
   if (wall && z >= wall.z) {
-    const dir = openings[wall.opening]
-    const clearance = (g.p.x - axis.x) * dir.x + (g.p.y - centerY) * dir.y
     run.next++
-    if (clearance >= edge + 0.6 || g.armored || g.clone) g.emit('dodge', run.next)
+    if (aligned(g.p, axis, wall.opening) || g.armored || g.clone) g.emit('dodge', run.next)
     else {
       run.hits++
       const lost = Math.min(4, g.lanes - 1)

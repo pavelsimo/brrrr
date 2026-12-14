@@ -1,3 +1,4 @@
+import { aligned, center } from './tunnel.ts'
 import { coach } from './coaching.ts'
 import { showMedals } from './medals.ts'
 import { Chain } from './chain.ts'
@@ -606,12 +607,19 @@ function hud() {
         Math.max(0, Math.min(100, 50 + (100 * (game.p.z - game.branch!.z)) / game.branch!.d!)) + '%'
     }
   }
+  el('rushNext').hidden = !wall
+  el('rush').classList.toggle(
+    'aligned',
+    !!(run && wall && aligned(game.p, center(run.tube, game.p.z), wall.opening)),
+  )
   if (run && wall) {
     const { walls, entry } = run.tube
     const last = walls[run.next - 1]?.z ?? entry.z
     const cues = { left: '← Left', right: 'Right →', up: '↑ Up', down: '↓ Down' }
     el('rushCount').textContent = 'NVLink · ' + (run.next + 1) + ' / ' + walls.length
     el('rushCue').textContent = cues[wall.opening]
+    const next = walls[run.next + 1]
+    el('rushNext').textContent = next ? 'Next  ' + cues[next.opening] : 'Last gate'
     el('rushMeter').style.width = (100 * (game.p.z - last)) / (wall.z - last) + '%'
   }
   el('toast').classList.toggle('combat', boss.active)
@@ -660,15 +668,15 @@ function message(type: string, value: number) {
     case 'unlock':
       return 'Deadlock broken!'
     case 'cache':
-      return 'Cache Hit!'
+      return settings.hints ? 'Speed boost' : 'Cache Hit!'
     case 'clone':
-      return 'Warp Clone!'
+      return settings.hints ? 'Lanes protected' : 'Warp Clone!'
     case 'tensor':
-      return 'Tensor Core!'
+      return settings.hints ? 'Smash through bots' : 'Tensor Core!'
     case 'clock':
-      return 'Overclock!'
+      return settings.hints ? 'Gather at full speed' : 'Overclock!'
     case 'mega':
-      return 'Megacore!'
+      return settings.hints ? 'Smash through bots' : 'Megacore!'
     case 'smash':
       return value ? 'Rescued ' + value + ' lanes' : 'Smash!'
     case 'snatch':

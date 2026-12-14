@@ -444,6 +444,7 @@ try {
         const [approach, flight] = script.split('220 a,')
         await play(approach.slice(0, -1), name)
         assert.match(await page.locator('#rushCue').innerText(), /LEFT/i)
+        assert.match(await page.locator('#rushNext').innerText(), /UP/i)
         const entry = await timer()
         await page.keyboard.press('Escape')
         await advance(120)
