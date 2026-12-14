@@ -183,7 +183,9 @@ export class Storage {
       this.chains[this.level] = chain
       this.write('brrrr.chain.' + layout(this.level), chain)
     }
-    if (r.lanes === 32 && !this.full.has(this.level)) {
+    // An older save can have a full warp only in its throughput record.
+    // Preserve that achievement before a faster, smaller warp replaces it.
+    if (r.lanes === 32 || this.best?.lanes === 32) {
       this.full.add(this.level)
       this.write('brrrr.full.' + layout(this.level), true)
     }
