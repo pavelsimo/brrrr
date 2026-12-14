@@ -17,6 +17,7 @@ import {
 } from './geometry.ts'
 import { reductionTicks } from './boss.ts'
 import { encounterArt } from './boss-view.ts'
+import { aperture } from './aperture.ts'
 import { materialize } from './materialize.ts'
 import { arrows, goal, slab } from './board.ts'
 import type { Game } from './sim.ts'
@@ -127,6 +128,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const core = add(arena, model, 0, 4.7, -8.7)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
   for (const part of core.children) batch(part as T.Group)
+  const iris = aperture(arena, game.boss.spec.sides, c.color)
   const appear = materialize(core, game.level)
   const back = add(arena, new T.Group(), 0, 4.6, -10.65)
   const shield = hoop(back, neon, 4.5, 0.075, 0, false)
@@ -152,6 +154,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     cage.visible = shell.visible = !b.clear
     core.visible = back.visible = b.active
     const progress = b.active ? appear(b, dt, reduced) : 0
+    iris(b.center.z - g.p.z, b.clear ? 1 : progress, t, reduced)
     back.scale.setScalar(T.MathUtils.smoothstep(progress, 0, 0.88))
     back.position.x = 0
     shield.material = windup > 0.3 ? hot : neon

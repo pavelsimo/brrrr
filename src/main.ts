@@ -730,6 +730,10 @@ function step(input: Input) {
           ['dock', 'busy', 'unlock', 'heat', 'clone', 'cache', 'mega', 'tensor'].includes(e.type),
         ))
     ) {
+      el('toast').classList.toggle(
+        'approach',
+        type === 'checkpoint' && game.anchor.z === game.course.arena.z - 20,
+      )
       el('toast').textContent = toast
       el('toast').classList.toggle('loss', ['hit', 'snatch', 'loss', 'heat', 'busy', 'crash'].includes(type))
       toastUntil = game.tick + (type === 'crash' ? 45 : 105)
