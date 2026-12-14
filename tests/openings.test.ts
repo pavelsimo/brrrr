@@ -115,3 +115,12 @@ test('Both Rubin rooftops open the lock, but only the west dock keeps armour for
     assert.equal(g.link?.to.id, 'valley')
   }
 })
+
+test('Maxwell can leave the fourth ferry early and catch Tensor above the last crossing', () => {
+  const { g, events, contacts } = branch('maxwell', 994, '84 w,140 wa,55 w')
+  assert.ok(g.tunnel)
+  assert.ok(!contacts.has('ferry4'))
+  assert.ok(events.includes('spring') && events.includes('tensor') && events.includes('smash'))
+  assert.ok(!events.includes('jump'))
+  assert.equal(g.lanes, 32)
+})

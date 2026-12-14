@@ -64,9 +64,9 @@ On **Hopper**, hit the first two gates and watch the rings turn mint. Press **Ri
 | Volta | Cut through the gardens. After the relay, turn left onto the first coil and catch Cache above the gap. |
 | Ampere | Chain three speed boosts down the low road. Take the outside rail to bypass the S-bend. |
 | Blackwell | Break both locks on the stairs, then look for the outside terrace near the dome. |
-| Kepler | Carve left for Tensor on the second slide. Look for an outside rail near the end. |
-| Maxwell | Run between ferries when they line up. Later, take the upper catwalk or jump right onto the moving pallet for Cache. |
-| Pascal | Follow the outside springs around the piston stacks. Grab Tensor before you land on the anvil. |
+| Kepler | Carve left for Tensor on the second slide. After the relay, turn right while enlarged to break the first lock, then swing back left. |
+| Maxwell | Run from the fourth ferry onto the gold spring. Steer left in midair for Tensor. Later, take the upper catwalk or jump right onto the moving pallet for Cache. |
+| Pascal | Follow the outside springs around the piston stacks. Cut right for Tensor and steer left onto the anvil. |
 | Turing | Follow the rim around the pulsing pads. Steer around both sweepers on the late descent. |
 | Rubin | After the long drop, leap left onto the shield, cut right through the lock and turn back left for Cache. |
 

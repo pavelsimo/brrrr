@@ -144,6 +144,34 @@ export class Actors {
     new T.MeshBasicMaterial({ transparent: true, opacity: 0.67, depthWrite: false }),
     112,
   )
+  // The purple guard stays intact through a glancing hit, then breaks
+  // into individual segments where a lock consumes the clone.
+  guard = new T.InstancedMesh(new T.BoxGeometry(), purpleGlow, 20)
+  private shield(game: Game, reduced: boolean) {
+    const { shieldHit, shattered } = game.encounters.hazards
+    const age = shattered && !game.clone ? (game.tick - shattered.tick) / (HZ * 0.42) : 0
+    const breaking = !!shattered && !game.clone && !reduced && age < 1
+    this.guard.visible = game.clone || breaking
+    if (!this.guard.visible) return
+    const pulse = reduced || breaking ? 0 : Math.max(0, 1 - (game.tick - shieldHit) / (HZ * 0.26))
+    this.guard.position.copy(world(breaking ? shattered : game.p))
+    this.guard.material = pulse > 0.58 ? aqua : purpleGlow
+    const m = new T.Matrix4(),
+      size = new T.Vector3()
+    for (let i = 0; i < this.guard.count; i++) {
+      const a = (i * tau) / this.guard.count
+      const r = 1.49 + 0.38 * pulse + age * (3 + (i % 3))
+      const x = Math.sin(a) * r
+      const y = 1.08 + Math.cos(a) * r * 0.85 + age * (5 - 8 * age)
+      const z = -0.75 + age * ((i % 5) - 2)
+      size.set(0.39, 0.09 + 0.13 * pulse + age * 0.24, 0.24).multiplyScalar(1 - age)
+      m.makeRotationZ(-a + age * 6)
+        .scale(size)
+        .setPosition(x, y, z)
+      this.guard.setMatrixAt(i, m)
+    }
+    this.guard.instanceMatrix.needsUpdate = true
+  }
   aura = new T.Group()
   burst = new T.InstancedMesh(new T.BoxGeometry(), aqua, 32)
   activation(game: Game, reduced: boolean) {
@@ -217,7 +245,8 @@ export class Actors {
   constructor(scene: T.Scene) {
     this.shards.frustumCulled = this.echoes.frustumCulled = false
     this.burst.frustumCulled = false
-    scene.add(this.cube, this.echoes, this.extra, this.burst)
+    this.guard.frustumCulled = false
+    scene.add(this.cube, this.echoes, this.extra, this.burst, this.guard)
     box(this.cube, sun, 2.14, 2.14, 2.14)
     for (let i = 0; i < 64; i++) {
       const x = ((i % 4) - 1.5) * 0.57,
@@ -306,6 +335,7 @@ export class Actors {
         }
       })
     })
+    this.shield(game, reduced)
     const u = this.activation(game, reduced)
     this.cube.visible = game.cube
     this.cube.scale.setScalar(0.12 + 0.88 * Math.min(1, u * 2.5))

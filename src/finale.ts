@@ -58,8 +58,8 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     const deck = rect(id, origin.x + x, origin.z + z, origin.y + y, width, depth)
     c.moving.push((t) => ({ ...deck, x: deck.x + range * Math.sin((t / HZ) * 1.6 + phase) }))
   }
-  function piston(id: string, z: number, base: number, phase: number) {
-    const deck = rect(id, origin.x, origin.z + z, origin.y + base, 8, 11)
+  function piston(id: string, z: number, base: number, phase: number, x = 0, width = 8) {
+    const deck = rect(id, origin.x + x, origin.z + z, origin.y + base, width, 11)
     c.moving.push((t) => ({ ...deck, y: deck.y + 2.2 * (1 - Math.cos(((t - phase) * Math.PI) / 125)) }))
   }
   function pulse(id: string, x: number, z: number, y: number, phase: number) {
@@ -98,10 +98,11 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       break
     // Round contacts conduct the short line. The coil chain arcs over it.
     case 'capacitors':
-      drum('contact', 0, 15, 4.9)
-      drum('terminal', 0, 31, 5.1)
-      item('clone', 0, 16)
-      lock(0, 32)
+      drum('contact', 3.8, 15.3, 5.2)
+      drum('terminal', -2.2, 30.5, 5.3)
+      item('clone', 3.8, 15)
+      block(-2.2, 28, 0.65)
+      lock(-2.2, 32)
       drum('coilC', -8, 11, 3.2, 0, true)
       drum('coilD', -9, 26, 3.6, 2, true)
       item('cache', -8, 19, 6.8)
@@ -200,12 +201,15 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       block(3, 26, 1.2)
       break
     case 'crystals':
-      road('westIce', -4, 8, 23, 10)
-      road('westCurl', -5, 23, 40, 7)
+      road('westIce', -4, 8, 20, 10)
+      road('westCurl', -2, 20, 30, 6)
+      road('westHook', -5, 30, 40, 6.5)
       item('mega', -4.5, 15)
-      block(-4, 19, 3.4)
-      bot(-4.5, 26, 2)
-      bot(-4.5, 32, 2)
+      block(-4.5, 16.9, 0.75)
+      lock(-0.9, 23)
+      bot(-1.6, 27, 0.8)
+      bot(-5.3, 32, 0.8)
+      lock(-5, 37)
       road('blueRun', 6, 8, 40, 8)
       item('cache', 6, 10)
       block(4, 17)
@@ -235,13 +239,13 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'skyline':
       road('needle', -3, 10, 18, 4.5, 2)
       road('crossbar', 0, 18, 24, 10, 2)
-      road('spire', 2.8, 24, 30, 4.4, 2)
-      road('elbow', 0.6, 30, 35, 9.2, 2)
+      road('spire', 4.3, 24, 30, 4.3, 2)
+      road('elbow', 0.6, 30, 35, 10, 2)
       road('throat', -1.7, 35, 40, 4.4, 2)
       item('clone', -3, 12, 2)
       block(-3, 16.3, 0.75, 2)
-      lock(2.8, 27, 2)
-      block(2.5, 34, 1, 2)
+      lock(4.3, 27, 2)
+      block(2.5, 34, 0.65, 2)
       item('cache', -1.7, 37, 2)
       for (const side of [-1, 1]) {
         road('railIn' + side, side * 7.6, 8, 14, 4.6)
@@ -315,10 +319,10 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       break
     // Catch Tensor on the upstroke to shatter the barrier on landing.
     case 'liftOff':
-      piston('jackA', 15, 1.3, 210)
-      road('anvil', 0, 25, 38, 8, 7)
-      lock(0, 28, 7)
-      item('tensor', 0, 16, 2.7)
+      piston('jackA', 15, 1.3, 210, 5, 6.5)
+      road('anvil', 0, 23, 38, 8, 7)
+      lock(0, 26, 7)
+      item('tensor', 5, 16, 3.2)
       drum('winch', -8, 12, 3, 0, true)
       drum('winch2', -8, 23.5, 3.5, 5, true)
       item('cache', -8, 16, 6.8)

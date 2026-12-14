@@ -13,11 +13,14 @@ export const live = (q: Beam, tick: number) => beamPhase(q, tick) < 0.5
 export const blockerX = (q: Blocker, tick: number) => q.x + q.range * Math.sin((tick / HZ) * 2.4 + q.z)
 
 export class Hazards {
+  shieldHit = -HZ
+  shattered?: Point & { tick: number }
   tripped = new Set<Beam | Blocker>()
   strike(g: Game, obstacle: Beam | Blocker) {
     if (this.tripped.has(obstacle)) return
     this.tripped.add(obstacle)
     if (g.armored || g.clone) {
+      this.shieldHit = g.tick
       g.emit('shield')
       return
     }
@@ -60,8 +63,10 @@ export class Hazards {
       if (g.armored || g.clone || (prevY >= q.y + 1.7 && g.v.y < 0)) {
         q.broken = true
         g.encounters.smashed += 2
-        if (g.clone) g.encounters.effect = null
-        else if (!g.armored) {
+        if (g.clone) {
+          this.shattered = { ...p, tick: g.tick }
+          g.encounters.effect = null
+        } else if (!g.armored) {
           p.y = q.y + 1.85
           g.launch(10)
         }

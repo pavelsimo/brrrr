@@ -12,13 +12,17 @@ function fromCheckpoint(level: Level, id: string, inputs: string) {
   g.ground = id
   g.lanes = g.awake = 32
   const events: string[] = []
+  let checkpoint = 0
   for (const input of frames(inputs)) {
     g.step(input)
-    for (const event of g.events) events.push(event.type)
+    for (const event of g.events) {
+      events.push(event.type)
+      if (event.type === 'checkpoint') checkpoint = g.tick
+    }
     assert.equal(g.lanes, 32, level + ' at ' + g.tick)
   }
   assert.ok(!events.includes('recover'))
-  return { g, events }
+  return { g, events, checkpoint }
 }
 
 test('Hopper can drive the convoy and open both locks without jumping', () => {
@@ -35,6 +39,28 @@ test('Hopper’s faster outside lane rewards steering around the three blockers'
   assert.equal(g.ground, 'join1')
   assert.ok(events.includes('cache'))
   assert.equal(g.encounters.hazards.tripped.size, 0)
+})
+
+test('Volta crosses right for Clone then shields the left landing before spending Clone on the lock', () => {
+  const { g, events } = fromCheckpoint('volta', 'join0', '61 w,54 wdj,107 w,85 waj,96 w,26 wdj,90 w')
+  assert.equal(g.ground, 'join1')
+  assert.deepEqual(
+    events.filter((e) => ['land', 'shield', 'clone', 'unlock'].includes(e)),
+    ['land', 'clone', 'land', 'shield', 'unlock', 'land'],
+  )
+})
+
+test('Kepler can ram two gates and both patrols or weave down the faster ice lane', () => {
+  const heavy = fromCheckpoint('kepler', 'join1', '65 wa,122 w,53 wd,43 w,53 wa,80 w,65 wd,57 w')
+  assert.equal(heavy.g.ground, 'join2')
+  assert.deepEqual(
+    heavy.events.filter((e) => e !== 'checkpoint'),
+    ['mega', 'shield', 'unlock', 'smash', 'smash', 'unlock'],
+  )
+  const fast = fromCheckpoint('kepler', 'join1', '86 wd,97 w,20 wa,50 w,20 wd,110 w')
+  assert.equal(fast.g.ground, 'join2')
+  assert.ok(fast.events.includes('cache'))
+  assert.ok(fast.checkpoint > 0 && fast.checkpoint < heavy.checkpoint)
 })
 
 test('Volta can link two coils, grab Cache in midair and make the next checkpoint', () => {
@@ -104,7 +130,7 @@ test('Rubin takes the raised shield, crosses right to the lock and banks left fo
   const { g, events } = fromCheckpoint(
     'rubin',
     'join1',
-    '63 w,45 waj,24 wg,54 w,82 wd,60 w,63 wa,73 w,18 wd,40 w',
+    '63 w,45 waj,24 wg,54 w,103 wd,43 w,84 wa,62 w,18 wd,40 w',
   )
   assert.equal(g.ground, 'join2')
   assert.deepEqual(
@@ -142,11 +168,15 @@ test('Pascal breaks through on the first landing after turning into a cube', () 
   const tensor = without.course.powers.findIndex((p) => p.kind === 'tensor' && p.z > start.z)
   without.encounters.used.add(tensor)
   const wall = without.encounters.hazards.locks.find((q) => q.z > start.z)!
+  let pickupX = 0
   for (const input of frames(pascal)) {
     without.step(input)
     withCube.step(input)
+    if (withCube.ground === 'jackA' && withCube.cube) pickupX = withCube.p.x - start.x
     if (withCube.ground === 'anvil' && withCube.p.z > wall.z + 2) break
   }
+  assert.ok(pickupX > 3.5)
+  assert.ok(Math.abs(withCube.p.x - start.x) < 1)
   assert.equal(without.ground, 'anvil')
   assert.equal(without.v.z, 0)
   assert.ok(!wall.broken)

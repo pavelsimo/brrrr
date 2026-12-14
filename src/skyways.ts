@@ -143,7 +143,9 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   }
   for (let j = 0; j < length / 31; j++) {
     const z = 18 + 31 * j,
-      y = base(z)
+      // Raise the gantry behind spring launches to clear the chase camera.
+      launch = forge && c.terrain.some((s) => c.pads.includes(s.id) && Math.abs(z - s.z) < 14),
+      y = base(z) + (launch ? 9 : 0)
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4

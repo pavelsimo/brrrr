@@ -161,3 +161,21 @@ test('thermal throttle hits once per burst, and cache speed resets after the boo
   run(a, '12 w')
   assert.equal(a.v.z, 12)
 })
+
+test('the first shielded hit keeps the clone intact and the lock spends it at the impact point', () => {
+  const g = new Game('rubin')
+  const h = g.encounters.hazards
+  g.encounters.activate(g, 'clone')
+  g.tick = 10
+  h.strike(g, g.course.blockers![0])
+  assert.equal(h.shieldHit, g.tick)
+  assert.equal(h.shattered, undefined)
+  assert.ok(g.clone)
+  g.tick++
+  const { x, y, z } = h.locks[0]
+  g.p = { x, y, z }
+  h.touch(g, y)
+  assert.ok(!g.clone)
+  g.p.z++
+  assert.deepEqual(h.shattered, { x, y, z, tick: 11 })
+})
