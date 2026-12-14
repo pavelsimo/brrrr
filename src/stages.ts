@@ -78,8 +78,11 @@ export function stage(level: Level) {
     } else
       for (const sign of [-1, 1]) {
         arrows(mesh, sign * 1.1, 0, 0, (-sign * Math.PI) / 2, gold)
-        box(g, copper, 38, 0.22, 0.33, 0, s.y - 1.8, -s.z + sign * 2.7)
-        box(g, low, 38, 0.07, 0.07, 0, s.y - 1.66, -s.z + sign * 2.7)
+        // Stop the tracks short of Blackwell's walkable west stairway.
+        const left = s.id.startsWith('shift') ? -4 : -19
+        const center = (left + 19) / 2
+        box(g, copper, 19 - left, 0.22, 0.33, center, s.y - 1.8, -s.z + sign * 2.7)
+        box(g, low, 19 - left, 0.07, 0.07, center, s.y - 1.66, -s.z + sign * 2.7)
       }
     batch(mesh)
     return mesh

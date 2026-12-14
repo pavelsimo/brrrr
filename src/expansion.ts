@@ -112,18 +112,17 @@ function descent(pulse: boolean): Course {
     return { x: s.x + side, y: s.y, z: s.z, range: 0 }
   })
   if (!pulse) {
-    // Bank into the outside line for protection through the patrols.
-    // The inside line is shorter but threads the moving shutters.
-    for (const [i, side, distance] of [
-      [1, -1, 11.5],
-      [3, -1, 10],
-      [4, -1, 7.5],
+    // Bank left for armour or stay on the ring line and thread the shutters.
+    for (const [i, distance] of [
+      [1, 11.5],
+      [3, 10],
+      [4, 7.5],
     ]) {
       const s = slides[i]
       const entry = section(s, s.z + 5)
       const exit = section(s, s.end - distance)
-      powers.push(item('tensor', entry.x + side * 2.7, entry.z, entry.y))
-      blockers.push({ x: exit.x + side * 1.65, y: exit.y, z: exit.z, range: 1.1 })
+      powers.push(item('tensor', entry.x - 2.7, entry.z, entry.y))
+      blockers.push({ x: exit.x - 1.65, y: exit.y, z: exit.z, range: 1.1 })
     }
   }
   terrain.push(end(finish, 0))
@@ -326,7 +325,7 @@ function ascent(): Course {
     beams: [
       { x: 3, z: 62, y: pistonBase(2) + 5, width: 14, phase: 10 },
       { x: -2, z: 108, y: pistonBase(5) + 5, width: 14, phase: 110 },
-      { x: 2, z: 153, y: pistonBase(8) + 5, width: 14, phase: 15 },
+      { x: 2, z: 152, y: pistonBase(8) + 5, width: 14, phase: 15 },
     ],
     blockers: [
       ...[2, 4, 7, 10].map((piston) => {

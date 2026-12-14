@@ -43,7 +43,20 @@ export const roofs = [
 export const vent = rect('vent', -3.38, 26.8, -3.42, 4.5, 4)
 export const exitX = roofs[3].x
 const x = exitX
-// Beyond 04 the wide outer bank and the fast, narrow inner line converge twice.
+// The east bank climbs in shallow steps for a continuous run. Its
+// outside arc leaves a clear channel around the narrow centre jumps.
+const bend = [1.5, 3.9, 6.4, 8.4, 7.5, 5, 2.5]
+const pitch = 25 / bend.length
+const chicane = bend.map((x, i) =>
+  rect(
+    'eastBend' + i,
+    x,
+    56 + pitch * (i + 0.5),
+    13.79 + (1.81 * (i + 1)) / bend.length,
+    i === 0 ? 4.8 : 6.4,
+    pitch,
+  ),
+)
 export const highway = [
   rect('bus', x, 48, 13.79, 11, 16),
   rect('link', x, 63, 14.7, 3.1, 9),
@@ -51,6 +64,7 @@ export const highway = [
   rect('west', x - 8, 58, 14.3, 9, 9),
   rect('west2', x - 11, 69, 15, 10, 9),
   rect('west3', x - 8, 79, 15.6, 9, 8),
+  ...chicane,
   rect('sync', x, 87, 15.6, 15, 12),
   rect('bank', x + 6, 111, 17.4, 11, 9),
   rect('pin1', x + 1, 120, 18.5, 4, 6),

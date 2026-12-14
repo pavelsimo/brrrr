@@ -26,6 +26,7 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string) {
   if (p.z < 7 && p.y >= 0 && p.x > -5 && p.x < 4) return [forward, 'Hold through the rings']
   if (p.z > 42 && p.z < 80 && p.x > -7 && p.y >= 13) {
     if (!ground) return [gather, 'Hold to keep your lanes together']
+    if (ground === 'bus' && p.x > -1) return [forward, 'Run onto the right bend']
     if (ground === 'bus' || ground.startsWith('link')) return [jump, 'Jump near the edge, then gather']
   }
 }
