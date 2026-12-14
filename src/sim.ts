@@ -1,3 +1,4 @@
+import { banks } from './banking.ts'
 import { Relay } from './relay.ts'
 import { Boss } from './boss.ts'
 import { enterTunnel, fly, type Tunnel } from './tunnel.ts'
@@ -87,6 +88,15 @@ export class Game {
   railExit = false
   link?: Rail
   rail = -1
+  banks = new Map<Rail | undefined, ReturnType<typeof banks>>()
+  lean = 0
+  lastBank = -1
+  boostUntil = 0
+  private ranked = new Set<ReturnType<typeof banks>[number]>()
+  get nextBank() {
+    if (this.rail < 0) return
+    return this.banks.get(this.link)?.find((b) => b.at > this.rail)
+  }
   detach = 0
   flight = 0
   level: Level
@@ -108,6 +118,8 @@ export class Game {
     this.course = courses[level]
     for (const deck of this.course.terrain)
       if (deck.id.startsWith('mask')) this.relays.set(deck, new Relay(level, deck, this.course.arena.x))
+    if (this.hopper) this.banks.set(undefined, banks())
+    for (const link of this.course.rails) this.banks.set(link, banks(link))
     this.boss = new Boss(level, this.course.arena)
     this.encounters = new Encounters(this.course)
     this.lifts = this.course.lifts(0)
@@ -212,6 +224,7 @@ export class Game {
     this.buffer = this.coyote = this.detach = this.flight = 0
     this.link = undefined
     this.rail = -1
+    this.lean = this.boostUntil = 0
     this.railExit = false
     this.ride = undefined
     this.tunnel = undefined
@@ -324,7 +337,18 @@ export class Game {
       const link = this.link
       const samples = link?.path ?? path
       const a = railAt(this.rail, samples)
-      this.rail += dt * (link?.speed ?? 7.3)
+      const turn = this.nextBank
+      this.lean = Math.abs(i.x ?? 0) > 0.35 ? Math.sign(i.x!) : 0
+      this.rail += dt * (link?.speed ?? 7.3) * (this.boostUntil > this.tick ? 1.65 : 1)
+      if (!i.jump && turn && this.rail >= turn.at && this.lean === turn.side) {
+        this.lastBank = turn.at
+        this.boostUntil = this.tick + HZ * 0.65
+        // Repeating a checkpoint can restore speed but cannot farm a chain.
+        if (!this.ranked.has(turn)) {
+          this.ranked.add(turn)
+          this.emit('dodge', this.banks.get(link)!.indexOf(turn) + 1)
+        }
+      }
       const b = railAt(this.rail, samples)
       Object.assign(p, b)
       v.x = (b.x - a.x) * HZ
@@ -332,6 +356,7 @@ export class Game {
       if (i.jump || this.rail >= samples.at(-1)!.s) {
         this.link = undefined
         this.rail = -1
+        this.lean = this.boostUntil = 0
         this.detach = 36
         if (i.jump) this.launch(jump)
         else if (link) {
@@ -360,9 +385,10 @@ export class Game {
       p.x = x * Math.cos(a) + z * Math.sin(a)
       p.z = 17 + z * Math.cos(a) - x * Math.sin(a)
     } else if (this.ground.startsWith('tile')) p.z += tileSpeed * dt
+    // Steer across the relay without drifting off the half-speed beat.
     const target =
       this.mask !== undefined
-        ? speed / 2
+        ? speed / 2 / (Math.max(Math.abs(dir.x), Math.abs(dir.z)) || 1)
         : (this.encounters.effect === 'cache' ? 18 : speed) -
           (this.cube || this.encounters.effect === 'clock' ? 0 : 5.8 * this.tight)
     if (this.flight > 0) this.flight--

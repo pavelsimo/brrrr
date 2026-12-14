@@ -59,3 +59,41 @@ test('missing a rail resets the rider on the previous roof and allows a retry', 
   for (let i = 0; i < 100; i++) g.step({ z: 1 })
   assert.equal(g.link?.to.id, 'valley')
 })
+
+test('three alternating leans can get Hopper onto 02 more than a second sooner', () => {
+  function ride(script: string) {
+    const g = new Game()
+    let boosts = 0
+    for (const action of frames(script)) {
+      g.step(action)
+      if (g.events.some((e) => e.type === 'dodge')) boosts++
+      if (g.ground === '02') break
+    }
+    assert.equal(g.ground, '02')
+    assert.equal(g.lanes, g.awake)
+    assert.equal(g.boostUntil, 0)
+    return { boosts, tick: g.tick, lanes: g.lanes }
+  }
+  const coast = ride('220 w,90 a,600')
+  const bank = ride('220 w,202 a,95 d,122 a,180 w')
+  assert.equal(coast.boosts, 0)
+  assert.equal(bank.boosts, 3)
+  assert.equal(bank.lanes, coast.lanes)
+  assert.ok(coast.tick - bank.tick > 120)
+})
+
+test('Rubin boosts through both motors and resets speed on an early exit', () => {
+  const g = new Game('rubin')
+  let boosts = 0
+  for (const i of frames('134 w,130 wa,100 wd')) {
+    g.step(i)
+    if (g.events.some((e) => e.type === 'dodge')) boosts++
+  }
+  assert.equal(boosts, 2)
+  assert.ok(g.boostUntil > g.tick)
+  g.step({ jump: true })
+  assert.equal(g.rail, -1)
+  assert.equal(g.lean, 0)
+  assert.equal(g.boostUntil, 0)
+  assert.equal(g.nextBank, undefined)
+})

@@ -21,7 +21,7 @@ function switches(level: Level, deck: Surface, center: number) {
   const pattern = deck.id === 'mask0' ? patterns[level] : level === 'turing' ? 'SGSGS' : 'SGSG'
   return Array.from(pattern, (mode, index) => ({
     gather: mode === 'G',
-    x: deck.x + Math.sign(center - deck.x) * 1.1,
+    x: deck.x + Math.sign(center - deck.x) * (mode === 'G' ? 1.1 : -1.2),
     z: deck.z - 10 + (20 * index) / (pattern.length - 1),
   }))
 }

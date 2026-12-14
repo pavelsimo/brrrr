@@ -569,7 +569,8 @@ export class View {
       turn = Math.atan2(Math.sin(angle - this.face), Math.cos(angle - this.face))
       this.face += turn * mix(16)
     }
-    this.steering += (T.MathUtils.clamp(turn * 2 - vx * 0.032, -1, 1) - this.steering) * mix(15)
+    const steer = rail && g.lean ? -g.lean : T.MathUtils.clamp(turn * 2 - vx * 0.032, -1, 1)
+    this.steering += (steer - this.steering) * mix(15)
     if (!g.tick) this.idle += Math.min(dt, 0.067)
     const clock = t + this.idle
     const moving = !settings.reduced
@@ -768,7 +769,7 @@ export class View {
         this.camera,
         t,
         thrust,
-        g.mega ? 0xf66aff : g.tight > 0.55 && !rail ? mint : amber,
+        g.mega ? 0xf66aff : (g.tight > 0.55 && !rail) || g.boostUntil > g.tick ? mint : amber,
       )
     } else this.exhaust.clear()
     if (moving && !g.tunnel)

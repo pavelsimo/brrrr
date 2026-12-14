@@ -1,3 +1,4 @@
+import { bankMarkers } from './bank-view.ts'
 import { relayArt } from './relay-view.ts'
 import { express } from './freight.ts'
 import { horizon } from './horizon.ts'
@@ -133,6 +134,7 @@ export class Hardware {
     horizon(root, c.color)
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
+    if (game.banks.size) this.ticks.push(bankMarkers(root, game))
     for (const relay of game.relays.values()) this.ticks.push(relayArt(root, relay))
     this.combat = dome(root, game, model)
     for (const q of c.terrain) {

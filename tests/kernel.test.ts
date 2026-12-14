@@ -228,3 +228,17 @@ test('missing a relay beat costs two lanes once, even if the player doubles back
   g.recover()
   assert.equal(g.relay, undefined)
 })
+
+test('the outside switches reward steering as well as a change of formation', () => {
+  const g = new Game()
+  const deck = g.course.terrain.find((q) => q.id === 'mask0')!
+  g.lanes = g.awake = 32
+  g.p = { ...deck, x: deck.x + 1.1, z: deck.z - 12 }
+  g.land(deck)
+  for (let n = 0; n < 310; n++) g.step({ z: 1, gather: n < 60 })
+  assert.equal(g.lanes, 30)
+  assert.deepEqual(
+    g.relay!.results.map((r) => r.hit),
+    [true, false],
+  )
+})

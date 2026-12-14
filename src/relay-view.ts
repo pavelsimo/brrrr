@@ -49,11 +49,11 @@ export function relayArt(root: T.Group, relay: Relay) {
         for (let j = 0.36; j < length; j += 0.44)
           box(shoe, mint, 0.15, 0.36, 0.14, sign * j, 0.34, 0.47).rotation.z = sign * 0.4
       } else {
-        const pad = sign * 0.95
-        box(shoe, black, 2.1, 0.08, 2, pad, 0.1, 0.38, 0.04)
-        hoop(shoe, amber, 0.86, 0.085, 0.18).position.set(pad, 0.18, 0.38)
-        hoop(shoe, ivory, 0.47, 0.05, 0.18).position.set(pad, 0.18, 0.38)
-        box(shoe, amber, 0.42, 0.09, 0.42, pad, 0.15, 0.38).rotation.y = Math.PI / 4
+        const pad = sign * 0.77
+        box(shoe, black, 1.82, 0.08, 1.85, pad, 0.1, 0.92, 0.04)
+        hoop(shoe, amber, 0.86, 0.085, 0.18).position.set(pad, 0.18, 0.92)
+        hoop(shoe, ivory, 0.47, 0.05, 0.18).position.set(pad, 0.18, 0.92)
+        box(shoe, amber, 0.42, 0.09, 0.42, pad, 0.15, 0.92).rotation.y = Math.PI / 4
       }
       batch(shoe)
       shoe.position.x = center + sign * (gather ? jawGap : padReach)
@@ -68,7 +68,7 @@ export function relayArt(root: T.Group, relay: Relay) {
           const tilt = -d * inward * 0.68
           box(strip, black, 0.39, 1, 0.16, x, 1.47 + d * 0.32).rotation.z = tilt
           box(strip, lamp, 0.22, 0.88, 0.18, x, 1.47 + d * 0.32).rotation.z = tilt
-          box(strip, lamp, 0.21, 0.05, 0.83, x, 0.084, 1.52 + d * 0.31).rotation.y = -tilt
+          box(strip, lamp, 0.21, 0.05, 0.83, x, 0.084, (gather ? 1.52 : 2.45) + d * 0.31).rotation.y = -tilt
         }
       }
       batch(strip)
