@@ -1,3 +1,4 @@
+import { pose, follower } from './motion.ts'
 import { tunnelCamera } from './tunnel-view.ts'
 import type { Flythrough } from './flythrough.ts'
 import { Circuitry } from './power.ts'
@@ -90,6 +91,12 @@ export class View {
   camera = new T.PerspectiveCamera(49, 1, 0.08, 160)
   renderer: T.WebGLRenderer
   hero = new T.Group()
+  hull = new T.Group()
+  antenna = new T.Group()
+  fins = new T.Group()
+  idle = 0
+  steering = 0
+  pivot = 0
   stage = new T.Group()
   hopperRoot = new T.Group()
   power = new Circuitry()
@@ -122,6 +129,10 @@ export class View {
   face = 0
   springTime = -99
   landTime = -99
+  impact = 0
+  boostTime = -99
+  wakeTime = -99
+  hurtTime = -99
   flash = -99
   trace = new T.Group()
   trail: T.Mesh[] = []
@@ -258,7 +269,7 @@ export class View {
     model.scale.setScalar(0.85)
     model.rotation.y = Math.PI
     model.position.y = -bounds.min.y * 0.85 + 0.12
-    this.hero.add(model)
+    this.pivot = model.position.y
     const ghostModel = model.clone()
     const ghostMat = new T.MeshBasicMaterial({
       color: 0x9beaff,
@@ -270,10 +281,28 @@ export class View {
       if (o instanceof T.Mesh) o.material = ghostMat
     })
     this.ghost.add(ghostModel)
+    // Keep the source GLB and ghost intact. Give the baked meshes local hinges.
+    model.position.y = 0
+    this.hero.add(this.hull)
+    this.hull.add(model)
+    this.antenna.position.set(0.398, 0.55, -0.156)
+    this.fins.position.set(0, -0.35, -0.055)
+    for (const [pivot, names] of [
+      [this.antenna, ['Antenna', 'Beacon']],
+      [this.fins, ['Control_fin', 'Trim']],
+    ] as const) {
+      model.add(pivot)
+      for (const name of names) {
+        const part = model.getObjectByName(name)
+        if (!part) continue
+        part.position.sub(pivot.position)
+        pivot.add(part)
+      }
+    }
     hoop(this.ghost, bright(ice), 0.86, 0.027, 0.09)
 
     for (const [n, side] of [-1, 1].entries()) {
-      box(this.hero, this.lamps[n], 0.19, 0.073, 0.085, side * 0.135, 0.536, 0.622, 0.025)
+      box(this.hull, this.lamps[n], 0.19, 0.073, 0.085, side * 0.135, 0.536 - this.pivot, 0.622, 0.025)
     }
     halo(this.hero, amber, 0.75, 0.66, 0, 0.12)
     hoop(this.pulse, bright(0xffe2a2), 1, 0.038)
@@ -387,15 +416,22 @@ export class View {
     this.renderer.setPixelRatio(low ? 0.72 : Math.min(devicePixelRatio, 1.6))
     this.renderer.setSize(innerWidth, innerHeight, false)
   }
-  signal(type: string, t: number, z: number) {
+  signal(type: string, t: number, z: number, value = 12) {
     if (type === 'wake' || type === 'dock' || type === 'kernel') this.power.surge(z)
     if (type === 'recover' || type === 'tunnel' || type === 'exit') {
       this.trail.forEach((dot) => (dot.visible = false))
       this.resetCamera = true
-      this.face = this.yaw = this.pitch = 0
+      this.steering = this.idle = this.face = this.yaw = this.pitch = 0
+      this.springTime = this.boostTime = this.landTime = this.wakeTime = this.hurtTime = this.flash = -99
     }
-    if (type === 'land') this.landTime = t
-    if (['jump', 'spring'].includes(type)) this.springTime = t
+    if (type === 'land') {
+      this.landTime = t
+      this.impact = T.MathUtils.clamp(value / 16, 0.4, 1.15)
+    }
+    if (['spring', 'catapult', 'slipstream'].includes(type)) this.boostTime = t
+    if (type === 'jump' || this.boostTime === t) this.springTime = t
+    if (type === 'wake') this.wakeTime = t
+    if (['loss', 'crash', 'hit', 'snatch'].includes(type)) this.hurtTime = t
     if (
       [
         'wake',
@@ -488,33 +524,56 @@ export class View {
     const slide = g.slide
     const rail = g.rail >= 0
     const mix = (rate: number) => 1 - Math.exp(-dt * rate)
+    let turn = 0
     if (travel > 0.2) {
       const angle = Math.atan2(-vx, vz)
-      this.face += Math.atan2(Math.sin(angle - this.face), Math.cos(angle - this.face)) * mix(17)
+      turn = Math.atan2(Math.sin(angle - this.face), Math.cos(angle - this.face))
+      this.face += turn * mix(16)
     }
+    this.steering += (T.MathUtils.clamp(turn * 2 - vx * 0.032, -1, 1) - this.steering) * mix(15)
+    if (!g.tick) this.idle += Math.min(dt, 0.067)
+    const clock = t + this.idle
+    const moving = !settings.reduced
+    const m = pose(clock, travel, rail ? 0 : g.v.y, this.steering, g.tight,
+      t - this.springTime, t - this.boostTime, t - this.landTime, this.impact, t - this.hurtTime)
     this.hero.position.copy(p)
-    this.hero.position.y += 0.045 * Math.sin(t * 4.5)
-    this.hero.rotation.set(
-      settings.reduced ? 0 : Math.min(0.18, travel * 0.015),
-      this.face,
-      settings.reduced ? 0 : -vx * 0.014,
+    this.hero.rotation.y = this.face
+    this.hull.position.y = this.pivot + (moving ? m.hover : 0)
+    this.hull.rotation.set(
+      moving ? m.pitch : 0,
+      moving ? (1 - m.running) * Math.sin(clock * 2.8) * 0.17 : 0,
+      moving ? m.roll : 0,
       'YXZ',
     )
+    this.antenna.rotation.set(
+      moving ? 0.59 * m.running + 0.13 * Math.sin(clock * 15) - m.land : 0,
+      0, moving ? -m.bank * 0.75 + m.fold * 0.44 : 0,
+    )
+    this.fins.rotation.x = moving ? -0.62 * m.takeoff + 0.54 * m.land - 0.42 * m.running : 0
+    this.fins.scale.z = moving ? 1 + 0.46 * m.running + 0.56 * m.takeoff : 1
     const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
     this.hero.visible = !g.cube || activation < 0.45
     this.lanes.visible = !g.armored
     this.hero.scale.setScalar(g.mega ? 1 + 1.25 * activation + 0.54 * Math.sin(Math.PI * activation) : 1)
-    this.hero.scale.y *= settings.reduced ? 1 : 1 - 0.18 * Math.max(0, 1 - (t - this.landTime) * 6)
+    if (moving) {
+      this.hero.scale.y *= 1 + m.stretch
+      this.hero.scale.x *= 1 - 0.52 * m.stretch
+      this.hero.scale.z *= 1 - 0.32 * m.stretch
+    }
     this.lamps.forEach((m) =>
       m.color
         .setHex(g.mega ? 0xf66aff : g.encounters.effect ? 0x00eeff : g.tight > 0.5 ? mint : 0xff972b)
         .multiplyScalar(1.7),
     )
-    if (this.eye) this.eye.visible = t % 3.8 > 0.09
-    if (this.nozzle) this.nozzle.scale.setScalar(1 + 0.2 * Math.sin(t * 14))
+    if (this.eye) this.eye.scale.y = moving ? 0.15 + 0.85 * T.MathUtils.smoothstep(Math.abs(clock % 3.8 - 3.5), 0.016, 0.095) : 1
+    if (this.nozzle) {
+      const radius = moving ? 1 + 0.2 * Math.sin(clock * 24) + 0.5 * m.takeoff : 1
+      this.nozzle.scale.set(radius, 1, radius)
+    }
     this.glow.position.copy(p)
     this.glow.position.y += 0.35
-    this.glow.intensity = 2 + Math.max(0, 1 - (t - this.springTime) * 2) * 12
+    this.glow.color.setHex(g.tight > 0.55 ? mint : amber)
+    this.glow.intensity = 2 + (moving ? 15 * m.takeoff + 11 * m.land + 4 * m.running + 7 * m.fold : 0)
     const support = g.below
     const shadow = support?.y ?? -15
     this.shadow.position.set(p.x, shadow + 0.074, p.z)
@@ -523,10 +582,10 @@ export class View {
     )
     this.shadow.visible = !g.tunnel
     this.shadow.scale.setScalar(Math.max(0.45, 1 - (p.y - shadow) * 0.055))
-    this.pulse.visible = !settings.reduced && !g.encounters.effect && t - this.flash < 0.66
+    this.pulse.visible = !settings.reduced && !g.encounters.effect && t - this.flash < 0.24
     this.pulse.position.copy(p)
-    this.pulse.position.y += 0.6
-    this.pulse.scale.setScalar(0.78 + (t - this.flash) * 2.7)
+    this.pulse.position.y += 0.09
+    this.pulse.scale.setScalar(0.48 + (t - this.flash) * 4.8)
     this.guide.visible = settings.hints && g.p.z < 0
     this.guide.position.y = 0.02 + 0.032 * Math.sin(t * 6)
     this.record.rotation.y = -t * spin
@@ -541,20 +600,21 @@ export class View {
     })
     let index = 0
     const mat = new T.Matrix4(),
-      scale = new T.Vector3()
-    const addLane = (x: number, y: number, z: number, size: number, color: number) => {
+      scale = new T.Vector3(), rotation = new T.Euler(0,0,0,'YXZ'), tint = new T.Color()
+    const addLane = (x: number, y: number, z: number, size: number, color: number, pitch = 0, yaw = 0, roll = 0) => {
       if (index >= 31) return
       mat
-        .makeRotationY(Math.PI + this.face)
+        .makeRotationFromEuler(rotation.set(-pitch, Math.PI + this.face + yaw, -roll))
         .scale(scale.setScalar(size))
         .setPosition(x, y, z)
       this.lanes.setMatrixAt(index, mat)
-      this.lanes.setColorAt(index++, new T.Color(color))
+      this.lanes.setColorAt(index++, tint.setHex(color))
     }
     for (let n = 1; n < g.lanes; n++) {
       const d = slot(n, g.tight)
       const size = (0.73 - 0.36 * g.tight) * (g.boss.active ? 0.68 : 1)
-      const bob = settings.reduced ? 0 : Math.sin(t * 6 + n) * 0.04
+      const f = moving ? follower(n, clock, g.tight, m, t - this.landTime, n >= g.lanes - 4 ? t - this.wakeTime : 99) : undefined
+      const bob = f?.y ?? 0
       if (g.tunnel) {
         const side = n % 2 ? 1 : -1
         const row = (n - 1) >> 1
@@ -567,22 +627,25 @@ export class View {
         )
       } else if (rail) {
         const q = railAt(Math.max(0, g.rail - 1 - (n - 1) * 0.43), g.link?.path)
-        addLane(q.x, q.y + 0.32 + bob, -q.z, size, 0x90fff0)
+        const tangent = railAt(Math.max(0, g.rail - 0.72 - (n - 1) * 0.43), g.link?.path)
+        const yaw = q.z === tangent.z && q.x === tangent.x ? 0 : Math.atan2(q.x - tangent.x, tangent.z - q.z) - this.face
+        addLane(q.x, q.y + 0.32 + bob, -q.z, size, 0x90fff0, f?.pitch, yaw, f?.roll)
       } else {
         const risk = support && !g.ground && g.v.y < 0 && p.y - shadow < 3 && !g.fits(support, g.p.x + d.x)
         const masked = g.mask !== undefined && n % 2 !== g.mask
         addLane(
           p.x + d.x,
           (slide ? section(slide, g.p.z + d.z).y : p.y) + size * 0.58 + d.y + bob,
-          p.z - d.z,
-          masked ? size * 0.65 : size,
+          p.z - d.z + (f?.back ?? 0),
+          (masked ? size * 0.65 : size) * (f?.scale ?? 1),
           masked ? 0x675779 : risk ? 0xff5244 : g.tight > 0.55 ? 0x90fff0 : 0xffffff,
+          f?.pitch, f?.yaw, f?.roll,
         )
       }
     }
     for (const q of g.fallen) {
       const age = (g.tick - q.tick) / HZ
-      addLane(q.x, q.y + 0.4 + age * (2 - age * 19), -q.z, 0.8 - age * 0.7, 0xff4840)
+      addLane(q.x, q.y + 0.4 + age * (2 - age * 19), -q.z, 0.8 - age * 0.7, 0xff4840, moving ? age * 7 : 0, 0, moving ? age * 12 * Math.sign(q.x - p.x) : 0)
     }
     this.lanes.count = index
     this.lanes.instanceMatrix.needsUpdate = true

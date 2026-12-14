@@ -677,7 +677,7 @@ function step(input: Input) {
   pending = {}
   for (const { type, value } of game.events) {
     audio.play({ type, value })
-    view.signal(type, game.tick / HZ, game.p.z)
+    view.signal(type, game.tick / HZ, game.p.z, value)
     if (type === 'finish') {
       finish()
       return
