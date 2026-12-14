@@ -95,6 +95,11 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number) {
       add(shell, new T.Mesh(geo, material), x, y, -z).rotation.z = angle
     }
     strip(black, width + 0.3, 0.4, length, 0, radius + 0.28, length / 2)
+    // Insulated external bus bars frame the bends during the flyover.
+    for (const sign of [-1, 1]) {
+      strip(steel, 0.62, 0.32, length, sign * 1.65, radius + 0.54, length / 2)
+      strip(side % 2 ? blue : neon, 0.19, 0.1, length, sign * 1.65, radius + 0.74, length / 2)
+    }
     strip(steel, width - 0.72, 0.12, length, 0, radius + 0.04, length / 2)
     for (const sign of [-1, 1]) {
       strip(dim, 0.12, 0.1, length, sign * 1.55, radius - 0.06, length / 2)
@@ -106,7 +111,10 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number) {
       strip(rim ? neon : dim, width - 0.22, 0.1, 0.17, 0, radius - 0.29, z)
       strip(black, 1.48, 0.12, 4.45, 0, radius - 0.08, z + 3)
       strip(side % 2 ? neon : blue, 0.18, 0.08, 2.5, 0, radius - 0.16, z + 3)
-      if (rim) strip(neon, width + 0.68, 0.35, 0.58, 0, radius + 0.55, z)
+      if (rim) {
+        strip(copper, width + 0.92, 0.63, 1.8, 0, radius + 0.74, z)
+        strip(neon, width + 1, 0.2, 0.51, 0, radius + 1.1, z)
+      }
     }
   }
   batch(shell)

@@ -49,7 +49,15 @@ export function withTunnel(
   const before = c.flythrough.via.findIndex(
     ({ at }) => (typeof at === 'string' ? landmarks.find((s) => s.id === at)! : at).z <= entry.z,
   )
-  via.splice(before, 0, { at: exit.id, height: 18 }, { at: { ...entry, z: entry.z + 24 }, height: 18 })
+  // Orbit the conduit from the side so the chase shot never faces a
+  // blank strip of roofing over the entire flight section.
+  via.splice(
+    before,
+    0,
+    { at: exit.id, side: 9, height: 23, back: 10 },
+    { at: { ...entry, z: entry.z + length * 0.62 }, side: 22, height: 28, back: 32 },
+    { at: { ...entry, z: entry.z + 24 }, side: 13, height: 25, back: 26 },
+  )
   return {
     ...c,
     tunnel: { entry, exit, walls, end, bend },
