@@ -753,14 +753,19 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
       }
       case 'turing': {
         const crown = add(parts, new T.Group())
+        // A dark enamel face separates the mint crown from the gold
+        // antennae, even when it passes in front of the neon scenery.
+        const seal = new T.Mesh(new T.CircleGeometry(1.43, 8), bright(0x04152c))
+        add(crown, seal, 0, 0, -0.29)
+        add(crown, new T.Mesh(new T.RingGeometry(1.37, 1.45, 8), glow), 0, 0, -0.25)
         for (const s of [-1, 0, 1]) {
-          const h = s ? 0.87 : 1.24
-          box(crown, yellow, 0.41, h, 0.4, s * 0.61, 0, 0, 0.068).rotation.z = -s * 0.32
-          add(crown, new T.Mesh(new T.OctahedronGeometry(0.2), yellow), s * 0.8, h * 0.5 + 0.13)
+          const h = s ? 0.84 : 1.33
+          box(crown, glow, 0.35, h, 0.31, s * 0.62, 0, 0, 0.05).rotation.z = -s * 0.36
+          add(crown, new T.Mesh(new T.OctahedronGeometry(0.19), glow), s * 0.84, h * 0.5 + 0.12)
         }
-        box(crown, yellow, 1.73, 0.28, 0.54, 0, -0.43, 0, 0.06)
-        add(crown, new T.Mesh(new T.OctahedronGeometry(0.27), scarlet), 0, -0.22, 0.31)
-        halo(crown, gold, 5.6, 0.74)
+        box(crown, glow, 1.56, 0.24, 0.35, 0, -0.5, 0, 0.04)
+        add(crown, new T.Mesh(new T.OctahedronGeometry(0.21), yellow), 0, -0.29, 0.25)
+        halo(crown, mint, 6, 0.33, 0, 0, -0.33)
         batch(crown)
         const moths = Array.from({ length: 3 }, () => {
           const body = add(parts, core.clone())
@@ -777,7 +782,9 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           core.visible = back.visible = false
           // At the turn the leader spreads its wings and flashes its
           // crown once, before the second pass hides it among the decoys.
-          const turn = b.overdrive ? 1 - smooth((Math.abs(b.phase - shuffled) - 7) / 20) : 0
+          const turn = b.overdrive
+            ? smooth((b.phase - shuffled + 19) / 12) * (1 - smooth((b.phase - shuffled - 33) / 13))
+            : 0
           const show = Math.max(turn, 1 - smooth((b.phase - reveal + 8) / 17))
           crown.visible = show > 0
           crown.scale.setScalar(show)
@@ -830,8 +837,8 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             shadow(x, -z, body.position.y)
             mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - b.shuffled) / 360))
             if (i === b.real) {
-              crown.position.set(x, body.position.y + 3.02, -z)
-              crown.rotation.z = beat * 0.12
+              crown.position.set(x, body.position.y + 3.64, -z)
+              crown.rotation.set(-0.41, 0, 0.08 * beat)
             }
             wings.forEach((wing, j) => {
               const side = j ? 1 : -1
