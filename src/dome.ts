@@ -1,22 +1,8 @@
 import * as T from 'three'
-import {
-  add,
-  batch,
-  black,
-  box,
-  bright,
-  copper,
-  drum,
-  gold,
-  halo,
-  hoop,
-  mint,
-  steel,
-  tau,
-  world,
-} from './geometry.ts'
+import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
 import { reductionTicks } from './boss.ts'
 import { encounterArt } from './boss-view.ts'
+import { deck } from './arena-deck.ts'
 import { aperture } from './aperture.ts'
 import { materialize } from './materialize.ts'
 import { arrows, goal, slab } from './board.ts'
@@ -68,63 +54,8 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const c = game.course,
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
-  const floor = add(arena, new T.Group()),
-    neon = bright(c.color, 1.35)
-  drum(floor, black, 14, 2, -1, 96)
-  drum(floor, steel, 13.7, 0.12, -0.05, 96)
-  drum(floor, black, 13.1, 0.08, 0, 96)
-  for (const r of [6, 10, 12, 13.8]) hoop(floor, r < 12 ? steel : neon, r, r < 12 ? 0.035 : 0.09, 0.04)
-  for (let i = 0; i < 64; i++) {
-    const a = (i * tau) / 64
-    box(
-      floor,
-      i % 4 ? copper : neon,
-      0.19,
-      0.075,
-      i % 4 ? 0.53 : 1.04,
-      12.85 * Math.sin(a),
-      0.04,
-      12.85 * Math.cos(a),
-    ).rotation.y = a
-  }
-  for (const s of [-1, 1]) arrows(floor, 3 * s, 0, 10, 0, cyan)
-  batch(floor)
-  // Subtle geodesic cage. Only the far shell is drawn during combat.
-  const sphere = new T.IcosahedronGeometry(14.55, 4)
-  const wire = new T.WireframeGeometry(sphere)
-  const segments = wire.getAttribute('position')
-  const far: number[] = []
-  for (let i = 0; i < segments.count; i += 2) {
-    if (segments.getZ(i) + segments.getZ(i + 1) < 0 && segments.getY(i) + segments.getY(i + 1) > 0)
-      far.push(i, i + 1)
-  }
-  wire.setIndex(far)
-  const cage = add(
-    arena,
-    new T.LineSegments(
-      wire,
-      new T.LineBasicMaterial({
-        transparent: true,
-        opacity: 0.32,
-        depthWrite: false,
-        color: c.color,
-        blending: T.AdditiveBlending,
-      }),
-    ),
-  )
-  const shell = add(
-    arena,
-    new T.Mesh(
-      sphere,
-      new T.MeshBasicMaterial({
-        side: T.BackSide,
-        transparent: true,
-        color: c.color,
-        opacity: 0.08,
-        depthWrite: false,
-      }),
-    ),
-  )
+  const surface = deck(arena, game)
+  const neon = bright(c.color, 0.8)
   const core = add(arena, model, 0, 4.7, -8.7)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
   for (const part of core.children) batch(part as T.Group)
@@ -136,7 +67,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     const a = (tau * i) / game.boss.spec.sides
     box(back, neon, 0.92, 0.3, 0.28, 4.5 * Math.sin(a), 4.5 * Math.cos(a), 0).rotation.z = -a
   }
-  halo(back, c.color, 18, 0.64)
+  halo(back, c.color, 15, 0.41)
   const encounter = encounterArt(arena, game, core, wings)
   const sparks = add(arena, new T.InstancedMesh(new T.OctahedronGeometry(0.23), amber, 32))
   sparks.frustumCulled = false
@@ -151,7 +82,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     const recoil = t ? Math.max(0, 1 - age / 48) : 0
     const windup = b.active && !end && b.cue(g).warning ? 1 : 0
     const hit = end ? Math.max(0, 1 - Math.abs(collapse - 0.9) * 6) : recoil
-    cage.visible = shell.visible = !b.clear
+    surface(g, t, collapse, reduced)
     core.visible = back.visible = b.active
     const progress = b.active ? appear(b, dt, reduced) : 0
     iris(b.center.z - g.p.z, b.clear ? 1 : progress, t, reduced)
@@ -170,7 +101,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
       wing.rotation.z = (i ? 1 : -1) * (0.18 * Math.sin(t * 4) + 0.48 * windup + 0.5 * hit)
       wing.position.z = -0.4 + 1.6 * windup
     })
-    encounter(g, t, back)
+    encounter(g, t, back, reduced)
     // At each reduction stage adjacent values meet halfway. Only one
     // partial sum per pair continues into the next stage.
     const u = Math.min(1, age / (end ? reductionTicks * 0.92 : 40))

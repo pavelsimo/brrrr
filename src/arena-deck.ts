@@ -1,0 +1,150 @@
+import * as T from 'three'
+import { add, batch, black, box, bright, copper, drum, hoop, metal, mint, steel, tau } from './geometry.ts'
+import { arrows } from './board.ts'
+import type { Game } from './sim.ts'
+
+// Paired lights reflected in brushed metal. Keep the high-contrast machining
+// around the lip so targeting rings stay distinct anywhere on the playfield.
+const enamel = `
+  varying vec2 p;
+  uniform vec3 tint, fill;
+  uniform vec2 impact;
+  uniform float seconds, strike, victory;
+  float line(float d,float w) {
+    return 1.-smoothstep(w,w+max(.012,fwidth(d)*.8),abs(d));
+  }
+  float pool(vec2 q){
+    return 1./(1.+dot(q,q));
+  }
+  void main(){
+    float r=length(p);
+    float a=atan(p.y,p.x+.0001)/6.2831853;
+    float sector=fract(a*16.+.5);
+    float edge=(sector-.5)*r*.3927;
+    vec2 side=vec2(abs(p.x),p.y);
+    float cut=max(line(r-9.75,.026),line(r-11.45,.026));
+    cut=max(cut,line(edge,.018)*smoothstep(8.9,9.78,r));
+    float seam=abs(fract((p.x+p.y*.47)*.34+.5)-.5);
+    float plate=step(9.8,r)*(.32+.18*cos(floor(a*16.+.5)*7.));
+    float light=pool((side-vec2(9.,6.))*vec2(.55,.18));
+    float sheen=pool((p-vec2(-7.,-4.))*vec2(.15,.23));
+    float grain=sin(r*114.)*.04+sin(p.y*44.+p.x*1.3)*.035;
+    vec3 col=vec3(.017,.032,.066)*(1.+plate);
+    col+=mix(fill,tint,.28)*.013+vec3(.008,.015,.022)*sheen;
+    col+=fill*(.051*light+.024*sheen);
+    col+=tint*(.12*pool((side-vec2(11.6,2.))*vec2(.62,.27))+.11*pool((p-vec2(0.,11.))*vec2(.26,.64)));
+    col*=1.+grain-.21*line(seam,.002)-.63*cut;
+    col+=vec3(.021,.033,.047)*(line(r-9.83,.012)+line(r-11.53,.014));
+    float bevel=line(r-10.48,.018)+line(r-10.65,.015);
+    float connector=line(abs(edge)-.27,.022)*step(10.49,r)*step(r,11.43);
+    col+=fill*(bevel*.065+connector*.082);
+    col+=vec3(.035,.05,.07)*line(abs(edge)-.25,.04)*line(r-9.98,.058);
+    col+=tint*(.1+.05*cos(a*25.13+seconds*1.2))*exp(-abs(r-12.)*2.7);
+    float burst=length(p-impact);
+    float echo=1.-smoothstep(0.,1.5,abs(burst-22.*strike));
+    col+=vec3(.52,.85,.67)*(1.-strike)*echo*.18;
+    float open=1.-smoothstep(.15,2.7,abs(r-17.*victory));
+    col+=vec3(.21,.98,.79)*open*.42*step(.01,victory);
+    gl_FragColor=vec4(col,1.);
+    #include <colorspace_fragment>
+  }`
+
+export const accents = {
+  hopper: 0x509cff,
+  volta: 0xffc15d,
+  ampere: 0xcc62ff,
+  blackwell: 0x7962ff,
+  kepler: 0xa6c7ff,
+  maxwell: 0xffae33,
+  pascal: 0x41dae2,
+  turing: 0x7d80ff,
+  rubin: 0x66e8f5,
+}
+
+export function deck(arena: T.Group, game: Game) {
+  const { color } = game.course
+  const trim = bright(color)
+  const detail = bright(color, 0.48)
+  const floor = add(arena, new T.Group())
+  drum(floor, black, 14, 2, -1, 96)
+  drum(floor, steel, 13.72, 0.12, -0.05, 96)
+  drum(floor, black, 13.43, 0.08, -0.02, 96)
+  hoop(floor, trim, 11.99, 0.067, 0.055)
+  hoop(floor, detail, 13.84, 0.07, 0.03)
+  hoop(floor, copper, 13.59, 0.08)
+  for (let i = 0; i < 32; i++) {
+    const a = (i * tau) / 32
+    const x = Math.sin(a),
+      z = Math.cos(a)
+    for (const [mat, w, h, d, r, y] of [
+      [steel, 2.42, 0.12, 1.26, 12.84, 0.045],
+      [black, 2.15, 0.06, 0.54, 12.88, 0.101],
+      [i % 4 ? detail : trim, i % 4 ? 1.13 : 1.88, 0.04, 0.16, 12.9, 0.13],
+      [copper, 0.14, 0.08, 0.91, 12.9, 0.119],
+    ] as const)
+      box(floor, mat, w, h, d, r * x, y, r * z).rotation.y = a
+  }
+  batch(floor)
+  const uniforms = {
+    tint: { value: new T.Color(color) },
+    fill: { value: new T.Color(accents[game.level]) },
+    impact: { value: new T.Vector2() },
+    seconds: { value: 0 },
+    strike: { value: 1 },
+    victory: { value: 0 },
+  }
+  const face = new T.Mesh(
+    new T.CircleGeometry(12, 128),
+    new T.ShaderMaterial({
+      uniforms,
+      vertexShader: `
+      varying vec2 p;
+      void main(){
+        p=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+      fragmentShader: enamel,
+    }),
+  )
+  add(arena, face, 0, 0.045).rotation.x = -Math.PI / 2
+  // Hide the finish machinery until the final sum unlocks the gate.
+  const exit = add(arena, new T.Group())
+  for (const s of [-1, 1]) arrows(exit, 3 * s, 0.05, 10, 0, bright(mint, 1.5))
+  batch(exit)
+  const plate = metal(0x213044, 0.46, 0.56)
+  const doors = [-1, 1].map((s) => {
+    const door = add(arena, new T.Group(), 0, 0, -13.7)
+    box(door, black, 8.5, 12, 1.1, s * 4.25, 4.4, -0.54)
+    box(door, plate, 7.92, 11.7, 0.48, s * 4.3, 4.63)
+    for (let i = 0; i < 3; i++) {
+      const radius = 4.32 + i * 0.62
+      const ring = new T.TorusGeometry(radius, i === 1 ? 0.06 : 0.22, 6, 40, s < 0 ? Math.PI : 0)
+      add(door, new T.Mesh(ring, i === 1 ? detail : black), 0, 4.64, 0.24).rotation.z = -Math.PI / 2
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = s * (i - 3) * 0.422
+      box(door, steel, 0.74, 1.21, 0.34, 5 * Math.sin(a), 4.64 + 5 * Math.cos(a), 0.28).rotation.z = -a
+    }
+    box(door, steel, 0.64, 11.7, 0.77, s * 8.15, 4.63)
+    box(door, detail, 0.11, 11.7, 0.12, s * 7.9, 4.63, 0.43)
+    for (let j = 0; j < 4; j++)
+      box(door, steel, 0.84, 1.05, 0.51, s * 6.79, 1.45 + j * 2, 0.24).rotation.z = s * 0.48
+    batch(door)
+    return door
+  })
+  return (g: Game, t: number, victory: number, reduced: boolean) => {
+    const b = g.boss
+    const unlock = reduced ? Number(b.clear) : T.MathUtils.smoothstep(victory, 0.37, 1)
+    exit.visible = unlock > 0.72
+    doors.forEach((door, i) => {
+      door.visible = unlock < 1
+      door.position.x = (i ? 1 : -1) * 8.7 * unlock
+    })
+    uniforms.seconds.value = t
+    uniforms.strike.value = reduced ? 1 : Math.min(1, (b.age - b.lastHit) / 62)
+    uniforms.impact.value.set(b.impact.x, b.impact.z)
+    uniforms.victory.value = reduced ? 0 : victory
+    trim.color.setHex(color).lerp(new T.Color(mint), unlock).multiplyScalar(1.02)
+    detail.color.copy(trim.color).multiplyScalar(0.37 + 0.38 * unlock)
+  }
+}

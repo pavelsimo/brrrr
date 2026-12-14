@@ -1,3 +1,4 @@
+import { guardianRig } from './boss-effects.ts'
 import { arrows } from './board.ts'
 import * as T from 'three'
 import {
@@ -24,13 +25,14 @@ const glow = bright(mint, 1.5),
   yellow = bright(gold, 1.7),
   blue = bright(0x43caff, 1.7)
 const smooth = (t: number) => T.MathUtils.smoothstep(t, 0, 1)
-type Update = (g: Game, time: number, back: T.Group) => void
+type Update = (g: Game, time: number, back: T.Group, reduced?: boolean) => void
 
 // A gyroscope with two counter-rotating rotors and a suspended lens.
 export function helix() {
   const model = new T.Group()
   const shell = metal(0xed5931, 0.42),
     lamp = metal(mint)
+  lamp.name = 'Lens'
   lamp.emissive.setHex(mint).multiplyScalar(1.7)
   const head = add(model, new T.Group())
   head.name = 'rubinHead'
@@ -55,7 +57,7 @@ export function helix() {
 // goes back to its neutral pose on a retry or when shown in the flythrough.
 export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings: T.Object3D[]): Update {
   const parts = add(arena, new T.Group())
-  const home = core.children.map((o) => o.position.clone())
+  const perform = guardianRig(arena, core, wings, game)
   const level = game.level
   const marker = (parent: T.Group, material: T.Material, r: number) => {
     const g = add(parent, new T.Group())
@@ -301,14 +303,8 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
     }
   }
   const update = build()
-  return (g, time, back) => {
+  return (g, time, back, reduced = false) => {
     parts.visible = g.boss.active && !g.boss.defeated
-    if (parts.visible) update(g, time, back)
-    else if (level === 'ampere')
-      core.children.forEach((o, i) => {
-        o.visible = true
-        o.position.copy(home[i])
-        if (o.name === 'ampereHead') o.rotation.x = 0
-      })
+    perform(g, time, back, reduced, () => update(g, time, back, reduced))
   }
 }
