@@ -765,7 +765,13 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const moths = Array.from({ length: 3 }, () => {
           const body = add(parts, core.clone())
           const wings = ['Left', 'Right'].map((s) => body.getObjectByName('turing' + s)!)
-          return { body, wings, shadow: contactShadow(parts, 5.8, 2.9), mark: target(parts, 2, mint) }
+          return {
+            body,
+            wings,
+            shadow: contactShadow(parts, 5.8, 2.9),
+            mark: target(parts, 2, mint),
+            gust: impact(parts, mint),
+          }
         })
         return ({ boss: b }, time, back, reduced) => {
           core.visible = back.visible = false
@@ -782,26 +788,45 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const duration = (b.shuffled - reveal) / (b.overdrive ? 2 : 1)
           const air = flying ? Math.abs(Math.sin(((b.phase - reveal) / duration) * Math.PI)) : 0
           const lift = smooth((b.phase - reveal) / 22) * smooth((b.shuffled - b.phase) / 22)
+          // Perch above the floor rings rather than covering 07 during
+          // takeoff. Spread the wings as the attack window opens.
+          const perch = smooth((b.phase - b.shuffled + 39) / 39) + 1 - smooth(b.contactAge / 38)
+          // Fold all three sets of wings on the upstroke. The downbeat
+          // blows a ring of dust off each pad on its first playable tick.
+          const beatAge = b.phase - b.shuffled
+          const coil = reduced ? 0 : smooth((beatAge + 47) / 25) * (1 - smooth((beatAge + 12) / 12))
+          const land = reduced ? 0 : smooth((beatAge + 10) / 10) * (1 - smooth(beatAge / 17))
           const rightToLeft = b.hits === 1 && b.phase < reveal + duration
-          moths.forEach(({ body, wings, shadow, mark }, i) => {
+          moths.forEach(({ body, wings, shadow, mark, gust }, i) => {
             const q = b.moth(i)
             const display = i === b.real ? show : 0
             const high = flying ? Math.max(0, ((q.z - 1) * (rightToLeft ? 1 : -1)) / 3) : 0
             const recoil = reduced || q.x !== b.impact.x ? 0 : Math.sin(Math.PI * clamp(b.contactAge / 43))
             const beat = reduced ? 0 : Math.sin(time * 11 + i * 2)
             const x = q.x * (1 + 0.19 * air)
-            const z = 1 + 0.57 * lift + 4.76 * high
+            const z = 1 + 0.57 * lift + 4.76 * high + 1.28 * coil
             body.position.set(
               x,
-              2.31 + 0.17 * beat + 0.91 * lift + 2.52 * high + 0.53 * display + recoil * 1.19,
+              2.31 +
+                1.46 * coil -
+                0.86 * land +
+                1.24 * perch +
+                0.17 * beat +
+                0.91 * lift +
+                2.52 * high +
+                0.53 * display +
+                recoil * 1.19,
               -z - recoil * 0.84,
             )
             body.rotation.set(
-              -0.37 - recoil * 0.52,
+              -0.37 - recoil * 0.52 - 0.38 * coil + 0.19 * land,
               -0.027 * x,
               0.11 * beat + (reduced ? 0 : air * (i - 1) * 0.28) - recoil * 0.65,
             )
             body.scale.setScalar(0.54 + 0.06 * display + 0.055 * recoil - 0.042 * air)
+            body.scale.y *= 1 + 0.18 * coil - 0.26 * land
+            body.scale.x *= 1 - 0.14 * coil + 0.15 * land
+            gust(q.x, 0.16, -q.z, reduced ? 1 : beatAge / 29, 2.02)
             shadow(x, -z, body.position.y)
             mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - b.shuffled) / 360))
             if (i === b.real) {
@@ -810,7 +835,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             }
             wings.forEach((wing, j) => {
               const side = j ? 1 : -1
-              wing.rotation.set(0, side * (0.66 * beat + 0.34 * air), side * (0.16 * beat + 0.72 * display))
+              wing.rotation.set(
+                0,
+                side * (0.66 * beat + 0.34 * air + 0.97 * coil),
+                side * (0.16 * beat + 0.72 * display + 0.35 * perch + 0.48 * coil - 0.73 * land),
+              )
             })
           })
         }

@@ -232,7 +232,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
       const local = level === 'turing' || level === 'hopper' || level === 'pascal'
       const x = local ? q.x : 0
       const z = level === 'pascal' ? -6.25 : local ? -q.z : level === 'ampere' ? -5.2 : -8.5
-      const y = level === 'hopper' ? 0.26 : level === 'turing' || level === 'ampere' ? 2.15 : 4.45
+      const y = level === 'hopper' ? 0.26 : level === 'turing' ? 3.55 : level === 'ampere' ? 2.15 : 4.45
       core.position.set(
         x * (1 - rise),
         T.MathUtils.lerp(y, 4.55, rise) + (still ? 0 : 1.22 * Math.sin(rise * Math.PI)),

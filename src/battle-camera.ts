@@ -31,16 +31,21 @@ export function battleCamera(
   const shift = (p.x - x) * (0.28 + weight * 0.16)
   const duel = g.level === 'ampere' && !still ? 1 - MathUtils.smoothstep(rear, 0, 6) : 0
   const vault = g.level === 'pascal' && !still ? MathUtils.smoothstep(p.y - y, 0, 4.5) : 0
+  // The moths are airborne even at rest. Tilt up as the player
+  // approaches to keep a clean gap between the rings and their wings.
+  const hunt = g.level === 'turing' ? 1 - MathUtils.smoothstep(rear, 0, 7) : 0
   const siege = g.level === 'blackwell'
-  const height = (siege ? 17 : high ? 14 : 11.6) + rear * 0.49 - finish * 1.65 - duel * 2.45 - vault * 2.3
-  const reach = (siege ? 20 : wide ? 19 : 17.6) + rear * 1.09 - 1.35 * finish - duel * 2.65 - vault * 3.2
+  const height =
+    (siege ? 17 : high ? 14 : 11.6) + rear * 0.49 - finish * 1.65 - duel * 2.45 - vault * 2.3 - hunt * 1.9
+  const reach =
+    (siege ? 20 : wide ? 19 : 17.6) + rear * 1.09 - 1.35 * finish - duel * 2.65 - vault * 3.2 - hunt * 3.7
   const position = new Vector3(x + shift, y + height, -z + reach)
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
   const aim = new Vector3(
     x + shift * 0.6,
-    y + 3.32 + finish * 0.8 - duel * 0.42 + vault * 0.85,
+    y + 3.32 + finish * 0.8 - duel * 0.42 + vault * 0.85 + hunt * 0.54,
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   camera.lookAt(aim)

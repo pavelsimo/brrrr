@@ -221,6 +221,11 @@ export function battleSound(audio: Audio, game: Game) {
       break
     }
     case 'turing': {
+      if (t === b.shuffled - 42) play('air', 570, 3600, 0.35, 0.19, 0, { attack: 0.31 })
+      if (t === b.shuffled) {
+        play('sine', 155, 44, 0.21, 0.12, 0)
+        for (const side of [-0.78, 0.78]) play('air', 2700, 350, 0.24, 0.13, side)
+      }
       if (b.overdrive && t === trap.start)
         play('triangle', 180, 810, (trap.fire - trap.start) / HZ, 0.045, pan(x), { attack: 0.66 })
       if (b.overdrive && t === trap.fire) {
