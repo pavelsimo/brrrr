@@ -67,6 +67,9 @@ function controls() {
   el('skipKey').textContent = padActive ? 'A' : display(keys.jump)
   el('practice').querySelector('kbd')!.textContent = padActive ? 'X' : 'B'
   el('overdrive').querySelector('kbd')!.textContent = padActive ? 'Y' : 'G'
+  el('bossKeys').textContent = padActive
+    ? 'Stick move · A jump · X gather'
+    : 'WASD move · ' + display(keys.jump) + ' jump · ' + display(keys.gather) + ' gather'
   const entries = padActive
     ? [
         ['L', 'Move'],
@@ -627,6 +630,7 @@ function hud() {
   el('boss').hidden = !boss.active
   const briefing = el('briefing')
   briefing.hidden = !(rush && !game.tick && boss.active)
+  el('bossKeys').hidden = !settings.hints || !practice || !!game.tick || !boss.active
   if (!briefing.hidden && briefing.textContent !== overdriveTips[game.level])
     briefing.textContent = overdriveTips[game.level]
   if (boss.active) {

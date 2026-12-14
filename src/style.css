@@ -932,3 +932,10 @@ body:has(#boss:not([hidden])) .location {
     font-size: 11px;
   }
 }
+#bossKeys {
+  display: block;
+  margin-top: 6px;
+  color: var(--mint);
+  font: 700 clamp(10px, 1vw, 14px)/1.2 'Space Grotesk';
+  text-transform: none;
+}

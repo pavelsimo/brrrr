@@ -69,7 +69,7 @@ export const overdriveTips: Record<Level, string> = {
     'The ice spirals in and out. Cut across the blue crystals at speed while gathered. Jump red shards.',
   maxwell: 'Jump both firewalls. Stay near the center to clear the crossing in one jump.',
   pascal: 'Ride the piston, then steer diagonally toward the gold eye. Jump the low sweep on your way back.',
-  turing: 'Remember the crowned moth through two shuffles. Jump into it once the rings light up.',
+  turing: 'Dodge the red circle while tracking the crown. After two shuffles, jump into the real moth.',
 }
 
 export const returnTicks = 30
@@ -90,6 +90,7 @@ export const lockTick = 204,
   blastTick = 300
 export const reveal = 120,
   shuffled = 246
+export const trap = { start: 128, fire: 214, radius: 3.6 }
 export const distance = (x: number, z: number, q: { x: number; z: number }) => Math.hypot(x - q.x, z - q.z)
 export const clamp = (n: number) => Math.max(0, Math.min(1, n))
 
@@ -425,6 +426,11 @@ export class Boss {
       }
       case 'turing':
         if (t === reveal) g.emit('warning')
+        if (this.overdrive && t === trap.start) {
+          this.lock = { x, z }
+          g.emit('warning')
+        }
+        if (this.overdrive && t === trap.fire && distance(x, z, this.lock) < trap.radius) this.hurt(g)
         if (t >= this.shuffled && y > 1.05) {
           for (let i = 0; i < 3; i++) {
             const q = this.moth(i)
@@ -549,6 +555,15 @@ export class Boss {
         )
       }
       case 'turing':
+        if (this.overdrive && t >= trap.start && t < trap.fire) {
+          const inside = distance(g.p.x - this.center.x, g.p.z - this.center.z, this.lock) < trap.radius
+          return hint(
+            'Crown trap',
+            inside ? 'Run clear!' : 'Track the moth',
+            (trap.fire - t) / (trap.fire - trap.start),
+            inside,
+          )
+        }
         return t < reveal
           ? hint('Find the crown', 'Remember the moth', t / reveal)
           : t < this.shuffled

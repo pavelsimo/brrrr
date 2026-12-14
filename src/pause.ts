@@ -105,8 +105,10 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
   }
 
   function open(game: Game) {
-    el('pausedCourse').textContent = game.course.name
-    el('pausedRoute').textContent = game.course.title
+    const rush = game.boss.overdrive
+    el('pausedCourse').textContent = rush ? game.route : game.course.name
+    el('pausedRoute').textContent = game.boss.active ? game.boss.spec.name : game.course.title
+    el('restartLabel').textContent = rush ? 'Retry fight' : 'Restart'
     messages = gameTips(game)
     index = 0
     tip(0)

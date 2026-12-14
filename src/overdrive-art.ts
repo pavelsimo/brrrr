@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { add, batch, box, bright, drum, gold, halo, hoop, mint, steel, tau } from './geometry.ts'
-import { distance, towers } from './boss.ts'
-import { firewall } from './boss-signals.ts'
+import { distance, towers, trap } from './boss.ts'
+import { firewall, target } from './boss-signals.ts'
 import type { Game } from './sim.ts'
 
 type Draw = (g: Game, time: number) => void
@@ -143,12 +143,48 @@ export function overdriveArt(arena: T.Group, game: Game) {
         }
         batch(guide)
         return ({ boss: b }) => {
+          guide.visible = b.contactAge >= 24
           guide.position.set(b.piston.x, 0, -b.piston.z)
           guide.scale.x = Math.sign(b.highEyeX - b.piston.x)
         }
       }
-      default:
+      case 'ampere':
         return () => {}
+      case 'turing': {
+        // A crown of teeth closes on the original lock, leaving both
+        // shuffles visible above the rim. It damages once, at full charge.
+        const danger = target(part, trap.radius, 0xff254f)
+        const teeth = add(
+          part,
+          new T.InstancedMesh(new T.ConeGeometry(0.52, 1, 4), bright(0xff345a, 1.65), 16),
+        )
+        const matrix = new T.Matrix4()
+        teeth.frustumCulled = false
+        const flare = halo(part, 0xff284f, 10, 0.83)
+        return ({ boss: b }, time) => {
+          const { x, z } = b.lock
+          const age = b.phase - trap.fire
+          const charge = T.MathUtils.clamp((b.phase - trap.start) / (trap.fire - trap.start), 0, 1)
+          danger(b.phase >= trap.start && age < 0, x, -z, -time, charge, true, 0.2)
+          const burst = age < 0 ? 0 : 1 - T.MathUtils.smoothstep(age, 2, 19)
+          flare.visible = time > 0 && burst > 0
+          flare.position.set(x, 0.6, -z)
+          flare.material.opacity = burst * 0.94
+          teeth.visible = charge > 0 && age < 19
+          if (!teeth.visible) return
+          for (let i = 0; i < teeth.count; i++) {
+            const a = (i * tau) / teeth.count + time * 0.42
+            const r = trap.radius - 0.46 + (age < 0 ? 0 : 1.1 * (1 - burst))
+            const scale = age < 0 ? charge : burst
+            const h = (i % 2 ? 0.68 : 1) * scale * (age < 0 ? 0.68 : 2.45)
+            matrix
+              .makeScale(scale, h, scale)
+              .setPosition(x + r * Math.cos(a), 0.14 + h / 2, -z + r * Math.sin(a))
+            teeth.setMatrixAt(i, matrix)
+          }
+          teeth.instanceMatrix.needsUpdate = true
+        }
+      }
     }
   }
   const draw = build()

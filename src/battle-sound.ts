@@ -1,5 +1,5 @@
 import type { Audio } from './audio.ts'
-import { beamStart, blastTick, clamp, distance, lockTick, returnTicks, reveal, towers } from './boss.ts'
+import { beamStart, blastTick, clamp, distance, lockTick, returnTicks, reveal, towers, trap } from './boss.ts'
 import { HZ } from './course.ts'
 import { airBuffer } from './race-audio.ts'
 import type { Game } from './sim.ts'
@@ -221,6 +221,12 @@ export function battleSound(audio: Audio, game: Game) {
       break
     }
     case 'turing': {
+      if (b.overdrive && t === trap.start)
+        play('triangle', 180, 810, (trap.fire - trap.start) / HZ, 0.045, pan(x), { attack: 0.66 })
+      if (b.overdrive && t === trap.fire) {
+        play('air', 2100, 130, 0.38, 0.32, pan(b.lock.x))
+        play('sine', 140, 38, 0.29, 0.14, pan(b.lock.x))
+      }
       if (t === 36 || t === 81) play('sine', 988, 1319, 0.29, 0.056, pan(b.moth(b.real).x))
       if (t >= reveal && t < b.shuffled && (t - reveal) % 21 === 0) {
         const side = pan(b.moth(b.real).x)

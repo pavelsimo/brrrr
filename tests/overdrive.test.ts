@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { returnTicks, lockTick, blastTick, shuffled } from '../src/boss.ts'
+import { returnTicks, lockTick, blastTick, shuffled, trap } from '../src/boss.ts'
 import { Game } from '../src/sim.ts'
 import { levels, type Level } from '../src/levels.ts'
 import { runs } from './overdrive-routes.ts'
@@ -83,7 +83,7 @@ test('orbiting towers freeze for the entire time between lock and blast', () => 
 
 test('an early jump between shuffles cannot hit any moth', () => {
   const g = practice('turing')
-  for (const i of frames('100 wd,40 w,80,65 j')) g.step(i)
+  for (const i of frames('100 wd,40 w,13,67 a,65 j')) g.step(i)
   assert.ok(g.boss.phase > shuffled && g.boss.phase < g.boss.shuffled)
   assert.equal(g.boss.hits, 0)
   assert.equal(g.boss.attempts, 0)
@@ -107,4 +107,22 @@ test('the final relay bolt reaches the visor before the first pair of lanes merg
   }
   assert.deepEqual([...sums], [32, 16, 8, 4, 2, 1])
   assert.equal(b.collapse, 1)
+})
+
+test('the crown trap hits once at the marked spot, even if the player jumps in place', () => {
+  for (const overdrive of [true, false]) {
+    const g = practice('turing')
+    const b = g.boss
+    b.overdrive = overdrive
+    while (b.phase < trap.start) g.step({ z: 1 })
+    if (overdrive) assert.equal(b.cue(g).action, 'Run clear!')
+    const lock = { ...b.lock }
+    while (b.phase < trap.fire - 1) g.step({ jump: b.phase === trap.fire - 30 })
+    assert.deepEqual(b.lock, lock)
+    assert.equal(g.lanes, 32)
+    assert.ok(g.p.y > b.center.y + 1)
+    g.step()
+    assert.equal(g.lanes, overdrive ? 30 : 32)
+    assert.equal(b.hits, 0)
+  }
 })

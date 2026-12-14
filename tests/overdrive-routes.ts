@@ -11,5 +11,5 @@ export const runs: Record<Level, string> = {
   kepler: '40 wdg,95 wg,49 wag,115 wg,40 sg,194 sjg,120',
   maxwell: '110 w,21,20 j,146,20 j,138,20 j,133,20 j,180',
   pascal: '60 wa,27 w,100 wd,27 ds,26 s,38 w,67 wa,55 s,96 wa,150',
-  turing: '120 w,270,120 j,60 d,210,120 j,120 a,150,120 j',
+  turing: '120 w,38,60 a,52,60 d,60,120 j,46,60 d,164,120 j,43,60 a,52,60 a,55,120 j',
 }
