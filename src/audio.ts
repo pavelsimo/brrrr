@@ -1,5 +1,6 @@
-import type { Signal } from './sim.ts'
+import type { Game, Signal } from './sim.ts'
 import type { Level } from './levels.ts'
+import { airBuffer, raceAudio } from './race-audio.ts'
 
 export class Audio {
   ctx?: AudioContext
@@ -9,6 +10,8 @@ export class Audio {
   private track?: Level
   private request?: AbortController
   private music?: { source: AudioBufferSourceNode; volume: GainNode }
+  private air?: AudioBuffer
+  private movement?: ReturnType<typeof raceAudio>
 
   unlock() {
     try {
@@ -35,6 +38,19 @@ export class Audio {
   mute(muted: boolean) {
     this.muted = muted
     if (this.ctx) this.master?.gain.setTargetAtTime(muted ? 0 : 0.65, this.ctx.currentTime, 0.01)
+  }
+
+  drive(game: Game, reduced = false) {
+    const { ctx, master } = this
+    if (!ctx || !master || this.paused) return
+    if (this.muted || !game.tick || game.finished) {
+      this.movement?.stop()
+      this.movement = undefined
+      return
+    }
+    this.air ??= airBuffer(ctx)
+    this.movement ??= raceAudio(ctx, master, this.air)
+    this.movement.update(game, reduced)
   }
 
   soundtrack(level?: Level) {

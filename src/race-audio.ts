@@ -1,0 +1,117 @@
+import type { Game } from './sim.ts'
+
+// A single, repeatable bed of air. All the movement sounds below share it,
+// with separate resonances for wind, the drive motor and passing carriages.
+export function airBuffer(ctx: BaseAudioContext) {
+  const noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2.7), ctx.sampleRate)
+  const data = noise.getChannelData(0)
+  let seed = 7757
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0
+    data[i] = seed / 2147483648
+  }
+  return noise
+}
+
+export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: AudioBuffer) {
+  const noise = new AudioBufferSourceNode(ctx, { buffer, loop: true })
+  const motor = ctx.createOscillator()
+  motor.type = 'triangle'
+  const turbine = ctx.createOscillator()
+  const mix = ctx.createGain()
+  mix.connect(master)
+
+  function band(q: number) {
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = q
+    noise.connect(filter)
+    return filter
+  }
+
+  // Smooth changes on the audio thread, including at low frame rates.
+  function voice(source: BiquadFilterNode | OscillatorNode) {
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    const stereo = ctx.createStereoPanner()
+    source.connect(gain).connect(stereo).connect(mix)
+    let pitch = 0,
+      level = 0,
+      position = 0
+    return (hz = 0, volume = 0, pan = 0) => {
+      const t = ctx.currentTime
+      if (volume && hz !== pitch) source.frequency.setTargetAtTime((pitch = hz), t, 0.026)
+      if (volume && pan !== position) stereo.pan.setTargetAtTime((position = pan), t, 0.032)
+      if (volume !== level) gain.gain.setTargetAtTime((level = volume), t, 0.021)
+    }
+  }
+
+  const air = voice(band(0.82))
+  const coil = voice(band(4.5))
+  const whir = voice(motor)
+  const surge = voice(band(0.65))
+  const flyby = voice(turbine)
+  noise.start()
+  motor.start()
+  turbine.start()
+
+  function update(g: Game, reduced: boolean) {
+    const { rail, link, v, tunnel, tight } = g
+    const bank = Math.tanh(v.x / 14)
+    const speed = Math.min(1, Math.hypot(v.x, v.z) / 18)
+    const lift = Math.min(1, Math.abs(v.y) / 17)
+    const fold = 4 * tight * (1 - tight)
+    // Let jumps breathe at the apex. Gathering the formation zips the
+    // filter up as the wings fold and back down as they fan out.
+    const rush = rail >= 0 ? 0.075 : tunnel ? 0.082 : 0.036 * speed * speed + 0.078 * lift
+    air(320 + 650 * speed + 520 * lift + 1800 * fold * tight, rush + 0.087 * fold, bank * 0.34)
+
+    if (rail >= 0) {
+      // The pitch loads up on bends. Each cross tie gives the contact
+      // noise a short pulse, timed in track distance rather than frames.
+      const bend = Math.abs(bank)
+      const rate = link?.speed ?? 7.3
+      const tie = (0.5 + 0.5 * Math.cos(rail * Math.PI)) ** 4
+      whir(78 + 3.2 * rate + 49 * bend, 0.017 + tie * 0.008, bank * 0.4)
+      coil(860 + rate * 30 + 510 * bend, 0.084 + tie * 0.115, bank * 0.5)
+    } else if (tunnel) {
+      const wall = tunnel.tube.walls[tunnel.next]
+      const near = wall ? Math.max(0, 1 - (wall.z - g.p.z) / 11) ** 2 : 0
+      const side = wall?.opening === 'left' ? -1 : wall?.opening === 'right' ? 1 : 0
+      whir(108 + 48 * lift + 36 * near, 0.016, bank * 0.35)
+      coil(670 + lift * 480 + near * 1900, 0.065 + 0.16 * near, side * 0.66)
+    } else {
+      whir()
+      coil()
+    }
+
+    if (!link || reduced || g.level !== 'rubin') {
+      surge()
+      flyby()
+      return
+    }
+    // Same timetable as freight.ts. Each five-car train sweeps past in
+    // stereo. Signed radial speed drops the pitch as it recedes.
+    const elapsed = rail / link.speed
+    const inbound = elapsed > 1.72 && link.to.y > link.from.y
+    const mid = link.path[Math.floor(link.path.length * 0.48)]
+    const direction = (mid.x < 0 ? -1 : 1) * (inbound ? -1 : 1)
+    const cab = inbound ? elapsed * 46 - 95 : elapsed * 42 - 30
+    const offset = cab - 2 * 6.96 - direction * g.p.x
+    const radial = offset / Math.hypot(offset, 10)
+    const pass = 1 / (1 + (offset / 14) ** 4)
+    const car = 0.85 + 0.15 * Math.cos((2 * Math.PI * offset) / 6.96)
+    const pan = radial * direction * 0.94
+    surge(480 - radial * 230, pass * car * 0.215, pan)
+    flyby((inbound ? 352 : 296) / (1 + 0.26 * radial), pass * 0.027, pan)
+  }
+
+  function stop() {
+    const now = ctx.currentTime
+    mix.gain.setTargetAtTime(0, now, 0.009)
+    noise.stop(now + 0.06)
+    motor.stop(now + 0.06)
+    turbine.stop(now + 0.06)
+  }
+  return { update, stop }
+}

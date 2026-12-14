@@ -775,6 +775,7 @@ function frame(now: number) {
       grid.reserve,
       intro,
     )
+    audio.drive(game, settings.reduced)
     const age = game.tick - (gainUntil - 100)
     contact.hidden = age >= 46 || settings.reduced || !!intro
     if (!contact.hidden) {
