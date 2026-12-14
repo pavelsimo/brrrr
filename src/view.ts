@@ -1,4 +1,5 @@
-import { Exhaust, Touchdown, Slipstream } from './motion-fx.ts'
+import { Exhaust, Touchdown, Slipstream, bossLocator } from './motion-fx.ts'
+import { accelerators } from './rail-view.ts'
 import { railShot, railTransfer } from './motion-camera.ts'
 import { pose, follower } from './motion.ts'
 import { tunnelCamera } from './tunnel-view.ts'
@@ -94,6 +95,7 @@ export class View {
   baseFov = 49
   chase = 0
   bank = 0
+  motors?: ReturnType<typeof accelerators>
   previousRail?: Game['link']
   transferTime = -99
   renderer: T.WebGLRenderer
@@ -144,6 +146,7 @@ export class View {
   exhaust = new Exhaust()
   slipstream = new Slipstream()
   touchdown = new Touchdown()
+  locator = bossLocator()
   marker = new T.Group()
   pulse = new T.Group()
   guide = new T.Group()
@@ -180,6 +183,7 @@ export class View {
       this.exhaust.mesh,
       this.slipstream.mesh,
       this.touchdown.root,
+      this.locator,
       this.marker,
       this.pulse,
     )
@@ -316,6 +320,11 @@ export class View {
     for (const [n, side] of [-1, 1].entries()) {
       box(this.hull, this.lamps[n], 0.19, 0.073, 0.085, side * 0.135, 0.536 - this.pivot, 0.622, 0.025)
     }
+    // Keep every nested hero mesh out of the depth buffer until after
+    // the occlusion-only locator has tested the arena geometry.
+    this.hero.traverse((part) => {
+      if (part instanceof T.Mesh) part.renderOrder = this.locator.renderOrder + 1
+    })
     halo(this.hero, amber, 0.75, 0.66, 0, 0.12)
     hoop(this.pulse, bright(0xffe2a2), 1, 0.038)
     const guide = bright(0xffda73, 1.6)
@@ -504,6 +513,10 @@ export class View {
     ;(this.scene.background as T.Color).setHex(sky)
     this.scene.fog!.color.setHex(g.hopper ? 0x253e59 : sky)
     for (const fan of art?.fans ?? []) fan.rotation.z = Math.sign(fan.position.x) * flow * 0.085
+    if (art && g.level === 'rubin') {
+      this.motors ??= accelerators(art.root, g.course.rails)
+      this.motors(g, settings.reduced || settings.low || Math.cos(this.yaw) < 0.94)
+    }
     const lifts = art?.lifts ?? [this.board.shuttle]
     lifts.forEach((m, i) => {
       const s = g.lifts[i]
@@ -588,6 +601,9 @@ export class View {
     this.fins.scale.z = moving ? 1 + 0.46 * m.running + 0.56 * m.takeoff : 1
     const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
     this.hero.visible = !g.cube || activation < 0.45
+    this.locator.visible = g.boss.active && !g.boss.defeated
+    this.locator.position.copy(p)
+    this.locator.position.y += g.mega ? 1.95 : this.hull.position.y
     this.lanes.visible = !g.armored
     this.hero.scale.setScalar(g.mega ? 1 + 1.25 * activation + 0.54 * Math.sin(Math.PI * activation) : 1)
     if (moving) {
@@ -750,10 +766,10 @@ export class View {
         : runout
           ? railShot(runout.path, runout.path.at(-1)!.s + g.p.z - runout.path.at(-1)!.z)
           : undefined
-    if (shot && g.mega) shot.offset.multiplyScalar(1.47)
+    if (shot && g.mega) shot.offset.multiplyScalar(1.29)
     const chase = (shot?.weight ?? 0) * (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.05, 0.9))
     const speedFov =
-      moving && !g.boss.active && !g.tunnel ? m.running * 2.8 + chase * 19 + m.takeoff * 1.5 : 0
+      moving && !g.boss.active && !g.tunnel ? m.running * 2.8 + chase * 25 + m.takeoff * 1.5 : 0
     const rush = Math.max(
       chase,
       g.tunnel ? 0.83 : 0,

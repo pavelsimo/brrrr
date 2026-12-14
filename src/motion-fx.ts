@@ -202,3 +202,50 @@ export class Slipstream {
     this.material.uniforms.lean.value = lean
   }
 }
+
+// Draw after opaque scenery but before 07. The reverse depth test leaves a
+// compact locator only where a foreground surface covers the player.
+export function bossLocator() {
+  const icon = document.createElement('canvas')
+  icon.width = icon.height = 128
+  const ctx = icon.getContext('2d')!
+  ctx.fillStyle = '#0a1427'
+  ctx.strokeStyle = '#fff6dc'
+  ctx.lineWidth = 7
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.roundRect(11, 38, 106, 47, 10)
+  ctx.stroke()
+  ctx.fill()
+  ctx.beginPath()
+  ctx.roundRect(21, 27, 86, 69, 16)
+  ctx.stroke()
+  ctx.fill()
+  ctx.fillStyle = '#ffae3c'
+  ctx.beginPath()
+  ctx.roundRect(28, 34, 72, 55, 10)
+  ctx.fill()
+  ctx.strokeStyle = '#10172a'
+  ctx.lineWidth = 7
+  ctx.beginPath()
+  ctx.roundRect(40, 47, 17, 29, 5)
+  ctx.moveTo(67, 47)
+  ctx.lineTo(87, 47)
+  ctx.lineTo(74, 79)
+  ctx.stroke()
+  const map = new T.CanvasTexture(icon)
+  map.colorSpace = T.SRGBColorSpace
+  const sprite = new T.Sprite(
+    new T.SpriteMaterial({
+      map,
+      fog: false,
+      depthWrite: false,
+      depthFunc: T.GreaterDepth,
+      transparent: false,
+      alphaTest: 0.45,
+    }),
+  )
+  sprite.scale.setScalar(2.22)
+  sprite.renderOrder = 10
+  return sprite
+}

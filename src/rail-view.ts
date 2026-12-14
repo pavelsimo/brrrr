@@ -1,8 +1,10 @@
 import * as T from 'three'
-import { type Rail } from './course.ts'
+import type { Game } from './sim.ts'
+import { type Rail, railAt, HZ } from './course.ts'
 import { arrows } from './board.ts'
 import {
   add,
+  batch,
   box,
   black,
   steel,
@@ -176,5 +178,142 @@ export function skyline(g: T.Group, length: number, neon: T.Material) {
         box(g, neon, 0.32, 1, 0.32, x, top + 8, -z)
       }
     }
+  }
+}
+
+// The through-bore motors are aligned to the local rail, so the rider sees
+// the teeth sweep across the skyline before passing through the rotor.
+export function accelerators(root: T.Group, rails: Rail[]) {
+  const carrier = new T.Group()
+  const rotor = new T.Group()
+  const conductor = bright(0xff9918, 1.8)
+  const porcelain = bright(0xfff0c1, 1.15)
+  const winding = metal(0xd73515, 0.44, 0.33)
+  const segment = (
+    g: T.Group,
+    mat: T.Material,
+    radius: number,
+    a: number,
+    length: number,
+    width: number,
+    depth: number,
+    z: number,
+    tilt = 0,
+  ) => {
+    const piece = box(g, mat, width, length, depth, radius * Math.sin(a), radius * Math.cos(a), z)
+    piece.rotation.z = -a + tilt
+  }
+  for (const z of [-0.31, 0.31]) {
+    for (let j = 0; j < 12; j++) {
+      const a = (j * tau) / 12
+      segment(carrier, black, 4.87, a, 0.53, 2.77, 0.25, z)
+      segment(carrier, steel, 4.97, a, 0.15, 2.5, 0.27, z)
+      segment(carrier, signal, 4.66, a, 0.101, 2.46, 0.27, z)
+    }
+  }
+  // Opposed segmented collector shoes, with a bright edge passing close to 07.
+  for (let j = 0; j < 3; j++) {
+    const a = (j * tau) / 3
+    for (let i = -2; i <= 2; i++) {
+      const b = a + i * 0.254
+      segment(rotor, black, 4.38, b, 1.04, 1.15, 1.03, 0)
+      segment(rotor, winding, 4.31, b, 0.85, 1.06, 1.11, 0)
+      segment(rotor, conductor, 3.8, b, 0.18, 0.98, 1.02, 0)
+      segment(rotor, porcelain, 4.3, b, 0.62, 0.18, 1.17, 0, 0.4)
+      segment(rotor, steel, 5.51, b, 1.6, 0.57, 0.53, 0, -0.28)
+      segment(rotor, signal, 6.21, b, 0.32, 0.78, 0.64, 0, -0.28)
+    }
+    segment(rotor, black, 5.75, a, 2.5, 1.13, 0.91, 0)
+    segment(rotor, winding, 6.72, a, 0.74, 1.55, 1.14, 0)
+    segment(rotor, glow, 6.75, a, 0.32, 1, 1.3, 0)
+  }
+  const fin = new T.Group()
+  for (let i = -4; i <= 4; i++) {
+    const a = i * 0.31
+    segment(fin, black, 3.97, a, 0.48, 1.34, 0.66, 0)
+    segment(fin, steel, 4.22, a, 0.23, 1.29, 0.55, 0)
+    segment(fin, i % 3 ? conductor : porcelain, 3.72, a, 0.13, 1.13, 0.68, 0)
+    segment(fin, winding, 4.63, a, 0.91, 0.24, 0.28, 0, i % 2 ? 0.59 : -0.59)
+    segment(fin, black, 5.04, a, 0.23, 1.68, 0.37, 0)
+  }
+  for (const s of [-1, 1]) {
+    segment(fin, winding, 3.87, s * 1.35, 0.76, 0.58, 0.82, 0)
+    segment(fin, glow, 3.91, s * 1.35, 0.28, 0.26, 0.88, 0)
+  }
+  const bank = new T.Matrix4().makeRotationZ(0.52)
+  for (const piece of fin.children) piece.applyMatrix4(bank)
+  // Carry the free end of the truss from a crossbar below the rail.
+  box(fin, steel, 4.14, 0.42, 0.49, -1.85, -1.65).rotation.z = -0.21
+  box(fin, signal, 3.8, 0.085, 0.53, -1.85, -1.67).rotation.z = -0.21
+  box(fin, black, 1.72, 0.35, 0.77, 0, -1.87)
+
+  // Each rail reuses the same three assemblies. Batch each material once
+  // and animate the rotor independently of the fixed housings.
+  function assembly(group: T.Group, copies: number) {
+    batch(group)
+    const meshes = group.children.map((part) => {
+      const { geometry, material } = part as T.Mesh
+      const mesh = new T.InstancedMesh(geometry, material, copies * rails.length)
+      mesh.frustumCulled = false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      root.add(mesh)
+      return mesh
+    })
+    let count = 0
+    return {
+      place(matrix: T.Matrix4) {
+        for (const mesh of meshes) mesh.setMatrixAt(count, matrix)
+        count++
+      },
+      finish() {
+        for (const mesh of meshes) {
+          mesh.visible = count > 0
+          mesh.count = count
+          if (count) mesh.instanceMatrix.needsUpdate = true
+        }
+        count = 0
+      },
+    }
+  }
+  const fins = assembly(fin, 5)
+  const housings = assembly(carrier, 2)
+  const wheels = assembly(rotor, 2)
+  const stations = rails.flatMap((rail) => {
+    const end = rail.path.at(-1)!.s
+    return [0.135, 0.27, 0.4, 0.5, 0.59, 0.72, 0.82].map((fraction, i) => {
+      const s = end * fraction
+      const p = world(railAt(s, rail.path))
+      const dir = world(railAt(s + 0.2, rail.path))
+        .sub(world(railAt(s - 0.2, rail.path)))
+        .normalize()
+      const unit = new T.Object3D()
+      unit.position.copy(p)
+      unit.rotation.set(Math.asin(dir.y), Math.atan2(-dir.x, -dir.z), 0, 'YXZ')
+      unit.translateY(1.38)
+      const spin = i === 1 ? 1 : i === 5 ? -1 : 0
+      if (!spin && i % 2 === 0) unit.rotateY(Math.PI)
+      unit.updateMatrix()
+      return { rail, s, base: unit.matrix, spin }
+    })
+  })
+  const rotation = new T.Matrix4()
+  const transform = new T.Matrix4()
+  return (g: Game, hidden: boolean) => {
+    if (!hidden)
+      for (const { rail, s, base, spin } of stations) {
+        // Show the bank during the approach. Hide passed units and keep the
+        // high overview and manual exits free of foreground geometry.
+        const ahead = rail.path[0].z - g.p.z
+        if (g.link === rail ? g.rail - s >= 12 : ahead < 0 || ahead > 90) continue
+        if (spin) {
+          housings.place(base)
+          wheels.place(
+            transform.multiplyMatrices(base, rotation.makeRotationZ(((spin * g.tick) / HZ) * 2.48)),
+          )
+        } else fins.place(base)
+      }
+    fins.finish()
+    housings.finish()
+    wheels.finish()
   }
 }
