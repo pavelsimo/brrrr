@@ -41,12 +41,34 @@ test('Hopper’s faster outside lane rewards steering around the three blockers'
   assert.equal(g.encounters.hazards.tripped.size, 0)
 })
 
-test('Volta crosses right for Clone then shields the left landing before spending Clone on the lock', () => {
-  const { g, events } = fromCheckpoint('volta', 'join0', '61 w,54 wdj,107 w,85 waj,96 w,26 wdj,90 w')
+for (const [level, checkpoint, approach] of [
+  ['volta', 'join0', '61 w,54 wdj,107 w,85 waj,21 w'],
+  ['rubin', 'join1', '63 w,45 waj,24 wg,54 w'],
+] as const) {
+  test(level + ' spends Clone on the first lock and loses four lanes if the rider skips the turn', () => {
+    const { g, events } = fromCheckpoint(level, checkpoint, approach)
+    assert.ok(events.includes('clone'))
+    assert.ok(events.includes('unlock'))
+    assert.equal(g.clone, false)
+    const crashed = frames('70 w').some((input) => {
+      g.step(input)
+      return g.events.some((e) => e.type === 'crash')
+    })
+    assert.ok(crashed)
+    assert.equal(g.lanes, 28)
+  })
+}
+
+test('Volta breaks the lock on landing and swerves onto the exit coil without a third jump', () => {
+  const { g, events } = fromCheckpoint(
+    'volta',
+    'join0',
+    '61 w,54 wdj,107 w,85 waj,21 w,52 wd,62 w,30 wa,110 w',
+  )
   assert.equal(g.ground, 'join1')
   assert.deepEqual(
-    events.filter((e) => ['land', 'shield', 'clone', 'unlock'].includes(e)),
-    ['land', 'clone', 'land', 'shield', 'unlock', 'land'],
+    events.filter((e) => e !== 'checkpoint'),
+    ['jump', 'land', 'clone', 'jump', 'land', 'unlock', 'spring', 'land'],
   )
 })
 
@@ -116,7 +138,7 @@ test('Pascal can bypass the piston climbs on the outside springs', () => {
   }
 })
 
-test('Rubin takes the raised shield, crosses right to the lock and banks left for Cache', () => {
+test('Rubin smashes the lock on the needle, crosses right and banks left for Cache', () => {
   const straight = new Game('rubin')
   const pad = straight.course.terrain.find((s) => s.id === 'join1')!
   straight.anchor = { ...pad }
@@ -135,7 +157,7 @@ test('Rubin takes the raised shield, crosses right to the lock and banks left fo
   assert.equal(g.ground, 'join2')
   assert.deepEqual(
     events.filter((e) => ['clone', 'shield', 'unlock', 'cache'].includes(e)),
-    ['clone', 'shield', 'unlock', 'cache'],
+    ['clone', 'unlock', 'cache'],
   )
 })
 

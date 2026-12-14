@@ -1,3 +1,4 @@
+import { routeFrame } from '../src/route-camera.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { courses } from '../src/levels.ts'
@@ -46,4 +47,20 @@ test('a rail transfer has one dip and one rebound with no residual camera displa
   assert.ok(railTransfer(0.24) < -0.3)
   assert.equal(railTransfer(0.34), 0)
   assert.equal(railTransfer(2), 0)
+})
+
+test('the crossing camera reveals both routes and gives way to manual look', () => {
+  for (const [level, checkpoint] of [
+    ['kepler', 'join1'],
+    ['rubin', 'join1'],
+    ['pascal', 'join0'],
+    ['volta', 'join0'],
+    ['turing', 'join6'],
+  ] as const) {
+    const { z } = courses[level].terrain.find((s) => s.id === checkpoint)!
+    assert.equal(routeFrame(level, z - 7, 0), 0)
+    assert.equal(routeFrame(level, z + 15, 0), 1)
+    assert.equal(routeFrame(level, z + 15, -1), 0)
+    assert.equal(routeFrame(level, z + 50, 0), 0)
+  }
 })

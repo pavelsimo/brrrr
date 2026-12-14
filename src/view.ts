@@ -1,3 +1,4 @@
+import { routeFrame } from './route-camera.ts'
 import { battleCamera } from './battle-camera.ts'
 import { Exhaust, Touchdown, Slipstream, bossLocator } from './motion-fx.ts'
 import { accelerators } from './rail-view.ts'
@@ -872,6 +873,8 @@ export class View {
     aim.set(vx * 0.115, 0, -vz * 0.112)
     if (settings.reduced) aim.set(0, 0, 0)
     aim.add(p)
+    const crossing = routeFrame(g.level, g.p.z, this.yaw)
+    aim.x = T.MathUtils.lerp(aim.x, g.course.arena.x, crossing * 0.64)
     if (g.hopper && start) aim.x += 1.55 * start
 
     if (this.resetCamera) this.focus.copy(aim)
@@ -902,6 +905,11 @@ export class View {
       arm = T.MathUtils.lerp(arm, up ? 11.6 : 10, weight)
       lift = T.MathUtils.lerp(lift, up ? 5.1 : 13, weight)
       offset = T.MathUtils.lerp(offset, up ? -0.16 : -0.73, weight)
+    }
+    if (crossing) {
+      arm = T.MathUtils.lerp(arm, 12.5, crossing)
+      lift = T.MathUtils.lerp(lift, 14.2, crossing)
+      offset = T.MathUtils.lerp(offset, -0.675, crossing)
     }
     const pos = this.focus
       .clone()

@@ -134,7 +134,10 @@ function power(kind: Power['kind']) {
 export class Actors {
   pupil = student()
   extra = student(true)
-  bots = Array.from({ length: 10 }, () => [enemy(false), enemy(true)])
+  bots = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.enemies.length)) }, () => [
+    enemy(false),
+    enemy(true),
+  ])
   items = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.powers.length)) }, () =>
     kinds.map(power),
   )

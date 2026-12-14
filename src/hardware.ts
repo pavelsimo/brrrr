@@ -86,22 +86,76 @@ function turbine(g: T.Group, x: number, mat: T.Material) {
   return fan
 }
 
-function lock(g: T.Group) {
-  for (const s of [-1, 1]) {
-    const x = s * 1.52
-    box(g, gold, 2.94, 1.63, 1.68, x, 1, 0, 0.29)
-    box(g, black, 2.58, 0.72, 0.23, x, 1.13, 0.83, 0.15)
-    for (const n of [-1, 1]) {
-      box(g, flame, 0.69, 0.15, 0.12, x + n * 0.55, 1.12, 1, 0.05).rotation.z = n * 0.45
-      box(g, black, 0.79, 0.43, 1.32, x + n * 0.82, 0.23, 0, 0.09)
-      box(g, orange, 0.66, 0.05, 0.06, x + n * 0.82, 0.2, 0.69)
-    }
-    hoop(g, copper, 0.56, 0.14, 1.83, false).position.x = x
-    for (let i = -2; i <= 2; i++) box(g, steel, 0.24, 0.31, 0.06, x + i * 0.47, 0.49, 0.87).rotation.z = 0.36
+function lock(g: T.Group, index: number) {
+  // The two casings share geometry. Keep their pivots at the centers of mass
+  // so the impact sends each one cartwheeling away from the split.
+  const body = new T.Group()
+  box(body, gold, 2.94, 1.63, 1.68, 0, 0, 0, 0.29)
+  box(body, black, 2.58, 0.72, 0.23, 0, 0.13, 0.83, 0.15)
+  for (const n of [-1, 1]) {
+    box(body, flame, 0.69, 0.15, 0.12, n * 0.55, 0.12, 1, 0.05).rotation.z = n * 0.45
+    box(body, black, 0.79, 0.43, 1.32, n * 0.82, -0.77, 0, 0.09)
+    box(body, orange, 0.66, 0.05, 0.06, n * 0.82, -0.8, 0.69)
   }
-  box(g, black, 0.78, 0.62, 0.44, 0, 1.12, 0.87, 0.08)
-  box(g, orange, 0.15, 0.31, 0.07, 0, 1.12, 1.12)
-  batch(g)
+  for (let i = -2; i <= 2; i++) box(body, steel, 0.24, 0.31, 0.06, i * 0.47, -0.51, 0.87).rotation.z = 0.36
+  batch(body)
+  const halves = [-1, 1].map((s) => ({
+    s,
+    shell: add(g, body.clone(), s * 1.52, 1),
+    hook: hoop(g, copper, 0.56, 0.14, 1.83, false),
+  }))
+  const latch = add(g, new T.Group())
+  box(latch, black, 0.78, 0.62, 0.44, 0, 0, 0, 0.08)
+  box(latch, orange, 0.15, 0.31, 0.07, 0, 0, 0.25)
+  const sparks = add(g, new T.InstancedMesh(new T.BoxGeometry(), orange, 24))
+  sparks.frustumCulled = false
+  const transform = new T.Object3D()
+  const flash = halo(g, 0xffb52a, 6, 0, 0, 1.3, 1)
+  let resting = false
+  return (game: Game, _: unknown, time: number) => {
+    const { impact, z } = game.encounters.hazards.locks[index]
+    const age = impact ? (game.tick - impact.tick) / HZ : 0
+    g.visible = impact ? !!time && age < 0.68 : Math.abs(game.p.z - z) < 80
+    if (!g.visible || (!impact && resting)) return
+    resting = !impact
+    const hit = impact?.x ?? 0
+    const t = age
+    const size = 1 - T.MathUtils.smoothstep(t, 0.42, 0.68)
+    for (const { s, shell, hook } of halves) {
+      const impulse = s * hit
+      shell.position.set(
+        s * (1.52 + t * (10 + impulse)),
+        1 + t * (8 + 0.65 * impulse - 17 * t),
+        -t * (5 + impulse),
+      )
+      shell.rotation.set(-4 * t, s * 3 * t, -s * t * (7 + impulse))
+      shell.scale.setScalar(size)
+      hook.position.set(s * (1.52 + 6 * t), 1.83 + t * (11 + s - 19 * t), -t * (6 + s))
+      hook.rotation.set(10 * t, s * 8 * t, 0)
+      hook.scale.setScalar(size)
+    }
+    latch.position.set((hit > 0 ? -7 : 7) * t, 1.12 + t * (13 - 21 * t), 0.87 - 9 * t)
+    latch.rotation.set(15 * t, 6 * t, 10 * t)
+    latch.scale.setScalar(size)
+    flash.visible = !!impact && t < 0.14
+    flash.position.x = hit
+    flash.material.opacity = 0.96 * (1 - t / 0.14)
+    sparks.visible = !!impact && t < 0.36
+    if (!sparks.visible) return
+    const fade = 1 - t / 0.36
+    for (let i = 0; i < sparks.count; i++) {
+      const a = (i * tau) / sparks.count
+      const speed = 9 + ((i * 7) % 11)
+      const vx = Math.cos(a) * speed,
+        vy = Math.sin(a) * speed + 5
+      transform.position.set(hit + t * vx, 1.28 + t * (vy - 16 * t), 1 - t * (3 + (i % 7)))
+      transform.rotation.z = Math.atan2(vy - 32 * t, vx)
+      transform.scale.set(0.13 + 0.86 * fade, 0.1 * fade, 0.1 * fade)
+      transform.updateMatrix()
+      sparks.setMatrixAt(i, transform.matrix)
+    }
+    sparks.instanceMatrix.needsUpdate = true
+  }
 }
 
 function blocker() {
@@ -364,10 +418,7 @@ export class Hardware {
     }
     game.encounters.hazards.locks.forEach((q, i) => {
       const m = add(root, new T.Group(), q.x, q.y, -q.z)
-      lock(m)
-      this.ticks.push((g) => {
-        m.visible = !g.encounters.hazards.locks[i].broken
-      })
+      this.ticks.push(lock(m, i))
     })
     game.encounters.hazards.heat.forEach((q) => {
       const g = add(root, new T.Group(), q.x, q.y, -q.z)

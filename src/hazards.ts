@@ -28,7 +28,7 @@ export class Hazards {
     g.lanes -= lost
     g.emit('crash', lost)
   }
-  locks: (Point & { broken: boolean })[]
+  locks: (Point & { broken: boolean; impact?: { tick: number; x: number } })[]
   heat: (Point & { last: number })[]
   constructor(course: Course) {
     this.locks = course.locks.map((p) => ({ ...p, broken: false }))
@@ -62,6 +62,7 @@ export class Hazards {
         continue
       if (g.armored || g.clone || (prevY >= q.y + 1.7 && g.v.y < 0)) {
         q.broken = true
+        q.impact = { tick: g.tick, x: p.x - q.x }
         g.encounters.smashed += 2
         if (g.clone) {
           this.shattered = { ...p, tick: g.tick }

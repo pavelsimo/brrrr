@@ -96,13 +96,14 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       item('clock', -7, 14, 1.6)
       beam(-7, 22, 6, 40, 1.6)
       break
-    // Round contacts conduct the short line. The coil chain arcs over it.
+    // Spend Clone on the left landing, then hook right onto the exit coil.
     case 'capacitors':
       drum('contact', 3.8, 15.3, 5.2)
       drum('terminal', -2.2, 30.5, 5.3)
       item('clone', 3.8, 15)
-      block(-2.2, 28, 0.65)
-      lock(-2.2, 32)
+      lock(-2.2, 28)
+      block(-2.2, 33, 0.65)
+      drum('coilH', 1.85, 35.9, 2.6, 0.2, true)
       drum('coilC', -8, 11, 3.2, 0, true)
       drum('coilD', -9, 26, 3.6, 2, true)
       item('cache', -8, 19, 6.8)
@@ -234,17 +235,18 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       road('skiJump', -6, 32, 40, 7, -2.5)
       c.railLinks.push(['toboggan', 'skiJump', -4])
       return -2.5
-    // Catch the clone on the raised left landing. Cut right to the lock
-    // and back left around the last sweeper after the shield breaks.
+    // Spend Clone on the needle. Cross right past two sweepers, then
+    // double back left for Cache before the last one.
     case 'skyline':
       road('needle', -3, 10, 18, 4.5, 2)
       road('crossbar', 0, 18, 24, 10, 2)
-      road('spire', 4.3, 24, 30, 4.3, 2)
+      road('spire', 3.65, 24, 30, 5.1, 2)
       road('elbow', 0.6, 30, 35, 10, 2)
       road('throat', -1.7, 35, 40, 4.4, 2)
       item('clone', -3, 12, 2)
-      block(-3, 16.3, 0.75, 2)
-      lock(4.3, 27, 2)
+      lock(-3, 16.3, 2)
+      block(-3, 21.6, 0.95, 2)
+      block(2, 25.8, 0.55, 2)
       block(2.5, 34, 0.65, 2)
       item('cache', -1.7, 37, 2)
       for (const side of [-1, 1]) {
