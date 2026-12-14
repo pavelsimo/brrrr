@@ -81,10 +81,15 @@
 
     <footer>
       <div class="panel warp">
+        <b id="gain" role="status" hidden></b>
         <div id="grid" aria-hidden="true"></div>
         <div><strong id="lanes">4</strong><span> / 32</span><small id="state">Lanes</small></div>
       </div>
       <div class="panel controls" id="controls"></div>
+      <div id="chain" hidden>
+        <span>Clean chain</span><strong id="chainCount"></strong>
+        <div id="chainLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
       <div class="panel record">
         <svg viewBox="0 0 24 24">
           <path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2c0 5 1 6 5 7m11-7h4c0 5-1 6-5 7M12 16v5m-4 0h8" />

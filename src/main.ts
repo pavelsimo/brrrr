@@ -1,3 +1,4 @@
+import { Chain } from './chain.ts'
 import { Flythrough } from './flythrough.ts'
 import { Grid, docks, hopperRoutes, type GridRun } from './grid.ts'
 import './style.css'
@@ -21,6 +22,8 @@ const storage = new Storage(),
 const result = el('result') as HTMLDialogElement
 const selector = el('courses') as HTMLDialogElement
 const title = el('title') as HTMLDialogElement
+let chain = new Chain()
+let gainUntil = 0
 let game = new Game(),
   student = new Student('hopper', storage.plan),
   grid = new Grid(game, student),
@@ -173,7 +176,8 @@ function restart(course?: Level, bossOnly = !course && practice) {
     student,
     !practice && storage.reserve ? new Student(level, storage.reserve) : undefined,
   )
-  toastUntil = 0
+  toastUntil = gainUntil = 0
+  chain = new Chain()
   view.signal('recover', 0, game.p.z)
   view.flash = view.landTime = view.springTime = -99
   view.last.set(game.p.x, game.p.y, -game.p.z)
@@ -263,6 +267,7 @@ function finish() {
     practice ? 'Practice' : 'PB ' + seconds(storage.fastest[game.level]!),
     smashed + ' ' + (smashed === 1 ? 'bot' : 'bots') + ' smashed',
     rescued + ' rescued',
+    'Best chain ' + chain.best,
   ].join(' · ')
   el('math').textContent = run.lanes + ' lanes delivered in ' + (run.ticks / HZ).toFixed(2) + ' seconds'
   el('compare').textContent = practice
@@ -501,6 +506,10 @@ const powers = {
   tensor: 'Tensor Core',
 }
 function hud() {
+  document.body.classList.toggle('running', !!game.tick)
+  el('tracker').hidden = practice || (!!game.tick && !student.racing && !grid.reserve)
+  el('gain').hidden = game.tick >= gainUntil
+  el('chain').hidden = !chain.count
   el('time').textContent = (game.tick / HZ).toFixed(2).padStart(5, '0')
   const e = game.encounters,
     other = student.game
@@ -552,7 +561,7 @@ function hud() {
   const boss = game.boss
   const fork = game.mask !== undefined
   el('rush').hidden = !wall && !boss.active && !fork
-  el('controls').hidden = !settings.hints || !!run || boss.active || fork
+  el('controls').hidden = !settings.hints || !!run || boss.active || fork || game.tick > HZ * 4
   el('rush').classList.toggle('battle', boss.active)
   el('boss').hidden = !boss.active
   if (boss.active) {
@@ -636,8 +645,6 @@ function message(type: string, value: number) {
       return 'Warp Clone!'
     case 'tensor':
       return 'Tensor Core!'
-    case 'kernel':
-      return 'Kernel launched'
     case 'clock':
       return 'Overclock!'
     case 'mega':
@@ -648,8 +655,6 @@ function message(type: string, value: number) {
       return 'Captured ' + value + (value === 1 ? ' lane' : ' lanes')
     case 'hit':
       return 'Dropout −' + value + ' lanes'
-    case 'wake':
-      return game.lanes === 32 ? 'Full warp · 32 lanes!' : '+4 lanes'
     case 'loss':
       return '−' + value + (value === 1 ? ' lane' : ' lanes')
     case 'recover':
@@ -675,8 +680,42 @@ function step(input: Input) {
     if (game.anchor.id !== anchor || game.finished) demo.checkpoint = demo.ticks
   }
   pending = {}
+  if (chain.update(game)) {
+    const n = chain.count
+    el('chainCount').textContent = String(n)
+    el('chain').classList.toggle('hot', n >= 5)
+    Array.from(el('chainLights').children).forEach((lamp, i) =>
+      lamp.classList.toggle('lit', i <= (n - 1) % 5),
+    )
+    if (!settings.reduced)
+      el('chainCount').animate([{ transform: 'scale(1.38)', color: 'white' }, { transform: 'scale(1)' }], {
+        duration: 230,
+        easing: 'ease-out',
+      })
+    audio.play({ type: 'chain', value: n })
+  }
   for (const { type, value } of game.events) {
-    audio.play({ type, value })
+    if (type === 'wake') {
+      const gain = el('gain')
+      gain.textContent = game.lanes === 32 ? 'Full warp!' : '+' + value + ' lanes'
+      gainUntil = game.tick + 100
+      if (!settings.reduced) {
+        gain.animate(
+          [
+            { transform: 'translateY(12px) scale(.8)' },
+            { transform: 'translateY(-3px) scale(1.12)', offset: 0.38 },
+            { transform: 'none' },
+          ],
+          { duration: 280, easing: 'ease-out' },
+        )
+        for (const [i, lamp] of lights.slice(game.lanes - value, game.lanes).entries())
+          lamp.animate([{ transform: 'scale(2)', background: 'white' }, { transform: 'scale(1)' }], {
+            duration: 280,
+            delay: i * 40,
+          })
+      }
+    } else if (['loss', 'crash', 'snatch', 'hit', 'heat', 'recover'].includes(type)) gainUntil = 0
+    audio.play({ type, value: type === 'wake' ? game.awake : value })
     view.signal(type, game.tick / HZ, game.p.z, value)
     if (type === 'finish') {
       finish()
@@ -686,7 +725,7 @@ function step(input: Input) {
     if (
       toast &&
       (type === 'loss' || !game.events.some((e) => e.type === 'loss')) &&
-      (!['checkpoint', 'wake'].includes(type) ||
+      (type !== 'checkpoint' ||
         !game.events.some((e) =>
           ['dock', 'busy', 'unlock', 'heat', 'clone', 'cache', 'mega', 'tensor'].includes(e.type),
         ))

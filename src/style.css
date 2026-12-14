@@ -694,3 +694,108 @@ kbd {
 .record[hidden] {
   display: none;
 }
+
+/* The starting line has room for setup. Leave the racing line open once 07 moves. */
+.running header .logo,
+.running .record {
+  display: none;
+}
+.running .location {
+  border: 0;
+  padding: 0;
+  font: italic 900 clamp(21px, 2.4vw, 36px)/1 var(--display);
+  text-shadow: 0 2px 3px #030919cc;
+  letter-spacing: 0.025em;
+}
+.running .location::before {
+  content: '';
+  display: inline-block;
+  vertical-align: 0.05em;
+  width: 0.22em;
+  margin-right: 0.26em;
+  height: 0.64em;
+  background: var(--orange);
+  transform: skew(-16deg);
+  box-shadow: -0.26em 0 #ff943f88;
+}
+.running .brand {
+  margin: 7px 0 0 0.45em;
+}
+.running .controls {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.running .controls > div:nth-child(n + 4) {
+  display: none;
+}
+.warp {
+  position: relative;
+}
+#gain,
+#chain {
+  font: italic 900 26px/1 var(--display);
+  color: var(--gold);
+  text-transform: uppercase;
+  text-shadow:
+    0 3px 1px #041128,
+    0 0 12px #02061b;
+}
+#gain {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 10px;
+  white-space: nowrap;
+}
+#chain {
+  margin-left: auto;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  column-gap: 10px;
+  color: var(--mint);
+  padding: 0 8px 7px;
+  background: linear-gradient(110deg, transparent, #05112b80);
+}
+#chain.hot {
+  color: var(--gold);
+}
+#chain span {
+  font-size: clamp(17px, 1.8vw, 26px);
+  padding-bottom: 4px;
+}
+#chainCount {
+  font-size: clamp(36px, 4.2vw, 66px);
+}
+#chainLights {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 4px;
+  transform: skew(-20deg);
+}
+#chainLights i {
+  flex: 1;
+  height: 6px;
+  background: #06142aab;
+  box-shadow: 0 0 0 1px #c5eaff45;
+}
+#chainLights .lit {
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+@media (max-width: 760px) {
+  .running .controls {
+    display: none;
+  }
+  #chain span {
+    font-size: 15px;
+  }
+  #chain {
+    column-gap: 5px;
+  }
+}
+@media (max-width: 625px) {
+  #chain span {
+    display: none;
+  }
+}

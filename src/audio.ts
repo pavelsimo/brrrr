@@ -105,7 +105,18 @@ export class Audio {
     const t = this.ctx.currentTime
     if (type === 'spring' || type === 'jump')
       this.tone(105, type === 'jump' ? 0.18 : 0.4, 0.17, 'triangle', t, type === 'jump' ? 280 : 600)
-    if (type === 'land') this.tone(95, 0.14, 0.12, 'sine', t, 32)
+    if (type === 'land') {
+      const force = Math.min(1, value / 18)
+      this.tone(135, 0.12 + force * 0.09, 0.08 + force * 0.18, 'sine', t, 36)
+      this.tone(490, 0.06, 0.06 * force, 'triangle', t, 115)
+    }
+    if (type === 'chain') {
+      const note = [392, 494, 587, 659, 784][(value - 1) % 5]
+      this.tone(note, 0.22, 0.075, 'sine', t + 0.025)
+      if (value % 5 === 0)
+        for (const [i, hz] of [988, 1175, 1568].entries())
+          this.tone(hz, 0.34, 0.066, 'sine', t + 0.09 + i * 0.062)
+    }
     if (type === 'catch') this.tone(236, 0.36, 0.15, 'triangle', t, 1200)
     if (type === 'decoy' || type === 'miss') this.tone(400, 0.48, 0.12, 'square', t, 95)
     if (type === 'warning') this.tone(236, 0.42, 0.13, 'triangle', t, 66)
@@ -125,7 +136,15 @@ export class Audio {
     if (type === 'exit') this.tone(720, 0.62, 0.15, 'triangle', t, 130)
     if (type === 'slide') this.tone(88, 0.65, 0.14, 'triangle', t, 720)
     if (type === 'rail') this.tone(80, 0.35, 0.15, 'triangle', t, 380)
-    if (type === 'wake') this.tone(510, 0.24, 0.14, 'sine', t, 1030)
+    if (type === 'wake') {
+      const note = [523, 587, 659, 784, 880, 988, 1047][value / 4 - 2] ?? 523
+      this.tone(note * 0.75, 0.09, 0.1, 'triangle', t, note)
+      this.tone(note, 0.36, 0.13, 'sine', t + 0.048)
+      this.tone(note * 2, 0.2, 0.045, 'sine', t + 0.052)
+      if (value === 32)
+        for (const [i, hz] of [1319, 1568, 2093].entries())
+          this.tone(hz, 0.47, 0.08, 'sine', t + 0.12 + i * 0.07)
+    }
     if (type === 'checkpoint') this.tone(410, 0.34, 0.15, 'sine', t, 610)
     if (type === 'loss' || type === 'recover') this.tone(210, 0.32, 0.13, 'triangle', t, 55)
     if (type === 'smash' || type === 'shield') this.tone(80, 0.29, 0.26, 'triangle', t, 720)
