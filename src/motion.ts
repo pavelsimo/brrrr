@@ -4,8 +4,16 @@ const { clamp, smoothstep } = MathUtils
 
 /** Ages are measured on the race clock so a skipped frame doesn't stretch an action. */
 export function pose(
-  t: number, speed: number, rise: number, turn: number, gathered: number,
-  launchAge: number, boostAge: number, landAge: number, impact: number, hurtAge: number,
+  t: number,
+  speed: number,
+  rise: number,
+  turn: number,
+  gathered: number,
+  launchAge: number,
+  boostAge: number,
+  landAge: number,
+  impact: number,
+  hurtAge: number,
 ) {
   const running = smoothstep(speed, 0, 12)
   const lift = clamp(rise / 15, -1, 1)
@@ -22,13 +30,24 @@ export function pose(
     hover: 0.074 + 0.064 * Math.sin(t * 5.7) + 0.105 * rebound + 0.08 * running,
     pitch: -0.29 * running + 0.42 * lift + 0.16 * takeoff - 0.11 * land,
     roll: bank + (roll < 1 ? Math.PI * 2 * roll : 0),
-    bank, stretch, takeoff, land, running, fold, lift,
+    bank,
+    stretch,
+    takeoff,
+    land,
+    running,
+    fold,
+    lift,
   }
 }
 
 /** X stays exactly on the tested slot. Only height, depth and attitude ripple through the pack. */
 export function follower(
-  n: number, t: number, gathered: number, m: ReturnType<typeof pose>, landAge: number, wakeAge: number,
+  n: number,
+  t: number,
+  gathered: number,
+  m: ReturnType<typeof pose>,
+  landAge: number,
+  wakeAge: number,
 ) {
   const side = n % 2 ? 1 : -1
   const row = (n - 1) >> 3
@@ -41,8 +60,14 @@ export function follower(
   const born = smoothstep(wakeAge - (n % 4) * 0.023, 0, 0.25)
   const hop = Math.sin(born * Math.PI)
   return {
-    y: (0.08 + 0.077 * wave - spread * m.lift * 0.68 + hop * 0.52 +
-        m.fold * (0.32 + column * 0.14) - 0.105 * contact) * (0.4 + 0.6 * wide),
+    y:
+      (0.08 +
+        0.077 * wave -
+        spread * m.lift * 0.68 +
+        hop * 0.52 +
+        m.fold * (0.32 + column * 0.14) -
+        0.105 * contact) *
+      (0.4 + 0.6 * wide),
     back: wide * (m.running * (0.24 + 0.18 * column) - m.bank * side * 0.46 + 0.075 * wave),
     roll: m.bank * 0.68 + side * (0.52 * m.fold - 0.14 * wide + 0.36 * hop + 0.1 * wave),
     pitch: m.pitch * 0.76 + 0.085 * wave + 0.23 * contact,

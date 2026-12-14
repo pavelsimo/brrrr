@@ -69,7 +69,8 @@ function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number
   }
   // Project a pair of cantilevered arms over the rail, with a bright
   // underside that sweeps overhead as the camera banks.
-  const length = 11
+  // Keep the taller chase camera clear on the runout to the deck.
+  const length = bend < 0.5 ? 11 : 7.7
   box(g, black, 1.65, 5.1, 2.45, x, y + 5, z, 0.22)
   box(g, ceramic, 3.93, 0.93, 1.56, x - side * 1.27, y + 5.88, z).rotation.z = -side * 0.74
   for (const s of [-1, 1]) {
@@ -83,14 +84,14 @@ function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number
         0.43,
         0.75,
         0.68,
-        x - side * (n * 0.51 + 6.84),
+        x - side * (n * 0.51 + length - 4.16),
         y + 7.62,
         z + s * 0.77,
       ).rotation.z = side * 0.37
     }
   }
-  box(g, ceramic, 1.43, 1.09, 2.48, x - side * 9.88, y + 7.57, z, 0.16)
-  box(g, glow, 0.84, 0.19, 1.86, x - side * 9.88, y + 7.01, z)
+  box(g, ceramic, 1.43, 1.09, 2.48, x - side * (length - 1.12), y + 7.57, z, 0.16)
+  box(g, glow, 0.84, 0.19, 1.86, x - side * (length - 1.12), y + 7.01, z)
   // Slim fins lead into the bank and trail away in pairs. Each fin has a
   // dark face and a pale edge so it stays legible at grazing angles.
   const path = []

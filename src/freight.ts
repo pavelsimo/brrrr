@@ -42,12 +42,16 @@ export function express(root: T.Group) {
   }
   batch(train)
   train.visible = false
+  // The return train runs in the opposite direction above the second bank.
+  // Its last car clears the skyline just as the landing deck comes into view.
+  const inbound = train.clone()
+  root.add(inbound)
   let launched: Game['link']
   let start = 0
   return (g: Game, reduced: boolean) => {
     if (!g.tick || reduced || g.tick < start) {
       launched = undefined
-      train.visible = false
+      train.visible = inbound.visible = false
       return
     }
     if (g.link && g.rail >= 0 && g.link !== launched) {
@@ -57,11 +61,17 @@ export function express(root: T.Group) {
       const mid = launched.path[Math.floor(launched.path.length * 0.48)]
       train.position.set(0, mid.y + (up ? 7.65 : -6.75), -mid.z)
       train.rotation.y = mid.x < 0 ? Math.PI : 0
+      const high = launched.path[Math.floor(launched.path.length * 0.91)]
+      inbound.position.set(0, high.y + 6.95, -high.z)
+      inbound.rotation.y = train.rotation.y + Math.PI
     }
     if (!launched) return
     const elapsed = (g.tick - start) / HZ
     const x = elapsed * 42 - 30
     train.visible = x < 65
     train.position.x = x * Math.cos(train.rotation.y)
+    const crossing = elapsed * 46 - 95
+    inbound.visible = launched.to.y > launched.from.y && crossing > -31 && crossing < 63
+    inbound.position.x = crossing * Math.cos(inbound.rotation.y)
   }
 }
