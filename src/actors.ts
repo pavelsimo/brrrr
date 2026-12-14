@@ -239,16 +239,25 @@ export class Actors {
       const other = learner.game
       const idle = !game.tick
       const watching = learner.watching
-      this.pupil.scale.setScalar(watching ? 0.78 : 1)
+      const beside = !idle && world(game.p).distanceToSquared(world(other.p)) < 1.6
+      const escort = !idle && !learner.racing && (watching || beside)
+      this.pupil.scale.setScalar(escort ? 0.72 : 1)
       this.pupil.position.copy(world(watching ? game.p : other.p))
       if (idle) this.pupil.position.add(new T.Vector3(-1.89, 1.25, -1.23))
-      else if (watching) {
-        this.pupil.position.add(new T.Vector3(game.mega ? -3.2 : -2.25, game.mega ? 3.5 : 1.75, 1.05))
-      } else if (this.pupil.position.distanceToSquared(world(game.p)) < 1.6) {
+      else if (escort) {
+        // Keep 08 on the outside of the sightline as 07 banks into a bend.
+        const yaw = game.link ? Math.atan2(-game.v.x, game.v.z) : 0
+        const reach = game.mega ? 3.2 : game.link ? 2.4 : 2.1
+        this.pupil.position.copy(world(game.p))
+        this.pupil.position.x -= Math.cos(yaw) * reach
+        this.pupil.position.z += Math.sin(yaw) * reach + 0.45
+        this.pupil.position.y += game.mega ? 3.5 : game.link ? 0.84 : 1.45
+      } else if (beside) {
         this.pupil.position.y += game.mega ? 4.7 : 2.08
       }
       this.pupil.position.y += reduced ? 0 : Math.sin(t * 5) * 0.07
       this.pupil.rotation.y = idle ? -0.25 : watching ? 0.65 : Math.PI + Math.atan2(-other.v.x, other.v.z)
+      this.pupil.rotation.z = reduced || !escort ? 0 : -0.08 + 0.06 * Math.sin(t * 5)
     }
     this.pupil.visible =
       !!learner &&

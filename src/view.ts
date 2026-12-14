@@ -1,3 +1,5 @@
+import { Exhaust, Touchdown } from './motion-fx.ts'
+import { railShot } from './motion-camera.ts'
 import { pose, follower } from './motion.ts'
 import { tunnelCamera } from './tunnel-view.ts'
 import type { Flythrough } from './flythrough.ts'
@@ -89,6 +91,9 @@ export class View {
   bloom = new Bloom()
   tower04 = bright(0xffad48)
   camera = new T.PerspectiveCamera(49, 1, 0.08, 160)
+  baseFov = 49
+  chase = 0
+  bank = 0
   renderer: T.WebGLRenderer
   hero = new T.Group()
   hull = new T.Group()
@@ -134,8 +139,9 @@ export class View {
   wakeTime = -99
   hurtTime = -99
   flash = -99
-  trace = new T.Group()
-  trail: T.Mesh[] = []
+  exhaust = new Exhaust()
+  touchdown = new Touchdown()
+  marker = new T.Group()
   pulse = new T.Group()
   guide = new T.Group()
   resetCamera = false
@@ -168,7 +174,9 @@ export class View {
       this.glow,
       this.shadow,
       ...this.coins,
-      this.trace,
+      this.exhaust.mesh,
+      this.touchdown.root,
+      this.marker,
       this.pulse,
     )
     this.renderer.info.autoReset = false
@@ -306,11 +314,14 @@ export class View {
     }
     halo(this.hero, amber, 0.75, 0.66, 0, 0.12)
     hoop(this.pulse, bright(0xffe2a2), 1, 0.038)
-    for (let j = 0; j < 22; j++) {
-      const dot = add(this.trace, new T.Mesh(new T.SphereGeometry(0.055, 6, 5), bright(0xffad5b)))
-      dot.visible = false
-      this.trail.push(dot)
+    const guide = bright(0xffda73, 1.6)
+    for (let j = 0; j < 4; j++) {
+      const a = tau * j / 4
+      const ring = new T.RingGeometry(0.51, 0.59, 12, 1, a + 0.22, Math.PI / 2 - 0.44)
+      add(this.marker, new T.Mesh(ring, guide)).rotation.x = -Math.PI / 2
     }
+    drum(this.marker, guide, 0.112, 0.02, 0, 16)
+    batch(this.marker)
   }
   build() {
     const g = this.stage
@@ -411,7 +422,7 @@ export class View {
   resize(low: boolean) {
     this.low = low
     this.camera.aspect = innerWidth / innerHeight
-    this.camera.fov = Math.max(49, (2 * Math.atan(0.76 / this.camera.aspect) * 180) / Math.PI)
+    this.camera.fov = this.baseFov = Math.max(49, (2 * Math.atan(0.76 / this.camera.aspect) * 180) / Math.PI)
     this.camera.updateProjectionMatrix()
     this.renderer.setPixelRatio(low ? 0.72 : Math.min(devicePixelRatio, 1.6))
     this.renderer.setSize(innerWidth, innerHeight, false)
@@ -419,9 +430,10 @@ export class View {
   signal(type: string, t: number, z: number, value = 12) {
     if (type === 'wake' || type === 'dock' || type === 'kernel') this.power.surge(z)
     if (type === 'recover' || type === 'tunnel' || type === 'exit') {
-      this.trail.forEach((dot) => (dot.visible = false))
+      this.exhaust.clear()
+      this.touchdown.clear()
       this.resetCamera = true
-      this.steering = this.idle = this.face = this.yaw = this.pitch = 0
+      this.chase = this.bank = this.steering = this.idle = this.face = this.yaw = this.pitch = 0
       this.springTime = this.boostTime = this.landTime = this.wakeTime = this.hurtTime = this.flash = -99
     }
     if (type === 'land') {
@@ -580,7 +592,11 @@ export class View {
     ;(art?.barriers ?? this.board.barriers).forEach(
       (b, i) => (b.visible = g.p.z < g.course.gates[i].z || Math.cos(this.yaw) < 0),
     )
-    this.shadow.visible = !g.tunnel
+    this.marker.visible = !!support && !g.tunnel && !rail && !g.ground && p.y - shadow > 0.14
+    this.marker.position.copy(this.shadow.position)
+    this.marker.position.y += 0.037
+    this.marker.scale.setScalar(1 + T.MathUtils.clamp((p.y - shadow) * 0.07,0,0.35))
+    this.shadow.visible = !!support && !g.tunnel
     this.shadow.scale.setScalar(Math.max(0.45, 1 - (p.y - shadow) * 0.055))
     this.pulse.visible = !settings.reduced && !g.encounters.effect && t - this.flash < 0.24
     this.pulse.position.copy(p)
@@ -650,21 +666,19 @@ export class View {
     this.lanes.count = index
     this.lanes.instanceMatrix.needsUpdate = true
     if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
-    if (!settings.reduced && !settings.low) {
-      const dots = this.trail
-      for (let j = dots.length - 1; j >= 0; j--) {
-        const d = dots[j]
-        if (j) {
-          d.position.copy(dots[j - 1].position)
-          d.visible = dots[j - 1].visible
-        } else {
-          d.position.copy(p)
-          d.visible = (!g.ground || rail || !!slide) && !below
-        }
-        d.scale.setScalar(1 - j / dots.length)
-      }
-    } else this.trail.forEach((o) => (o.visible = false))
+    if (moving && !settings.low && !below && this.hero.visible && !g.boss.active) {
+      const thrust = Math.min(1.3, 0.12 + m.running * 0.66 + (rail || slide || g.tunnel ? 0.4 : 0) + m.takeoff * 0.6 + m.fold * 0.3 + Math.abs(m.lift) * 0.25)
+      this.exhaust.update(this.hull, this.camera, t, thrust, g.mega ? 0xf66aff : g.tight > 0.55 && !rail ? mint : amber)
+    } else this.exhaust.clear()
+    if (moving && !g.tunnel) this.touchdown.update(p, this.landTime, t - this.landTime, this.impact, g.tight > 0.55)
+    else this.touchdown.clear()
 
+    const shot = moving && g.link ? railShot(g.link.path, g.rail) : undefined
+    const chase = (shot?.weight ?? 0) * (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.05, 0.9))
+    const speedFov = moving && !g.boss.active && !g.tunnel ? m.running * 2.8 + chase * 10 + m.takeoff * 1.5 : 0
+    const nextFov = this.baseFov + speedFov
+    this.camera.fov += (nextFov - this.camera.fov) * (this.resetCamera || !moving ? 1 : mix(8))
+    this.camera.updateProjectionMatrix()
     if (g.tunnel) {
       tunnelCamera(this.camera, p, g, settings.reduced)
       this.resetCamera = false
@@ -717,13 +731,14 @@ export class View {
         T.MathUtils.smoothstep(g.p.z, startZ - 25, startZ - 8) *
         (1 - T.MathUtils.smoothstep(g.p.z, endZ - 17, endZ)) *
         Math.max(0, Math.cos(this.yaw))
-      arm = T.MathUtils.lerp(arm, up ? 17 : 10, weight)
-      lift = T.MathUtils.lerp(lift, up ? 5.6 : 18, weight)
-      offset = T.MathUtils.lerp(offset, up ? -0.058 : -0.94, weight)
+      arm = T.MathUtils.lerp(arm, up ? 11.6 : 10, weight)
+      lift = T.MathUtils.lerp(lift, up ? 5.1 : 13, weight)
+      offset = T.MathUtils.lerp(offset, up ? -0.16 : -0.73, weight)
     }
     const pos = this.focus
       .clone()
       .add(new T.Vector3(-Math.sin(this.yaw) * arm, lift, Math.cos(this.yaw) * arm))
+    if (shot) pos.lerp(shot.offset.add(p), chase)
     if (below) pos.y = Math.min(-0.84, pos.y)
     if (
       this.resetCamera ||
@@ -731,7 +746,7 @@ export class View {
       pos.distanceTo(this.camera.position) > 20
     )
       this.camera.position.copy(pos)
-    else this.camera.position.lerp(pos, mix(below ? 22 : 14))
+    else this.camera.position.lerp(pos, mix(below ? 22 : 14 + chase * 9))
     this.camera.position.y = Math.min(this.camera.position.y, p.y + lift + 1.15)
     const origin = p.clone()
     origin.y += 0.9
@@ -748,12 +763,17 @@ export class View {
         }
       }
     this.camera.rotation.order = 'YXZ'
-    this.camera.rotation.y = -this.yaw
-    const target = offset + this.pitch
-    this.camera.rotation.x += (target - this.camera.rotation.x) * (this.resetCamera ? 1 : mix(12))
-    this.resetCamera = false
+    const snap = this.resetCamera || !moving
+    this.chase += (chase - this.chase) * (snap ? 1 : mix(16))
+    this.bank += ((shot?.turn ?? 0) * chase - this.bank) * (snap ? 1 : mix(8))
     const toHero = p.clone().sub(this.camera.position)
     const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))
+    const heading = Math.atan2(toHero.x, -toHero.z) + 0.095 * this.bank
+    this.camera.rotation.y = -T.MathUtils.lerp(this.yaw, heading, this.chase)
+    this.camera.rotation.z = this.bank * 0.137
+    const target = T.MathUtils.lerp(offset, angle + 0.255, this.chase) + this.pitch
+    this.camera.rotation.x += (target - this.camera.rotation.x) * (this.resetCamera ? 1 : mix(12 + this.chase * 10))
+    this.resetCamera = false
     this.camera.rotation.x = T.MathUtils.clamp(this.camera.rotation.x, angle - 0.12, angle + 0.345)
     this.draw(intro?.cameraFor(this.camera))
   }
