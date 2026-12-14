@@ -16,6 +16,15 @@
       aria-label="BRRRR. Move with WASD or arrows. Space jumps. Hold Shift to gather. Press Escape for help."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="medal" viewBox="0 0 24 24">
+        <path d="M3 2h7l4 7m7-7h-7l-4 7M3 2l6 9M21 2l-6 9" />
+        <circle cx="12" cy="15.5" r="6.8" />
+        <path
+          d="M12 12l1 2.2 2.6.4-1.9 1.8.5 2.5L12 17.7l-2.2 1.2.5-2.5-1.9-1.8 2.6-.4z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </symbol>
       <symbol id="sound" viewBox="0 0 24 24">
         <path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14" />
       </symbol>
@@ -229,6 +238,7 @@
               <div><span id="timeTitle">Time</span><strong id="elapsed"></strong></div>
               <div><span>Your score</span><strong id="score"></strong></div>
             </div>
+            <div class="medals" id="earned" aria-label="Course medals"></div>
           </div>
           <div id="runDetails" hidden>
             <strong id="gridResult"></strong>
@@ -261,6 +271,9 @@
       <div class="picker">
         <div class="pickerTop">
           <div class="logo"><i></i>BRRRR</div>
+          <div class="collection" aria-label="Course medals">
+            <svg><use href="#medal" /></svg><span id="medalTotal"></span>
+          </div>
           <button id="back" aria-label="Close course selector" title="Back (Esc)">
             <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
           </button>

@@ -1,3 +1,4 @@
+import { showMedals } from './medals.ts'
 import { courses, levels, type Level } from './levels.ts'
 import { HZ } from './course.ts'
 import type { Storage } from './save.ts'
@@ -32,7 +33,7 @@ export function coursePicker(storage: Storage, launch: (id: Level, bossOnly?: bo
       <img alt="" draggable="false" src="${preview(id)}">
       <span class="number">Course ${String(i + 1).padStart(2, '0')}</span>
       <span class="caption"><strong>${course.name}</strong><span>${course.title}</span></span>
-      <span class="fastest"></span>`
+      <span class="medals"></span><span class="fastest"></span>`
     card.onclick = () => (i === selected ? play() : select(i))
     list.append(card)
     return card
@@ -51,6 +52,15 @@ export function coursePicker(storage: Storage, launch: (id: Level, bossOnly?: bo
     dialog.style.setProperty('--chip', accent(id))
     dialog.style.setProperty('--scene', 'url("' + preview(id) + '")')
     el('hook').textContent = hooks[id]
+    el('hook').setAttribute(
+      'aria-label',
+      hooks[id] +
+        ' Course medals. ' +
+        storage
+          .goals(id)
+          .map((goal) => goal.label + (goal.earned ? ', earned' : ', open'))
+          .join('. '),
+    )
     el('play').setAttribute('aria-label', 'Play ' + courses[id].name)
     cards.forEach((card, i) => {
       // Only the two neighbors are visible. Wrap cards on the far side offscreen.
@@ -135,10 +145,18 @@ export function coursePicker(storage: Storage, launch: (id: Level, bossOnly?: bo
   function open(level: Level, running: boolean) {
     dialog.classList.toggle('still', storage.settings.reduced)
     cards.forEach((card, i) => {
+      const goals = storage.goals(levels[i])
+      showMedals(card.querySelector('.medals')!, goals)
+      markers[i].classList.toggle(
+        'complete',
+        goals.every((goal) => goal.earned),
+      )
       const best = storage.fastest[levels[i]]
       const fastest = card.querySelector('.fastest')!
       fastest.textContent = best ? 'Best  ' + (best / HZ).toFixed(2) + 's' : ''
     })
+    const total = levels.flatMap((id) => storage.goals(id)).filter((goal) => goal.earned).length
+    el('medalTotal').textContent = total + ' / ' + levels.length * 3
     el('warning').hidden = !running
     select(levels.indexOf(level))
     dialog.showModal()

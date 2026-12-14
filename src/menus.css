@@ -875,3 +875,112 @@
     align-items: stretch;
   }
 }
+
+.collection,
+.medals,
+.medals > span {
+  display: flex;
+  align-items: center;
+}
+.collection {
+  margin-left: auto;
+  margin-right: 1em;
+  color: var(--gold);
+  font: 700 clamp(16px, 1.7vw, 32px)/1 var(--display);
+  gap: 0.28em;
+}
+.collection svg,
+.medals svg {
+  width: 1.22em;
+  height: 1.22em;
+  stroke-width: 1.8;
+}
+.medals {
+  font: 700 clamp(13px, 1.26vw, 24px)/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  gap: 0.85em;
+}
+#list .medals {
+  right: 4%;
+  top: 5.7%;
+  padding: 0.32em 0.62em;
+  border-radius: 6px;
+  background: #061229e6;
+}
+#list button:not(.current) .medals {
+  display: none;
+}
+.medals > span {
+  gap: 0.22em;
+  color: #d2dff5;
+  white-space: nowrap;
+}
+.medals svg {
+  color: #97adcf;
+}
+.medals .earned,
+.medals .earned svg {
+  color: var(--gold);
+}
+.medals .earned svg {
+  filter: drop-shadow(0 0 4px #ff983788);
+}
+#earned {
+  justify-content: space-between;
+  padding-block: 2.5cqw;
+  border-block: 1px solid #d5f1ff33;
+  font-size: clamp(14px, 3.8cqw, 26px);
+}
+#result:not(.still):not(.entering) .fresh {
+  animation: medal-pop 0.55s both;
+}
+#earned .fresh:nth-child(2) {
+  animation-delay: 0.15s;
+}
+#earned .fresh:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes medal-pop {
+  0% {
+    transform: translateY(-0.55em);
+    opacity: 0;
+  }
+  54% {
+    transform: scale(1.13);
+    color: white;
+  }
+}
+#markers .complete:after {
+  background: var(--gold);
+  box-shadow: 0 0 10px #ffb64391;
+}
+@media (max-width: 860px), (max-height: 500px) {
+  #list .medals {
+    font-size: 12px;
+    gap: 0.45em;
+  }
+  .collection {
+    font-size: 14px;
+    margin-right: 8px;
+  }
+  #list .number {
+    font-size: 12px;
+  }
+}
+@media (max-width: 520px), (max-height: 420px) {
+  #list .medals {
+    font-size: 11px;
+  }
+  .pickerTop .collection {
+    display: none;
+  }
+  #list .number {
+    font-size: 10px;
+  }
+}
+@media (max-width: 390px), (max-height: 370px) {
+  #list .number {
+    display: none;
+  }
+}

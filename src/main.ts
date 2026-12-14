@@ -1,3 +1,4 @@
+import { showMedals } from './medals.ts'
 import { Chain } from './chain.ts'
 import { Flythrough } from './flythrough.ts'
 import { Grid, docks, hopperRoutes, type GridRun } from './grid.ts'
@@ -232,7 +233,10 @@ function finish() {
   delivery(team, gridBest)
   const run = game.run,
     prev = storage.best
-  const improved = !practice && storage.submit(run)
+  const previous = storage.goals(game.level)
+  const improved = !practice && storage.submit(run, chain.best)
+  el('earned').hidden = practice
+  if (!practice) showMedals(el('earned'), storage.goals(game.level), previous)
   if (!practice) storage.teach(demo)
   const unlocked = !practice && !grid.reserve && !!storage.reserve
   result.style.setProperty('--chip', accent(game.level))
@@ -267,7 +271,8 @@ function finish() {
     practice ? 'Practice' : 'PB ' + seconds(storage.fastest[game.level]!),
     smashed + ' ' + (smashed === 1 ? 'bot' : 'bots') + ' smashed',
     rescued + ' rescued',
-    'Best chain ' + chain.best,
+    'Chain ' + chain.best,
+    chain.falls + (chain.falls === 1 ? ' fall' : ' falls'),
   ].join(' · ')
   el('math').textContent = run.lanes + ' lanes delivered in ' + (run.ticks / HZ).toFixed(2) + ' seconds'
   el('compare').textContent = practice

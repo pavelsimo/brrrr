@@ -1,3 +1,4 @@
+import { medals } from './medals.ts'
 import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
 import { levels, type Level } from './levels.ts'
 import { stronger, train, readLesson, type Lesson, Demonstration } from './student.ts'
@@ -58,6 +59,11 @@ export class Storage {
   }
   grids: Partial<Record<Level, GridRun>> = {}
   fastest: Partial<Record<Level, number>> = {}
+  chains: Partial<Record<Level, number>> = {}
+  full = new Set<Level>()
+  goals(level: Level) {
+    return medals(level, this.fastest[level], this.full.has(level) ? 32 : 0, this.chains[level])
+  }
   plans: Partial<Record<Level, string>> = {}
   trio?: GridRun
   get reserve() {
@@ -126,6 +132,13 @@ export class Storage {
       for (const level of levels) {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)))
         this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))
+        const high = Number(localStorage.getItem('brrrr.chain.' + layout(level)))
+        if (Number.isSafeInteger(high) && high > 0) this.chains[level] = high
+        if (
+          this.records[level]?.lanes === 32 ||
+          localStorage.getItem('brrrr.full.' + layout(level)) === 'true'
+        )
+          this.full.add(level)
         const ticks = Number(localStorage.getItem('brrrr.fastest.' + layout(level)))
         this.fastest[level] = Number.isSafeInteger(ticks) && ticks > 0 ? ticks : this.records[level]?.ticks
         for (const dock of docks[level]) {
@@ -165,7 +178,15 @@ export class Storage {
       this.sessionOnly = true
     }
   }
-  submit(r: Run) {
+  submit(r: Run, chain = 0) {
+    if (chain > (this.chains[this.level] ?? 0)) {
+      this.chains[this.level] = chain
+      this.write('brrrr.chain.' + layout(this.level), chain)
+    }
+    if (r.lanes === 32 && !this.full.has(this.level)) {
+      this.full.add(this.level)
+      this.write('brrrr.full.' + layout(this.level), true)
+    }
     if (r.ticks < (this.fastest[this.level] ?? Infinity)) {
       this.fastest[this.level] = r.ticks
       this.write('brrrr.fastest.' + layout(this.level), r.ticks)
