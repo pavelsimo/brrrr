@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
+import { coach } from '../src/coaching.ts'
 import { frames, rubin } from './routes.ts'
 
 test('Rubin rides all four switchbacks without steering and saves each new floor', () => {
@@ -96,4 +97,36 @@ test('Rubin boosts through both motors and resets speed on an early exit', () =>
   assert.equal(g.lean, 0)
   assert.equal(g.boostUntil, 0)
   assert.equal(g.nextBank, undefined)
+})
+
+test('every Rubin gold prompt takes a left jump to SM 81 at least a second ahead of the roof route', () => {
+  const ordinary = new Game('rubin')
+  for (const action of frames(rubin)) {
+    ordinary.step(action)
+    if (ordinary.dock) break
+  }
+  assert.equal(ordinary.dock, '81')
+  const approach = frames('134 w,160 wa')
+  const scouting = new Game('rubin')
+  let prompts = 0
+  for (const input of approach) {
+    scouting.step(input)
+    if (coach(scouting, false, 'Z', 'C')?.[0] !== 'A + Z') continue
+    prompts++
+    const g = new Game('rubin')
+    for (const action of approach.slice(0, scouting.tick)) g.step(action)
+    g.step({ x: -1, z: 1, jump: true })
+    let gold = false
+    while (!g.dock && g.tick < ordinary.tick) {
+      g.step({ z: 1 })
+      if (g.link?.from.id === 'spur') gold = true
+      assert.equal(g.lanes, g.awake)
+    }
+    assert.ok(gold)
+    assert.equal(g.dock, '81')
+    assert.equal(g.anchor.id, 'west')
+    assert.equal(g.lanes, 32)
+    assert.ok(ordinary.tick - g.tick >= 120)
+  }
+  assert.ok(prompts >= 40)
 })

@@ -1,4 +1,5 @@
 import { banks } from './banking.ts'
+import { atSpur, canCutHopper, cutHopper, cutRubin } from './rail-cuts.ts'
 import { Relay } from './relay.ts'
 import { Boss } from './boss.ts'
 import { enterTunnel, fly, type Tunnel } from './tunnel.ts'
@@ -339,6 +340,7 @@ export class Game {
       const a = railAt(this.rail, samples)
       const turn = this.nextBank
       this.lean = Math.abs(i.x ?? 0) > 0.35 ? Math.sign(i.x!) : 0
+      const spur = i.jump && this.lean === -1 && atSpur(this)
       this.rail += dt * (link?.speed ?? 7.3) * (this.boostUntil > this.tick ? 1.65 : 1)
       if (!i.jump && turn && this.rail >= turn.at && this.lean === turn.side) {
         this.lastBank = turn.at
@@ -354,11 +356,14 @@ export class Game {
       v.x = (b.x - a.x) * HZ
       v.z = (b.z - a.z) * HZ
       if (i.jump || this.rail >= samples.at(-1)!.s) {
+        const cut = i.jump && canCutHopper(this, true)
         this.link = undefined
         this.rail = -1
         this.lean = this.boostUntil = 0
         this.detach = 36
-        if (i.jump) this.launch(jump)
+        if (cut) cutHopper(this)
+        else if (spur) cutRubin(this)
+        else if (i.jump) this.launch(jump)
         else if (link) {
           v.x = 0
           v.z = speed

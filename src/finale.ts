@@ -230,18 +230,25 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       road('skiJump', -6, 32, 40, 7, -2.5)
       c.railLinks.push(['toboggan', 'skiJump', -4])
       return -2.5
+    // Catch the clone on the raised left landing. Cut right to the lock
+    // and back left around the last sweeper after the shield breaks.
     case 'skyline':
-      road('needle', 0, 8, 22, 4.5, 1.6)
-      road('spire', 0, 27, 39, 5.5, 3)
-      item('clone', 0, 16, 1.6)
-      block(0, 20, 1, 1.6)
-      lock(0, 32, 3)
+      road('needle', -3, 10, 18, 4.5, 2)
+      road('crossbar', 0, 18, 24, 10, 2)
+      road('spire', 2.8, 24, 30, 4.4, 2)
+      road('elbow', 0.6, 30, 35, 9.2, 2)
+      road('throat', -1.7, 35, 40, 4.4, 2)
+      item('clone', -3, 12, 2)
+      block(-3, 16.3, 0.75, 2)
+      lock(2.8, 27, 2)
+      block(2.5, 34, 1, 2)
+      item('cache', -1.7, 37, 2)
       for (const side of [-1, 1]) {
-        road('railIn' + side, side * 6, 8, 14, 5)
-        road('railOut' + side, side * 6, 34, 40, 5, 3)
+        road('railIn' + side, side * 7.6, 8, 14, 4.6)
+        road('railOut' + side, side * 7.6, 34, 40, 4.6, 2)
         c.railLinks.push(['railIn' + side, 'railOut' + side, side * 3.2])
       }
-      return 3
+      return 2
     case 'helix':
       road('runout', 0, 8, 40, 15)
       item('cache', 0, 9)
@@ -279,12 +286,20 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       block(5.5, 18, 1.7)
       block(-5.5, 34, 1.7)
       break
+    // Run across the first pallet before it retreats, then jump from
+    // its right lip. The upper catwalk gives a narrow alternative.
     case 'transfer':
-      ferry('palletA', -3, 15.5, 0, 10, 11, 3.2, 4.52)
-      ferry('palletB', 3, 31.5, 0, 10, 12, 3.2, 5.35)
-      item('clone', 0, 16)
-      block(0, 32, 3)
-      break
+      ferry('palletA', -1.5, 15, 0, 9.5, 14, 2.8, 4.52)
+      ferry('palletB', 7, 33.5, 1.4, 8.5, 13, 2.7, 5.35)
+      block(1.45, 20, 1.1)
+      item('cache', 5, 31, 1.4)
+      road('gantry', -8.7, 10, 20, 5, 1.4)
+      road('catwalk', -10, 20, 31, 4, 1.4)
+      road('escape', -7.6, 31, 40, 6, 1.4)
+      item('cache', -8, 14, 1.4)
+      block(-8.8, 23, 0, 1.4)
+      block(-10.2, 33, 0, 1.4)
+      return 1.4
     case 'crusher':
       road('foundry', 4.5, 8, 40, 10)
       item('mega', 4.5, 16)
@@ -298,17 +313,17 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       block(-4, 25, 1)
       beam(-5.3, 34, 7, 30)
       break
-    // The second jack bottoms out 160 ticks after the first. Its rider
-    // has just over a second to take off and land on the low deck.
+    // Catch Tensor on the upstroke to shatter the barrier on landing.
     case 'liftOff':
       piston('jackA', 15, 1.3, 210)
-      piston('jackB', 31, 5.6, 120)
+      road('anvil', 0, 25, 38, 8, 7)
+      lock(0, 28, 7)
       item('tensor', 0, 16, 2.7)
       drum('winch', -8, 12, 3, 0, true)
       drum('winch2', -8, 23.5, 3.5, 5, true)
       item('cache', -8, 16, 6.8)
-      road('landingA', -7.5, 35, 40, 6, 9.5)
-      return 9.5
+      road('landingA', -7.5, 35, 40, 6, 9)
+      return 9
     case 'girders':
       road('truss', 0, 8, 40, 4.2)
       item('clone', 0, 16)

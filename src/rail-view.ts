@@ -29,7 +29,7 @@ const stripe = metal(0xc8dced, 0.2, 0.45)
 
 // Braced electromagnets flank the outside of each bend. The lights on their
 // guard rails provide a close reference for speed as the horizon swings by.
-function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number) {
+function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number, openExit = false) {
   const end = points.length - 1
   const p = points[Math.round(end * bend)]
   const x = p.x + side * 7.6
@@ -69,6 +69,8 @@ function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number
       z + 2.6 * Math.sin(a),
     ).rotation.x = a
   }
+  // Leave the flight path and chase camera clear for the jump to gold.
+  if (openExit) return
   // Project a pair of cantilevered arms over the rail, with a bright
   // underside that sweeps overhead as the camera banks.
   // Keep the taller chase camera clear on the runout to the deck.
@@ -124,13 +126,14 @@ function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number
 
 // The cantilevers and motors need open space on both sides. Short
 // connecting rails weave between playable decks instead.
-const openSpan = (rail: Rail) => rail.path.at(-1)!.z - rail.path[0].z >= 28
+const openSpan = (rail: Rail) => rail.from.id !== 'spur' && rail.path.at(-1)!.z - rail.path[0].z >= 28
 
 export function railArt(g: T.Group, rail: Rail) {
   const points = rail.path.map(world)
+  const wire = rail.from.id === 'spur' ? bright(0xffc521, 2.4) : glow
   const first = Math.sign(points[Math.round(points.length * 0.3)].x - points[0].x)
   if (openSpan(rail)) {
-    transformer(g, points, first, 0.304)
+    transformer(g, points, first, 0.304, rail.from.id === 'runway')
     transformer(g, points, -first, 0.696)
   }
   // Space the pipes along the horizontal normal even on the steepest slopes.
@@ -142,7 +145,7 @@ export function railArt(g: T.Group, rail: Rail) {
     const centers = points.map((p, i) => p.clone().addScaledVector(normals[i], sign * 0.45))
     for (const [material, radius, y] of [
       [enamel, 0.19, -0.13],
-      [glow, 0.078, 0.06],
+      [wire, 0.078, 0.06],
     ] as const) {
       const curve = new T.CatmullRomCurve3(centers)
       add(g, new T.Mesh(new T.TubeGeometry(curve, points.length - 1, radius, 8), material), 0, y)
@@ -153,10 +156,10 @@ export function railArt(g: T.Group, rail: Rail) {
     box(g, steel, 1.42, 0.16, 0.23, p.x, p.y - 0.27, p.z).rotation.y = -Math.atan2(normals[i].z, normals[i].x)
   }
   const start = rail.path[0]
-  arrows(g, start.x, start.y, start.z - 0.7, 0, glow)
+  arrows(g, start.x, start.y, start.z - 0.7, 0, wire)
   for (const s of [-1, 1]) {
     box(g, copper, 0.38, 0.16, 3.8, start.x + s * 2, start.y, -start.z + 1.5)
-    box(g, glow, 0.12, 0.06, 3.6, start.x + s * 2, start.y + 0.1, -start.z + 1.5)
+    box(g, wire, 0.12, 0.06, 3.6, start.x + s * 2, start.y + 0.1, -start.z + 1.5)
   }
   halo(g, mint, 4, 0.4, start.x, start.y + 0.27, -start.z)
 }

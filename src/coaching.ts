@@ -1,4 +1,5 @@
 import type { Game } from './sim.ts'
+import { atSpur, canCutHopper } from './rail-cuts.ts'
 
 // Advice follows the surface under 07 so a fall or a detour can't put the
 // instructions ahead of the player. Gathering early shortens the spring jump.
@@ -9,8 +10,16 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string) {
   if (g.slide) return [gather, 'Hold to brake']
   if (g.level === 'ampere' && ground.startsWith('carrier'))
     return [forward + ' + ' + gather, 'Ride the stream']
+  if (g.level === 'rubin' && g.link?.from.id === 'runway') {
+    const left = pad ? '←' : 'A'
+    if (atSpur(g)) return [left + ' + ' + jump, 'Jump to gold now']
+    if (g.nextBank?.side === -1) return [left, 'Lean left for the gold shortcut']
+  }
   if (!g.hopper) return
   if (g.rail >= 0 || g.railExit) {
+    if (canCutHopper(g)) return [jump, 'Launch to 02 now']
+    if (g.nextBank && g.nextBank === g.banks.get(undefined)?.at(-1))
+      return [pad ? '←' : 'A', 'Bank left, then jump to 02']
     if (p.z > 22) return [forward, 'Hold on landing to launch']
     return
   }

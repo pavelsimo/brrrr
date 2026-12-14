@@ -1,3 +1,4 @@
+import { atSpur, canCutHopper } from './rail-cuts.ts'
 import { bankMarkers } from './bank-view.ts'
 import { relayArt } from './relay-view.ts'
 import { express } from './freight.ts'
@@ -156,6 +157,7 @@ export class Hardware {
     if (game.hopper) {
       const gate = c.gates[0]
       const rail = plaque(root, hopperRoutes.rail, 4.4, '#73ffcd', -6.3, 5.6, -deck.z)
+      const leap = plaque(root, 'JUMP → 02', 4.3, '#73ffcd', -16.9, 14, -31.79)
       const stack = plaque(root, hopperRoutes.pads, 4.4, '#ff80bd', 6.3, 5.6, -deck.z)
       const bypass = plaque(
         root,
@@ -167,6 +169,7 @@ export class Hardware {
         -gate.z,
       )
       this.ticks.push((g) => {
+        leap.visible = canCutHopper(g)
         rail.visible = stack.visible = g.p.z < deck.z && Math.abs(g.p.x) < 6 && g.p.y > -1
         bypass.visible = g.p.z < gate.z - 1 && g.p.y < -1
       })
@@ -242,7 +245,12 @@ export class Hardware {
       lamps.instanceColor!.needsUpdate = true
     })
     for (const { from, to } of c.rails) {
-      if (to.y > from.y)
+      if (from.id === 'spur') {
+        const sign = plaque(root, '↖ JUMP', 4.1, '#ffcb53', from.x - 1.4, from.y + 4.7, -from.z)
+        this.ticks.push((g) => {
+          sign.visible = atSpur(g)
+        })
+      } else if (to.y > from.y)
         plaque(root, '▲ ' + String(to.y), 6, '#7effe2', to.x, to.y - 3.85, -to.z + to.d! / 2 + 0.1)
     }
     for (const [index, d] of docks[game.level].entries()) {

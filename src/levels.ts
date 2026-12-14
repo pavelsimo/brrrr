@@ -86,7 +86,7 @@ const layouts: Record<Level, Course> = {
     title: 'Switchback skyline',
     color: 0xff7863,
     tips: [
-      'Run onto the mint PCIe rails and let them carry you. Jump only if you want to leave early.',
+      'Lean into the gold arrows to boost. Jump left at the first motor to catch the gold rail to SM 81.',
       'Jump to either rooftop dock, then back to the middle. Gather at the gate after the drop.',
     ],
     flythrough: {
@@ -104,6 +104,7 @@ const layouts: Record<Level, Course> = {
     },
     terrain: [
       start(),
+      block('spur', -8.7, 29, 5.6, 6, 6.8),
       block('roof', 0, 52, 18, 15, 16),
       block('west', -6, 69, 19, 10, 12),
       block('east', 6, 69, 19, 10, 12),
@@ -114,15 +115,16 @@ const layouts: Record<Level, Course> = {
     ],
     railLinks: [
       ['runway', 'roof', -9],
+      ['spur', 'west', -8],
       ['ridge', 'valley', 10],
       ['launch', 'dispatch', 8],
     ],
     lifts: () => [],
     pads: [],
-    checkpoints: ['roof', 'ridge', 'valley', 'launch'],
+    checkpoints: ['roof', 'west', 'ridge', 'valley', 'launch'],
     finish: 206,
     gates: [gate(0, 137, 2, 4)],
-    rings: [],
+    rings: [lane(-7.3, 25.8, 6.1), lane(-8.7, 29, 5.6), lane(-6, 65, 19)],
     enemies: [dropout(-6, 73, 19, 3), collector(6, 73, 19, 2), dropout(0, 157, 3, 4)],
     powers: [mega(-6, 67, 19), power('clone', 6, 67, 19), clock(0, 131, 2)],
     locks: [{ x: 0, z: 86, y: 19 }],

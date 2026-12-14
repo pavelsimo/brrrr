@@ -158,7 +158,10 @@ export function railLink(from: Surface, to: Surface, bend: number) {
   for (let i = 0; i <= 192; i++) {
     const t = i / 192,
       u = t * t * (3 - 2 * t)
-    const sweep = bend * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t)
+    const sweep =
+      from.id === 'spur'
+        ? bend * Math.sin(Math.PI * t) ** 2 - 2 * Math.sin(4 * Math.PI * t) * Math.sin(Math.PI * t)
+        : bend * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t)
     append(
       path,
       from.x + (to.x - from.x) * u + sweep,
@@ -166,7 +169,7 @@ export function railLink(from: Surface, to: Surface, bend: number) {
       from.y + (to.y - from.y) * u,
     )
   }
-  return { from, to, path, speed: to.y > from.y ? 16 : 20 }
+  return { from, to, path, speed: from.id === 'spur' ? 26 : to.y > from.y ? 16 : 20 }
 }
 export type Rail = ReturnType<typeof railLink>
 

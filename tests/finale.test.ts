@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Level } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
-import { frames } from './routes.ts'
+import { frames, maxwell, pascal } from './routes.ts'
 
 function fromCheckpoint(level: Level, id: string, inputs: string) {
   const g = new Game(level)
@@ -79,7 +79,7 @@ test('Blackwell can catch Overclock and jump from the outside terrace to the dom
   assert.ok(events.includes('cache'))
 })
 
-test('Pascal can bypass both pairs of pistons on the outside springs', () => {
+test('Pascal can bypass the piston climbs on the outside springs', () => {
   for (const [id, side] of [
     [0, 'a'],
     [2, 'd'],
@@ -88,4 +88,69 @@ test('Pascal can bypass both pairs of pistons on the outside springs', () => {
     assert.equal(g.ground, 'join' + (id + 1))
     assert.equal(events.filter((e) => e === 'spring').length, 2)
   }
+})
+
+test('Rubin takes the raised shield, crosses right to the lock and banks left for Cache', () => {
+  const straight = new Game('rubin')
+  const pad = straight.course.terrain.find((s) => s.id === 'join1')!
+  straight.anchor = { ...pad }
+  straight.recover()
+  straight.lanes = straight.awake = 32
+  const missed = frames('63 w,45 wj,24 wg,120 w').some((a) => {
+    straight.step(a)
+    return straight.events.some((e) => e.type === 'recover')
+  })
+  assert.ok(missed)
+  const { g, events } = fromCheckpoint(
+    'rubin',
+    'join1',
+    '63 w,45 waj,24 wg,54 w,82 wd,60 w,63 wa,73 w,18 wd,40 w',
+  )
+  assert.equal(g.ground, 'join2')
+  assert.deepEqual(
+    events.filter((e) => ['clone', 'shield', 'unlock', 'cache'].includes(e)),
+    ['clone', 'shield', 'unlock', 'cache'],
+  )
+})
+
+test('Maxwell can thread the upper catwalk between the staggered blockers', () => {
+  const { g, events } = fromCheckpoint('maxwell', 'join4', '85 wa,35 waj,45 wg,48 w,15 wa,61 w,25 wd,105 w')
+  assert.equal(g.ground, 'join5')
+  assert.equal(events.filter((e) => e === 'jump').length, 1)
+  assert.ok(events.includes('cache'))
+})
+
+test('Maxwell cuts right and jumps the gap to catch Cache on the other pallet', () => {
+  const straight = new Game('maxwell')
+  const driven = new Game('maxwell')
+  for (const input of frames(maxwell)) {
+    const crossing = straight.anchor.id === 'join4'
+    straight.step(crossing ? { z: 1 } : input)
+    driven.step(input)
+    if (driven.anchor.id === 'join5') break
+  }
+  assert.equal(driven.anchor.id, 'join5')
+  assert.equal(driven.encounters.effect, 'cache')
+  assert.equal(driven.lanes, 32)
+  assert.equal(straight.lanes, 28)
+})
+
+test('Pascal breaks through on the first landing after turning into a cube', () => {
+  const without = new Game('pascal'),
+    withCube = new Game('pascal')
+  const start = without.course.terrain.find((s) => s.id === 'join0')!
+  const tensor = without.course.powers.findIndex((p) => p.kind === 'tensor' && p.z > start.z)
+  without.encounters.used.add(tensor)
+  const wall = without.encounters.hazards.locks.find((q) => q.z > start.z)!
+  for (const input of frames(pascal)) {
+    without.step(input)
+    withCube.step(input)
+    if (withCube.ground === 'anvil' && withCube.p.z > wall.z + 2) break
+  }
+  assert.equal(without.ground, 'anvil')
+  assert.equal(without.v.z, 0)
+  assert.ok(!wall.broken)
+  assert.equal(withCube.ground, 'anvil')
+  assert.ok(withCube.cube)
+  assert.ok(withCube.encounters.hazards.locks.find((q) => q.z === wall.z)!.broken)
 })
