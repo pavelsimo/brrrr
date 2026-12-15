@@ -18,6 +18,11 @@ function gameTips(game: Game) {
     'The grid clock stops when everyone finishes. Take a different dock from 08 to avoid the recharge delay.',
     'Click 08’s route at the starting line to switch between saved routes.',
   ]
+  tips.splice(
+    game.glide || game.glideHint ? 0 : 2,
+    0,
+    'On a wing pad, hold Gather and jump. Bank left or right. Release Gather for gold and hold for mint. Jump again to roll through the drones.',
+  )
   if (course.tunnel) tips.splice(game.tunnel ? 0 : 1, 0, flight)
   if (course.beams?.length)
     tips.push(
@@ -33,6 +38,7 @@ function gameTips(game: Game) {
     game.boss.active ? 0 : tips.length,
     0,
     game.boss.overdrive ? overdriveTips[game.level] : game.boss.spec.tip,
+    'Tap Gather just before a volley hits to parry it. Your guard absorbs the next hit. Release and tap again for another parry.',
   )
   tips.splice(
     game.branch ? 0 : tips.length,

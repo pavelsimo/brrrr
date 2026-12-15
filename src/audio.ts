@@ -162,6 +162,10 @@ export class Audio {
       this.tone(75, 0.42, 0.18, 'triangle', t, 588)
       this.tone(147, 0.55, 0.12, 'sine', t + 0.04, 1175)
     }
+    if (type === 'roll') {
+      this.tone(760, 0.21, 0.079, 'triangle', t, 88)
+      this.tone(88, 0.29, 0.105, 'triangle', t + 0.14, 760)
+    }
     if (type === 'jet') {
       const pitch = [587, 740, 880, 1175][value - 1] ?? 1175
       this.tone(pitch * 0.5, 0.24, 0.11, 'triangle', t, pitch)

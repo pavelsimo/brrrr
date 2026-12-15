@@ -218,6 +218,14 @@ export class Breakers {
   constructor(g: Game) {
     this.targets = placements(g)
   }
+  reset() {
+    this.hint = undefined
+    for (const q of this.targets) {
+      q.caught = q.started = -1
+      q.lock = undefined
+    }
+  }
+
   update(g: Game) {
     this.hint = undefined
     if (g.boss.active || g.glide || g.tunnel || g.rail >= 0) return

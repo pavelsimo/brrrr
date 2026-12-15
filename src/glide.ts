@@ -20,7 +20,7 @@ export function flightPaths(g: Game) {
   // Uppercase requires wide wings. Lowercase requires folding for a dive.
   switch (g.level) {
     case 'hopper':
-      add('sync', 'merge', 0, -2.5, 3.8, 'LrL')
+      add('sync', 'merge', 0, -2.5, 2.1, 'LrL')
       break
     case 'volta':
       add('join0', 'join1', 0, 1.5, -1, 'RlR')
@@ -98,9 +98,15 @@ export class Glide {
   u = 0
   bank = 0
   speed = 12
+  readonly sentry: Point
+  roll = -1
+  spin = 0
+  impact = -1
+  rollSide = 1
   constructor(path: FlightPath, p: Point) {
     this.path = path
     this.start = { ...p }
+    this.sentry = travel(path, p, 0.875, 0, 0)
     this.gates = Array.from(path.pattern, (symbol, i) => {
       const fold = symbol === symbol.toLowerCase()
       const bank = symbol.toLowerCase() === 'l' ? -3.2 : 3.2
@@ -110,7 +116,11 @@ export class Glide {
   }
   get hint() {
     const gate = this.gates[this.next]
-    if (!gate) return this.hits === this.gates.length ? 'Perfect flight!' : 'Landing…'
+    if (!gate) {
+      if (this.impact >= 0) return 'Drones down!'
+      if (this.u < 0.9) return 'Jump to roll through drones'
+      return this.hits === this.gates.length ? 'Perfect flight!' : 'Landing…'
+    }
     const side = gate.bank < 0 ? 'Left' : 'Right'
     return side + (gate.fold ? ' · Gather' : ' · Spread')
   }
@@ -123,6 +133,41 @@ export class Glide {
     const next = travel(path, start, this.u, g.tight, this.bank)
     g.v = { x: (next.x - g.p.x) * HZ, y: (next.y - g.p.y) * HZ, z: this.speed }
     g.p = next
+    if (i.jump && this.u > 0.12 && this.u < 0.92 && (this.roll < 0 || g.tick - this.roll > 58)) {
+      this.roll = g.tick
+      this.rollSide = this.bank < 0 ? 1 : -1
+      g.emit('roll')
+    }
+    const age = this.roll < 0 ? 1 : Math.min(1, (g.tick - this.roll) / 55)
+    this.spin = age < 1 ? this.rollSide * Math.PI * 2 * age * age * (3 - 2 * age) : 0
+    if (this.impact < 0 && age < 1 && this.u >= 0.805 && this.u < 0.92) {
+      this.impact = g.tick
+      if (!path.ranked.has(-1)) {
+        path.ranked.add(-1)
+        g.encounters.smashed += 2
+        g.emit('smash')
+        g.shared = Math.max(4, g.shared)
+      }
+    }
+    // A clean dive sends a pulse ahead of the pilot. Clear real locks and
+    // patrols on the landing strip before the wings retract.
+    if (this.u > 0.81 && (this.impact >= 0 || this.hits === this.gates.length)) {
+      for (const q of g.encounters.hazards.locks) {
+        if (q.broken || Math.abs(q.z - path.end) > 7 || Math.abs(q.x - path.to.x) > 4) continue
+        q.broken = true
+        q.impact = { tick: g.tick, x: next.x - q.x }
+        g.encounters.smashed += 2
+        g.emit('unlock')
+      }
+      for (const bot of g.encounters.bots) {
+        if (bot.dead || Math.abs(bot.p.z - path.end) > 5 || Math.abs(bot.p.x - path.to.x) > 5) continue
+        bot.smashedAt = g.tick
+        g.encounters.smashed++
+        g.lanes += bot.caught
+        g.encounters.rescued += bot.caught
+        g.emit('smash', bot.caught)
+      }
+    }
     const gate = this.gates[this.next]
     if (gate && next.z >= gate.z) {
       gate.tick = g.tick

@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/sim.ts'
+import { levels } from '../src/levels.ts'
+import { Chain } from '../src/chain.ts'
+import { frames, rail } from './routes.ts'
+
+for (const level of levels) {
+  test(level + ' breaker pays for the right counter once, and misses never take lanes', () => {
+    const g = new Game(level)
+    const target = g.breakers.targets[0]
+    const chain = new Chain()
+    g.tick = 100
+    g.p = { ...target.base }
+    g.breakers.update(g)
+    assert.equal(g.breakers.count, 0)
+    assert.equal(g.lanes, 4)
+    assert.equal(g.shared, 0)
+    const q = target.p
+    g.p = { x: q.x, y: q.y - 0.8, z: q.z }
+    switch (target.kind) {
+      case 'eye':
+        g.p.y += 0.7
+        g.v.y = -5
+        break
+      case 'charge':
+        g.p.z -= 4
+        g.tight = 1
+        g.breakers.update(g)
+        assert.equal(g.breakers.count, 0)
+        assert.match(g.breakers.hint!, /Release/)
+        g.tight = 0
+        break
+      case 'ram':
+        g.v.z = 12
+        break
+      case 'lock':
+        g.p.x += 3
+        break
+      case 'crystal':
+      case 'low':
+        g.tight = 1
+        break
+      case 'wave':
+        g.p.y += 1.2
+        g.ground = ''
+        break
+      case 'rise':
+      case 'high':
+        g.ground = ''
+        g.v.y = 3
+        break
+    }
+    g.breakers.update(g)
+    assert.equal(g.breakers.count, 1)
+    assert.equal(g.shared, 4)
+    assert.equal(g.lanes, 4)
+    assert.ok(chain.update(g))
+    g.events.length = 0
+    g.shared = 0
+    g.breakers.update(g)
+    assert.equal(g.shared, 0)
+    assert.equal(g.events.length, 0)
+  })
+}
+
+test('the second gold eye takes a steering correction without changing either landing', () => {
+  const original = frames(rail).slice(0, 1600)
+  for (const steer of [false, true]) {
+    const g = new Game()
+    for (const [j, i] of original.entries()) g.step(steer && j >= 1510 && j < 1532 ? { ...i, x: 1 } : i)
+    assert.equal(g.ground, 'link2')
+    assert.equal(g.breakers.count, steer ? 2 : 1)
+    assert.equal(g.lanes, 32)
+  }
+})
+
+test('checkpoint recovery drops a held spark without rearming completed encounters', () => {
+  const g = new Game('volta')
+  const target = g.breakers.targets[0]
+  g.p = { ...target.base, z: target.base.z - 4 }
+  g.tight = 1
+  g.breakers.update(g)
+  assert.ok(target.caught >= 0)
+  g.recover()
+  assert.equal(target.caught, -1)
+  g.p = { ...target.base }
+  g.tight = 0
+  g.breakers.update(g)
+  assert.equal(g.breakers.count, 0)
+})

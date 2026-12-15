@@ -381,7 +381,7 @@ function finish() {
     el('gridNote').textContent = 'Fight ' + rush.progress + ' · Best chain ' + chain.best
     el('compare').textContent = rush.last ? 'All guardians defeated' : 'Surviving lanes carry over'
     el('math').textContent = 'Started with ' + rush.lanes + ' lanes · Lost ' + (rush.lanes - game.lanes)
-    el('stats').textContent = 'Retry restores the start of this fight.'
+    el('stats').textContent = [...defense, 'Retry resets this fight'].join(' · ')
   }
   if (tutorial) {
     el('route').textContent = 'Hopper / Tutorial'
@@ -651,7 +651,7 @@ function hud() {
   hudText('time', ((game.tick + (rush?.ticks ?? 0)) / HZ).toFixed(2).padStart(5, '0'))
   const e = game.encounters,
     other = student.game
-  el('effect').hidden = !e.effect
+  el('effect').hidden = !e.effect || !!game.glide
   if (e.effect) hudText('effect', powers[e.effect] + '  ' + ((e.until - game.tick) / HZ).toFixed(1) + 's')
   const pct = other.finished ? '100%' : progress(student.watching ? game.p.z : student.farthest, game.level)
   el('progress').style.width = pct
@@ -707,7 +707,13 @@ function hud() {
   let tip
   if (settings.hints && !practice && !intro && !boss.active && !fork && !run) {
     const flight = game.glideHint
-    if (flight) tip = ['Glider', flight.replace('Gather', gatherKey).replace('Jump', jumpKey)]
+    if (flight)
+      tip = [
+        game.glide && game.glide.next === game.glide.gates.length - 1
+          ? 'Then ' + jumpKey + ' to roll'
+          : 'Glider',
+        flight.replace('Gather', gatherKey).replace('Jump', jumpKey),
+      ]
     else if (game.breakers.hint) tip = ['Breaker', game.breakers.hint.replace('Gather', gatherKey)]
     else if (!storage.best) tip = coach(game, device !== 'keyboard', jumpKey, gatherKey)
   }
@@ -725,10 +731,9 @@ function hud() {
   el('rush').classList.toggle('battle', boss.active)
   el('boss').hidden = !boss.active
   const briefing = el('briefing')
-  briefing.hidden = !(rush && !game.tick && boss.active)
+  briefing.hidden = !(practice === 'boss' && (rush || settings.hints) && !game.tick && boss.active)
   el('bossKeys').hidden = !settings.hints || !practice || !!game.tick || !boss.active
-  if (!briefing.hidden && briefing.textContent !== overdriveTips[game.level])
-    briefing.textContent = overdriveTips[game.level]
+  if (!briefing.hidden) hudText('briefing', rush ? overdriveTips[game.level] : boss.spec.tip)
   if (boss.active) {
     const hp = el('health')
     hudText('bossName', boss.spec.name)
@@ -742,7 +747,7 @@ function hud() {
     hudText('rushCount', rush && !game.tick ? 'Overdrive · ' + rush.progress : cue.label)
     hudText(
       'rushCue',
-      practice && !game.tick ? 'Move to start' : cue.action.replace('tap Gather', 'tap ' + gatherKey),
+      practice && !game.tick ? 'Move to start' : cue.action.replace(/(tap) Gather/i, '$1 ' + gatherKey),
     )
     el('rushMeter').style.width = cue.progress * 100 + '%'
     el('rush').classList.toggle('warning', cue.warning)

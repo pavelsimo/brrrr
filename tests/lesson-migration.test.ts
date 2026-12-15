@@ -57,7 +57,7 @@ test('old success flags cannot start a race or alter the saved ghost, medals or 
   const records = [...values]
   const stale = legacy('100 w', '02')
   values.set(hopper, JSON.stringify(stale))
-  values.set(hopper + '.02', JSON.stringify({ ...stale, layout: 0 }))
+  values.set(hopper + '.02', JSON.stringify({ ...stale, layout: 4 }))
   assert.equal(new Student('hopper', stale).racing, false)
   assert.equal(readLesson(values.get(hopper)!)?.passed, false)
   const first = new Storage()

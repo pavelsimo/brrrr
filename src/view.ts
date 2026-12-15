@@ -571,7 +571,7 @@ export class View {
     const t = g.tick / HZ,
       p = world(g.p).lerp(this.last, 1 - alpha)
     if (this.resetCamera) p.copy(world(g.p))
-    this.glide.update(g, p, this.camera, settings.reduced || settings.low)
+    this.glide.update(g, p, this.camera, settings.reduced, settings.low)
     const vx = g.v.x,
       vz = g.v.z,
       travel = Math.hypot(vx, vz)
@@ -581,7 +581,7 @@ export class View {
     const mix = (rate: number) => 1 - Math.exp(-dt * rate)
     let turn = 0
     if (travel > 0.2) {
-      const angle = g.glide ? -g.glide.bank*0.05 : Math.atan2(-vx, vz)
+      const angle = g.glide ? -g.glide.bank * 0.05 : Math.atan2(-vx, vz)
       turn = Math.atan2(Math.sin(angle - this.face), Math.cos(angle - this.face))
       this.face += turn * mix(16)
     }
@@ -619,7 +619,7 @@ export class View {
     )
     if (g.glide) {
       this.hull.position.y += 0.27
-      this.hull.rotation.z = moving ? -g.glide.bank * 0.076 : 0
+      this.hull.rotation.z = moving ? g.glide.spin - g.glide.bank * 0.076 : 0
     }
     this.antenna.rotation.set(
       moving ? 0.59 * m.running + 0.13 * Math.sin(clock * 15) - m.land : 0,
@@ -800,12 +800,21 @@ export class View {
       }
       const bob = f?.y ?? 0
       if (g.glide) {
-        const side=n%2?1:-1
-        const rank=(n-1)>>1
-        const x=side*(0.97+rank%5*0.61)*(1-0.72*g.tight)
-        const z=1.37+rank%5*0.3+Math.floor(rank/5)*0.63
-        addLane(p.x+x,p.y+0.33-g.glide.bank*x*0.057+0.55*g.tight+bob,p.z+z,0.43-0.09*g.tight,
-          g.tight>0.5?0x7dffed:0xffedb5,f?.pitch,0,-g.glide.bank*0.057)
+        const roll = moving ? g.glide.spin - g.glide.bank * 0.057 : 0
+        const side = n % 2 ? 1 : -1
+        const rank = (n - 1) >> 1
+        const x = side * (0.97 + (rank % 5) * 0.61) * (1 - 0.72 * g.tight)
+        const z = 1.37 + (rank % 5) * 0.3 + Math.floor(rank / 5) * 0.63
+        addLane(
+          p.x + x * Math.cos(roll),
+          p.y + 0.33 + x * Math.sin(roll) + 0.55 * g.tight + bob,
+          p.z + z,
+          0.43 - 0.09 * g.tight,
+          g.tight > 0.5 ? 0x7dffed : 0xffedb5,
+          f?.pitch,
+          0,
+          roll,
+        )
       } else if (g.tunnel) {
         const side = n % 2 ? 1 : -1
         const row = (n - 1) >> 1
@@ -893,7 +902,9 @@ export class View {
       ? T.MathUtils.smoothstep(g.glide.u, 0, 0.12) * (1 - T.MathUtils.smoothstep(g.glide.u, 0.82, 1))
       : 0
     const speedFov =
-      moving && !g.boss.active && !g.tunnel ? m.running * 2.8 + chase * 25 + soaring * 12 + m.takeoff * 1.5 : 0
+      moving && !g.boss.active && !g.tunnel
+        ? m.running * 2.8 + chase * 25 + soaring * 12 + m.takeoff * 1.5
+        : 0
     const rush = Math.max(
       chase,
       g.tunnel ? 0.83 : 0,
@@ -970,7 +981,7 @@ export class View {
     if (g.glide) {
       arm = T.MathUtils.lerp(arm, 10.1, soaring)
       lift = T.MathUtils.lerp(lift, 5.4, soaring)
-      offset = T.MathUtils.lerp(offset, -0.29+Math.min(0.24, Math.max(-0.13, g.v.y*0.021)), soaring)
+      offset = T.MathUtils.lerp(offset, -0.29 + Math.min(0.24, Math.max(-0.13, g.v.y * 0.021)), soaring)
     }
     const pos = this.focus
       .clone()
@@ -1005,7 +1016,9 @@ export class View {
     this.camera.rotation.order = 'YXZ'
     const snap = this.resetCamera || !moving
     this.chase += (chase - this.chase) * (snap ? 1 : mix(16))
-    this.bank += ((shot?.turn ?? 0) * chase + (moving ? (g.glide?.bank ?? 0) * soaring * 0.14 : 0) - this.bank) * (snap ? 1 : mix(8))
+    this.bank +=
+      ((shot?.turn ?? 0) * chase + (moving ? (g.glide?.bank ?? 0) * soaring * 0.14 : 0) - this.bank) *
+      (snap ? 1 : mix(8))
     const toHero = p.clone().sub(this.camera.position)
     const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))
     const heading = Math.atan2(toHero.x, -toHero.z) + 0.095 * this.bank

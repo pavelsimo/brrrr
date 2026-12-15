@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { add, gold, halo, hoop, mint, shade } from './geometry.ts'
+import { add, batch, box, bright, gold, halo, hoop, mint, shade } from './geometry.ts'
 import type { Game } from './sim.ts'
 
 const ease = (u: number) => T.MathUtils.smoothstep(u, 0, 1)
@@ -26,7 +26,7 @@ export function contactShadow(parent: T.Group, width: number, depth: number) {
 // the three clones. The meshes were batched and made non-indexed in dome().
 function armor(core: T.Object3D) {
   const state = { value: new T.Vector4() }
-  const gaze = { value: new T.Vector2() }
+  const gaze = { value: new T.Vector3() }
   core.traverse((mesh) => {
     if (!(mesh instanceof T.Mesh)) return
     const mat = mesh.material as T.MeshStandardMaterial
@@ -62,7 +62,7 @@ function armor(core: T.Object3D) {
       shader.vertexShader =
         `
         uniform vec4 state;
-        uniform vec2 gaze;
+        uniform vec3 gaze;
         uniform float eye;
         attribute vec4 piece;
       ` +
@@ -72,45 +72,48 @@ function armor(core: T.Object3D) {
         vRest = position + rest;
         if (eye > .5 && abs(vRest.x) < 1.65 && vRest.z > 1.66 && abs(vRest.y) < 1.12) {
           transformed.y *= 1. - state.x;
-          transformed.xy += gaze * smoothstep(1.82, 2.12, vRest.z);
+          transformed.xy += gaze.xy * smoothstep(1.82, 2.12, vRest.z);
         }
         if (state.w > 0.) {
           float h = piece.w;
           float d = clamp(state.w * 1.36 - h*.34, 0., 1.);
           vec3 center = piece.xyz + rest;
-          vec3 dir = normalize(center + vec3(sin(53.*h), 1. + cos(h*24.), 1.3*h));
+          // Split the shell out to either side, leaving the exit clear.
+          float side = sign(center.x + sin(53.*h));
+          vec3 dir = normalize(center + vec3(side*2.7, 1. + cos(h*24.), -1.3*h));
           vec3 p = transformed - piece.xyz;
           float angle = d * (h - .5) * 15.;
           float c = cos(angle), s = sin(angle);
           p.xy = mat2(c,s,-s,c)*p.xy;
           p.yz = mat2(c,s,-s,c)*p.yz;
           transformed = piece.xyz + p * (1.-smoothstep(.15,.92,d));
-          transformed += dir * d*(3.+7.*h);
-          transformed.y += d*(4.-12.*d);
+          transformed += dir * d*(5.+6.*h);
+          transformed.y += d*(3.-10.*d);
         }`,
         )
       shader.fragmentShader =
-        'uniform vec4 state;\n' +
+        'uniform vec4 state; uniform vec3 gaze; uniform float eye;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
         float rim = pow(1.-abs(dot(normal,normalize(vViewPosition))), 3.);
         outgoingLight += ion * rim * .21;
+        outgoingLight *= 1. - gaze.z * mix(.37,.96,eye);
         if(state.z > 0. && abs(vRest.x) > .9) {
           float offset = vRest.y + .39 * vRest.z;
           float fissure = abs(abs(vRest.x) - (1.81 + .31*sin(offset*4. + sign(vRest.x)) + .09*sin(offset*14.)));
           float crack = 1. - smoothstep(.015,.07,fissure);
           float extent = smoothstep(.0,.45,state.z * 2.3 - abs(offset + .25));
-          outgoingLight += vec3(1.,.28,.045)*crack*extent*2.;
+          outgoingLight += vec3(1.,.28,.045)*crack*extent*(2.+gaze.z*3.);
         }
         outgoingLight += state.y * (outgoingLight*.89 + vec3(.51,.39,.29) + rim*ion*.5);
         #include <opaque_fragment>`,
         )
     }
   })
-  return (blink: number, flash: number, damage: number, burst: number, dx: number, dy: number) => {
+  return (blink: number, flash: number, damage: number, burst: number, dx: number, off: number) => {
     state.value.set(blink, flash, damage, burst)
-    gaze.value.set(dx, dy)
+    gaze.value.set(dx, -0.04, off)
   }
 }
 
@@ -169,6 +172,26 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
   const head = core.getObjectByName(level + 'Head')!
   const home = core.children.map((o) => o.position.clone())
   const paint = armor(core)
+  // The disabled display stays attached to the face during recoil. Build
+  // after armor() so its pixels don't disintegrate with the metal shell.
+  const display = add(head, new T.Group())
+  display.visible = false
+  const single = level === 'hopper' || level === 'pascal'
+  const pixel = bright(0xff6844, 2.4)
+  for (const x of single ? [0] : [-0.79, 0.79])
+    for (const s of [-1, 1])
+      box(
+        display,
+        pixel,
+        single ? 1.55 : 0.93,
+        single ? 0.29 : 0.2,
+        0.09,
+        x,
+        0,
+        single ? 2.41 : 2.2,
+        0.04,
+      ).rotation.z = (s * Math.PI) / 4
+  batch(display)
   const fx = add(arena, new T.Group())
   const shadow = contactShadow(fx, 10.6, 5.4)
   const hit = impact(fx, level === 'kepler' ? mint : gold)
@@ -188,6 +211,10 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     const { phase, impact: q, defeated } = b
     const hurt = b.contactAge
     const u = b.collapse
+    const disabled = defeated && hurt >= 0
+    const off = disabled ? (still ? 1 : ease(u / 0.1)) : 0
+    display.visible = disabled && (still || (u >= 0.06 && u < 0.56))
+    display.scale.y = still ? 1 : off * (1 - ease((u - 0.48) / 0.08))
     const clock = still ? 0 : t
     const dx = g.p.x - b.center.x
     const aim = Math.atan2(dx, Math.max(7, 8 + b.center.z - g.p.z))
@@ -228,29 +255,45 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
       back.visible = false
       // Return the stunned machine from the actual contact point. Separated
       // fists stay broken, and the crowned clone is the one that bursts.
-      const rise = still ? 1 : ease(u / 0.5)
+      const rise = still ? 1 : ease(u / 0.36)
+      const slump = still ? 0 : ease((u - 0.25) / 0.27)
+      const jolt = still ? 0 : Math.sin(Math.PI * rise)
+      const tilt = q.x > 0 ? -1 : 1
       const local = level === 'turing' || level === 'hopper' || level === 'pascal'
       const x = local ? q.x : 0
       const z = level === 'pascal' ? -6.25 : local ? -q.z : level === 'ampere' ? -5.2 : -8.5
       const y = level === 'hopper' ? 0.26 : level === 'turing' ? 3.55 : level === 'ampere' ? 2.15 : 4.45
       core.position.set(
         x * (1 - rise),
-        T.MathUtils.lerp(y, 4.55, rise) + (still ? 0 : 1.22 * Math.sin(rise * Math.PI)),
+        T.MathUtils.lerp(y, 5.15, rise) + jolt * 1.32 - slump * 1.78,
         T.MathUtils.lerp(z, -8, rise),
       )
       core.rotation.set(
-        T.MathUtils.lerp(level === 'hopper' ? -Math.PI / 2 : -0.34, -0.42, rise),
+        T.MathUtils.lerp(level === 'hopper' ? -Math.PI / 2 : -0.34, -0.5, rise) + 0.34 * slump,
         0,
-        still ? 0 : 0.28 * Math.sin(u * 11),
+        tilt * (jolt * 0.42 - slump * (level === 'ampere' ? 0.73 : 0.29)),
       )
-      core.scale.setScalar(T.MathUtils.lerp(level === 'turing' ? 0.54 : 1, 1.22, rise))
+      core.scale.setScalar(T.MathUtils.lerp(level === 'turing' ? 0.54 : 1, 1.19, rise))
+      core.scale.y *= 1 + jolt * 0.13 - slump * 0.12
       if (level === 'hopper') core.scale.z *= 0.66 + 0.34 * rise
       wings.forEach((o, i) => {
         o.visible = level !== 'ampere'
-        o.rotation.z = still ? 0 : (i ? 1 : -1) * (0.35 + u * 1.45)
+        const side = i ? 1 : -1
+        const flutter = level === 'volta' || level === 'kepler' || level === 'turing'
+        if (level === 'rubin') {
+          o.rotation.set(side * (0.55 + 0.26 * slump), side * jolt, side * (clock * 1.52 + rise * 2))
+        } else {
+          o.rotation.set(
+            slump * 0.44,
+            side * (flutter ? 0.86 * slump : 0),
+            side * (jolt - slump * (flutter ? 1.2 : 0.54)),
+          )
+          o.position.y = jolt * 0.87 - slump * (i ? 0.75 : 0.32)
+          o.position.x += side * (jolt * 0.61 + slump * 0.45)
+        }
       })
     }
-    if (!still) {
+    if (!still && !disabled) {
       const side = q.x === 0 ? (b.hits % 2 ? 1 : -1) : Math.sign(q.x)
       body.position.z -= kick * 1.12
       body.position.y += 0.57 * kick
@@ -264,18 +307,18 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
           o.position.z += kick * 0.67
         })
     }
-    const explosion = still ? 0 : ease((u - 0.54) / 0.45)
+    const explosion = still ? 0 : ease((u - 0.52) / 0.42)
     const squint = level === 'ampere' ? 0.92 * ease(hurt / 6) * (1 - ease((hurt - 18) / 28)) : 0
     const blink = still ? 0 : Math.max(squint, 0.82 * (1 - ease(Math.abs((b.age % 293) - 232) / 8)))
     const flash =
       still || hurt < 0
         ? 0
         : Math.max(0.73 * (1 - ease(hurt / 17)), 0.96 * (1 - ease(Math.abs(u - 0.57) / 0.105)))
-    paint(blink, flash, strain, explosion, 0.13 * Math.sin(aim), -0.04)
+    paint(disabled ? 0 : blink, flash, strain, explosion, 0.13 * Math.sin(aim), off)
     const sh = level === 'turing' && !defeated ? 100 : body.position.y + explosion * 40
     shadow(body.position.x, body.position.z, sh)
     if (level === 'volta') hit(0, 4.6, -6.4, still ? 1 : hurt / 48, 5.4)
     else hit(q.x, q.y, -q.z, still ? 1 : hurt / 51, 4.6)
-    nova(0, 4.55, -8, still ? 1 : (u - 0.52) / 0.48, 10)
+    nova(0, 3.4, -8, still ? 1 : (u - 0.54) / 0.46, 10)
   }
 }

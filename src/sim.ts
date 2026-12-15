@@ -151,7 +151,7 @@ export class Game {
     return this.level === 'hopper'
   }
   get mega() {
-    return this.encounters.effect === 'mega'
+    return !this.glide && this.encounters.effect === 'mega'
   }
   taken = new Set<number>()
   events: Signal[] = []
@@ -167,10 +167,10 @@ export class Game {
   ride?: { from: Point; to: Surface; start: number; duration: number; kind: 'slipstream' | 'catapult' }
   hold = 0
   get cube() {
-    return this.encounters.effect === 'tensor'
+    return !this.glide && this.encounters.effect === 'tensor'
   }
   get clone() {
-    return this.encounters.effect === 'clone'
+    return !this.glide && this.encounters.effect === 'clone'
   }
   get armored() {
     return this.mega || this.cube
@@ -246,6 +246,7 @@ export class Game {
     this.ride = undefined
     this.tunnel = undefined
     this.glide = undefined
+    this.breakers.reset()
     this.hold = 0
     this.branch = undefined
     this.emit('recover')
@@ -325,7 +326,7 @@ export class Game {
       this.glide.step(this, i)
       return
     }
-    const pad = i.gather && i.jump && padUnder(this)
+    const pad = i.gather && (i.jump || this.buffer) && padUnder(this)
     if (pad) {
       takeOff(this, pad)
       this.glide!.step(this, i)

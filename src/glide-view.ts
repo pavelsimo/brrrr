@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Glide } from './glide.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { Exhaust } from './motion-fx.ts'
@@ -149,17 +150,116 @@ function gate(fold: boolean) {
   return { root, rim, sides, fold }
 }
 
+function airborneGuard() {
+  const g = new T.Group()
+  box(g, coral, 1.79, 1.28, 1.1, 0, 0, 0, 0.31)
+  box(g, black, 1.58, 0.84, 0.42, 0, 0.08, 0.48, 0.19)
+  for (const s of [-1, 1]) {
+    box(g, honey, 0.53, 0.17, 0.15, s * 0.36, 0.12, 0.69, 0.07).rotation.z = s * 0.34
+    box(g, dark, 0.54, 0.64, 1.13, s * 0.93, 0, 0, 0.14)
+    box(g, honey, 0.36, 0.28, 0.48, s * 0.95, -0.23, 0.33, 0.11)
+    box(g, ivory, 0.89, 0.17, 0.66, s * 1.35, 0.12, 0, 0.08).rotation.z = s * 0.46
+    box(g, coral, 0.43, 0.5, 0.68, s * 0.47, -0.57, 0.13, 0.13)
+  }
+  hoop(g, honey, 0.5, 0.057, 0.72)
+  batch(g)
+  return g
+}
+
+// Emit along the visible ellipse and carry the flash with the accelerating
+// wing. Leaving the particles on the gate would put them behind the camera.
+function flare() {
+  const root = new T.Group()
+  const pieces = new T.InstancedMesh(new T.OctahedronGeometry(1), pearl, 42)
+  pieces.frustumCulled = false
+  root.add(pieces)
+  const light = halo(root, 0xffcf2b, 12, 0.46)
+  const wave = hoop(root, honey, 1, 0.037, 0, false)
+  const mat = new T.Matrix4(),
+    tint = new T.Color(),
+    size = new T.Vector3()
+  return {
+    root,
+    update(u: number, ice: boolean) {
+      wave.material = ice ? cyan : honey
+      wave.scale.set(2.4 + u * 7, 1.48 + u * 4, 1)
+      wave.visible = u < 0.44
+      light.material.color.setHex(ice ? 0x54faff : 0xffb335)
+      light.material.opacity = 0.46 * (1 - u) ** 3
+      for (let i = 0; i < 42; i++) {
+        const a = (i * tau) / 42
+        const r = 0.35 + 0.74 * Math.sqrt(u) + (i % 3) * 0.073
+        const k = (1 - u * u) * (i % 3 ? 0.12 : 0.21)
+        mat.makeRotationZ(-a + u * 2).scale(size.set(k, k * (i % 2 ? 1.8 : 3.3), k))
+        mat.setPosition(6.6 * r * Math.sin(a), 4.3 * r * Math.cos(a), Math.sin(i * 2.7) * 1.6)
+        pieces.setMatrixAt(i, mat)
+        pieces.setColorAt(i, tint.setHex(i % 4 === 0 ? 0xffffff : ice ? 0x38ffed : 0xffb41f))
+      }
+      pieces.instanceMatrix.needsUpdate = true
+      pieces.instanceColor!.needsUpdate = true
+    },
+  }
+}
+
+function encounter() {
+  const root = new T.Group()
+  const guards = [-1, 1].map(() => add(root, airborneGuard()))
+  const ring = hoop(root, honey, 3.54, 0.029, 0, false)
+  const flash = flare()
+  return {
+    root,
+    flash,
+    update(g: Game, flight: Glide, p: T.Vector3, reduced: boolean) {
+      const { sentry, impact, u, gates } = flight
+      root.position.set(sentry.x, sentry.y + 1.23, -sentry.z)
+      const struck = impact >= 0
+      const age = struck ? (g.tick - impact) / HZ : 0
+      const evade = struck ? 0 : T.MathUtils.smoothstep(u, 0.84, 0.96)
+      const arrival = T.MathUtils.smoothstep(u, 0.47, 0.68)
+      ring.visible = !(struck || evade > 0)
+      ring.scale.setScalar(arrival)
+      for (const [j, m] of guards.entries()) {
+        const s = j ? 1 : -1
+        const z = age * 3.1
+        const recoil = T.MathUtils.smoothstep(age, 0, 0.41)
+        const squash = Math.sin(Math.PI * T.MathUtils.smoothstep(age, 0, 0.14))
+        const size = arrival * (1 - T.MathUtils.smoothstep(age, 0.25, 0.52))
+        m.scale.set(size * (1 + 0.36 * squash), size * (1 - 0.64 * squash), size)
+        m.position.set(
+          s * (1.93 + (1 - arrival) * 5 + recoil * 8 + evade * 8),
+          0.38 * Math.sin(g.tick * 0.043 + j) + 4.8 * recoil + evade * 2,
+          -z,
+        )
+        m.rotation.z = s * (reduced ? 0 : 0.21 - 6.1 * recoil + 0.15 * Math.sin(g.tick * 0.052))
+        m.rotation.x = reduced ? 0 : recoil * 3
+        m.visible = age < 0.51 && u < 0.99
+      }
+      const last = gates[flight.next - 1]
+      const tick = struck ? impact : last?.hit ? last.tick : undefined
+      const dt = tick === undefined ? 1 : (g.tick - tick) / HZ
+      flash.root.visible = dt < 0.39 && !reduced
+      if (flash.root.visible) {
+        flash.root.position.copy(p)
+        flash.root.position.y += 0.7
+        flash.root.position.z -= 1.34
+        flash.update(dt / 0.39, !struck && !!last?.fold)
+      }
+    },
+  }
+}
+
 export class GlideView {
   root = new T.Group()
   private pad = add(this.root, launcher())
   private craft?: ReturnType<typeof glider>
   private gates: ReturnType<typeof gate>[] = []
+  private impact?: ReturnType<typeof encounter>
   private streams = new Exhaust()
   private tips = add(this.root, new T.Group())
   constructor() {
     this.root.add(this.streams.mesh)
   }
-  update(g: Game, p: T.Vector3, camera: T.Camera, reduced: boolean) {
+  update(g: Game, p: T.Vector3, camera: T.Camera, reduced: boolean, low: boolean) {
     const flight = g.glide
     const path = g.paths.find(({ pad }) => g.p.z > pad.z - 32 && g.p.z < pad.z + 6)
     this.pad.visible = !!path
@@ -167,6 +267,7 @@ export class GlideView {
     for (const gate of this.gates) gate.root.visible = false
     if (!flight) {
       if (this.craft) this.craft.root.visible = false
+      if (this.impact) this.impact.root.visible = this.impact.flash.root.visible = false
       this.streams.clear()
       return
     }
@@ -174,6 +275,12 @@ export class GlideView {
       this.craft = glider()
       this.root.add(this.craft.root)
     }
+    if (!this.impact) {
+      this.impact = encounter()
+      this.root.add(this.impact.root, this.impact.flash.root)
+    }
+    this.impact.root.visible = true
+    this.impact.update(g, flight, p, reduced)
     const { root, wings } = this.craft
     const t = g.tick / HZ
     const fold = g.tight
@@ -181,15 +288,15 @@ export class GlideView {
     const reveal = T.MathUtils.smoothstep(age, 0, 0.09) * (1 - T.MathUtils.smoothstep(age, 0.91, 1))
     root.visible = true
     root.position.copy(p)
-    root.position.y += 0.1
+    root.position.y += 0.1 + (reduced ? 0 : 1 - Math.cos(flight.spin))
     root.scale.setScalar(reveal)
-    root.rotation.z = reduced ? 0 : -flight.bank * 0.057
+    root.rotation.z = reduced ? 0 : flight.spin - flight.bank * 0.057
     root.rotation.x = reduced ? 0 : Math.min(0.25, Math.max(-0.25, g.v.y * 0.027))
     for (const w of wings) {
       w.rotation.y = -w.scale.x * fold * 1.03
       w.rotation.z = w.scale.x * (0.06 + fold * 0.29)
     }
-    if (reduced) this.streams.clear()
+    if (reduced || low) this.streams.clear()
     else {
       this.tips.position.copy(root.position)
       this.tips.position.y += 0.42 + fold * 0.9

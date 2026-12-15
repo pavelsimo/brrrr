@@ -102,8 +102,8 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     remix(g, t, reduced)
     // At each reduction stage adjacent values meet halfway. Only one
     // partial sum per pair continues into the next stage.
-    const u = Math.min(1, since / (end ? duration * 0.92 : 40))
-    sparks.visible = (!flight || end) && u >= 0 && u < 1 && t > 0
+    const u = Math.min(1, since / (end ? duration : 40))
+    sparks.visible = !reduced && (!flight || end) && u >= 0 && u < 1
     if (sparks.visible) {
       const from = flight ? { x: 0, y: 4.6, z: 8 } : b.impact
       const stage = end ? Math.min(5, (since * 6) / duration) : u * 2,
@@ -112,14 +112,33 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
       for (let i = 0; i < sparks.count; i++) {
         const pair = i % 2 ? -0.5 : 0.5
         const x = ((i + 0.5 + pair * (stage % 1)) * stride) / 32 - 0.5
-        const size = end ? 1 + stage * 0.32 : 0.49 * (1 - u)
-        const lift = end ? 2 : 1.55 + 1.12 * Math.sin(i * 2.39)
+        const size = end ? (0.57 + stage * 0.48) * (1 - T.MathUtils.smoothstep(u, 0.88, 1)) : 0.49 * (1 - u)
+        const lift = end ? 6 * x * x - 1.2 : 1.55 + 1.12 * Math.sin(i * 2.39)
+        const gather = end ? T.MathUtils.smoothstep(u, 0, 0.65) : u
         m.makeScale(size, size, size).setPosition(
-          (from.x + x * (end ? 8 : 4)) * (1 - u),
-          from.y * (1 - u) + u * 4.6 + Math.sin(u * Math.PI) * lift,
-          -from.z * (1 - u) - 8 * u,
+          from.x * (1 - gather) + x * (end ? 9 : 4) * (1 - u),
+          from.y * (1 - gather) + gather * 4.6 + Math.sin(u * Math.PI) * lift,
+          -from.z * (1 - gather) - 8 * gather,
         )
         sparks.setMatrixAt(i, m)
+      }
+      // The last pair ignites two fans of glints. Keep them out at the
+      // edges of the portal as the player runs through the center.
+      if (end && u > 0.56) {
+        const v = (u - 0.56) / 0.44
+        let next = sparks.count
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 7; i++) {
+            const d = 1 - (1 - v) ** 3
+            const x = side * d * (5.4 + ((i * 3) % 7) * 0.91)
+            const y = 3.4 + d * (1.1 + i * 0.97) - v * v * 3.8
+            const z = -8 + 1.9 * d * Math.cos(i * 4)
+            const s = Math.sin(v * Math.PI) * (i % 2 ? 1.42 : 2.9)
+            sparks.setMatrixAt(next++, m.makeScale(s, 0.24 * s, 0.24 * s).setPosition(x, y, z))
+            sparks.setMatrixAt(next++, m.makeScale(0.24 * s, 1.27 * s, 0.24 * s).setPosition(x, y, z))
+          }
+        }
+        sparks.count = next
       }
       sparks.instanceMatrix.needsUpdate = true
     }
