@@ -117,7 +117,8 @@ export function plan(b: Boss, x: number, z: number) {
       const along = b.beamAxis === 'x'
       for (const s of [-1, 1]) {
         cast(along ? 0 : s * 5.9, along ? -1 + s * 5.9 : -1, 3.08, phase ? 92 : 124, 3 * s, 3.6)
-        if (phase >= 2) cast(along ? s * 5.9 : 0, along ? -1 : -1 + s * 5.9, 2.96, 104, -3 * s, 3.6)
+        if (hard && phase % 2 && s === 1) cast(0, 0, 2.98, 79, -3, 3.6)
+        else if (phase >= 2) cast(along ? s * 5.9 : 0, along ? -1 : -1 + s * 5.9, 2.96, 104, -3 * s, 3.6)
       }
       break
     }
@@ -126,7 +127,7 @@ export function plan(b: Boss, x: number, z: number) {
       const pad = b.piston.x
       for (const s of [-1, 1]) {
         const x = pad + 5.25 * s
-        cast(x, -3, 2.38, 137, pad, 2.5)
+        cast(x, -3, 2.38, 137 + 14 * s, pad, 2.5)
       }
       if (phase || hard) cast(0, 1.4, 2.45, 105, 0, 2.5)
       if (phase === 2) cast(-pad, 1, 2.3, 118, -pad, 2.5)

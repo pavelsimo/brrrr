@@ -26,6 +26,10 @@ Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chrom
 - [power.ts](src/power.ts) animates the circuit traces, capacitor arcs and meter banks. The display clock advances at the starting line, pauses in menus and freezes with Reduced motion. Lane count controls the animation speed. Launch, ring and dock events send waves along the course without changing simulation ticks.
 - [frame.ts](src/frame.ts) paints the pixel-art skyline behind the finish.
 
+## Targets and gliders
+
+[Breakers](src/breakers.ts) attaches one-shot targets to the terrain, slides and moving lifts. [Glide](src/glide.ts) defines the launch pads, bank and fold patterns, roll timing and landing checkpoints. Both systems use the normal 120 Hz inputs and the same simulation for players and students. [Glide tests](tests/glide.test.ts) exercise every pad and replay a full Hopper flight with both 07 and 08.
+
 ## Second half and bosses
 
 [kernel.ts](src/kernel.ts) extends each layout after an NVLink section has been inserted. The original port becomes the dispatch checkpoint. Each section adds 48 units and a checkpoint. Masked lanes are dimmed in the formation and on the HUD. The two halves of the purple track model serial execution of the even and odd branches.
@@ -33,6 +37,8 @@ Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chrom
 [boss.ts](src/boss.ts) runs one fight per block. The nine fights use different collision and timing rules. [boss-view.ts](src/boss-view.ts) reads the same trajectories and attack phases as the simulation to animate the Blender parts, moving targets and danger zones. [dome.ts](src/dome.ts) renders the arena and the final reduction from 32 partial sums to one. The reduction preserves the number of lanes delivered. [Kernel tests](tests/kernel.test.ts) exercise the forks, dome lock, each boss and the reduction.
 
 Boss practice starts a fresh solo block at the dome entrance. It bypasses route recording, teammate playback and score submission. The [browser test](tests/browser.mjs) compares local storage before and after a practice clear.
+
+[Counterplay](src/counterplay.ts) schedules dome volleys. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 27-tick window. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
 
 Rubin’s Helix is built in [boss-view.ts](src/boss-view.ts). For the other eight bosses, the Blender scene contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
 

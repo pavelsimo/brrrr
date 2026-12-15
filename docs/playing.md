@@ -34,7 +34,21 @@ Pause for tips or open **Settings** to change keys, hints, graphics and sound. *
 
 Hold **W** through the spring and the three rings. When you reach the turntable, release W and hold **A** to catch the mint rail. Ride it to 02, then hold **W** to launch to 04. At the first narrow gap, jump near the edge at full speed. Hold **Shift** in midair to gather before you land.
 
-With **Hints** on, the controls change as you approach these turns. The prompts retire after your first clear on that course.
+With **Hints** on, the controls change as you approach these turns. The opening prompts retire after your first clear on that course. Wing pads and moving targets keep their cues.
+
+## Take the high route
+
+Look for blue wing pads on all nine courses. On Hopper the first one sits before the relay fork. Hold **Gather** and press **Jump** on the pad to launch. Steer left or right to line up each gate.
+
+- **Gold** needs spread wings. Release Gather before you pass through.
+- **Mint** needs folded wings. Hold Gather as you dive.
+- **Two red drones** guard the landing. Press Jump again after the last gate to barrel roll through their link.
+
+Each new gate you hit boosts your speed and wakes up to four lanes. Miss one and you slow down. Hit every gate or roll through the drones to fill shared memory and clear nearby locks and patrols at the landing.
+
+## Practice on the way to the dome
+
+Look for moving targets marked **Breaker**. Each one teaches a move for that course’s boss. Try stomping a gold eye in Hopper, catching a blue spark and releasing it in Volta, or baiting a sight and dodging away in Blackwell. Each target adds to your chain and fills shared memory once. You can run past them.
 
 ## Keep the warp together
 
@@ -82,16 +96,18 @@ On **Hopper**, hit the first two gates and watch the rings turn mint. Press **Ri
 
 Each course ends with a boss. Watch the cue at the bottom of the screen or pause for a tip.
 
+Red circles warn where a volley will land. Step clear, or wait for the circle under you to turn amber and **tap Gather**. A successful parry turns the warning mint and gives you a guard against the next hit. Release the button before trying again.
+
 For **Boss practice**, select a course and press **B** on the keyboard or **X** on a controller. You start with 32 lanes. Practice leaves records, ghosts and teammate routes untouched.
 
 | Course | Boss | How to land a hit |
 | --- | --- | --- |
-| Hopper | Deadlock | Jump as the face dives. Land feet first on the exposed eye and use the bounce to line up your next stomp. |
+| Hopper | Deadlock | Stomp the cyan eye. On the second pass, jump the sweep or run into it and tap Gather to flip Deadlock. Wait for the high dive before jumping the shockwave. |
 | Volta | Arc Flash | Move into the blue orb’s path. Hold Gather to catch it and release before it overloads. |
 | Ampere | Surge | Take the pink Megacore and sprint into each fist. Ram the visor when it drops. If your power expires, grab another Megacore. |
 | Blackwell | Blackout | Lead the crosshair over a gold tower. Run clear when it locks red and let the blast destroy the tower. |
-| Kepler | Frostbite | Hold Gather and skate through the orbiting blue crystals. Jump over the red shards. Leave room to slide on turns. |
-| Maxwell | Overheat | Jump each firewall just before it reaches you. Four clean crossings send the heat back. The walls speed up and change direction. |
+| Kepler | Frostbite | Hold Gather and skate through the orbiting blue crystals. Jump red shards or tap Gather at contact to shatter one for a guard. |
+| Maxwell | Overheat | Jump each firewall just before it reaches you. When two walls cross, clear both. For a faster hit, run to a side vent and tap Gather as it erupts. |
 | Pascal | Stack Overflow | Run onto the piston and steer forward into the high eye. Dodge the low sweep on your way to the next piston. |
 | Turing | Race Condition | Remember which moth wears the crown. Follow it through the Warp Shuffle and jump into it once the copies separate. A decoy costs lanes. |
 | Rubin | Helix | Move left, right, then center. Jump through the high gold hoops and hold Gather on the ground through the low mint hoop. |
@@ -102,7 +118,7 @@ Getting hit costs up to two lanes. You can still win with just 07. When the dome
 
 Select a course and press **G** on the keyboard or **Y** on a controller. You start there with 32 lanes and fight all nine bosses in order, wrapping from Rubin to Hopper. Read the tip before you move. The clock waits for you.
 
-Every fight has a twist. Deadlock slides after landing. Arc Flash makes you carry the charge to a gold pad before releasing Gather. Surge burns one Megacore per ram. Watch for moving towers, spiraling ice, crossing firewalls, diagonal piston jumps, a crown trap between two moth shuffles and hoops that curve across the arena.
+Every fight has a twist. Deadlock slides after landing. Arc Flash makes you carry the charge to a gold pad before releasing Gather. Surge burns one Megacore per ram. Watch for moving towers, spiraling ice, a center vent between crossing firewalls, diagonal piston jumps, a crown trap between two moth shuffles and hoops that curve across the arena.
 
 **Next** carries your surviving lanes and time into the next fight. **Retry** restores the lanes and time you had at the start of this fight. Dodge every hit to earn a perfect fight. Overdrive leaves your course records, ghosts and teammate routes untouched.
 

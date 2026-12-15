@@ -117,3 +117,43 @@ test('a dodge clears a locked bolt without spending a guard or pressing Gather',
   assert.equal(g.lanes, 32)
   assert.equal(g.boss.guard, false)
 })
+
+test('a running parry reverses the sweep and launches 07 into the last dive', () => {
+  const g = arena('hopper', 0, -11)
+  g.boss.step(g)
+  const events: string[] = []
+  for (const input of frames('72 w,1 j,70,30 aw,30,20 d,1 dg,50 d,40 s,10 w,1 j,70,69 aw,220 w')) {
+    g.step(input)
+    if (g.boss.age === g.boss.reversal) {
+      assert.equal(g.boss.hits, 2)
+      assert.ok(g.v.y > 0)
+      assert.equal(g.boss.cue(g).label, 'Sweep reversed')
+    }
+    events.push(...g.events.map((e) => e.type))
+  }
+  assert.ok(g.boss.reversal > 0)
+  assert.ok(g.boss.clear)
+  assert.equal(g.lanes, 32)
+  assert.deepEqual(
+    events.filter((e) => ['strike', 'parry'].includes(e)),
+    ['strike', 'parry', 'strike', 'strike'],
+  )
+})
+
+test('an early press cannot turn a future threat mint before the parry window', () => {
+  const g = arena('volta', 0, -5)
+  for (let i = 0; i < 50; i++) g.step({ gather: i === 49 })
+  assert.equal(g.boss.deflecting, true)
+  assert.equal(g.boss.covers(g.boss.volley[0]), false)
+  assert.match(g.boss.cue(g).action, /amber/)
+  for (let i = 50; i < 83; i++) g.step({ gather: i === 82 })
+  assert.equal(g.boss.cue(g).action, 'Parry ready')
+})
+
+test('Overdrive vents now flush out a player who camps in the center', () => {
+  const g = arena('maxwell', 0, 0, 1)
+  g.boss.overdrive = true
+  for (let i = 0; i < 90; i++) g.step()
+  assert.equal(g.lanes, 30)
+  assert.equal(g.boss.hits, 1)
+})

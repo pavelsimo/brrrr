@@ -1,3 +1,4 @@
+import { counterstrike } from './counterstrike.ts'
 import { aftershock } from './aftershock.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
@@ -58,6 +59,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   arena.position.copy(world(c.arena))
   const surface = deck(arena, game)
   const debris = aftershock(arena, game)
+  const reply = counterstrike(arena, game)
   const machines = scenery(arena, game)
   const neon = bright(c.color, 0.8)
   const core = add(arena, model, 0, 4.7, -8.7)
@@ -82,7 +84,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     arena.visible = preview || g.p.z > b.center.z - 120
     if (!arena.visible) return
     const end = b.defeated
-    const flight = g.level === 'volta'
+    const flight = b.replyTicks > 0
     const since = b.contactAge
     const duration = b.collapseTicks
     const collapse = b.collapse
@@ -99,6 +101,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     shield.material = windup ? hot : neon
     back.rotation.z = t * 0.45
     encounter(g, t, back, reduced)
+    reply(b, reduced, core.position)
     remix(g, t, reduced)
     // At each reduction stage adjacent values meet halfway. Only one
     // partial sum per pair continues into the next stage.

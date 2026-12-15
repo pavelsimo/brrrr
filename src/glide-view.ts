@@ -204,30 +204,44 @@ function flare() {
 function encounter() {
   const root = new T.Group()
   const guards = [-1, 1].map(() => add(root, airborneGuard()))
-  const ring = hoop(root, honey, 3.54, 0.029, 0, false)
+  const alarm = bright(0xff2442, 1.65)
+  const beams = [-1, 1].map(() => {
+    const link = add(root, new T.Group())
+    box(link, alarm, 1, 0.12, 0.12, 0, 0, 0)
+    halo(link, 0xff2442, 2.64, 0.58)
+    return link
+  })
   const flash = flare()
   return {
     root,
     flash,
     update(g: Game, flight: Glide, p: T.Vector3, reduced: boolean) {
       const { sentry, impact, u, gates } = flight
-      root.position.set(sentry.x, sentry.y + 1.23, -sentry.z)
+      // Show the pair above the trailing wing before they pounce. Their
+      // tether breaks in the middle when the wing rolls through it.
+      const dive = T.MathUtils.smoothstep(u, 0.68, 0.85)
+      root.position.set(sentry.x, sentry.y + 4.65 - dive * 2.76, -sentry.z)
       const struck = impact >= 0
       const age = struck ? (g.tick - impact) / HZ : 0
       const evade = struck ? 0 : T.MathUtils.smoothstep(u, 0.84, 0.96)
-      const arrival = T.MathUtils.smoothstep(u, 0.47, 0.68)
-      ring.visible = !(struck || evade > 0)
-      ring.scale.setScalar(arrival)
+      const arrival = T.MathUtils.smoothstep(u, 0.38, 0.57)
+      const reach = 4.87 - 2.45 * dive
+      const tether = arrival * (1 - evade) * (1 - T.MathUtils.smoothstep(age, 0, 0.095))
       for (const [j, m] of guards.entries()) {
         const s = j ? 1 : -1
-        const z = age * 3.1
+        const z = age * 9.1
+        const beam = beams[j]
+        const width = reach * tether
+        beam.visible = width > 0.03
+        beam.scale.x = width
+        beam.position.x = s * (reach - 0.5 * width)
         const recoil = T.MathUtils.smoothstep(age, 0, 0.41)
         const squash = Math.sin(Math.PI * T.MathUtils.smoothstep(age, 0, 0.14))
-        const size = arrival * (1 - T.MathUtils.smoothstep(age, 0.25, 0.52))
+        const size = 1.18 * arrival * (1 - T.MathUtils.smoothstep(age, 0.25, 0.52))
         m.scale.set(size * (1 + 0.36 * squash), size * (1 - 0.64 * squash), size)
         m.position.set(
-          s * (1.93 + (1 - arrival) * 5 + recoil * 8 + evade * 8),
-          0.38 * Math.sin(g.tick * 0.043 + j) + 4.8 * recoil + evade * 2,
+          s * (reach + (1 - arrival) * 6 + recoil * 8 + evade * 8),
+          0.22 * Math.sin(g.tick * 0.043 + j) + 4.2 * recoil + evade * 2,
           -z,
         )
         m.rotation.z = s * (reduced ? 0 : 0.21 - 6.1 * recoil + 0.15 * Math.sin(g.tick * 0.052))
@@ -237,12 +251,13 @@ function encounter() {
       const last = gates[flight.next - 1]
       const tick = struck ? impact : last?.hit ? last.tick : undefined
       const dt = tick === undefined ? 1 : (g.tick - tick) / HZ
-      flash.root.visible = dt < 0.39 && !reduced
+      const duration = !struck && flight.next === gates.length ? 0.19 : 0.39
+      flash.root.visible = dt < duration && !reduced
       if (flash.root.visible) {
         flash.root.position.copy(p)
         flash.root.position.y += 0.7
         flash.root.position.z -= 1.34
-        flash.update(dt / 0.39, !struck && !!last?.fold)
+        flash.update(dt / duration, !struck && !!last?.fold)
       }
     },
   }

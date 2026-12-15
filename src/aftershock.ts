@@ -57,9 +57,10 @@ export function aftershock(arena: T.Group, game: Game) {
     vapor.visible = shatter && ground && age < 49
     if (!shatter) return
     const source = dive ? b.slam : blast ? b.blast : b.impact
-    const x = g.level === 'volta' ? 0 : source.x
-    const z = g.level === 'volta' ? -7 : -source.z
-    const height = ground ? 0 : g.level === 'volta' ? 4.4 : b.impact.y
+    const remote = b.replyTicks && !blast
+    const x = remote ? 0 : source.x
+    const z = remote ? -7 : -source.z
+    const height = ground ? 0 : remote ? 4.4 : b.impact.y
     const radius = ground ? 3.1 : 0.85
     const force = b.defeated || (dive && b.hits === 2) ? 1.35 : 1
     shards.position.set(x, 0, z)

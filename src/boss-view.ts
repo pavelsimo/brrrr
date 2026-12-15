@@ -1,3 +1,4 @@
+import { gesture } from './guardian-motion.ts'
 import { counterplayArt } from './counterplay-view.ts'
 import { arc, firewall, lane, target } from './boss-signals.ts'
 import { contactShadow, guardianRig, impact } from './boss-effects.ts'
@@ -104,8 +105,9 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const tint = high ? gold : mint
           const ready = Math.abs(g.p.x - b.center.x - x) < 1.8
           const cast = smooth((b.phase - 63) / 27)
-          guide(!b.overdrive, x, -z, time, ready, tint)
-          footprint(true, x, -z, time, clamp(b.phase / 90), false, 0.15, tint)
+          ring.visible = b.contactAge >= 0
+          guide(ring.visible && !b.overdrive, x, -z, time, ready, tint)
+          footprint(ring.visible, x, -z, time, clamp(b.phase / 90), false, 0.15, tint)
           light.color.setHex(tint).multiplyScalar(1.62)
           ring.position.set(x, high ? 2.95 : 0.96, -z)
           ring.rotation.z = time * (high ? 1 : -1) * 1.57
@@ -118,7 +120,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               s * 0.25 * Math.sin(time * 2),
               s * (time * 1.52 + (reduced ? 0 : cast * tau)),
             )
-            wing.position.set(0, 0, 0)
+            const shudder = reduced ? 0 : smooth(b.contactAge / 8) * (1 - smooth((b.contactAge - 8) / 56))
+            wing.rotation.x += s * shudder * 0.74
+            wing.rotation.y += s * shudder * 0.83
+            wing.position.set(s * shudder * 0.68, 0, -s * shudder * 0.86)
           })
         }
       }
@@ -172,11 +177,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const settle = t - b.slamTick
           const shock = reduced || settle < 0 ? 0 : (1 - smooth(settle / 34)) * Math.cos(settle * 0.26)
           const { x, z } = b.eye
-          danger(settle < 0, x, -z, time * 1.72, clamp(t / b.slamTick), true)
+          danger(settle < 0 && b.contactAge >= 25, x, -z, time * 1.72, clamp(t / b.slamTick), true)
           slam(b.slam.x, 0.64, -b.slam.z, reduced ? 1 : settle / 44, heavy ? 7.2 : 4.5)
           const dir = Math.sign(b.slam.x)
           leading(b.sweeping, b.sweepX, -b.slam.z, time, 1, true)
-          track.visible = sweep && settle < 0
+          track.visible = sweep && settle < 0 && b.contactAge >= 22
           track.scale.x = dir
           track.position.set(-dir * 2, 0.15, -b.slam.z)
           scrape.visible = b.sweeping && !reduced
@@ -210,11 +215,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const soar = heavy && settle < 0
           const start = smooth(t / 58)
           const bank = side ? smooth(t / 33) * (1 - smooth((t - 92) / 29)) : 0
-          const lift = soar ? smooth(t / 54) * (1 - clamp((t - 82) / 30) ** 2) : 0
+          const lift = soar ? smooth(t / 54) * (1 - clamp(1 + settle / 30) ** 2) : 0
           if (side || soar) {
             back.visible = false
-            const retreat = 1 - smooth((b.age - b.lastHit) / 58)
-            const a = sweep ? start : smooth(t / 73)
+            const retreat = b.contactAge < b.slamTick
+            const a = sweep ? start : smooth(t / (b.slamTick - 39))
             const px = retreat ? b.impact.x : 0
             const pz = retreat ? -b.impact.z : -8
             const arc = Math.sin(Math.PI * a)
@@ -229,6 +234,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               dir * bank * 0.46,
               reduced ? 0 : dir * (bank * 0.34 + lift * 0.19),
             )
+          }
+          if (!reduced && b.age - b.reversal < 64) {
+            const u = smooth((b.age - b.reversal) / 64)
+            core.rotation.z += dir * tau * u
+            core.position.y += 1.26 * Math.sin(Math.PI * u)
           }
           const span = 1.15 + 0.09 * shock + 0.08 * crouch - 0.08 * vault + 0.075 * lift
           core.scale.set(span, span - 0.13 * crouch, 1.12 - 0.46 * dive - 0.1 * shock)
@@ -252,8 +262,8 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           // disc is the stomp radius, while the outer red ring still
           // warns players on the floor to jump.
           const exposed = settle >= 0 && t <= 324
-          const preview = settle >= -43 && settle < 0
-          const signal = smooth((settle + 48) / 10) * (1 - smooth((t - 324) / 15))
+          const preview = settle >= -67 && settle < 0
+          const signal = smooth((settle + 68) / 10) * (1 - smooth((t - 324) / 15))
           iris.emissive.copy(baseLight).lerp(cyan, signal)
           iris.color.copy(baseTint).lerp(cyan, signal)
           eye(
@@ -376,7 +386,12 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           }
           bolts.forEach((bolt, i) => {
             const side = i ? 1 : -1
-            source.set(3.9 * side, 4.35, -7.2)
+            wings[i].updateMatrix()
+            core.updateMatrix()
+            source
+              .set(side * 1.52, 0.35, 0.9)
+              .applyMatrix4(wings[i].matrix)
+              .applyMatrix4(core.matrix)
             if (held) source.set(orb.position.x + side * 0.54, orb.position.y - 1.42, orb.position.z)
             bolt(
               !reduced && !returning && (held || (b.phase < 72 && charge > 0.2)),
@@ -416,6 +431,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const scan = Math.atan2(g.p.x - b.center.x, 13)
           const side = Math.sign(b.impact.x)
           const exposed = b.hits === 2
+          // The gauntlets rear up before the first hammer blow. Later,
+          // without arm support, the exposed head trembles on its axle.
+          const braceUp =
+            reduced || b.hits ? 0 : smooth((b.phase - 15) / 45) * (1 - smooth((b.phase - 60) / 23))
+          const limp = exposed && !reduced ? smooth((age - 43) / 29) : 0
           // On the first hit the undamaged arm flies up, then plants on
           // its ring. The visor follows it down and stays tucked behind it.
           const first = b.hits === 1 && !reduced
@@ -442,14 +462,15 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           else groundHit(0, 0.43, -4.95, second ? (age - 30) / 38 : 1, 3.55)
           if (exposed) {
             head.position.set(
-              side * (1.24 * (1 - rise) - 2.34 * stagger),
+              side * (1.24 * (1 - rise) - 2.34 * stagger) + limp * 0.39 * Math.sin(time * 5),
               3.82 + 0.62 * rise - 2.24 * drop * drop - 0.42 * thud,
               -8.7 + 3.46 * smooth(drop) + 0.54 * stagger + 0.74 * (1 - rise),
             )
             head.rotation.set(
               -0.29 - 0.31 * stagger + 0.15 * thud,
-              0.21 * scan - side * 0.5 * stagger,
-              side * (0.98 * stagger + lean - 0.19 * thud - 0.34 * (1 - rise)),
+              (0.21 + limp * 0.49) * scan - side * 0.5 * stagger,
+              side * (0.98 * stagger + lean - 0.19 * thud - 0.34 * (1 - rise)) +
+                0.11 * limp * Math.sin(time * 8),
             )
             head.scale.set(
               1.27 - 0.16 * drop + 0.13 * thud,
@@ -460,7 +481,12 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             const lean = side * (roll * 1.29 - brace * 1.24 - crouch * 0.83)
             head.position.set(
               lean,
-              4.16 + 0.15 * Math.sin(time * 3) - 0.34 * brace - 0.72 * crouch - 0.19 * settle,
+              4.16 +
+                0.15 * Math.sin(time * 3) -
+                0.34 * brace -
+                0.72 * crouch -
+                0.19 * settle -
+                0.56 * braceUp,
               -8.7 + 1.17 * roll + 0.74 * brace + 1.21 * crouch,
             )
             head.rotation.set(
@@ -487,14 +513,15 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             wing.visible = !broken || flying
             wing.position.set(
               s * (3.17 + 2.32 * Math.sin(Math.PI * t)) + ((t * ram.x) / speed) * 7.7,
-              2.06 + float + 1.83 * lifted - 0.44 * dip + (second ? 21 : 17) * t * (1 - t),
+              2.06 + float + 1.23 * braceUp + 1.83 * lifted - 0.44 * dip + (second ? 21 : 17) * t * (1 - t),
               -1.74 - 0.27 * threat - 1.45 * lifted - ((t * ram.z) / speed) * 7.7,
             )
             wing.rotation.set(
               -0.26 + 0.2 * threat + 0.36 * guard - 0.28 * lifted + 4 * t,
               -s * (0.12 * threat + 0.36 * lifted) + s * t * 4.2,
               0.14 * Math.cos(time * 3 + i) +
-                s * (0.78 * lifted - 0.22 * threat + 0.58 * guard - t * (second ? 3.25 : 1.4)),
+                s *
+                  (0.78 * lifted + 0.49 * braceUp - 0.22 * threat + 0.58 * guard - t * (second ? 3.25 : 1.4)),
             )
             wing.scale.setScalar((1.11 + 0.072 * threat + 0.087 * lifted) * (1 - smooth((t - 0.58) / 0.42)))
             wing.scale.z *= 1 - 0.34 * Math.sin(Math.PI * clamp(t * 3))
@@ -677,7 +704,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           })
           const q = aim >= 0 ? b.tower(aim) : b.lock
           armed(aim >= 0, q.x, -q.z, time * 2, 1, false, 0.15, locked ? 0xff2342 : mint)
-          const show = live && age > 17
+          const show = live && age > 17 && b.contactAge >= 0
           track(
             show,
             x,
@@ -711,7 +738,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             shock.scale.set(1 - u * 0.58, u, 1 - u * 0.58)
             shock.position.y = 0.87 * u
             scorch.opacity = 0.63 * u
-            casing.visible = !reduced && age === b.contactAge
+            casing.visible = !reduced && b.lastBlast === b.lastHit
             if (casing.visible) {
               const d = age / 22
               for (let i = 0; i < 12; i++) {
@@ -727,7 +754,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               casing.instanceMatrix.needsUpdate = true
             }
           }
-          debris(b.blast.x, 0.53, -b.blast.z, reduced || age === b.contactAge ? 1 : age / 49, 5)
+          debris(b.blast.x, 0.53, -b.blast.z, reduced || b.lastBlast === b.lastHit ? 1 : age / 49, 5)
         }
       }
       case 'kepler': {
@@ -770,9 +797,6 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         })
         return ({ boss: b }, time) => {
           track.visible = !b.overdrive
-          core.position.x = 2.16 * Math.sin(time * 1.2)
-          core.rotation.z = 0.14 * Math.cos(time * 1.2)
-          wings.forEach((wing, i) => (wing.rotation.z += (i ? 1 : -1) * 0.34 * Math.sin(time * 5.1)))
           shards.forEach((s, i) => {
             const q = b.crystal(i)
             s.visible = !b.broken.has(i)
@@ -817,7 +841,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const d = b.front,
             side = b.beamAxis === 'x'
           const age = b.phase - beamStart
-          wall(d, side, !(b.crossed & 1), b.beamDirection, b.phase, time)
+          wall(d, side, b.contactAge >= 0 && !(b.crossed & 1), b.beamDirection, b.phase, time)
           const jumping = level === 'pascal'
           piston.visible = eye.visible = focus.visible = jumping
           const firing = reduced ? 0 : smooth((age + 10) / 12) * (1 - smooth((age - 2) / 34))
@@ -840,13 +864,21 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             const y = 4.4 + 0.12 * Math.sin(time * 4)
             core.position.set(x, y + 0.69 * recoil, -6.2 - 1.24 * recoil)
             core.scale.setScalar(1.09 - 0.09 * recoil)
-            core.rotation.set(-0.21 - 0.33 * recoil, 0, 0.34 * recoil * Math.sign(b.highEyeX - b.impact.x))
+            // Lock the guards across the eye, then flare them outward
+            // as 07 leaves the piston. The aim ring stays on the hitbox.
+            const brace = reduced ? 0 : smooth(b.phase / 56) * (1 - open)
+            const focusSide = Math.sign(b.piston.x - b.highEyeX)
+            core.rotation.set(
+              -0.21 - 0.33 * recoil + 0.14 * brace,
+              0.12 * focusSide * brace,
+              0.34 * recoil * Math.sign(b.highEyeX - b.impact.x) + focusSide * 0.16 * brace,
+            )
             back.position.x = x
             wings.forEach((wing, i) => {
               const side = i ? 1 : -1
-              wing.position.x += side * (0.7 * open + 1.19 * recoil)
-              wing.position.y -= 0.94 * open - 0.87 * recoil
-              wing.rotation.z += side * (0.52 * recoil - 0.27 * open)
+              wing.position.x += side * (0.7 * open + 1.19 * recoil - 0.85 * brace)
+              wing.position.y -= 0.94 * open - 0.34 * recoil - 0.57 * brace
+              wing.rotation.z += side * (0.52 * recoil - 0.27 * open + 0.55 * brace)
             })
             eye.position.set(x, y + 0.55, -3.67)
             eye.rotation.set(Math.PI / 2 - 0.21, time * 1.65, 0)
@@ -897,12 +929,30 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         add(crown, new T.Mesh(new T.OctahedronGeometry(0.21), yellow), 0, -0.29, 0.25)
         halo(crown, mint, 6, 0.33, 0, 0, -0.33)
         batch(crown)
+        const decoyMaterials = new Map<T.MeshStandardMaterial, T.MeshStandardMaterial>()
         const moths = Array.from({ length: 3 }, () => {
           const body = add(parts, core.clone())
           const wings = ['Left', 'Right'].map((s) => body.getObjectByName('turing' + s)!)
+          // The normal materials share the guardian's hit shader. During
+          // recoil, switch only the two decoys to darker shells so
+          // the contact flash always belongs to the struck moth.
+          const shell: { mesh: T.Mesh; active: T.Material; dim: T.MeshStandardMaterial }[] = []
+          body.traverse((mesh) => {
+            if (!(mesh instanceof T.Mesh) || !(mesh.material instanceof T.MeshStandardMaterial)) return
+            const active = mesh.material
+            let dim = decoyMaterials.get(active)
+            if (!dim) {
+              dim = active.clone()
+              dim.color.multiplyScalar(0.29)
+              dim.emissive.multiplyScalar(0.16)
+              decoyMaterials.set(active, dim)
+            }
+            shell.push({ mesh, active, dim })
+          })
           return {
             body,
             wings,
+            shell,
             shadow: contactShadow(parts, 5.8, 2.9),
             mark: target(parts, 2, mint),
             gust: impact(parts, mint),
@@ -915,10 +965,18 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const turn = b.overdrive
             ? smooth((b.phase - shuffled + 19) / 12) * (1 - smooth((b.phase - shuffled - 33) / 13))
             : 0
-          const show = Math.max(turn, 1 - smooth((b.phase - reveal + 8) / 17))
+          // The next shuffle chooses a different leader on the very
+          // frame a hit lands. Keep the crown at the struck position
+          // through recoil before showing the next round's leader.
+          const ready = b.phase >= b.shuffled
+          const hit = b.contactAge < 42
+          const struck = 1 - smooth((b.contactAge - 22) / 20)
+          const revealNext = smooth((b.contactAge - 39) / 18)
+          const opening = 1 - smooth((b.phase - reveal + 8) / 17)
+          const flutter = ready && !reduced ? 1 - smooth((b.phase - b.shuffled - 10) / 32) : 0
+          const show = Math.max(struck, Math.max(turn, opening) * revealNext)
           crown.visible = show > 0
           crown.scale.setScalar(show)
-          const ready = b.phase >= b.shuffled
           // Crossing moths fly over the pair moving one slot. Keep both
           // flights clear of 07, and land exactly on the playable rings.
           const flying = b.phase > reveal && !ready
@@ -934,14 +992,19 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const coil = reduced ? 0 : smooth((beatAge + 47) / 25) * (1 - smooth((beatAge + 12) / 12))
           const land = reduced ? 0 : smooth((beatAge + 10) / 10) * (1 - smooth(beatAge / 17))
           const rightToLeft = b.hits === 1 && b.phase < reveal + duration
-          moths.forEach(({ body, wings, shadow, mark, gust }, i) => {
+          moths.forEach(({ body, wings, shadow, mark, gust, shell }, i) => {
             const q = b.moth(i)
-            const display = i === b.real ? show : 0
+            const winner = hit ? q.x === b.impact.x : i === b.real
+            const display = winner ? show : 0
+            const fleeing = hit && !winner
+            for (const { mesh, active, dim } of shell) mesh.material = fleeing ? dim : active
+            const panic = !reduced && fleeing ? Math.sin(Math.PI * smooth(b.contactAge / 42)) : 0
+            const escape = Math.sign(q.x - b.impact.x) || (i === 0 ? -1 : 1)
             const high = flying ? Math.max(0, ((q.z - 1) * (rightToLeft ? 1 : -1)) / 3) : 0
             const recoil = reduced || q.x !== b.impact.x ? 0 : Math.sin(Math.PI * clamp(b.contactAge / 43))
             const beat = reduced ? 0 : Math.sin(time * 11 + i * 2)
-            const x = q.x * (1 + 0.19 * air)
-            const z = 1 + 0.57 * lift + 4.76 * high + 1.28 * coil
+            const x = q.x * (1 + 0.19 * air) + escape * panic * 1.28
+            const z = 1 + 0.57 * lift + 4.76 * high + 1.28 * coil + panic * 2.52
             body.position.set(
               x,
               2.31 +
@@ -952,21 +1015,22 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
                 0.91 * lift +
                 2.52 * high +
                 0.53 * display +
-                recoil * 1.19,
+                recoil * 1.24 +
+                panic * 1.76,
               -z - recoil * 0.84,
             )
             body.rotation.set(
               -0.37 - recoil * 0.52 - 0.38 * coil + 0.19 * land,
-              -0.027 * x,
-              0.11 * beat + (reduced ? 0 : air * (i - 1) * 0.28) - recoil * 0.65,
+              -0.027 * x - escape * 0.62 * panic,
+              0.11 * beat + (reduced ? 0 : air * (i - 1) * 0.28) - recoil * 0.73 - escape * 0.61 * panic,
             )
-            body.scale.setScalar(0.54 + 0.06 * display + 0.055 * recoil - 0.042 * air)
+            body.scale.setScalar(0.54 + 0.06 * display + 0.085 * recoil - 0.042 * air - 0.102 * panic)
             body.scale.y *= 1 + 0.18 * coil - 0.26 * land
             body.scale.x *= 1 - 0.14 * coil + 0.15 * land
             gust(q.x, 0.16, -q.z, reduced ? 1 : beatAge / 29, 2.02)
             shadow(x, -z, body.position.y)
-            mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - b.shuffled) / 360))
-            if (i === b.real) {
+            mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - b.shuffled) / 360), false, 0.17, 0xba6cfa)
+            if (winner) {
               crown.position.set(x, body.position.y + 3.64, -z)
               crown.rotation.set(-0.41, 0, 0.08 * beat)
             }
@@ -974,8 +1038,15 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               const side = j ? 1 : -1
               wing.rotation.set(
                 0,
-                side * (0.66 * beat + 0.34 * air + 0.97 * coil),
-                side * (0.16 * beat + 0.72 * display + 0.35 * perch + 0.48 * coil - 0.73 * land),
+                side * (0.66 * beat + 0.34 * air + 0.97 * coil + 0.72 * panic * Math.cos(time * 36)),
+                side *
+                  (0.16 * beat +
+                    0.72 * display +
+                    0.35 * perch +
+                    0.48 * coil -
+                    0.73 * land +
+                    0.94 * panic +
+                    (winner ? flutter * 0.4 * Math.sin(time * 25) : 0)),
               )
             })
           })
@@ -989,7 +1060,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
     const b = g.boss
     parts.visible =
       b.active && (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
-    perform(g, time, back, reduced, () => update(g, time, back, reduced))
+    perform(g, time, back, reduced, () => {
+      if (!reduced && (!b.defeated || b.contactAge < 0)) gesture(g, core, wings, time)
+      update(g, time, back, reduced)
+    })
     counterplay(g, time, reduced)
   }
 }

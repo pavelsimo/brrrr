@@ -14,7 +14,7 @@ export const guardians = {
     name: 'Deadlock',
     hp: 3,
     sides: 6,
-    tip: 'Jump over the dive, then land on the open eye. The bounce sets up your next jump.',
+    tip: 'Stomp the cyan eye. On the side sweep, jump or run at the face and tap Gather to counter.',
   },
   volta: {
     name: 'Arc Flash',
@@ -68,7 +68,7 @@ export const overdriveTips: Record<Level, string> = {
   blackwell: 'Follow a moving tower until the crosshair turns red. The towers freeze at lock. Dash away!',
   kepler:
     'The ice spirals in and out. Cut across the blue crystals at speed while gathered. Jump red shards.',
-  maxwell: 'Jump both firewalls. Stay near the center to clear the crossing in one jump.',
+  maxwell: 'Jump both firewalls. Watch for the center vent. Dodge or tap Gather at ignition to hit back.',
   pascal: 'Ride the piston, then steer diagonally toward the gold eye. Jump the low sweep on your way back.',
   turing: 'Dodge the red circle while tracking the crown. After two shuffles, jump into the real moth.',
 }
@@ -106,6 +106,7 @@ export class Boss {
   phase = 0
   hits = 0
   lastHit = -999
+  replyTicks = 0
   impact = { x: 0, z: 0, y: 0 }
   ram = { x: 0, z: 0 }
   relay = { x: 0, z: 0 }
@@ -121,13 +122,15 @@ export class Boss {
   volley: Volley[] = []
   guard = false
   lastParry = -999
+  reversal = -999
   lastEvade = -999
   private guarded = -999
   private press = -999
-  private tight = 0
-  private held = false
   get deflecting() {
     return this.age - this.press < parryTicks
+  }
+  covers(shot: Volley) {
+    return this.age - this.press + (shot.land - this.phase) < parryTicks
   }
   private parry(g: Game) {
     if (this.lastParry >= this.press) return
@@ -138,10 +141,7 @@ export class Boss {
   private barrage(g: Game, x: number, y: number, z: number) {
     // A quick release and press can rearm even before the formation
     // has opened completely. A long hold cannot refresh the window.
-    const holding = g.tight > this.tight || g.tight === 1
-    if (holding && !this.held && this.age - this.press >= parryTicks) this.press = this.age
-    this.held = holding
-    this.tight = g.tight
+    if (g.gatherPressed && this.age - this.press >= parryTicks) this.press = this.age
     // Attack clocks restart after a miss or a hit. Unbounded phases
     // (the skating and ramming fights) keep attacking until interrupted.
     if (this.phase % 216 === 1 && (this.phase === 1 || this.level === 'ampere' || this.level === 'kepler')) {
@@ -177,13 +177,13 @@ export class Boss {
     return this.hits === this.spec.hp
   }
   get contactAge() {
-    return this.age - this.lastHit - (this.level === 'volta' ? returnTicks : 0)
+    return this.age - this.lastHit - this.replyTicks
   }
   get clear() {
     return this.defeated && this.age - this.lastHit >= reductionTicks
   }
   get collapseTicks() {
-    return reductionTicks - (this.level === 'volta' ? returnTicks : 0)
+    return reductionTicks - this.replyTicks
   }
   get collapse() {
     return this.defeated ? clamp(this.contactAge / this.collapseTicks) : 0
@@ -201,7 +201,7 @@ export class Boss {
     return { x: [0, -5, 5][this.hits] ?? 0, z: this.hits === 1 ? 0 : -3 }
   }
   get slamTick() {
-    return [105, 121, 112][this.hits] ?? 105
+    return [105, 121, this.overdrive ? 112 : 136][this.hits] ?? 105
   }
   get sweeping() {
     return this.hits === 1 && this.phase >= 58 && this.phase < this.slamTick
@@ -325,13 +325,22 @@ export class Boss {
   private strike(g: Game, x: number, z: number, y = 1) {
     if (this.level === 'ampere') this.ram = { x: g.v.x, z: g.v.z }
     this.crossed = 0
+    // Commit the objective immediately so a crossing cannot score twice.
+    // Time the damage flash, HUD, audio and collapse to the return flight.
+    // A reflected vent already travelled to the visor before strike().
+    const remote =
+      this.level === 'rubin' ||
+      this.level === 'blackwell' ||
+      this.level === 'kepler' ||
+      (this.level === 'maxwell' && !this.volley.some((shot) => shot.parried))
+    this.replyTicks = this.level === 'volta' ? returnTicks : remote ? 26 : 0
     this.impact = { x, z, y }
     this.lastHit = this.age
     this.volley.length = 0
     this.phase = 0
     this.caught = this.launched = 0
     this.hits++
-    if (this.level !== 'volta') g.emit('strike', this.hits)
+    if (!this.replyTicks) g.emit('strike', this.hits)
   }
   private hurt(g: Game) {
     if (this.age - Math.max(this.lastDamage, this.guarded, this.lastParry) < 72) return
@@ -357,7 +366,7 @@ export class Boss {
     if (this.clear || (!this.age && g.ground !== 'dome')) return
     if (!this.age) g.emit('dome')
     this.age++
-    if (this.level === 'volta' && this.contactAge === 0) g.emit('strike', this.hits)
+    if (this.replyTicks && this.contactAge === 0) g.emit('strike', this.hits)
     if (this.defeated) {
       if (this.clear) g.emit('clear')
       return
@@ -391,12 +400,21 @@ export class Boss {
       case 'hopper': {
         const d = distance(x, z, this.eye)
         const impact = this.slamTick
-        if (t === (this.hits === 1 ? 28 : this.hits === 2 ? 72 : 45)) g.emit('warning')
+        if (t === (this.hits === 1 ? 28 : this.hits === 2 ? this.slamTick - 40 : 45)) g.emit('warning')
         const sweep = this.sweeping && Math.hypot(x - this.sweepX, z - this.slam.z) < 2.45
         const wave = this.shockwave && t > impact && Math.abs(distance(x, z, this.slam) - this.shock) < 0.5
         if ((sweep || wave || (t === impact && d < 3.2)) && y < 0.85) {
-          if (this.deflecting) this.parry(g)
-          else this.hurt(g)
+          if (this.deflecting) {
+            this.parry(g)
+            // Meet the sliding visor head-on. A stationary guard remains
+            // safe but only a running counter can interrupt the dive.
+            if (sweep && g.v.x * Math.sign(this.slam.x) < -4) {
+              this.reversal = this.age
+              this.strike(g, this.sweepX, this.slam.z, 1.28)
+              g.launch(9)
+              break
+            }
+          } else this.hurt(g)
         }
         // The face lies flat after a slam. Only descending feet can hit the lens.
         if (t >= impact && t <= 324 && d < 1.85 && g.v.y < 0 && y <= 1.75 && y > 1.55) {
@@ -557,7 +575,12 @@ export class Boss {
       progress: clamp(progress),
       warning,
     })
-    if (this.contactAge < 0) return hint('Return shot', 'Charge away!', 1 + this.contactAge / returnTicks)
+    if (this.contactAge < 0)
+      return hint(
+        'Return shot',
+        this.level === 'volta' ? 'Charge away!' : 'Counterattack!',
+        1 + this.contactAge / this.replyTicks,
+      )
     if (this.defeated)
       return hint(
         this.reducing + ' partial ' + (this.reducing === 1 ? 'sum' : 'sums'),
@@ -573,13 +596,15 @@ export class Boss {
     if (threat && !(this.level === 'pascal' && this.launched) && !(this.level === 'hopper' && t > 58))
       return hint(
         counterNames[this.level],
-        this.deflecting
+        this.covers(threat)
           ? 'Parry ready'
-          : this.level === 'blackwell'
-            ? 'Shelter at gold'
-            : this.level === 'maxwell'
-              ? 'Tap Gather to return'
-              : 'Dodge or tap Gather',
+          : threat.land - t > parryTicks && this.level !== 'blackwell'
+            ? 'Dodge or wait for amber'
+            : this.level === 'blackwell'
+              ? 'Shelter at gold'
+              : this.level === 'maxwell'
+                ? 'Tap Gather to return'
+                : 'Dodge or tap Gather',
         1 - (threat.land - t) / 76,
         true,
       )
@@ -599,7 +624,7 @@ export class Boss {
           return hint(
             'Side sweep',
             t < 58
-              ? 'Watch the flank'
+              ? 'Rush + tap Gather'
               : t < this.slamTick - 43
                 ? 'Jump the sweep'
                 : g.ground
@@ -608,7 +633,9 @@ export class Boss {
             t / this.slamTick,
             t >= 58,
           )
-        if (this.hits === 2 && t < 72) return hint('High dive', 'Wait for the drop', t / 72)
+        if (this.age - this.reversal < 54) return hint('Sweep reversed', 'Counterattack!', 1)
+        if (this.hits === 2 && t < this.slamTick - 40)
+          return hint('High dive', 'Wait for the drop', t / (this.slamTick - 40))
         if (this.shockwave && t >= 45 && t <= 324) {
           const gap = distance(g.p.x - this.center.x, g.p.z - this.center.z, this.slam) - this.shock
           if (t <= this.slamTick || gap >= -0.5)

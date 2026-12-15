@@ -4,6 +4,7 @@ import { readdir, stat, writeFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {
   rail,
+  wings,
   pads,
   tunnel,
   volta,
@@ -590,6 +591,25 @@ try {
     assert.equal(await timer(), '00.00')
   }
   if (long) {
+    await page.keyboard.press('6')
+    await page.keyboard.press('l')
+    await page.keyboard.press('b')
+    await advance(2)
+    assert.ok(await page.locator('#briefing').isVisible())
+    await play('32 w,72 wd,1 wdg,55', 'vent-parry')
+    assert.equal(await page.locator('#health .empty').count(), 1)
+    assert.equal(await page.locator('#state').textContent(), 'Guard ready')
+    await page.keyboard.press('1')
+    await page.keyboard.press('Space')
+    await advance(4)
+    const [launch] = wings.split(',145 wa')
+    await play(launch + ',145 wa', 'wings')
+    assert.match(await page.locator('#coach').textContent(), /Right/)
+    assert.ok(await page.locator('#effect').isHidden())
+    await play('83 wdg,83 wa,1 waj,6 wa,24 w', 'roll')
+    assert.match(await page.locator('#coach').textContent(), /Drones down/)
+    await page.keyboard.press('9')
+    await advance(2)
     // Start from the last course and wrap through the entire rush. Use the
     // real result buttons to check that Retry doesn't bank a second win.
     const { runs } = await import('./overdrive-routes.ts')

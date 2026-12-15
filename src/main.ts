@@ -795,11 +795,7 @@ function hud() {
 function message(type: string, value: number) {
   switch (type) {
     case 'parry':
-      parries++
-      return 'Parry! · Guard ready'
-    case 'evade':
-      dodges++
-      return
+      return game.boss.reversal === game.boss.age ? 'Sweep reversed!' : 'Parry! · Guard ready'
     case 'breaker':
       return 'Breaker ×' + value + ' · Shared +4'
     case 'decoy':
@@ -923,6 +919,8 @@ function step(input: Input) {
     audio.play({ type: 'chain', value: n })
   }
   for (const { type, value } of game.events) {
+    if (type === 'parry') parries++
+    if (type === 'evade') dodges++
     if (type === 'wake') {
       const gain = el('gain')
       gain.textContent = game.lanes === 32 ? 'Full warp!' : '+' + value + ' lanes'

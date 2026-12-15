@@ -1,5 +1,5 @@
 import type { Audio } from './audio.ts'
-import { beamStart, blastTick, clamp, distance, lockTick, returnTicks, reveal, towers, trap } from './boss.ts'
+import { beamStart, blastTick, clamp, distance, lockTick, reveal, towers, trap } from './boss.ts'
 import { HZ } from './course.ts'
 import { airBuffer } from './race-audio.ts'
 import type { Game } from './sim.ts'
@@ -65,7 +65,7 @@ export function battleSound(audio: Audio, game: Game) {
   const x = game.p.x - b.center.x
   const z = game.p.z - b.center.z
   const pan = (worldX: number) => Math.tanh((worldX - x * 0.4) / 7)
-  const contact = level === 'volta' ? 0 : pan(b.impact.x)
+  const contact = b.replyTicks ? 0 : pan(b.impact.x)
   // Warn from the side that will be hit. Keep simultaneous impacts quieter
   // than the pitched reply of a successful parry.
   for (const shot of b.volley) {
@@ -87,13 +87,13 @@ export function battleSound(audio: Audio, game: Game) {
     play('air', 810, 4100, 0.18, 0.15, pan(x - game.v.x), { attack: 0.042, endPan: pan(x + game.v.x) })
   }
 
-  // The return travels for a quarter second before the strike lands.
+  // Pan the reply from the target to the visor.
   if (b.contactAge < 0) {
     if (b.age === b.lastHit) {
-      const flight = returnTicks / HZ
+      const flight = b.replyTicks / HZ
       const sweep = { attack: flight * 0.65, endPan: 0 }
-      play('triangle', 254, 1175, flight, 0.086, pan(x), sweep)
-      play('air', 620, 4800, flight, 0.22, pan(x), sweep)
+      play('triangle', 254, 1175, flight, 0.086, pan(b.impact.x), sweep)
+      play('air', 620, 4800, flight, 0.22, pan(b.impact.x), sweep)
     }
     return
   }

@@ -5,7 +5,7 @@ import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 import { Chain } from '../src/chain.ts'
 import { Demonstration, Student, train } from '../src/student.ts'
-import { frames, rail } from './routes.ts'
+import { frames, wings } from './routes.ts'
 
 function launch(g: Game, index = 0) {
   const path = g.paths[index]
@@ -85,12 +85,7 @@ test('normal jumps are preserved, recovery cancels flight, and replaying gates c
 })
 
 test('07 and a trained student both deliver the full pack after two stomps, a perfect flight and a roll', () => {
-  const original = frames(rail)
-  const route = original
-    .slice(0, 1718)
-    .concat(frames('1 wajg,145 wa,83 wdg,90 wa,95 w'), original.slice(2408))
-  for (const frame of route.slice(1510, 1532)) frame.x = 1
-  route[2030].jump = true
+  const route = frames(wings)
   const demo = new Demonstration()
   const g = new Game()
   for (const frame of route) {

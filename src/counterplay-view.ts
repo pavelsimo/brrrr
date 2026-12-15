@@ -17,7 +17,7 @@ import {
 import { impact, contactShadow } from './boss-effects.ts'
 import { arc, target } from './boss-signals.ts'
 import { clamp } from './boss.ts'
-import { hazard } from './counterplay.ts'
+import { hazard, parryTicks } from './counterplay.ts'
 import type { Game } from './sim.ts'
 import type { Level } from './levels.ts'
 
@@ -148,14 +148,16 @@ export function counterplayArt(parent: T.Group, level: Level) {
       const fired = age >= 0
       const playerX = g.p.x - b.center.x,
         playerZ = g.p.z - b.center.z
-      const ready = b.deflecting && hazard(b, g, shot, playerX, playerZ)
+      const inside = hazard(b, g, shot, playerX, playerZ)
+      const ready = inside && !fired && b.covers(shot)
+      const imminent = inside && !fired && -age <= parryTicks
       const protectedSpot =
         ((level === 'blackwell' && b.targetedTower >= 0) || (level === 'ampere' && g.mega)) &&
         Math.hypot(playerX - x, playerZ - z) < radius
-      const tint = ready || parried || protectedSpot ? mint : red
+      const tint = ready || parried || protectedSpot ? mint : imminent ? 0xff9a18 : red
       area.position.set(x, 0, -z)
       area.scale.set(radius, 1, radius)
-      mark(!fired, 0, 0, time, u, true, 0.172, tint)
+      mark(!fired, 0, 0, time, u, true, 0.172, tint, inside || protectedSpot ? 1 : 0.4 + u * u * 0.54)
       blast(x, 0.56, -z, still || parried ? 1 : age / 41, radius)
       const returnFlight = parried ? clamp(age / 37) : 0
       const rise = level === 'hopper' || level === 'maxwell'

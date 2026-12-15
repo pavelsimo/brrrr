@@ -66,6 +66,7 @@ export function target(parent: T.Group, radius: number, color: number) {
     warning = false,
     y = 0.145,
     tint = color,
+    opacity = 1,
   ) => {
     mesh.visible = visible
     if (!visible) return
@@ -74,7 +75,7 @@ export function target(parent: T.Group, radius: number, color: number) {
     uniforms.angle.value = t
     uniforms.tint.value.setHex(tint)
     uniforms.warning.value = Number(warning)
-    uniforms.strength.value = warning ? 0.83 + 0.16 * charge : 0.73
+    uniforms.strength.value = opacity * (warning ? 0.83 + 0.16 * charge : 0.73)
   }
 }
 
@@ -230,7 +231,7 @@ export function firewall(parent: T.Group) {
         float band=.42+.42*sin(p.x*5.-time*9.+p.y*7.);
         vec3 col=mix(vec3(.94,.025,.015),vec3(1.,.36,.018),band*.45+.32*p.y);
         col+=vec3(.52,.3,.05)*smoothstep(.6,.9,p.y);
-        gl_FragColor=vec4(col,power*rim*.83);
+        gl_FragColor=vec4(col,power*rim*.63);
         #include <colorspace_fragment>
       }`,
       }),
@@ -242,7 +243,7 @@ export function firewall(parent: T.Group) {
   heat.material.forceSinglePass = true
   const edge = add(root, new T.Group())
   box(edge, bright(0xff4808, 1.7), 1, 0.25, 0.5, 0, 0.68)
-  box(edge, bright(0xffe075, 1.65), 1, 0.096, 0.56, 0, 0.81)
+  box(edge, bright(0xffb345, 1.2), 1, 0.096, 0.56, 0, 0.81)
   box(edge, bright(0xff2b21, 1.7), 1, 0.105, 0.62, 0, 0.19)
   return (d: number, side: boolean, active: boolean, direction: number, phase: number, time: number) => {
     const launched = phase >= beamStart

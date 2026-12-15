@@ -667,10 +667,10 @@ export class View {
         this.hero.position.y += bounce * 0.77
         this.hull.rotation.x += 0.32 * load - 0.41 * bounce
         this.hull.rotation.z += Math.sign(b.ram.x) * 0.35 * give
-        const size = b.overdrive && !g.mega ? 1 + 1.25 * (1 - T.MathUtils.smoothstep(age, 4, 27)) : 1
+        const size = b.overdrive && !g.mega ? 1 + 1.07 * (1 - T.MathUtils.smoothstep(age, 0, 25)) : 1
         this.hero.scale.multiplyScalar(size)
-        this.hero.scale.y *= 1 - 0.25 * load + 0.13 * bounce
-        this.hero.scale.x *= 1 + 0.23 * load
+        this.hero.scale.y *= 1 - 0.34 * load + 0.13 * bounce
+        this.hero.scale.x *= 1 + 0.09 * load
         this.hero.scale.z *= 1 - 0.34 * load
       }
     }

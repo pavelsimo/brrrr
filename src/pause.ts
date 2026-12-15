@@ -38,7 +38,7 @@ function gameTips(game: Game) {
     game.boss.active ? 0 : tips.length,
     0,
     game.boss.overdrive ? overdriveTips[game.level] : game.boss.spec.tip,
-    'Tap Gather just before a volley hits to parry it. Your guard absorbs the next hit. Release and tap again for another parry.',
+    'Tap Gather when the red circle turns amber to parry a volley. Your guard absorbs the next hit. Release and tap again for another parry.',
   )
   tips.splice(
     game.branch ? 0 : tips.length,

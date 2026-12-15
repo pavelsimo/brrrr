@@ -317,7 +317,8 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     paint(disabled ? 0 : blink, flash, strain, explosion, 0.13 * Math.sin(aim), off)
     const sh = level === 'turing' && !defeated ? 100 : body.position.y + explosion * 40
     shadow(body.position.x, body.position.z, sh)
-    if (level === 'volta') hit(0, 4.6, -6.4, still ? 1 : hurt / 48, 5.4)
+    if (b.replyTicks)
+      hit(core.position.x, core.position.y + 0.45, core.position.z + 2.1, still ? 1 : hurt / 48, 5.4)
     else hit(q.x, q.y, -q.z, still ? 1 : hurt / 51, 4.6)
     nova(0, 3.4, -8, still ? 1 : (u - 0.54) / 0.46, 10)
   }

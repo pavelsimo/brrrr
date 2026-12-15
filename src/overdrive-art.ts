@@ -192,6 +192,7 @@ export function overdriveArt(arena: T.Group, game: Game) {
     part.visible =
       (g.boss.overdrive || g.boss.crossfire || (g.level === 'hopper' && g.boss.shockwave)) &&
       g.boss.active &&
+      g.boss.contactAge >= 0 &&
       !g.boss.defeated
     if (part.visible) draw(g, reduced ? 0 : t)
   }

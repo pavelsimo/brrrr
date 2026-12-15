@@ -44,9 +44,7 @@ export function battleCamera(
       ? MathUtils.smoothstep(b.phase, 9, 52) * (1 - MathUtils.smoothstep(b.phase, 79, 121))
       : 0
   const highDive =
-    dive && b.hits === 2
-      ? MathUtils.smoothstep(b.phase, 8, 41) * (1 - MathUtils.smoothstep(b.phase, 73, 113))
-      : 0
+    dive && b.hits === 2 ? MathUtils.smoothstep(b.phase, 8, 41) * (1 - MathUtils.smoothstep(slam, -39, 1)) : 0
   const contact = still || hit < 0 ? 0 : 1 - MathUtils.smoothstep(hit, 0, 46)
   const close = Math.max(
     contact,
@@ -57,8 +55,8 @@ export function battleCamera(
     (siege ? 17 : high ? 14 : 11.6) +
     rear * 0.49 -
     finish * 1.65 -
-    duel * 2.45 -
-    vault * 2.3 -
+    duel * 1.18 -
+    vault * 1.23 -
     hunt * 1.9 -
     opening * 8.6 -
     push * 0.91 -
@@ -67,8 +65,8 @@ export function battleCamera(
     (siege ? 20 : wide ? 19 : 17.6) +
     rear * 1.09 -
     1.35 * finish -
-    duel * 2.65 -
-    vault * 3.2 -
+    duel * 1.52 -
+    vault * 2.3 -
     hunt * 3.7 -
     opening * 6.1 -
     push * 2.68 +
@@ -79,7 +77,14 @@ export function battleCamera(
   // retreating at full speed must stay above the command at the bottom.
   const aim = new Vector3(
     x + shift * 0.6,
-    y + 3.32 + finish * 0.8 - duel * 0.42 + vault * 0.85 + hunt * 0.54 + highDive * 1.47 - close * 0.4,
+    y +
+      3.32 +
+      finish * 0.8 -
+      duel * 0.05 +
+      vault * 2.28 +
+      hunt * 0.54 +
+      highDive * 1.47 -
+      close * (g.level === 'pascal' || g.level === 'ampere' ? -0.5 : 0.4),
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   camera.lookAt(aim)

@@ -15,6 +15,16 @@ export function frames(script: string) {
 export const rail =
   '220 w,90 a,600,60 wdj,48 dg,20 g,51 dj,56 dg,22 g,184 w,46 wj,39 wg,55 w,50 wj,36 wg,45 w,92 wj,71 w,22 wdj,28 w,37 wg,35 w,49 wj,36 wg,21 w,40 awj,9 w,35 wg,15 w,60 awj,25 wg,18 w,51 wdj,142 w,100 wj,25 w,45 wg,51 w,100 wj,190 w,70 wg,105 w,46 wa,45 w,46 wd,88 w,70 wg,237 w,1 wdj,48 wd,20 wdg,24 wg,86 w,1 wdj,10 wd,38 w,44 wg,92 w,1 waj,64 wa,135 w,1 wdj,1 wd,47 w,44 wg,68 w,1 wdj,48 w,44 wg,89 w,1 wdj,283 w,' +
   '17,1 j,70,42 aw,9 a,6,1 w,12,1 a,19,1 j,70,28 ds,62 d,1 dj,70,50 aw,6 w,1 aw,235 w'
+// Two eye stomps, then leave the relay on the blue wing pad. Roll into
+// the drones after the third gate and join the usual line at the merge.
+const blocks = rail.split(',')
+export const wings = [
+  ...blocks.slice(0, 13),
+  '19 wj,22 wd,9 w',
+  ...blocks.slice(14, 17),
+  '4 w,1 wajg,145 wa,83 wdg,83 wa,1 waj,6 wa,95 w',
+  ...blocks.slice(34),
+].join(',')
 export const pads =
   '225 w,16,30 d,41 dj,55 g,69 wdjg,11 g,45 wdjg,30 wg,6 g,63 wjg,16 g,44 awjg,44 wg,8 g,69 awjg,8 g,34 wdj,47 wg,10 g,51 aj,44 ag,16 g,56 aj,68 ag,18 g,194 w,46 wj,39 wg,55 w,50 wj,36 wg,45 w,92 wj,71 w,22 wdj,28 w,37 wg,35 w,49 wj,36 wg,21 w,40 awj,9 w,35 wg,15 w,60 awj,25 wg,18 w,51 wdj,142 w,100 wj,25 w,45 wg,51 w,100 wj,190 w,70 wg,105 w,46 wa,45 w,46 wd,88 w,70 wg,238 w,1 wdj,48 wd,23 wdg,21 wg,86 w,1 wdj,12 wd,36 w,44 wg,93 w,1 waj,64 wa,134 w,1 wdj,1 wd,47 w,44 wg,69 w,1 wdj,48 w,44 wg,88 w,1 wdj,283 w,' +
   '11,1 w,5,1 j,70,42 aw,9 a,9,1 w,7,1 a,21,1 j,70,28 ds,62 d,1 dj,70,50 aw,4 w,1 aw,237 w'

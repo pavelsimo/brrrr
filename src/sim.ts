@@ -86,6 +86,8 @@ export class Game {
   lanes = 4
   awake = 4
   tight = 0
+  private gathering = false
+  gatherPressed = false
   buffer = 0
   coyote = 0
   railExit = false
@@ -307,6 +309,8 @@ export class Game {
     if (this.finished) return
     const dir = direction(i)
     if (!this.tick && !dir.x && !dir.z && !i.jump) return
+    this.gatherPressed = !!i.gather && !this.gathering
+    this.gathering = !!i.gather
     const tight = !!this.tunnel || !!i.gather || this.rail >= 0 || this.railExit
     this.tight = approach(this.tight, tight ? 1 : 0, dt * 4.5)
     if (this.tick % sampleInterval === 0)

@@ -179,7 +179,7 @@ test('the last strike reduces 32 partial sums to one before opening the dome', (
   const g = arena('hopper'),
     b = g.boss
   b.hits = b.spec.hp - 1
-  b.phase = 111
+  b.phase = b.slamTick - 1
   g.p.x += b.eye.x
   g.p.y += 1.76
   g.ground = ''

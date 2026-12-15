@@ -18,7 +18,9 @@ A jump that’s easy for you can leave half the warp in the gap. Spread out to b
 
 Earn **27 medals** across nine courses. Deliver a full warp, string together clean jumps and dodges, and beat the clock. Each medal stays yours across runs.
 
-Want to go straight to the bosses? Press **Enter**, then **G** for **Overdrive**. Take one warp through nine remixed fights. Press **B** at course select to practice a single boss.
+Try the [13 glider routes](docs/playing.md#take-the-high-route) and 79 optional targets. Press **Shift + Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
+
+Want to go straight to the bosses? Press **Enter**, then **G** for **Overdrive**. Take one warp through nine remixed fights. Press **B** at course select to practice a single boss. When a red volley marker turns amber, tap **Shift** to parry.
 
 ## Play locally
 
