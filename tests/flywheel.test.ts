@@ -107,3 +107,20 @@ test('the first amber cue gives a valid parry for near and far throws', () => {
     assert.equal(g.lanes, 32)
   }
 })
+
+test('the side sweep cues a running reversal before contact and clears as 07 vaults over it', () => {
+  const g = practice()
+  const b = g.boss
+  let amber = 0
+  for (const input of frames(rally)) {
+    g.step(input)
+    if (b.sweepWindow(g) && !b.deflecting) {
+      amber++
+      assert.equal(b.cue(g).action, 'Tap Gather now!')
+    }
+    if (g.p.y - b.center.y >= 0.85 || b.hits !== 1) assert.ok(!b.sweepWindow(g))
+    if (b.reversal >= 0) break
+  }
+  assert.ok(b.reversal >= 0)
+  assert.ok(amber > 0 && amber <= 27, 'amber lasted ' + amber + ' ticks')
+})

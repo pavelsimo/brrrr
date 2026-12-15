@@ -213,10 +213,31 @@ export class Boss {
     return this.hits === 1 && this.phase >= 58 && this.phase < this.slamTick
   }
   get sweepX() {
+    return this.sweepAt(this.phase)
+  }
+  private sweepAt(t: number) {
     // The eye skims across the floor before it plants, keeping the
     // exposed eye at the same point as the end of the pressure front.
-    const u = clamp((this.phase - 58) / (this.slamTick - 58))
+    const u = clamp((t - 58) / (this.slamTick - 58))
     return this.slam.x * (2.8 * u - 1.8)
+  }
+  // Forecast the first contact along the current run. Unlike the thrown
+  // wheel, the sweep rewards closing speed, so a standing estimate is late.
+  sweepWindow(g: Game) {
+    if (
+      this.hits !== 1 ||
+      this.phase < 58 - parryTicks ||
+      this.phase >= this.slamTick ||
+      g.p.y - this.center.y >= 0.85
+    )
+      return false
+    const x = g.p.x - this.center.x,
+      z = g.p.z - this.center.z - this.slam.z
+    for (let k = Math.max(1, 58 - this.phase); k <= parryTicks && this.phase + k < this.slamTick; k++) {
+      const dx = x + (g.v.x * k) / HZ - this.sweepAt(this.phase + k)
+      if (Math.hypot(dx, z + (g.v.z * k) / HZ) < 2.45) return true
+    }
+    return false
   }
   get shockwave() {
     return this.overdrive || this.hits === 2
@@ -671,13 +692,15 @@ export class Boss {
         if (this.hits === 1 && t < this.slamTick)
           return hint(
             'Side sweep',
-            t < 58
-              ? 'Rush + tap Gather'
-              : t < this.slamTick - 43
-                ? 'Jump the sweep'
-                : g.ground
-                  ? 'Jump to cyan'
-                  : 'Aim for cyan',
+            this.sweepWindow(g) && !this.deflecting
+              ? 'Tap Gather now!'
+              : t < 58
+                ? 'Rush + tap Gather'
+                : t < this.slamTick - 43
+                  ? 'Jump the sweep'
+                  : g.ground
+                    ? 'Jump to cyan'
+                    : 'Aim for cyan',
             t / this.slamTick,
             t >= 58,
           )

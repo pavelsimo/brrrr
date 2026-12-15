@@ -1,3 +1,4 @@
+import { parryTicks } from './counterplay.ts'
 import { flywheelView } from './flywheel-view.ts'
 import { gesture } from './guardian-motion.ts'
 import { counterplayArt } from './counterplay-view.ts'
@@ -163,6 +164,12 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         }
         batch(track)
         const leading = target(diveArt, 2.45, 0xff2647)
+        const brackets = add(diveArt, new T.Group())
+        const amber = bright(0xff9a18, 1.8)
+        for (const sign of [-1, 1])
+          for (const up of [-1, 1])
+            box(brackets, amber, 0.18, 0.75, 0.18, sign * 1.6, up * 0.27, 0).rotation.z = -sign * up * 0.74
+        batch(brackets)
         const scrape = add(diveArt, new T.InstancedMesh(new T.BoxGeometry(), yellow, 26))
         scrape.frustumCulled = false
         const transform = new T.Matrix4()
@@ -190,22 +197,44 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const settle = t - b.slamTick
           const shock = reduced || settle < 0 ? 0 : (1 - smooth(settle / 34)) * Math.cos(settle * 0.26)
           const { x, z } = b.eye
-          // Keep a red outline through windup. Fill on the final plunge.
-          const imminent = settle >= -28
+          const px = game.p.x - b.center.x,
+            pz = game.p.z - b.center.z
+          const height = game.p.y - b.center.y
+          const inside = Math.hypot(px - x, pz - z) < 3.2
+          const clear = height >= 0.85
+          const imminent = settle >= -parryTicks && settle < 0
+          const counter = b.sweepWindow(game)
+          const guard = b.deflecting
+          // The chevrons meet at the player, even before the face crosses
+          // the first edge of the strip. Airborne pilots see the eye instead.
+          brackets.visible = !guard && (counter || (inside && !clear && imminent))
+          brackets.position.set(px, height + 1.1, -pz)
+          brackets.scale.x = reduced ? 1 : 1 + 0.22 * Math.cos(time * 23)
+          const tint = inside && !clear && imminent ? (guard ? mint : 0xff9a18) : 0xff2647
           danger(
-            settle < 0 && b.contactAge >= 25,
+            settle < 0 && b.contactAge >= 25 && (!sweep || imminent),
             x,
             -z,
             time * 1.72,
             clamp(t / b.slamTick),
-            imminent,
+            imminent && !clear,
             0.145,
-            0xff2647,
+            tint,
+            clear && inside ? 0.27 : 1,
           )
           slam(b.slam.x, 0.64, -b.slam.z, reduced ? 1 : settle / 44, heavy ? 7.2 : 4.5)
           const dir = Math.sign(b.slam.x)
-          const parrying = b.deflecting && Math.abs(game.p.z - b.center.z - b.slam.z) < 2.45
-          leading(b.sweeping, b.sweepX, -b.slam.z, time, 1, true, 0.16, parrying ? mint : 0xff2647)
+          const parrying = guard && Math.abs(pz - b.slam.z) < 2.45
+          leading(
+            b.sweeping,
+            b.sweepX,
+            -b.slam.z,
+            time,
+            1,
+            !clear,
+            0.16,
+            parrying ? mint : counter ? 0xff9a18 : 0xff2647,
+          )
           track.visible = sweep && settle < 0 && b.contactAge >= 22
           track.scale.x = (x - b.sweepX) / 14
           track.position.set((x + b.sweepX) / 2, 0.15, -b.slam.z)
@@ -308,7 +337,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           // disc is the stomp radius, while the outer red ring still
           // warns players on the floor to jump.
           const exposed = settle >= 0 && t <= 324
-          const preview = settle >= -67 && settle < 0
+          const preview = settle >= (sweep ? -parryTicks : -67) && settle < 0
           const signal = smooth((settle + 68) / 10) * (1 - smooth((t - 324) / 15))
           iris.emissive.copy(baseLight).lerp(cyan, signal)
           iris.color.copy(baseTint).lerp(cyan, signal)
