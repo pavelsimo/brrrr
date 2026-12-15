@@ -127,6 +127,9 @@ export function counterplayArt(parent: T.Group, level: Level) {
   })
   add(shield, new T.Mesh(new T.IcosahedronGeometry(1.6, 1), pane))
   const shieldRim = hoop(shield, cold, 1.47, 0.062)
+  // The travelling rim reads as an open parry. Once a guard is banked,
+  // keep it below the visor so the player remains visible in profile.
+  const flash = halo(shield, mint, 5, 0)
   const slots = Array.from({ length: 4 }, () => {
     const slot = add(root, new T.Group())
     const area = add(slot, new T.Group())
@@ -157,7 +160,17 @@ export function counterplayArt(parent: T.Group, level: Level) {
       const tint = ready || parried || protectedSpot ? mint : imminent ? 0xff9a18 : red
       area.position.set(x, 0, -z)
       area.scale.set(radius, 1, radius)
-      mark(!fired, 0, 0, time, u, true, 0.172, tint, inside || protectedSpot ? 1 : 0.4 + u * u * 0.54)
+      const reveal =
+        level === 'hopper'
+          ? T.MathUtils.smoothstep(b.contactAge, 26, 48)
+          : level === 'ampere'
+            ? T.MathUtils.smoothstep(b.contactAge, 15, 27)
+            : level === 'kepler'
+              ? T.MathUtils.smoothstep(b.contactAge, 5, 24)
+              : 1
+      const clear = g.p.y - b.center.y > shot.height
+      const strength = protectedSpot ? 0.22 : inside && !clear ? 1 : 0.32 + u * u * 0.56
+      mark(!fired && reveal > 0, 0, 0, time, u, !clear || !inside, 0.172, tint, reveal * strength)
       blast(x, 0.56, -z, still || parried ? 1 : age / 41, radius)
       const returnFlight = parried ? clamp(age / 37) : 0
       const rise = level === 'hopper' || level === 'maxwell'
@@ -165,8 +178,15 @@ export function counterplayArt(parent: T.Group, level: Level) {
       const size = fired
         ? 1 - T.MathUtils.smoothstep(age, parried ? 25 : 3, parried ? 37 : 24)
         : T.MathUtils.smoothstep(u, 0.12, 0.43)
-      const s = size * (level === 'blackwell' ? 0.63 : 0.9)
+      const s = size * reveal * (level === 'blackwell' ? 0.63 : 0.9)
       shape.visible = light.visible = s > 0.012
+      if (shape.userData.reflected !== parried) {
+        shape.userData.reflected = parried
+        shape.children.forEach((part, j) => {
+          if (part instanceof T.Mesh)
+            part.material = parried ? cold : (prototype.children[j] as T.Mesh).material
+        })
+      }
       shape.rotation.set(0, 0, 0)
       if (rise && !parried) {
         const depth = clamp((age + 30) / 30)
@@ -177,7 +197,8 @@ export function counterplayArt(parent: T.Group, level: Level) {
         const arcHeight = electric ? 1.12 : level === 'turing' ? 2 : 3.64
         const startY = level === 'turing' ? 2.9 : 4
         const height = startY * (1 - flight) + 0.86 * flight + arcHeight * 4 * flight * (1 - flight)
-        shape.position.set(fromX + (x - fromX) * flight, height, -fromZ + (fromZ - z) * flight)
+        const origin = parried && level === 'maxwell' ? 0 : fromX
+        shape.position.set(origin + (x - origin) * flight, height, -fromZ + (fromZ - z) * flight)
         shape.scale.setScalar(s)
         shape.rotation.y = time * (level === 'rubin' ? 9 : 3)
         if (level === 'rubin') shape.rotation.x = 0.45
@@ -202,9 +223,13 @@ export function counterplayArt(parent: T.Group, level: Level) {
     const parry = b.age - b.lastParry
     shield.visible = b.deflecting || b.guard
     shield.position.set(x, y, z)
-    shieldRim.rotation.x = 1.2 + 0.22 * Math.sin(time * 5)
-    shieldRim.rotation.y = time * 2
-    pane.opacity = b.deflecting ? 0.22 : 0.06
+    const open = b.deflecting && parry > parryTicks
+    const pulse = still ? 0 : 1 - T.MathUtils.smoothstep(parry, 0, 29)
+    shieldRim.rotation.set(open ? 1.22 : Math.PI / 2, 0, 0)
+    shieldRim.position.y = open ? 0 : -0.75
+    shieldRim.scale.setScalar((open ? 1 : 0.74) + pulse * 0.57)
+    pane.opacity = open ? 0.19 : 0.045 + pulse * 0.13
+    flash.material.opacity = 0.6 * pulse
     burst(x, y, z, still ? 1 : parry / 43, 3.8)
     slots.forEach((draw, i) => draw(g, i, time, still))
   }

@@ -313,7 +313,10 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     const flash =
       still || hurt < 0
         ? 0
-        : Math.max(0.73 * (1 - ease(hurt / 17)), 0.96 * (1 - ease(Math.abs(u - 0.57) / 0.105)))
+        : Math.max(
+            (level === 'hopper' ? 0.52 : 0.73) * (1 - ease(hurt / 17)),
+            0.96 * (1 - ease(Math.abs(u - 0.57) / 0.105)),
+          )
     paint(disabled ? 0 : blink, flash, strain, explosion, 0.13 * Math.sin(aim), off)
     const sh = level === 'turing' && !defeated ? 100 : body.position.y + explosion * 40
     shadow(body.position.x, body.position.z, sh)

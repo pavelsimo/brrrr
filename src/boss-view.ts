@@ -145,17 +145,18 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const slam = impact(parts, 0xff832e)
         const lens = halo(parts, mint, 4.7, 0.58)
         const track = add(parts, new T.Group())
+        const path = bright(0xff9137, 1.25)
         const stripe = new T.MeshBasicMaterial({
-          color: 0xff2b31,
+          color: 0xff9239,
           transparent: true,
           depthWrite: false,
           opacity: 0.15,
         })
         box(track, stripe, 14, 0.01, 4.9)
         for (const sign of [-1, 1]) {
-          box(track, scarlet, 14, 0.05, 0.077, 0, 0, sign * 2.45)
+          box(track, path, 14, 0.05, 0.077, 0, 0, sign * 2.45)
           for (let j = 0; j < 7; j++)
-            box(track, scarlet, 0.16, 0.07, 1.35, 2 * j - 6, 0, sign * 0.55).rotation.y = -sign * 0.58
+            box(track, path, 0.16, 0.07, 1.35, 2 * j - 6, 0, sign * 0.55).rotation.y = -sign * 0.58
         }
         batch(track)
         const leading = target(parts, 2.45, 0xff2647)
@@ -173,17 +174,28 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const heavy = b.hits === 2
           const flight = clamp((t - 42) / (b.slamTick - 42))
           const landing = 1 - smooth((t - 324) / 36)
-          const dive = returning + smooth(flight) * landing
+          const dive = returning + flight ** 2 * landing
           const settle = t - b.slamTick
           const shock = reduced || settle < 0 ? 0 : (1 - smooth(settle / 34)) * Math.cos(settle * 0.26)
           const { x, z } = b.eye
-          danger(settle < 0 && b.contactAge >= 25, x, -z, time * 1.72, clamp(t / b.slamTick), true)
+          // Amber predicts the landing. Red fills only on the final plunge.
+          const imminent = settle >= -28
+          danger(
+            settle < 0 && b.contactAge >= 25,
+            x,
+            -z,
+            time * 1.72,
+            clamp(t / b.slamTick),
+            imminent,
+            0.145,
+            imminent ? 0xff2647 : 0xff983a,
+          )
           slam(b.slam.x, 0.64, -b.slam.z, reduced ? 1 : settle / 44, heavy ? 7.2 : 4.5)
           const dir = Math.sign(b.slam.x)
           leading(b.sweeping, b.sweepX, -b.slam.z, time, 1, true)
           track.visible = sweep && settle < 0 && b.contactAge >= 22
-          track.scale.x = dir
-          track.position.set(-dir * 2, 0.15, -b.slam.z)
+          track.scale.x = (x - b.sweepX) / 14
+          track.position.set((x + b.sweepX) / 2, 0.15, -b.slam.z)
           scrape.visible = b.sweeping && !reduced
           if (scrape.visible) {
             for (let i = 0; i < scrape.count; i++) {
@@ -215,7 +227,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const soar = heavy && settle < 0
           const start = smooth(t / 58)
           const bank = side ? smooth(t / 33) * (1 - smooth((t - 92) / 29)) : 0
-          const lift = soar ? smooth(t / 54) * (1 - clamp(1 + settle / 30) ** 2) : 0
+          const lift = soar ? smooth(t / 54) * (1 - clamp(1 + settle / 30) ** 3) : 0
+          // Wind the last dive back so the airborne player stays in
+          // front of the visor until the instant the eye faces upward.
+          const windup = reduced || !soar ? 0 : smooth((t - 36) / 58) * (1 - clamp(1 + settle / 25) ** 4)
           if (side || soar) {
             back.visible = false
             const retreat = b.contactAge < b.slamTick
@@ -227,7 +242,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             core.position.set(
               T.MathUtils.lerp(px, side ? b.sweepX : x, a),
               base + (side ? 3.48 * arc + 1.12 * bank : 5.92 * lift),
-              T.MathUtils.lerp(pz, -z, a) - (side ? 4.1 : 3.2) * arc,
+              T.MathUtils.lerp(pz, -z, a) - (side ? 4.1 : 3.2) * arc - 3.2 * windup,
             )
             core.rotation.set(
               -Math.PI / 2 + bank * 0.83 + lift * 1.04,
@@ -235,13 +250,22 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               reduced ? 0 : dir * (bank * 0.34 + lift * 0.19),
             )
           }
-          if (!reduced && b.age - b.reversal < 64) {
-            const u = smooth((b.age - b.reversal) / 64)
-            core.rotation.z += dir * tau * u
-            core.position.y += 1.26 * Math.sin(Math.PI * u)
+          // Preserve the sweeping pose through contact, throwing the
+          // chassis toward the rear wall while the loose arms trail it.
+          const rebound = b.age - b.reversal
+          const carry = reduced ? 0 : 1 - smooth(rebound / 44)
+          if (!reduced && rebound < 72) {
+            const u = clamp(rebound / 72)
+            const recoil = (1 - (1 - clamp(rebound / 24)) ** 2) * (1 - smooth((rebound - 24) / 48))
+            core.rotation.x += 0.83 * carry
+            core.rotation.y -= dir * 0.46 * carry
+            core.rotation.z += dir * (tau * (1 - (1 - u) ** 1.65) - 0.34 * carry)
+            core.position.y += 1.12 * carry + 5.2 * u * (1 - u)
+            core.position.z -= 6.8 * recoil
+            core.position.x += dir * 1.6 * recoil
           }
           const span = 1.15 + 0.09 * shock + 0.08 * crouch - 0.08 * vault + 0.075 * lift
-          core.scale.set(span, span - 0.13 * crouch, 1.12 - 0.46 * dive - 0.1 * shock)
+          core.scale.set(span, span - 0.13 * crouch, 1.12 - 0.46 * dive - 0.18 * shock + 0.29 * carry)
           wings.forEach((wing, i) => {
             const s = i ? 1 : -1
             wing.rotation.set(
@@ -250,9 +274,9 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               s * (0.42 * crouch + 0.64 * vault + 0.18 * shock + 0.055 * Math.sin(time * 5)),
             )
             wing.position.z = -0.37 + 0.63 * crouch - 0.86 * vault
-            wing.rotation.z += s * lift * 0.54 + dir * bank * 0.76
-            wing.position.y += lift * 0.35 + (s === dir ? -1 : 1) * bank * 1.1
-            wing.position.z += lift * 1.37
+            wing.rotation.z += s * lift * 0.54 + dir * (bank - carry) * 0.76
+            wing.position.y += lift * 0.35 + (s === dir ? -1 : 1) * (bank - carry) * 1.1
+            wing.position.z += lift * 1.37 + 0.74 * shock - 0.85 * carry * Math.sin(rebound * 0.16)
             hand.copy(core.position)
             hand.x += s * 3.86
             toe.set(b.slam.x + s * 3.25, 0.25, -b.slam.z)
@@ -318,7 +342,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const u = clamp(age / returnTicks)
           const draw = smooth((b.phase - 15) / 57)
           const overload = held ? clamp((b.age - b.caught) / 185) : 0
-          const tint = returning || held ? (overload > 0.68 ? 0xff1d45 : gold) : 0x43caff
+          const tint = returning || held ? gold : 0x43caff
           const incoming = !held && !returning
           const railAligned = Math.abs(g.p.x - b.center.x - b.boltLane) < 1.9
           path(
@@ -349,7 +373,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             held ? 1 - overload : clamp(b.phase / 72),
             overload > 0.68,
             0.16,
-            tint,
+            overload > 0.68 ? 0xff1d45 : tint,
           )
           const flight = (p: T.Vector3, f: number) => {
             const v = clamp(f)
@@ -365,7 +389,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const charge =
             returning || held ? 1 : smooth((age - returnTicks) / 18) * (0.62 + 0.38 * smooth(b.phase / 52))
           orb.scale.setScalar(charge * (1 + overload * 0.26 + 0.045 * Math.sin(time * 17)))
-          orb.rotation.set(time * 4, time * 2, time * 3)
+          orb.rotation.set(time * 4 + overload ** 2 * tau * 2, time * 2, time * 3)
           light.material.color.setHex(tint)
           plasma.color.setHex(tint).multiplyScalar(1.7)
           spark.color.setHex(tint)
@@ -703,7 +727,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             glow.material.color.setHex(focus ? tint : gold)
           })
           const q = aim >= 0 ? b.tower(aim) : b.lock
-          armed(aim >= 0, q.x, -q.z, time * 2, 1, false, 0.15, locked ? 0xff2342 : mint)
+          armed(aim >= 0 && !locked, q.x, -q.z, time * 2, 1, false, 0.15, locked ? 0xff2342 : mint)
           const show = live && age > 17 && b.contactAge >= 0
           track(
             show,

@@ -87,7 +87,11 @@ export function aftershock(arena: T.Group, game: Game) {
     vents.forEach(({ x, z, scale }, i) => {
       const d = 2.7 + (2.6 + scale * 1.9) * Math.sqrt(u) * force
       const w = (0.46 + scale) * Math.sin(Math.PI * Math.sqrt(u)) * force
-      transform.makeScale(w, 0.64 * w, w).setPosition(x * d, 0.11 + w * 0.23 + u * 0.72, z * d)
+      // Each wing vents sideways on impact. Leave the eye and the
+      // approach clear while the two pressure plumes expand.
+      const dx = dive ? (x < 0 ? -1 : 1) * (d + 0.4 + Math.abs(x) * 0.9) : x * d
+      const dz = dive ? z * (1.55 + u) : z * d
+      transform.makeScale(w, 0.64 * w, w).setPosition(dx, 0.11 + w * 0.23 + u * 0.72, dz)
       vapor.setMatrixAt(i, transform)
     })
     vapor.instanceMatrix.needsUpdate = true

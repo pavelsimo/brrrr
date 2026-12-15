@@ -35,6 +35,15 @@ export function battleCamera(
   // approaches to keep a clean gap between the rings and their wings.
   const hunt = g.level === 'turing' ? 1 - MathUtils.smoothstep(rear, 0, 7) : 0
   const siege = g.level === 'blackwell'
+  const lock =
+    siege && !still && !b.defeated
+      ? MathUtils.smoothstep(b.phase, 164, 213) * (1 - MathUtils.smoothstep(b.phase, 257, 300))
+      : 0
+  // After the second punch the last core drops near the camera.
+  const refill =
+    !still && g.level === 'ampere' && b.overdrive && b.hits === 2
+      ? MathUtils.smoothstep(hit, 0, 40) * (1 - MathUtils.smoothstep(hit, 118, 163))
+      : 0
   // Start at the warp's shoulder. Lift into the tactical view before the
   // first hit. A side sweep needs the whole runway, a stomp needs the eye.
   const opening = still ? 0 : (1 - MathUtils.smoothstep(b.age, 1, 69)) * MathUtils.smoothstep(rear, 1, 6)
@@ -43,6 +52,10 @@ export function battleCamera(
     dive && b.hits === 1
       ? MathUtils.smoothstep(b.phase, 9, 52) * (1 - MathUtils.smoothstep(b.phase, 79, 121))
       : 0
+  // Look across the charge to separate 07 from the sweeping fist.
+  // A running reversal carries that angle into the upward recoil.
+  const flip = dive ? 1 - MathUtils.smoothstep(b.age - b.reversal, 12, 72) : 0
+  const shoulder = (b.overdrive ? 1 : -1) * (sweep * 3.25 + flip * 2.45)
   const highDive =
     dive && b.hits === 2 ? MathUtils.smoothstep(b.phase, 8, 41) * (1 - MathUtils.smoothstep(slam, -39, 1)) : 0
   const contact = still || hit < 0 ? 0 : 1 - MathUtils.smoothstep(hit, 0, 46)
@@ -71,7 +84,11 @@ export function battleCamera(
     opening * 6.1 -
     push * 2.68 +
     highDive * 1.9
-  const position = new Vector3(x + shift, y + height, -z + reach)
+  const position = new Vector3(
+    x + shift + shoulder,
+    y + height - 1.24 * flip,
+    -z + reach + refill * 4.5 - lock * 3.2,
+  )
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
@@ -83,9 +100,10 @@ export function battleCamera(
       duel * 0.05 +
       vault * 2.28 +
       hunt * 0.54 +
-      highDive * 1.47 -
+      highDive * 1.47 +
+      flip * 0.6 -
       close * (g.level === 'pascal' || g.level === 'ampere' ? -0.5 : 0.4),
-    -z + (siege ? 3.2 : 1.4) + rear * 0.35,
+    -z + (siege ? 3.2 : 1.4) + rear * 0.35 + refill * 2.4,
   )
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
