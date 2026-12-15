@@ -174,8 +174,15 @@ export function railLink(from: Surface, to: Surface, bend: number) {
 export type Rail = ReturnType<typeof railLink>
 
 export function railAt(s: number, samples = path) {
-  const b = samples.findIndex((p) => p.s >= s)
-  const i = b < 0 ? samples.length - 1 : Math.max(1, b)
+  // Distances increase along the pipe, even on bends that double back.
+  // Keep the first and last segments for queries beyond either endpoint.
+  let i = 1,
+    end = samples.length - 1
+  while (i < end) {
+    const mid = (i + end) >>> 1
+    if (samples[mid].s < s) i = mid + 1
+    else end = mid
+  }
   const l = samples[i - 1],
     r = samples[i],
     t = Math.min(1, (s - l.s) / (r.s - l.s))

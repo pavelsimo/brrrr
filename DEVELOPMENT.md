@@ -62,6 +62,8 @@ The camera follows a spline with eased starts and stops. A separate preview anim
 
 ## Local training and saves
 
+Run `node tests/student-perf.mjs` to benchmark one recorded route per course. It reports the median of five runs after a warmup. The columns measure total decision time over a race, full lesson validation including both simulations, and teammate setup on a retry with an unchanged lesson. Validation includes decision time.
+
 [student.ts](src/student.ts) builds a nearest-neighbor imitation policy per course. A demonstration stores runs of identical controls, including stick values, camera yaw and buttons. A private simulation reconstructs observations and actions up to the last checkpoint or finish. At each tick the student chooses the closest example for its current support or airborne state. Features include position, velocity, formation, jump state, nearby lifts and enemies, attack phase and held charges. The student's own physics determine the outcome. Its fallback on unseen surfaces is to run forward.
 
 Training runs when the player finishes, restarts or changes course. Validation uses a fresh student, allows five extra seconds and ends after twelve seconds without forward progress on the track or ninety seconds inside a dome. Recording and validation are bounded at four minutes per run. Pauses and mistakes can change the student's timing or leave it stuck. Keep the best overall demonstration per course, ranked by progress until a clear, then by lanes per second. Retain the best clear for each SM separately. Improved models increment that course's version. Until a route passes validation, 08 can switch into observation mode. A validated finisher races independently.

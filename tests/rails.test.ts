@@ -1,8 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
+import { railAt } from '../src/course.ts'
 import { coach } from '../src/coaching.ts'
 import { frames, rubin } from './routes.ts'
+
+test('rail sampling follows distance through a bend and preserves endpoint behavior', () => {
+  const path = [
+    { x: 0, y: 0, z: 0, s: 0 },
+    { x: 0, y: 0, z: 3, s: 3 },
+    { x: 3, y: 0, z: -1, s: 8 },
+  ]
+  assert.deepEqual(railAt(-1, path), { x: 0, y: 0, z: -1 })
+  assert.deepEqual(railAt(3, path), { x: 0, y: 0, z: 3 })
+  assert.deepEqual(railAt(5.5, path), { x: 1.5, y: 0, z: 1 })
+  assert.deepEqual(railAt(10, path), { x: 3, y: 0, z: -1 })
+})
 
 test('Rubin rides all four switchbacks without steering and saves each new floor', () => {
   const g = new Game('rubin')

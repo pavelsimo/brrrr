@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { HZ } from '../src/course.ts'
 import { Game } from '../src/sim.ts'
 import { Storage } from '../src/save.ts'
-import { Student, Demonstration, readLesson, train } from '../src/student.ts'
+import { Student, Demonstration, Policy, readLesson, train } from '../src/student.ts'
 import {
   frames,
   rail,
@@ -80,6 +80,40 @@ test('08 uses observations to pick a jump even with a different clock and slight
   player.p.x += 0.1
   assert.ok(student.policy.act(player).jump)
   assert.equal(student.game.tick, 0)
+})
+test('08 breaks distance ties by demonstration order even when running backwards', () => {
+  for (const z of [-1, 1]) {
+    const policy = new Policy('volta', [
+      [1, 0, z, 0, 0],
+      [1, 0, z, 0, 1],
+    ])
+    const g = new Game('volta')
+    g.step({ z })
+    // Halfway between the two observations, including velocity and jump grace.
+    g.p.z /= 2
+    g.v.z /= 2
+    g.coyote /= 2
+    assert.equal(policy.act(g).jump, true)
+    // Jump grace can make the earlier example closer even at the later Z.
+    g.p.z *= 2
+    g.coyote = 0
+    assert.equal(policy.act(g).jump, false)
+  }
+})
+test('a retry keeps the policy only for the same course and lesson and resets race state', () => {
+  const { demo } = teach('volta', '120 w,110 wj,120 w')
+  const lesson = train('volta', undefined, demo)!
+  assert.ok(lesson)
+  const first = new Student('volta', lesson)
+  first.step()
+  first.watching = true
+  const retry = new Student('volta', lesson, first)
+  assert.equal(retry.policy, first.policy)
+  assert.equal(retry.game.tick, 0)
+  assert.equal(first.game.tick, 1)
+  assert.equal(retry.watching, false)
+  assert.notEqual(new Student('volta', { ...lesson, chunks: [] }, first).policy, first.policy)
+  assert.notEqual(new Student('hopper', lesson, first).policy, first.policy)
 })
 test('untrained 08 returns to watch after missing the first jump', () => {
   const student = new Student('volta'),

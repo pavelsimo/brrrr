@@ -117,10 +117,12 @@ function observe(g: Game) {
     if (q.range) features.push(Math.abs(p.z - q.z) < 12 ? blockerX(q, g.tick) * 0.4 : 0)
   return features
 }
-type Example = { state: number[]; action: Input }
+const zFeature = 1 // p.z in observe()
+type Example = { state: number[]; action: Input; order: number }
 export class Policy {
-  examples = new Map<string, Example[]>()
+  private readonly examples = new Map<string, Example[]>()
   constructor(level: Level, chunks: Chunk[] = []) {
+    if (!chunks.length) return
     const demo = new Game(level)
     for (const [count, x, z, yaw, b] of chunks) {
       const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2) }
@@ -130,45 +132,68 @@ export class Policy {
         const state = observe(demo)
         const last = bucket.at(-1)
         if (last && state.every((n, i) => n === last.state[i])) last.action = action
-        else bucket.push({ state, action })
+        else bucket.push({ state, action, order: bucket.length })
         this.examples.set(key, bucket)
         demo.step(action)
       }
     }
+    // Stable sort keeps the most recent example last at each course position.
+    for (const bucket of this.examples.values()) bucket.sort((a, b) => a.state[zFeature] - b.state[zFeature])
   }
   act(g: Game): Input {
     const bucket = this.examples.get(g.tunnel ? 'tunnel' : g.ground)
     if (!bucket) return { z: 1 }
     const state = observe(g)
+    // Split just after our Z, then visit examples in order of increasing
+    // Z distance. Its square is a lower bound on the full distance.
+    let lo = 0,
+      hi = bucket.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (bucket[mid].state[zFeature] <= g.p.z) lo = mid + 1
+      else hi = mid
+    }
+    let left = lo - 1,
+      right = lo
     let distance = Infinity,
-      chosen: Input = { z: 1 }
-    for (let n = bucket.length - 1; n >= 0; n--) {
-      const e = bucket[n]
+      chosen: Example | undefined
+    while (left >= 0 || right < bucket.length) {
+      const back = left >= 0 ? g.p.z - bucket[left].state[zFeature] : Infinity
+      const ahead = right < bucket.length ? bucket[right].state[zFeature] - g.p.z : Infinity
+      if (Math.min(back, ahead) ** 2 > distance) break
+      const e = back <= ahead ? bucket[left--] : bucket[right++]
       let d = 0
-      for (let i = 0; i < state.length && d < distance; i++) d += (e.state[i] - state[i]) ** 2
-      if (d < distance) {
-        chosen = e.action
+      for (let i = 0; i < state.length && d <= distance; i++) d += (e.state[i] - state[i]) ** 2
+      if (d < distance || (d === distance && chosen && e.order > chosen.order)) {
+        chosen = e
         distance = d
         if (d === 0) break
       }
     }
-    return chosen
+    return chosen?.action ?? { z: 1 }
   }
 }
 export class Student {
   game: Game
-  policy: Policy
+  readonly policy: Policy
+  private readonly lesson?: Lesson
   farthest = 0
   stalled = 0
   out = false
   watching = false
   racing: boolean
   plan: string
-  constructor(level: Level, lesson?: Lesson) {
+  constructor(level: Level, lesson?: Lesson, previous?: Student) {
     this.plan = lesson?.sm ?? ''
     this.racing = !!lesson?.passed && currentLesson(lesson)
     this.game = new Game(level)
-    this.policy = new Policy(level, lesson?.chunks)
+    // Storage replaces a lesson when training improves it. Reuse only the
+    // read-only index on a retry, never the previous simulation or race state.
+    this.lesson = lesson
+    this.policy =
+      previous && previous.game.level === level && previous.lesson === lesson
+        ? previous.policy
+        : new Policy(level, lesson?.chunks)
   }
   // In practice, return to 07 as an observer after a missed jump. Validation
   // and races always run independently, even if a player takes a different path.

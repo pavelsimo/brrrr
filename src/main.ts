@@ -214,7 +214,7 @@ function restart(course?: Level, mode = course ? undefined : practice, round = c
   el('guide').hidden = !tutorial
   storage.level = level
   demo = new Demonstration()
-  student = new Student(level, practice ? undefined : storage.plan)
+  student = new Student(level, practice ? undefined : storage.plan, student)
   clear()
   if (menu.open) menu.close()
   if (result.open) result.close()
@@ -233,7 +233,7 @@ function restart(course?: Level, mode = course ? undefined : practice, round = c
   grid = new Grid(
     game,
     student,
-    !practice && storage.reserve ? new Student(level, storage.reserve) : undefined,
+    !practice && storage.reserve ? new Student(level, storage.reserve, grid.reserve) : undefined,
   )
   toastUntil = gainUntil = 0
   splits = new Splits(game.course.finish, practice ? undefined : storage.best)
