@@ -12,6 +12,8 @@ const enamel = `
   uniform vec3 tint, fill;
   uniform vec2 impact;
   uniform float seconds, strike, victory;
+  uniform vec3 dent;
+  uniform float pressure;
   #ifdef GRAVITY_WELL
     uniform vec3 towers[3];
     uniform vec4 laser, scorch;
@@ -47,6 +49,24 @@ const enamel = `
     float connector=line(abs(edge)-.27,.022)*step(10.49,r)*step(r,11.43);
     col+=fill*(bevel*.065+connector*.082);
     col+=vec3(.035,.05,.07)*line(abs(edge)-.25,.04)*line(r-9.98,.058);
+    // Capacitor banks along the rim charge up with each lost boss segment.
+    // Localize their reflections so the central arena stays readable.
+    float rimCell=fract(a*64.);
+    float charge=step(abs(rimCell-.5),.31)*line(r-11.05,.14);
+    float chase=.5+.5*cos(a*25.13274-seconds*2.7);
+    col+=mix(fill,tint,pressure)*pressure*(charge*(.17+.54*chase)+.16*light);
+    if(dent.z>0.) {
+      vec2 q=p-dent.xy;
+      float d=length(q);
+      float phi=atan(q.y,q.x+.0001);
+      float bend=phi*6.+sin(phi*4.)+.36*sin(d*6.+phi*3.)+.15*sin(d*18.);
+      float tear=abs(sin(bend))*d;
+      float edge=4.4+.68*sin(phi*7.)+.6*sin(phi*13.);
+      float crack=(1.-smoothstep(.05,.17,tear))*(1.-smoothstep(edge-.55,edge,d));
+      float heat=max(0.,1.-dent.z);
+      col*=1.-.73*crack-.36*(1.-smoothstep(1.,3.4,d));
+      col+=vec3(1.,.28,.046)*heat*(crack+.29*pool(q*.55));
+    }
     #ifdef GRAVITY_WELL
       // Ground the towers in a field of bevelled, interlocking hex plates.
       vec2 h = vec2(1.,1.73205);
@@ -138,6 +158,8 @@ export function deck(arena: T.Group, game: Game) {
     impact: { value: new T.Vector2() },
     seconds: { value: 0 },
     strike: { value: 1 },
+    pressure: { value: 0 },
+    dent: { value: new T.Vector3() },
     victory: { value: 0 },
   }
   const face = new T.Mesh(
@@ -213,6 +235,15 @@ export function deck(arena: T.Group, game: Game) {
       )
     }
     uniforms.seconds.value = t
+    const damage = b.hits - Number(b.contactAge < 0)
+    uniforms.pressure.value = b.active ? (damage / b.spec.hp) * (1 - unlock) : 0
+    // Preserve the last crater while Deadlock lifts into its next attack.
+    const planted = !b.defeated && b.phase >= b.slamTick
+    if (g.hopper && b.active && (planted || b.hits)) {
+      const q = planted ? b.slam : b.impact
+      const age = planted ? b.phase - b.slamTick : b.contactAge + 30
+      uniforms.dent.value.set(q.x, q.z, reduced ? 1 : (age + 1) / 82)
+    } else uniforms.dent.value.z = 0
     uniforms.strike.value = hit
     if (g.level === 'volta') uniforms.impact.value.set(0, 8)
     else uniforms.impact.value.set(b.impact.x, b.impact.z)

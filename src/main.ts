@@ -67,6 +67,8 @@ let ready = false
 let practice: 'boss' | 'tutorial' | undefined
 let tutorial: Tutorial | undefined
 let rush: Overdrive | undefined
+let parries = 0
+let dodges = 0
 const controller = () => navigator.getGamepads?.().find((o) => o?.connected)
 function useDevice(next: Device) {
   if (device === next) return
@@ -239,6 +241,7 @@ function restart(course?: Level, mode = course ? undefined : practice, round = c
     !practice && storage.reserve ? new Student(level, storage.reserve, grid.reserve) : undefined,
   )
   toastUntil = gainUntil = 0
+  parries = dodges = 0
   splits = new Splits(game.course.finish, practice ? undefined : storage.best)
   splitUntil = 0
   chain = new Chain()
@@ -330,13 +333,22 @@ function finish() {
   }
   el('score').innerHTML = throughput(run).toFixed(2) + ' <small>lanes/s</small>'
   const { smashed, rescued } = game.encounters
-  el('stats').textContent = [
-    practice ? 'Practice' : 'PB ' + seconds(storage.fastest[game.level]!),
-    smashed + ' ' + (smashed === 1 ? 'bot' : 'bots') + ' smashed',
-    rescued + ' rescued',
-    'Chain ' + chain.best,
-    chain.falls + (chain.falls === 1 ? ' fall' : ' falls'),
-  ].join(' · ')
+  const defense = [
+    parries + (parries === 1 ? ' parry' : ' parries'),
+    dodges + (dodges === 1 ? ' dodge' : ' dodges'),
+  ]
+  el('stats').textContent = practice
+    ? [game.boss.spec.name, ...defense, 'Chain ' + chain.best].join(' · ')
+    : [
+        'PB ' + seconds(storage.fastest[game.level]!),
+        smashed + ' ' + (smashed === 1 ? 'bot' : 'bots') + ' smashed',
+        rescued + ' rescued',
+        ...(game.breakers.count
+          ? [game.breakers.count + (game.breakers.count === 1 ? ' breaker' : ' breakers')]
+          : []),
+        'Chain ' + chain.best,
+        chain.falls + (chain.falls === 1 ? ' fall' : ' falls'),
+      ].join(' · ')
   el('math').textContent = run.lanes + ' lanes delivered in ' + (run.ticks / HZ).toFixed(2) + ' seconds'
   el('compare').textContent = practice
     ? 'Practice · No records saved'
@@ -665,13 +677,15 @@ function hud() {
   }
   hudText(
     'state',
-    game.shared
-      ? 'Shared +' + game.shared
-      : game.armored
-        ? 'Merged'
-        : game.tight > 0.55
-          ? 'Gathered'
-          : 'Warp lanes',
+    game.boss.active && game.boss.guard
+      ? 'Guard ready'
+      : game.shared
+        ? 'Shared +' + game.shared
+        : game.armored
+          ? 'Merged'
+          : game.tight > 0.55
+            ? 'Gathered'
+            : 'Warp lanes',
   )
   hudText('lanes', String(game.lanes))
   lights.forEach((lamp, n) => {
@@ -690,10 +704,13 @@ function hud() {
   const boss = game.boss
   const fork = game.mask !== undefined
   el('rush').hidden = !!tutorial || (!wall && !boss.active && !fork)
-  const tip =
-    settings.hints && !practice && !intro && !storage.best
-      ? coach(game, device !== 'keyboard', jumpKey, gatherKey)
-      : undefined
+  let tip
+  if (settings.hints && !practice && !intro && !boss.active && !fork && !run) {
+    const flight = game.glideHint
+    if (flight) tip = ['Glider', flight.replace('Gather', gatherKey).replace('Jump', jumpKey)]
+    else if (game.breakers.hint) tip = ['Breaker', game.breakers.hint.replace('Gather', gatherKey)]
+    else if (!storage.best) tip = coach(game, device !== 'keyboard', jumpKey, gatherKey)
+  }
   const prompt = el('coach')
   prompt.hidden = !tip
   if (
@@ -723,7 +740,10 @@ function hud() {
     hp.classList.toggle('impact', !settings.reduced && boss.contactAge >= 0 && boss.contactAge < 22)
     const cue = boss.cue(game)
     hudText('rushCount', rush && !game.tick ? 'Overdrive · ' + rush.progress : cue.label)
-    hudText('rushCue', practice && !game.tick ? 'Move to start' : cue.action)
+    hudText(
+      'rushCue',
+      practice && !game.tick ? 'Move to start' : cue.action.replace('tap Gather', 'tap ' + gatherKey),
+    )
     el('rushMeter').style.width = cue.progress * 100 + '%'
     el('rush').classList.toggle('warning', cue.warning)
   } else {
@@ -769,6 +789,14 @@ function hud() {
 }
 function message(type: string, value: number) {
   switch (type) {
+    case 'parry':
+      parries++
+      return 'Parry! · Guard ready'
+    case 'evade':
+      dodges++
+      return
+    case 'breaker':
+      return 'Breaker ×' + value + ' · Shared +4'
     case 'decoy':
       return 'Decoy! Watch the crown'
     case 'miss':
@@ -776,7 +804,7 @@ function message(type: string, value: number) {
     case 'clear':
       return 'Dome open · Run to the gate!'
     case 'charged':
-      return 'Perfect relay · Shared memory full'
+      return 'Perfect! · Shared memory full'
     case 'rejoin':
       return 'Warp reunited'
     case 'tunnel':

@@ -1,3 +1,5 @@
+import { GlideView } from './glide-view.ts'
+import { BreakerView } from './breaker-view.ts'
 import { routeFrame } from './route-camera.ts'
 import { battleCamera } from './battle-camera.ts'
 import { Exhaust, Touchdown, Slipstream, bossLocator } from './motion-fx.ts'
@@ -114,6 +116,8 @@ export class View {
   power = new Circuitry()
   board = board(this.hopperRoot, courses.hopper.finish)
   actors = new Actors(this.scene)
+  breakers = new BreakerView()
+  glide = new GlideView()
   guardians!: T.Group
   hardware = new Map<Level, Hardware>()
   worlds = new Map<Level, ReturnType<typeof stage>>()
@@ -185,6 +189,8 @@ export class View {
     this.hopperRoot.add(this.record, this.stage, this.rails, this.guide)
     this.scene.add(
       this.hopperRoot,
+      this.breakers.root,
+      this.glide.root,
       this.hero,
       this.ghost,
       this.lanes,
@@ -472,6 +478,7 @@ export class View {
     }
     if (['spring', 'catapult', 'slipstream'].includes(type)) this.boostTime = t
     if (type === 'jump' || this.boostTime === t) this.springTime = t
+    if (type === 'jet' || type === 'glide') this.boostTime = t
     if (type === 'wake') this.wakeTime = t
     if (['loss', 'crash', 'hit', 'snatch'].includes(type)) this.hurtTime = t
     if (
@@ -551,6 +558,7 @@ export class View {
     for (const instance of this.hardware.values()) instance.root.visible = hw === instance
     hw.update(g, student, settings.reduced, dt, reserve, !!intro)
     this.actors.update(g, student, settings.reduced, reserve)
+    this.breakers.update(g, settings.reduced)
     const ghost = settings.ghost && best && g.tick && !g.finished ? ghostAt(best, g.tick) : undefined
     if (ghost) {
       this.ghost.position.copy(world(ghost))
@@ -563,6 +571,7 @@ export class View {
     const t = g.tick / HZ,
       p = world(g.p).lerp(this.last, 1 - alpha)
     if (this.resetCamera) p.copy(world(g.p))
+    this.glide.update(g, p, this.camera, settings.reduced || settings.low)
     const vx = g.v.x,
       vz = g.v.z,
       travel = Math.hypot(vx, vz)
@@ -572,7 +581,7 @@ export class View {
     const mix = (rate: number) => 1 - Math.exp(-dt * rate)
     let turn = 0
     if (travel > 0.2) {
-      const angle = Math.atan2(-vx, vz)
+      const angle = g.glide ? -g.glide.bank*0.05 : Math.atan2(-vx, vz)
       turn = Math.atan2(Math.sin(angle - this.face), Math.cos(angle - this.face))
       this.face += turn * mix(16)
     }
@@ -608,6 +617,10 @@ export class View {
       moving ? m.roll : 0,
       'YXZ',
     )
+    if (g.glide) {
+      this.hull.position.y += 0.27
+      this.hull.rotation.z = moving ? -g.glide.bank * 0.076 : 0
+    }
     this.antenna.rotation.set(
       moving ? 0.59 * m.running + 0.13 * Math.sin(clock * 15) - m.land : 0,
       0,
@@ -684,7 +697,7 @@ export class View {
     ;(art?.barriers ?? this.board.barriers).forEach(
       (b, i) => (b.visible = g.p.z < g.course.gates[i].z || Math.cos(this.yaw) < 0),
     )
-    this.marker.visible = !!support && !g.tunnel && !rail && !g.ground && p.y - shadow > 0.14
+    this.marker.visible = !!support && !g.tunnel && !g.glide && !rail && !g.ground && p.y - shadow > 0.14
     this.marker.position.copy(this.shadow.position)
     this.marker.position.y += 0.037
     this.marker.scale.setScalar(1 + T.MathUtils.clamp((p.y - shadow) * 0.07, 0, 0.35))
@@ -749,6 +762,21 @@ export class View {
             5,
           )
         : 0
+    // Let 07 take the foreground during a counter. The outer rows bank
+    // clear of the lens before contact, then spring back in sequence.
+    const b = g.boss
+    const approach =
+      b.active && !b.defeated && g.hopper
+        ? (1 -
+            T.MathUtils.smoothstep(
+              Math.hypot(g.p.x - b.center.x - b.eye.x, g.p.z - b.center.z - b.eye.z),
+              1.8,
+              5.3,
+            )) *
+          T.MathUtils.smoothstep(p.y - b.center.y, 0.1, 1.6)
+        : 0
+    const scatter = b.active && b.contactAge >= 0 ? 1 - T.MathUtils.smoothstep(b.contactAge, 8, 58) : 0
+    const part = moving ? Math.max(approach, scatter) * (1 - g.tight) : 0
     for (let n = 1; n < g.lanes; n++) {
       const d = slot(n, g.tight)
       d.y -= pistonLift * Math.min(0.9, 0.43 - 0.13 * d.z)
@@ -758,8 +786,27 @@ export class View {
       const f = moving
         ? follower(n, clock, g.tight, m, t - this.landTime, n >= g.lanes - 4 ? t - this.wakeTime : 99)
         : undefined
+      if (part > 0) {
+        const side = Math.sign(d.x)
+        const row = (n - 1) >> 3
+        d.x += side * part * (1.84 + row * 0.23)
+        d.z -= part * (1.35 - row * 0.21)
+        d.y -= Math.max(0, p.y - b.center.y - pistonLift) * part * 0.59
+        if (f) {
+          f.roll -= side * part * 0.65
+          f.yaw += side * part * 0.8
+          f.y += 0.57 * Math.sin(Math.PI * T.MathUtils.smoothstep(b.contactAge - row * 4, 0, 40))
+        }
+      }
       const bob = f?.y ?? 0
-      if (g.tunnel) {
+      if (g.glide) {
+        const side=n%2?1:-1
+        const rank=(n-1)>>1
+        const x=side*(0.97+rank%5*0.61)*(1-0.72*g.tight)
+        const z=1.37+rank%5*0.3+Math.floor(rank/5)*0.63
+        addLane(p.x+x,p.y+0.33-g.glide.bank*x*0.057+0.55*g.tight+bob,p.z+z,0.43-0.09*g.tight,
+          g.tight>0.5?0x7dffed:0xffedb5,f?.pitch,0,-g.glide.bank*0.057)
+      } else if (g.tunnel) {
         const side = n % 2 ? 1 : -1
         const row = (n - 1) >> 1
         addLane(
@@ -810,7 +857,7 @@ export class View {
     this.lanes.count = index
     this.lanes.instanceMatrix.needsUpdate = true
     if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
-    if (moving && !settings.low && !below && this.hero.visible && !g.boss.active) {
+    if (moving && !settings.low && !below && this.hero.visible && !g.boss.active && !g.glide) {
       const thrust = Math.min(
         1.3,
         0.12 +
@@ -842,8 +889,11 @@ export class View {
           : undefined
     if (shot && g.mega) shot.offset.multiplyScalar(1.29)
     const chase = (shot?.weight ?? 0) * (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.05, 0.9))
+    const soaring = g.glide
+      ? T.MathUtils.smoothstep(g.glide.u, 0, 0.12) * (1 - T.MathUtils.smoothstep(g.glide.u, 0.82, 1))
+      : 0
     const speedFov =
-      moving && !g.boss.active && !g.tunnel ? m.running * 2.8 + chase * 25 + m.takeoff * 1.5 : 0
+      moving && !g.boss.active && !g.tunnel ? m.running * 2.8 + chase * 25 + soaring * 12 + m.takeoff * 1.5 : 0
     const rush = Math.max(
       chase,
       g.tunnel ? 0.83 : 0,
@@ -917,6 +967,11 @@ export class View {
       lift = T.MathUtils.lerp(lift, 14.2, crossing)
       offset = T.MathUtils.lerp(offset, -0.675, crossing)
     }
+    if (g.glide) {
+      arm = T.MathUtils.lerp(arm, 10.1, soaring)
+      lift = T.MathUtils.lerp(lift, 5.4, soaring)
+      offset = T.MathUtils.lerp(offset, -0.29+Math.min(0.24, Math.max(-0.13, g.v.y*0.021)), soaring)
+    }
     const pos = this.focus
       .clone()
       .add(new T.Vector3(-Math.sin(this.yaw) * arm, lift, Math.cos(this.yaw) * arm))
@@ -950,7 +1005,7 @@ export class View {
     this.camera.rotation.order = 'YXZ'
     const snap = this.resetCamera || !moving
     this.chase += (chase - this.chase) * (snap ? 1 : mix(16))
-    this.bank += ((shot?.turn ?? 0) * chase - this.bank) * (snap ? 1 : mix(8))
+    this.bank += ((shot?.turn ?? 0) * chase + (moving ? (g.glide?.bank ?? 0) * soaring * 0.14 : 0) - this.bank) * (snap ? 1 : mix(8))
     const toHero = p.clone().sub(this.camera.position)
     const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))
     const heading = Math.atan2(toHero.x, -toHero.z) + 0.095 * this.bank

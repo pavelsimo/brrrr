@@ -66,6 +66,26 @@ export function battleSound(audio: Audio, game: Game) {
   const z = game.p.z - b.center.z
   const pan = (worldX: number) => Math.tanh((worldX - x * 0.4) / 7)
   const contact = level === 'volta' ? 0 : pan(b.impact.x)
+  // Warn from the side that will be hit. Keep simultaneous impacts quieter
+  // than the pitched reply of a successful parry.
+  for (const shot of b.volley) {
+    const ticks = shot.land - t
+    const side = pan(shot.x)
+    if (ticks === 47) {
+      play('air', 330, 2110, 0.37, 0.074, pan(shot.fromX), { attack: 0.3, endPan: side })
+    }
+    if (ticks === 0 && !shot.parried) {
+      play('triangle', 117, 41, 0.18, 0.057, side)
+      play('air', 1900, 320, 0.24, 0.091, side)
+    }
+  }
+  if (b.lastParry === b.age) {
+    play('air', 5400, 240, 0.14, 0.3, pan(x))
+    for (const [i, hz] of [784, 1175, 1568].entries())
+      play('sine', hz * 0.92, hz, 0.43, 0.115, pan(x), { delay: i * 0.04, endPan: 0 })
+  } else if (b.lastEvade === b.age) {
+    play('air', 810, 4100, 0.18, 0.15, pan(x - game.v.x), { attack: 0.042, endPan: pan(x + game.v.x) })
+  }
 
   // The return travels for a quarter second before the strike lands.
   if (b.contactAge < 0) {
@@ -150,13 +170,18 @@ export function battleSound(audio: Audio, game: Game) {
     }
     case 'hopper': {
       const side = pan(b.slam.x)
-      if (t === 45) play('air', 2240, 480, 0.55, 0.39, 0, { attack: 0.48, endPan: side })
-      if (t === 105) {
+      if (b.hits === 1 && t === 58) {
+        play('air', 950, 2700, 0.53, 0.34, -side, { attack: 0.17, endPan: side })
+        play('triangle', 172, 65, 0.52, 0.093, -side, { attack: 0.12, endPan: side })
+      }
+      if (b.hits === 2 && t === 19) play('sine', 96, 698, 0.56, 0.091, 0, { attack: 0.46, endPan: side })
+      if (t === b.slamTick - 60) play('air', 2240, 480, 0.55, 0.39, 0, { attack: 0.48, endPan: side })
+      if (t === b.slamTick) {
         play('sine', 148, 32, 0.47, 0.22, side)
         play('air', 2200, 130, 0.39, 0.44, side)
         play('triangle', 184, 70, 0.32, 0.12, side, { delay: 0.058 })
       }
-      if (t === 139 || t === 229) play('sine', 660, 988, 0.23, 0.058, pan(b.eye.x))
+      if (t === b.slamTick + 34 || t === b.slamTick + 124) play('sine', 660, 988, 0.23, 0.058, pan(b.eye.x))
       break
     }
     case 'volta': {
@@ -207,7 +232,7 @@ export function battleSound(audio: Audio, game: Game) {
         play('air', 620, 3300, 0.33, 0.26, pan(x), { attack: 0.066, endPan: pan(b.highEyeX) })
       }
       if (t >= beamStart && (t - beamStart) % 18 === 0) {
-        const pair = level === 'maxwell' && b.overdrive
+        const pair = b.crossfire
         for (let i = 0; i < (pair ? 2 : 1); i++) {
           if (b.crossed & (1 << i)) continue
           const sideways = (b.beamAxis === 'x') !== !!i

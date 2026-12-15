@@ -1,3 +1,4 @@
+import { counterNames, hazard, parryTicks, plan, type Volley } from './counterplay.ts'
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
@@ -37,13 +38,13 @@ export const guardians = {
     name: 'Frostbite',
     hp: 3,
     sides: 5,
-    tip: 'Skate through the blue crystals while gathered. Jump red shards and brake early on the ice.',
+    tip: 'Skate through the blue crystals while gathered. Jump red shards or tap Gather at contact to shatter them.',
   },
   maxwell: {
     name: 'Overheat',
     hp: 4,
     sides: 7,
-    tip: 'Jump each firewall as it reaches you. A clean crossing sends the heat back. Watch the direction change.',
+    tip: 'Jump the firewalls or tap Gather as a side vent erupts to send the flames back.',
   },
   pascal: {
     name: 'Stack Overflow',
@@ -117,6 +118,52 @@ export class Boss {
   blast = { x: 0, z: 0 }
   lastBlast = -999
   lastDamage = -999
+  volley: Volley[] = []
+  guard = false
+  lastParry = -999
+  lastEvade = -999
+  private guarded = -999
+  private press = -999
+  private tight = 0
+  private held = false
+  get deflecting() {
+    return this.age - this.press < parryTicks
+  }
+  private parry(g: Game) {
+    if (this.lastParry >= this.press) return
+    this.guard = true
+    this.lastParry = this.age
+    g.emit('parry')
+  }
+  private barrage(g: Game, x: number, y: number, z: number) {
+    // A quick release and press can rearm even before the formation
+    // has opened completely. A long hold cannot refresh the window.
+    const holding = g.tight > this.tight || g.tight === 1
+    if (holding && !this.held && this.age - this.press >= parryTicks) this.press = this.age
+    this.held = holding
+    this.tight = g.tight
+    // Attack clocks restart after a miss or a hit. Unbounded phases
+    // (the skating and ramming fights) keep attacking until interrupted.
+    if (this.phase % 216 === 1 && (this.phase === 1 || this.level === 'ampere' || this.level === 'kepler')) {
+      this.volley.length = 0
+      plan(this, x, z)
+    }
+    for (const shot of this.volley) {
+      const left = shot.land - this.phase
+      if (left < 0) continue
+      const danger = hazard(this, g, shot, x, z)
+      if (danger) shot.inside = true
+      if (left) continue
+      if (danger && this.deflecting) {
+        shot.parried = true
+        this.parry(g)
+      } else if (danger && y < shot.height) this.hurt(g)
+      else if (shot.inside && this.age - this.lastEvade > 36 && this.age - this.lastDamage > 36) {
+        this.lastEvade = this.age
+        g.emit('evade')
+      }
+    }
+  }
 
   constructor(level: Level, center: Surface) {
     this.level = level
@@ -153,17 +200,33 @@ export class Boss {
     if (this.overdrive) return { x: [-4, 5, -5][this.hits] ?? 0, z: this.hits === 1 ? 1 : -4 }
     return { x: [0, -5, 5][this.hits] ?? 0, z: this.hits === 1 ? 0 : -3 }
   }
+  get slamTick() {
+    return [105, 121, 112][this.hits] ?? 105
+  }
+  get sweeping() {
+    return this.hits === 1 && this.phase >= 58 && this.phase < this.slamTick
+  }
+  get sweepX() {
+    // The eye skims across the floor before it plants, keeping the
+    // exposed eye at the same point as the end of the pressure front.
+    const u = clamp((this.phase - 58) / (this.slamTick - 58))
+    return this.slam.x * (2.8 * u - 1.8)
+  }
+  get shockwave() {
+    return this.overdrive || this.hits === 2
+  }
   get slideEnd() {
     return { x: [4, -4, 3][this.hits] ?? 0, z: this.hits === 1 ? -5 : 1 }
   }
   get eye() {
     const q = this.slam
     if (!this.overdrive) return q
-    const u = 0.5 - 0.5 * Math.cos(Math.PI * clamp((this.phase - 105) / 145))
+    const u =
+      0.5 - 0.5 * Math.cos(Math.PI * clamp((this.phase - this.slamTick) / (this.hits === 1 ? 122 : 134)))
     return { x: q.x + (this.slideEnd.x - q.x) * u, z: q.z + (this.slideEnd.z - q.z) * u }
   }
   get shock() {
-    return 3.2 + (this.phase - 105) * 0.115
+    return 3.2 + (this.phase - this.slamTick) * 0.115
   }
   hoopX(z: number) {
     if (!this.overdrive) return [-4, 4, 0][this.hits] ?? 0
@@ -173,8 +236,18 @@ export class Boss {
     const z = 7 - Math.max(0, this.phase - 90) * 0.1
     return { x: this.hoopX(z), z, high: this.overdrive ? this.hits === 1 : this.hits !== 1 }
   }
+  get boltLane() {
+    return [-5, 5, 0][this.hits] ?? 0
+  }
+  boltX(z: number) {
+    const u = clamp((7 - z) / 8)
+    if (this.hits === 1) return this.boltLane - 8 * (1 - u * u * (3 - 2 * u))
+    if (this.hits === 2) return 4.6 * Math.sin(2 * Math.PI * u) * (1 - u ** 4)
+    return this.boltLane
+  }
   get bolt() {
-    return { x: [-5, 5, 0][this.hits] ?? 0, z: 7 - Math.max(0, this.phase - 72) * 0.09 }
+    const z = 7 - Math.max(0, this.phase - 72) * 0.09
+    return { x: this.boltX(z), z }
   }
   get piston() {
     if (this.overdrive) return { x: [-4, 5, 0][this.hits] ?? 0, z: -3 }
@@ -201,6 +274,9 @@ export class Boss {
     const a = age * 0.0045 + (i * Math.PI) / 3
     const radius = this.overdrive ? 5 + 2 * Math.cos(age * 0.017 + i * Math.PI) : 6
     return { x: Math.sin(a) * radius, z: -2 - Math.cos(a) * radius }
+  }
+  get crossfire() {
+    return this.level === 'maxwell' && (this.overdrive || this.hits >= 2)
   }
   get beamAxis() {
     if (this.overdrive && this.level === 'pascal' && this.hits !== 1) return 'x'
@@ -240,6 +316,7 @@ export class Boss {
     return { x: 6 * (i - 1 + (to - i) * (0.5 - 0.5 * Math.cos(u * Math.PI))), z: 1 + 3 * (i - 1) * arc }
   }
   private retry() {
+    this.volley.length = 0
     this.phase = 0
     this.attempts++
     this.caught = 0
@@ -250,13 +327,20 @@ export class Boss {
     this.crossed = 0
     this.impact = { x, z, y }
     this.lastHit = this.age
+    this.volley.length = 0
     this.phase = 0
     this.caught = this.launched = 0
     this.hits++
     if (this.level !== 'volta') g.emit('strike', this.hits)
   }
   private hurt(g: Game) {
-    if (this.age - this.lastDamage < 72) return
+    if (this.age - Math.max(this.lastDamage, this.guarded, this.lastParry) < 72) return
+    if (this.guard && !g.armored && !g.clone) {
+      this.guard = false
+      this.guarded = this.age
+      g.emit('shield')
+      return
+    }
     this.lastDamage = this.age
     if (g.armored || g.clone) {
       g.emit('shield')
@@ -289,6 +373,8 @@ export class Boss {
     g.p.x = c.x + x
     g.p.z = c.z + z
     const t = ++this.phase
+    if (this.level === 'blackwell' && t <= lockTick) this.lock = { x, z }
+    this.barrage(g, x, y, z)
     switch (this.level) {
       case 'rubin': {
         const q = this.hoop
@@ -304,12 +390,16 @@ export class Boss {
       }
       case 'hopper': {
         const d = distance(x, z, this.eye)
-        if (t === 45) g.emit('warning')
-        if (t === 105 && d < 3.2 && y < 0.85) this.hurt(g)
-        if (this.overdrive && t > 105 && Math.abs(distance(x, z, this.slam) - this.shock) < 0.5 && y < 0.85)
-          this.hurt(g)
+        const impact = this.slamTick
+        if (t === (this.hits === 1 ? 28 : this.hits === 2 ? 72 : 45)) g.emit('warning')
+        const sweep = this.sweeping && Math.hypot(x - this.sweepX, z - this.slam.z) < 2.45
+        const wave = this.shockwave && t > impact && Math.abs(distance(x, z, this.slam) - this.shock) < 0.5
+        if ((sweep || wave || (t === impact && d < 3.2)) && y < 0.85) {
+          if (this.deflecting) this.parry(g)
+          else this.hurt(g)
+        }
         // The face lies flat after a slam. Only descending feet can hit the lens.
-        if (t >= 105 && t <= 324 && d < 1.85 && g.v.y < 0 && y <= 1.75 && y > 1.55) {
+        if (t >= impact && t <= 324 && d < 1.85 && g.v.y < 0 && y <= 1.75 && y > 1.55) {
           this.strike(g, this.eye.x, this.eye.z, y)
           g.launch(9)
         } else if (t >= 360) this.retry()
@@ -357,7 +447,6 @@ export class Boss {
         break
       }
       case 'blackwell':
-        if (t <= lockTick) this.lock = { x, z }
         if (t === lockTick) g.emit('warning')
         if (t === blastTick) {
           this.lastBlast = this.age
@@ -377,8 +466,12 @@ export class Boss {
         for (let i = 0; i < 6; i++) {
           const q = this.crystal(i)
           if (this.broken.has(i) || distance(x, z, q) > 1.55 || y > 1.2) continue
-          if (i % 2) this.hurt(g)
-          else if (g.tight > 0.55 && speed > 4) {
+          if (i % 2) {
+            if (this.deflecting) {
+              this.broken.add(i)
+              this.parry(g)
+            } else this.hurt(g)
+          } else if (g.tight > 0.55 && speed > 4) {
             this.broken.add(i)
             this.strike(g, q.x, q.z)
           }
@@ -407,12 +500,20 @@ export class Boss {
           }
         }
         if (t === beamStart - 48) g.emit('warning')
-        const pair = this.overdrive && this.level === 'maxwell'
+        // A risky move out to a vent can interrupt the entire cast.
+        // Leave the return flight visible all the way to the visor.
+        const reflected = this.volley.find((shot) => shot.parried)
+        if (this.level === 'maxwell' && reflected) {
+          if (t === reflected.land + 34) this.strike(g, 0, 6, 4)
+          break
+        }
+        const pair = this.crossfire
         const side = this.beamAxis === 'x'
         const first = !(this.crossed & 1) && Math.abs((side ? x : z) - this.front) < 0.55
         const second = pair && !(this.crossed & 2) && Math.abs((side ? z : x) - this.crossFront) < 0.55
         if (t >= beamStart && (first || second)) {
-          if (y < 0.85) {
+          if (this.deflecting && this.level === 'maxwell') this.parry(g)
+          if (y < 0.85 && !(this.deflecting && this.level === 'maxwell')) {
             this.hurt(g)
             this.retry()
           } else if (this.level === 'maxwell') {
@@ -463,6 +564,25 @@ export class Boss {
         'Parallel reduction',
         this.collapse,
       )
+    const threat = this.volley.find(
+      (shot) =>
+        shot.land > t &&
+        shot.land - t < 76 &&
+        hazard(this, g, shot, g.p.x - this.center.x, g.p.z - this.center.z),
+    )
+    if (threat && !(this.level === 'pascal' && this.launched) && !(this.level === 'hopper' && t > 58))
+      return hint(
+        counterNames[this.level],
+        this.deflecting
+          ? 'Parry ready'
+          : this.level === 'blackwell'
+            ? 'Shelter at gold'
+            : this.level === 'maxwell'
+              ? 'Tap Gather to return'
+              : 'Dodge or tap Gather',
+        1 - (threat.land - t) / 76,
+        true,
+      )
     switch (this.level) {
       case 'rubin': {
         const { high, z } = this.hoop
@@ -475,16 +595,33 @@ export class Boss {
         )
       }
       case 'hopper':
-        if (this.overdrive && t >= 45 && t <= 324) {
+        if (this.hits === 1 && t < this.slamTick)
+          return hint(
+            'Side sweep',
+            t < 58
+              ? 'Watch the flank'
+              : t < this.slamTick - 43
+                ? 'Jump the sweep'
+                : g.ground
+                  ? 'Jump to cyan'
+                  : 'Aim for cyan',
+            t / this.slamTick,
+            t >= 58,
+          )
+        if (this.hits === 2 && t < 72) return hint('High dive', 'Wait for the drop', t / 72)
+        if (this.shockwave && t >= 45 && t <= 324) {
           const gap = distance(g.p.x - this.center.x, g.p.z - this.center.z, this.slam) - this.shock
-          if (t <= 105 || gap >= -0.5) return hint('Shockwave', 'Jump the ring', t / 105, gap < 6)
-          return hint('Sliding eye', 'Chase and stomp', (324 - t) / 219)
+          if (t <= this.slamTick || gap >= -0.5)
+            return hint('Shockwave', 'Jump the ring', t / this.slamTick, gap < 6)
+          return this.overdrive
+            ? hint('Sliding eye', 'Chase and stomp', (324 - t) / 219)
+            : hint('Eye exposed', 'Stomp the eye', (360 - t) / 248)
         }
         return t < 45 || t > 324
-          ? hint('Eye stomp', 'Watch the dive', t / 105)
-          : t < 105
-            ? hint('Incoming dive', 'Jump the slam', t / 105, true)
-            : hint('Eye exposed', 'Stomp the eye', (360 - t) / 255)
+          ? hint('Eye stomp', 'Watch the dive', t / this.slamTick)
+          : t < this.slamTick
+            ? hint('Incoming dive', 'Jump the slam', t / this.slamTick, true)
+            : hint('Eye exposed', 'Stomp the eye', (360 - t) / (360 - this.slamTick))
       case 'volta':
         if (
           this.overdrive &&
@@ -516,14 +653,16 @@ export class Boss {
         const d =
           (this.front - (this.beamAxis === 'x' ? g.p.x - this.center.x : g.p.z - this.center.z)) *
           this.beamDirection
-        if (this.overdrive && this.level === 'maxwell') {
+        if (this.level === 'maxwell' && this.volley.some((shot) => shot.parried))
+          return hint('Flare returned', 'Counterattack!', 1)
+        if (this.crossfire) {
           const cross =
             (this.crossFront - (this.beamAxis === 'x' ? g.p.z - this.center.z : g.p.x - this.center.x)) *
             this.crossDirection
           const near = [d, cross].some((n, i) => !(this.crossed & (1 << i)) && n < 0 && n > -5)
           return hint(
             this.crossed ? 'One wall left' : 'Crossfire',
-            near && g.ground ? 'Jump now!' : this.crossed ? 'Clear the next' : 'Jump both walls',
+            near && g.ground ? 'Jump or tap Gather' : this.crossed ? 'Clear the next' : 'Jump both walls',
             t / (beamStart + this.beamDuration),
             near,
           )
@@ -531,7 +670,12 @@ export class Boss {
         if (this.level === 'pascal' && this.contactAge < 30)
           return hint('Direct hit', 'Rebound!', this.contactAge / 30)
         if (t > beamStart && d < 0 && d > -5 && g.ground)
-          return hint('Firewall', 'Jump now!', 1 + d / 5, true)
+          return hint(
+            'Firewall',
+            this.level === 'maxwell' ? 'Jump or tap Gather' : 'Jump now!',
+            1 + d / 5,
+            true,
+          )
         if (this.level === 'pascal')
           return this.launched && !g.ground
             ? hint(
@@ -550,7 +694,7 @@ export class Boss {
             : this.beamDirection === 1
               ? 'From the left'
               : 'From the right',
-          'Jump the firewall',
+          'Jump or parry a vent',
           t / (beamStart + this.beamDuration),
         )
       }

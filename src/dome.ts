@@ -1,3 +1,4 @@
+import { aftershock } from './aftershock.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
 import { overdriveArt } from './overdrive-art.ts'
@@ -56,6 +57,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
   const surface = deck(arena, game)
+  const debris = aftershock(arena, game)
   const machines = scenery(arena, game)
   const neon = bright(c.color, 0.8)
   const core = add(arena, model, 0, 4.7, -8.7)
@@ -87,6 +89,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     const windup = b.active && !end && b.cue(g).warning
     const hit = reduced || since < 0 ? 1 : Math.min(1, since / 62)
     surface(g, t, collapse, reduced, hit)
+    debris(g, reduced)
     machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup)
     core.visible = back.visible = b.active
     const progress = b.active ? appear(b, dt, reduced) : 0

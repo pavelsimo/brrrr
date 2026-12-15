@@ -1,3 +1,5 @@
+import { flightPaths, padUnder, takeOff, type Glide, type FlightPath } from './glide.ts'
+import { Breakers } from './breakers.ts'
 import { banks } from './banking.ts'
 import { atSpur, canCutHopper, crossRelay, cutHopper, cutRubin } from './rail-cuts.ts'
 import { Relay } from './relay.ts'
@@ -111,6 +113,18 @@ export class Game {
   get mask() {
     if (this.branch && this.lanes > 1) return this.p.z < this.branch.z ? 0 : 1
   }
+  paths: FlightPath[]
+  glide?: Glide
+  get glideHint() {
+    if (this.glide) return this.glide.hint
+    if (this.boss.active || this.tunnel || this.rail >= 0) return
+    if (padUnder(this)) return 'Gather + Jump to fly'
+    if (
+      this.paths.some(({ pad }) => pad.z > this.p.z && pad.z - this.p.z < 9 && Math.abs(pad.x - this.p.x) < 6)
+    )
+      return 'Blue wings · Gather + Jump'
+  }
+  breakers: Breakers
   encounters: Encounters
   moving: Surface[]
   lifts: Surface[]
@@ -124,6 +138,8 @@ export class Game {
     this.boss = new Boss(level, this.course.arena)
     this.encounters = new Encounters(this.course)
     this.lifts = this.course.lifts(0)
+    this.breakers = new Breakers(this)
+    this.paths = flightPaths(this)
     if (this.course.enemies.some((b) => b.platform)) this.encounters.advance(0, this.lifts)
     this.moving = level === 'hopper' ? tiles(0) : []
     if (level !== 'hopper') {
@@ -229,6 +245,7 @@ export class Game {
     this.railExit = false
     this.ride = undefined
     this.tunnel = undefined
+    this.glide = undefined
     this.hold = 0
     this.branch = undefined
     this.emit('recover')
@@ -302,6 +319,16 @@ export class Game {
     this.encounters.advance(this.tick, this.lifts)
     if (this.tunnel) {
       fly(this, i)
+      return
+    }
+    if (this.glide) {
+      this.glide.step(this, i)
+      return
+    }
+    const pad = i.gather && i.jump && padUnder(this)
+    if (pad) {
+      takeOff(this, pad)
+      this.glide!.step(this, i)
       return
     }
     if (this.ride) {
@@ -630,6 +657,7 @@ export class Game {
         this.lanes += 4
         this.emit('wake', 4)
       })
+    this.breakers.update(this)
     this.boss.step(this)
     if (this.boss.clear && this.ground === 'port' && this.p.z >= this.course.finish) {
       this.finished = true

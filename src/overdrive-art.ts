@@ -61,7 +61,7 @@ export function overdriveArt(arena: T.Group, game: Game) {
         )
         wave.rotation.x = -Math.PI / 2
         return ({ boss: b }) => {
-          wave.visible = b.phase >= 105 && b.shock < 22
+          wave.visible = b.phase >= b.slamTick && b.shock < 22
           wave.material.uniforms.center.value.set(b.slam.x, b.slam.z)
           wave.material.uniforms.radius.value = b.shock
         }
@@ -189,7 +189,10 @@ export function overdriveArt(arena: T.Group, game: Game) {
   }
   const draw = build()
   return (g: Game, t: number, reduced: boolean) => {
-    part.visible = g.boss.overdrive && g.boss.active && !g.boss.defeated
+    part.visible =
+      (g.boss.overdrive || g.boss.crossfire || (g.level === 'hopper' && g.boss.shockwave)) &&
+      g.boss.active &&
+      !g.boss.defeated
     if (part.visible) draw(g, reduced ? 0 : t)
   }
 }

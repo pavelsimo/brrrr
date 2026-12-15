@@ -23,7 +23,7 @@ export function battleCamera(
   const end = still ? 0 : b.collapse
   const finish = MathUtils.smoothstep(end, 0.02, 0.54) * (1 - MathUtils.smoothstep(end, 0.64, 1))
   const hit = b.contactAge
-  const slam = g.level === 'hopper' ? b.phase - 105 : g.level === 'blackwell' ? b.age - b.lastBlast : -1
+  const slam = g.hopper ? b.phase - b.slamTick : g.level === 'blackwell' ? b.age - b.lastBlast : -1
   const impulse = still
     ? 0
     : kick(hit) + 0.62 * kick(slam) + (b.defeated ? 1.15 * kick(hit - b.collapseTicks * 0.55) : 0)
@@ -35,17 +35,51 @@ export function battleCamera(
   // approaches to keep a clean gap between the rings and their wings.
   const hunt = g.level === 'turing' ? 1 - MathUtils.smoothstep(rear, 0, 7) : 0
   const siege = g.level === 'blackwell'
+  // Start at the warp's shoulder. Lift into the tactical view before the
+  // first hit. A side sweep needs the whole runway, a stomp needs the eye.
+  const opening = still ? 0 : (1 - MathUtils.smoothstep(b.age, 1, 69)) * MathUtils.smoothstep(rear, 1, 6)
+  const dive = !still && g.hopper && !b.defeated
+  const sweep =
+    dive && b.hits === 1
+      ? MathUtils.smoothstep(b.phase, 9, 52) * (1 - MathUtils.smoothstep(b.phase, 79, 121))
+      : 0
+  const highDive =
+    dive && b.hits === 2
+      ? MathUtils.smoothstep(b.phase, 8, 41) * (1 - MathUtils.smoothstep(b.phase, 73, 113))
+      : 0
+  const contact = still || hit < 0 ? 0 : 1 - MathUtils.smoothstep(hit, 0, 46)
+  const close = Math.max(
+    contact,
+    dive ? MathUtils.smoothstep(slam, -25, 16) * (1 - MathUtils.smoothstep(slam, 30, 82)) : 0,
+  )
+  const push = close * (wide ? 0.45 : 1) + finish
   const height =
-    (siege ? 17 : high ? 14 : 11.6) + rear * 0.49 - finish * 1.65 - duel * 2.45 - vault * 2.3 - hunt * 1.9
+    (siege ? 17 : high ? 14 : 11.6) +
+    rear * 0.49 -
+    finish * 1.65 -
+    duel * 2.45 -
+    vault * 2.3 -
+    hunt * 1.9 -
+    opening * 8.6 -
+    push * 0.91 -
+    sweep * 1.65
   const reach =
-    (siege ? 20 : wide ? 19 : 17.6) + rear * 1.09 - 1.35 * finish - duel * 2.65 - vault * 3.2 - hunt * 3.7
+    (siege ? 20 : wide ? 19 : 17.6) +
+    rear * 1.09 -
+    1.35 * finish -
+    duel * 2.65 -
+    vault * 3.2 -
+    hunt * 3.7 -
+    opening * 6.1 -
+    push * 2.68 +
+    highDive * 1.9
   const position = new Vector3(x + shift, y + height, -z + reach)
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
   const aim = new Vector3(
     x + shift * 0.6,
-    y + 3.32 + finish * 0.8 - duel * 0.42 + vault * 0.85 + hunt * 0.54,
+    y + 3.32 + finish * 0.8 - duel * 0.42 + vault * 0.85 + hunt * 0.54 + highDive * 1.47 - close * 0.4,
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   camera.lookAt(aim)

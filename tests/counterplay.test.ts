@@ -1,0 +1,119 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/sim.ts'
+import { levels, type Level } from '../src/levels.ts'
+import { frames } from './routes.ts'
+import { parryTicks } from '../src/counterplay.ts'
+
+function arena(level: Level, x: number, z: number, phase = 0) {
+  const g = new Game(level)
+  const c = g.boss.center
+  g.p = { x: c.x + x, z: c.z + z, y: c.y }
+  g.tick = 1
+  g.ground = 'dome'
+  g.anchor = { ...g.p, id: 'dome' }
+  g.lanes = g.awake = 32
+  g.boss.hits = phase
+  return g
+}
+
+test('holding Gather cannot parry, releasing for one tick and pressing again can', () => {
+  for (const tap of [false, true]) {
+    const g = arena('volta', 0, -5)
+    for (let i = 0; i < 94; i++) g.step({ gather: !tap || i !== 81 })
+    assert.equal(g.lanes, tap ? 32 : 30)
+    assert.equal(g.boss.guard, tap)
+  }
+})
+
+test('one timed tap blocks a whole lateral sweep, then saves one guard for the next attack', () => {
+  const g = arena('hopper', -4, 0, 1)
+  const b = g.boss
+  const events: string[] = []
+  while (b.phase < 140) {
+    g.step({ gather: b.phase === 97 })
+    if (b.phase === 108) assert.equal(b.cue(g).label, 'Side sweep')
+    events.push(...g.events.map((e) => e.type))
+  }
+  assert.equal(events.filter((type) => type === 'parry').length, 1)
+  assert.equal(b.guard, true)
+  assert.equal(g.lanes, 32)
+  while (b.attempts < 2) {
+    g.step()
+    events.push(...g.events.map((e) => e.type))
+  }
+  assert.equal(events.filter((type) => type === 'shield').length, 1)
+  assert.equal(b.guard, false)
+  assert.equal(g.lanes, 32)
+  while (b.phase < 140) g.step()
+  assert.equal(g.lanes, 30)
+})
+
+test('a late tap turns a firewall back while a long hold still burns', () => {
+  for (const tap of [false, true]) {
+    const g = arena('maxwell', 0, 0)
+    while (!g.boss.hits && !g.boss.attempts) g.step({ gather: !tap || g.boss.phase === 160 })
+    assert.equal(g.boss.hits, Number(tap))
+    assert.equal(g.lanes, tap ? 32 : 30)
+    assert.equal(g.boss.guard, tap)
+  }
+})
+
+test('every dome has a marked, finite volley within the playable radius', () => {
+  for (const level of levels)
+    for (const overdrive of [false, true]) {
+      const g = arena(level, 0, -10, 2)
+      g.boss.overdrive = overdrive
+      g.step()
+      assert.ok(g.boss.volley.length >= 1 && g.boss.volley.length <= 4, level)
+      for (const shot of g.boss.volley) {
+        assert.ok(Math.hypot(shot.x, shot.z) <= 12)
+        assert.ok(shot.z <= 5)
+        assert.ok(shot.land - shot.start > parryTicks * 2)
+      }
+    }
+})
+
+test('a moving runner can return the first vent from practice before the firewall arrives', () => {
+  for (const hard of [false, true]) {
+    const g = arena('maxwell', 0, -11)
+    g.boss.overdrive = hard
+    g.boss.step(g)
+    const result: string[] = []
+    for (const input of frames('32 w,72 wd,1 wdg,55')) {
+      g.step(input)
+      result.push(...g.events.map((e) => e.type))
+    }
+    assert.equal(g.boss.hits, 1)
+    assert.equal(g.lanes, 32)
+    assert.equal(g.boss.attempts, 0)
+    assert.deepEqual(
+      result.filter((e) => e !== 'warning'),
+      ['parry', 'strike'],
+    )
+  }
+})
+
+test('shattering a red icicle earns a guard without counting as a blue crystal', () => {
+  const g = arena('kepler', 0, -4)
+  const q = g.boss.crystal(1, 1)
+  g.p.x = g.boss.center.x + q.x
+  g.p.z = g.boss.center.z + q.z
+  g.step({ gather: true })
+  assert.equal(g.boss.guard, true)
+  assert.equal(g.boss.hits, 0)
+  assert.equal(g.boss.broken.has(1), true)
+  assert.equal(g.lanes, 32)
+})
+
+test('a dodge clears a locked bolt without spending a guard or pressing Gather', () => {
+  const g = arena('volta', 0, -5)
+  let dodges = 0
+  for (const i of frames('64 a,50')) {
+    g.step(i)
+    dodges += g.events.filter((e) => e.type === 'evade').length
+  }
+  assert.equal(dodges, 1)
+  assert.equal(g.lanes, 32)
+  assert.equal(g.boss.guard, false)
+})

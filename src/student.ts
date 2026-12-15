@@ -117,6 +117,12 @@ function observe(g: Game) {
     if (q.range) features.push(Math.abs(p.z - q.z) < 12 ? blockerX(q, g.tick) * 0.4 : 0)
   return features
 }
+// The airborne observation for a jump and a glider can share a position
+// but have different controls. Flight lessons stay local to their launch pad.
+function support(g: Game) {
+  if (g.glide) return 'flight/' + g.glide.path.from.id
+  return g.tunnel ? 'tunnel' : g.ground
+}
 const zFeature = 1 // p.z in observe()
 type Example = { state: number[]; action: Input; order: number }
 export class Policy {
@@ -127,7 +133,7 @@ export class Policy {
     for (const [count, x, z, yaw, b] of chunks) {
       const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2) }
       for (let j = 0; j < count && !demo.finished; j++) {
-        const key = demo.tunnel ? 'tunnel' : demo.ground
+        const key = support(demo)
         const bucket = this.examples.get(key) ?? []
         const state = observe(demo)
         const last = bucket.at(-1)
@@ -141,7 +147,7 @@ export class Policy {
     for (const bucket of this.examples.values()) bucket.sort((a, b) => a.state[zFeature] - b.state[zFeature])
   }
   act(g: Game): Input {
-    const bucket = this.examples.get(g.tunnel ? 'tunnel' : g.ground)
+    const bucket = this.examples.get(support(g))
     if (!bucket) return { z: 1 }
     const state = observe(g)
     // Split just after our Z, then visit examples in order of increasing

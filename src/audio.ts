@@ -158,6 +158,21 @@ export class Audio {
           this.tone(hz, 0.34, 0.066, 'sine', t + 0.09 + i * 0.062)
     }
     if (type === 'catch') this.tone(236, 0.36, 0.15, 'triangle', t, 1200)
+    if (type === 'glide') {
+      this.tone(75, 0.42, 0.18, 'triangle', t, 588)
+      this.tone(147, 0.55, 0.12, 'sine', t + 0.04, 1175)
+    }
+    if (type === 'jet') {
+      const pitch = [587, 740, 880, 1175][value - 1] ?? 1175
+      this.tone(pitch * 0.5, 0.24, 0.11, 'triangle', t, pitch)
+      this.tone(pitch * 2, 0.29, 0.065, 'sine', t + 0.046)
+    }
+    if (type === 'breaker') {
+      const pitch = [523, 659, 784, 988][(value - 1) % 4]
+      this.tone(178, 0.17, 0.18, 'triangle', t, 52)
+      this.tone(pitch, 0.21, 0.11, 'triangle', t + 0.012, pitch * 1.5)
+      this.tone(pitch * 2, 0.35, 0.085, 'sine', t + 0.085)
+    }
     if (type === 'decoy' || type === 'miss') this.tone(400, 0.48, 0.12, 'square', t, 95)
     if (type === 'warning') this.tone(236, 0.42, 0.13, 'triangle', t, 66)
     if (type === 'dome') this.tone(50, 0.88, 0.18, 'sawtooth', t, 168)

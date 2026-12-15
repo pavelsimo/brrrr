@@ -1,0 +1,157 @@
+import { HZ, speed, type Point, type Surface } from './course.ts'
+import type { Game, Input } from './sim.ts'
+
+// A wing pad launches only with the explicit Gather + Jump chord. Both
+// endpoints are ordinary checkpoints, so a failed approach still has a route.
+export function flightPaths(g: Game) {
+  const paths: FlightPath[] = []
+  const deck = (id: string) => g.course.terrain.find((s) => s.id === id)!
+  function add(from: string, to: string, x: number, z: number, end: number, pattern: string) {
+    const s = deck(from)
+    paths.push({
+      pad: { x: s.x + x, y: s.y, z: s.z + z },
+      from: s,
+      to: deck(to),
+      end: deck(to).z + end,
+      pattern,
+      ranked: new Set<number>(),
+    })
+  }
+  // Uppercase requires wide wings. Lowercase requires folding for a dive.
+  switch (g.level) {
+    case 'hopper':
+      add('sync', 'merge', 0, -2.5, 3.8, 'LrL')
+      break
+    case 'volta':
+      add('join0', 'join1', 0, 1.5, -1, 'RlR')
+      break
+    case 'ampere':
+      add('sync', 'bus', -1, 3, 2, 'lRr')
+      break
+    case 'blackwell':
+      add('bus', 'merge', 3.2, 3, -4, 'RlL')
+      break
+    case 'kepler':
+      add('join1', 'join2', 1, 1, -1, 'lRr')
+      break
+    case 'maxwell':
+      add('bank', 'sync', -2, 2, -3, 'RlR')
+      add('join4', 'join5', 0, 1.5, -1, 'rLl')
+      break
+    case 'pascal':
+      add('west', 'ledge2', 0.8, -1, 0, 'LrL')
+      add('ledge5', 'ledge8', -2.8, 1, 0, 'rLl')
+      break
+    case 'turing':
+      add('bank1', 'bank2', 1, 1, -4, 'RlRl')
+      add('join2', 'join3', 0, 1, -1, 'lRr')
+      add('join7', 'join8', 1, 1, -1, 'Rlr')
+      break
+    case 'rubin':
+      add('join1', 'join2', 3.3, 1, -1, 'RlR')
+      break
+  }
+  return paths
+}
+
+export type FlightPath = {
+  pad: Point
+  from: Surface
+  to: Surface
+  end: number
+  pattern: string
+  ranked: Set<number>
+}
+
+function travel(path: FlightPath, start: Point, u: number, fold: number, bank: number): Point {
+  const { to, end } = path
+  const lift = Math.sin(Math.PI * u)
+  const bend = u * u * (3 - 2 * u)
+  return {
+    x: start.x + (to.x - start.x) * bend + bank * Math.min(1, lift * 1.65),
+    y: start.y + (to.y - start.y) * u + lift * (6.55 - 1.85 * fold),
+    z: start.z + (end - start.z) * u,
+  }
+}
+
+export function padUnder(g: Game) {
+  return g.paths.find(
+    ({ from, pad }) =>
+      g.ground === from.id && Math.abs(g.p.z - pad.z) < 2.75 && Math.abs(g.p.x - pad.x) < 2.5,
+  )
+}
+
+export function takeOff(g: Game, path: FlightPath) {
+  g.glide = new Glide(path, g.p)
+  g.ground = ''
+  g.buffer = g.coyote = g.hold = g.flight = 0
+  g.tight = 1
+  g.emit('glide')
+}
+
+export class Glide {
+  readonly path: FlightPath
+  readonly start: Point
+  readonly gates: (Point & { fold: boolean; bank: number; hit?: boolean; tick?: number })[]
+  next = 0
+  hits = 0
+  u = 0
+  bank = 0
+  speed = 12
+  constructor(path: FlightPath, p: Point) {
+    this.path = path
+    this.start = { ...p }
+    this.gates = Array.from(path.pattern, (symbol, i) => {
+      const fold = symbol === symbol.toLowerCase()
+      const bank = symbol.toLowerCase() === 'l' ? -3.2 : 3.2
+      const u = (i + 1) / (path.pattern.length + 1)
+      return { ...travel(path, this.start, u, Number(fold), bank), fold, bank }
+    })
+  }
+  get hint() {
+    const gate = this.gates[this.next]
+    if (!gate) return this.hits === this.gates.length ? 'Perfect flight!' : 'Landing…'
+    const side = gate.bank < 0 ? 'Left' : 'Right'
+    return side + (gate.fold ? ' · Gather' : ' · Spread')
+  }
+
+  step(g: Game, i: Input) {
+    const { path, start } = this
+    const target = Math.abs(i.x ?? 0) < 0.24 ? 0 : Math.sign(i.x!) * 3.2
+    this.bank += Math.max(-15 / HZ, Math.min(15 / HZ, target - this.bank))
+    this.u = Math.min(1, this.u + this.speed / HZ / (path.end - start.z))
+    const next = travel(path, start, this.u, g.tight, this.bank)
+    g.v = { x: (next.x - g.p.x) * HZ, y: (next.y - g.p.y) * HZ, z: this.speed }
+    g.p = next
+    const gate = this.gates[this.next]
+    if (gate && next.z >= gate.z) {
+      gate.tick = g.tick
+      gate.hit = Math.abs(next.x - gate.x) < 1.86 && (gate.fold ? g.tight > 0.62 : g.tight < 0.38)
+      if (gate.hit) {
+        this.hits++
+        this.speed = 20.5
+        if (!path.ranked.has(this.next)) {
+          path.ranked.add(this.next)
+          g.emit('jet', this.hits)
+          if (g.awake < 32) {
+            g.lanes += 4
+            g.awake += 4
+            g.emit('wake', 4)
+          }
+        }
+      } else this.speed = 9
+      this.next++
+    }
+    if (this.u >= 1) {
+      g.glide = undefined
+      g.tight = 1
+      g.land(path.to)
+      g.v = { x: 0, y: 0, z: speed }
+      if (this.hits === this.gates.length) {
+        g.shared = Math.max(4, g.shared)
+        g.emit('charged')
+      }
+    }
+    g.after()
+  }
+}
