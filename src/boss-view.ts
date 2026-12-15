@@ -1,3 +1,4 @@
+import { flywheelView } from './flywheel-view.ts'
 import { gesture } from './guardian-motion.ts'
 import { counterplayArt } from './counterplay-view.ts'
 import { arc, firewall, lane, target } from './boss-signals.ts'
@@ -128,8 +129,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         }
       }
       case 'hopper': {
-        const danger = target(parts, 3.2, 0xff2647)
-        const eye = target(parts, 1.85, mint)
+        const diveArt = add(parts, new T.Group())
+        const wheel = flywheelView(parts, core, wings)
+        const danger = target(diveArt, 3.2, 0xff2647)
+        const eye = target(diveArt, 1.85, mint)
         // The GLB uses a separate emissive material for the eye and
         // chin lights. Keep the arms gold to identify the moving hazard.
         const face = core
@@ -142,12 +145,12 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const baseLight = iris.emissive.clone()
         const baseTint = iris.color.clone()
         const cyan = new T.Color(0x24faff)
-        const slam = impact(parts, 0xff832e)
-        const lens = halo(parts, mint, 4.7, 0.58)
-        const track = add(parts, new T.Group())
-        const path = bright(0xff9137, 1.25)
+        const slam = impact(diveArt, 0xff832e)
+        const lens = halo(diveArt, mint, 4.7, 0.58)
+        const track = add(diveArt, new T.Group())
+        const path = scarlet
         const stripe = new T.MeshBasicMaterial({
-          color: 0xff9239,
+          color: 0xff2647,
           transparent: true,
           depthWrite: false,
           opacity: 0.15,
@@ -159,15 +162,24 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             box(track, path, 0.16, 0.07, 1.35, 2 * j - 6, 0, sign * 0.55).rotation.y = -sign * 0.58
         }
         batch(track)
-        const leading = target(parts, 2.45, 0xff2647)
-        const scrape = add(parts, new T.InstancedMesh(new T.BoxGeometry(), yellow, 26))
+        const leading = target(diveArt, 2.45, 0xff2647)
+        const scrape = add(diveArt, new T.InstancedMesh(new T.BoxGeometry(), yellow, 26))
         scrape.frustumCulled = false
         const transform = new T.Matrix4()
-        const jet = wings.map(() => arc(parts, 0xff7c1d))
+        const jet = wings.map(() => arc(diveArt, 0xff7c1d))
         const hand = new T.Vector3(),
           toe = new T.Vector3()
         const point = new T.Vector3()
-        return ({ boss: b }, time, back, reduced) => {
+        return (game, time, back, reduced = false) => {
+          const b = game.boss
+          diveArt.visible = !b.wheel
+          wheel(game, time, reduced)
+          if (b.wheel) {
+            iris.emissive.copy(baseLight)
+            iris.color.copy(baseTint)
+            back.visible = false
+            return
+          }
           const t = b.phase
           const returning = 1 - smooth((b.age - b.lastHit) / 40)
           const sweep = b.hits === 1
@@ -178,7 +190,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const settle = t - b.slamTick
           const shock = reduced || settle < 0 ? 0 : (1 - smooth(settle / 34)) * Math.cos(settle * 0.26)
           const { x, z } = b.eye
-          // Amber predicts the landing. Red fills only on the final plunge.
+          // Keep a red outline through windup. Fill on the final plunge.
           const imminent = settle >= -28
           danger(
             settle < 0 && b.contactAge >= 25,
@@ -188,11 +200,12 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             clamp(t / b.slamTick),
             imminent,
             0.145,
-            imminent ? 0xff2647 : 0xff983a,
+            0xff2647,
           )
           slam(b.slam.x, 0.64, -b.slam.z, reduced ? 1 : settle / 44, heavy ? 7.2 : 4.5)
           const dir = Math.sign(b.slam.x)
-          leading(b.sweeping, b.sweepX, -b.slam.z, time, 1, true)
+          const parrying = b.deflecting && Math.abs(game.p.z - b.center.z - b.slam.z) < 2.45
+          leading(b.sweeping, b.sweepX, -b.slam.z, time, 1, true, 0.16, parrying ? mint : 0xff2647)
           track.visible = sweep && settle < 0 && b.contactAge >= 22
           track.scale.x = (x - b.sweepX) / 14
           track.position.set((x + b.sweepX) / 2, 0.15, -b.slam.z)
@@ -233,10 +246,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const windup = reduced || !soar ? 0 : smooth((t - 36) / 58) * (1 - clamp(1 + settle / 25) ** 4)
           if (side || soar) {
             back.visible = false
-            const retreat = b.contactAge < b.slamTick
+            const retreat = b.contactAge < b.slamTick && b.wheelHit !== b.lastHit
             const a = sweep ? start : smooth(t / (b.slamTick - 39))
             const px = retreat ? b.impact.x : 0
-            const pz = retreat ? -b.impact.z : -8
+            const pz = retreat ? -b.impact.z : -8.5
             const arc = Math.sin(Math.PI * a)
             const base = T.MathUtils.lerp(retreat ? 0.26 : 4.15, 0.26, a)
             core.position.set(
@@ -250,6 +263,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               reduced ? 0 : dir * (bank * 0.34 + lift * 0.19),
             )
           }
+          // A returned wheel hits the visor midair. Retain the airborne
+          // pose into the next sweep, including the staggered arms.
+          const stagger = b.age - b.wheelHit < 78 ? 1 - smooth(t / 45) : 0
+          core.rotation.x += 1.25 * stagger
+          core.position.z -= reduced ? 0 : 1.52 * Math.sin(stagger * Math.PI)
           // Preserve the sweeping pose through contact, throwing the
           // chassis toward the rear wall while the loose arms trail it.
           const rebound = b.age - b.reversal
@@ -265,7 +283,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             core.position.x += dir * 1.6 * recoil
           }
           const span = 1.15 + 0.09 * shock + 0.08 * crouch - 0.08 * vault + 0.075 * lift
-          core.scale.set(span, span - 0.13 * crouch, 1.12 - 0.46 * dive - 0.18 * shock + 0.29 * carry)
+          core.scale.set(
+            span,
+            span - 0.13 * crouch,
+            1.12 - 0.46 * dive - 0.18 * shock + 0.29 * carry + 0.46 * stagger,
+          )
           wings.forEach((wing, i) => {
             const s = i ? 1 : -1
             wing.rotation.set(
@@ -274,7 +296,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               s * (0.42 * crouch + 0.64 * vault + 0.18 * shock + 0.055 * Math.sin(time * 5)),
             )
             wing.position.z = -0.37 + 0.63 * crouch - 0.86 * vault
-            wing.rotation.z += s * lift * 0.54 + dir * (bank - carry) * 0.76
+            wing.rotation.z += s * (lift * 0.54 + stagger * 0.86) + dir * (bank - carry) * 0.76
             wing.position.y += lift * 0.35 + (s === dir ? -1 : 1) * (bank - carry) * 1.1
             wing.position.z += lift * 1.37 + 0.74 * shock - 0.85 * carry * Math.sin(rebound * 0.16)
             hand.copy(core.position)

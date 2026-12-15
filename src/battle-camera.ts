@@ -48,6 +48,12 @@ export function battleCamera(
   // first hit. A side sweep needs the whole runway, a stomp needs the eye.
   const opening = still ? 0 : (1 - MathUtils.smoothstep(b.age, 1, 69)) * MathUtils.smoothstep(rear, 1, 6)
   const dive = !still && g.hopper && !b.defeated
+  // Drop to the pilot's shoulder as the flywheel comes off the floor.
+  // Leave the center line clear so the player can read both bounces.
+  const wind =
+    !still && b.wheel
+      ? MathUtils.smoothstep(b.wheel.age, 6, 73) * (1 - MathUtils.smoothstep(b.wheel.age, 194, 238))
+      : 0
   const sweep =
     dive && b.hits === 1
       ? MathUtils.smoothstep(b.phase, 9, 52) * (1 - MathUtils.smoothstep(b.phase, 79, 121))
@@ -85,9 +91,9 @@ export function battleCamera(
     push * 2.68 +
     highDive * 1.9
   const position = new Vector3(
-    x + shift + shoulder,
-    y + height - 1.24 * flip,
-    -z + reach + refill * 4.5 - lock * 3.2,
+    x + shift + shoulder - 3.75 * wind,
+    y + height - 1.24 * flip - 3.7 * wind,
+    -z + reach + refill * 4.5 - lock * 3.2 - wind * 2.45,
   )
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player

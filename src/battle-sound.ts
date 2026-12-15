@@ -169,6 +169,19 @@ export function battleSound(audio: Audio, game: Game) {
       break
     }
     case 'hopper': {
+      if (b.wheel) {
+        const { age, x: wx, returned } = b.wheel
+        const side = pan(wx)
+        if (age === 36) play('triangle', 57, 341, 0.53, 0.103, side, { attack: 0.4 })
+        if (age === 96) play('air', 2600, 360, 0.46, 0.24, side, { endPan: pan(x) })
+        if (b.lastParry === b.age) play('triangle', 155, 1400, 0.38, 0.13, side, { endPan: 0 })
+        if (!returned && (age === 145 || age === 192)) {
+          play('sine', 133, 34, 0.35, 0.19, side)
+          play('air', 3000, 270, 0.22, 0.24, side)
+          play('triangle', 393, 347, 0.36, 0.095, side)
+        }
+        break
+      }
       const side = pan(b.slam.x)
       if (b.hits === 1 && t === 58) {
         play('air', 950, 2700, 0.53, 0.34, -side, { attack: 0.17, endPan: side })

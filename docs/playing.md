@@ -112,6 +112,8 @@ For **Boss practice**, select a course and press **B** on the keyboard or **X** 
 | Turing | Race Condition | Remember which moth wears the crown. Follow it through the Warp Shuffle and jump into it once the copies separate. A decoy costs lanes. |
 | Rubin | Helix | Move left, right, then center. Jump through the high gold hoops and hold Gather on the ground through the low mint hoop. |
 
+Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the dotted line stops tracking you, run sideways to dodge. For a counterattack, stay in its path and tap **Gather** just before it reaches you. A clean return hits the visor.
+
 Getting hit costs up to two lanes. You can still win with just 07. When the dome opens, run through the gold gate.
 
 ## Take on Overdrive

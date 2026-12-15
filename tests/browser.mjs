@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {
   rail,
   wings,
+  rally,
   pads,
   tunnel,
   volta,
@@ -591,6 +592,14 @@ try {
     assert.equal(await timer(), '00.00')
   }
   if (long) {
+    await page.keyboard.press('1')
+    await page.keyboard.press('l')
+    await page.keyboard.press('b')
+    await advance(2)
+    await play(rally, 'flywheel')
+    assert.equal(await page.locator('#verdict').textContent(), 'Boss clear!')
+    assert.match(await page.locator('#stats').textContent(), /2 parries/)
+    assert.equal(await page.locator('#delivered').textContent(), '32 / 32')
     await page.keyboard.press('6')
     await page.keyboard.press('l')
     await page.keyboard.press('b')

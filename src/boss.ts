@@ -1,3 +1,4 @@
+import { Flywheel } from './flywheel.ts'
 import { counterNames, hazard, parryTicks, plan, type Volley } from './counterplay.ts'
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
@@ -123,6 +124,8 @@ export class Boss {
   guard = false
   lastParry = -999
   reversal = -999
+  wheel?: Flywheel
+  wheelHit = -999
   lastEvade = -999
   private guarded = -999
   private press = -999
@@ -202,6 +205,9 @@ export class Boss {
   }
   get slamTick() {
     return [105, 121, this.overdrive ? 112 : 136][this.hits] ?? 105
+  }
+  get staggered() {
+    return !this.defeated && this.age - this.wheelHit <= 32
   }
   get sweeping() {
     return this.hits === 1 && this.phase >= 58 && this.phase < this.slamTick
@@ -381,6 +387,7 @@ export class Boss {
     z = Math.min(5, z * scale)
     g.p.x = c.x + x
     g.p.z = c.z + z
+    if (this.staggered) return
     const t = ++this.phase
     if (this.level === 'blackwell' && t <= lockTick) this.lock = { x, z }
     this.barrage(g, x, y, z)
@@ -398,6 +405,34 @@ export class Boss {
         break
       }
       case 'hopper': {
+        if (t === 325 && this.hits !== 1 && this.spec.hp > 1) this.wheel = new Flywheel()
+        if (this.wheel) {
+          const w = this.wheel
+          w.update(x, y, z)
+          if (w.age === 74) g.emit('warning')
+          if (w.touches(x, y, z)) {
+            if (this.deflecting) {
+              w.reflect()
+              this.parry(g)
+            } else {
+              this.hurt(g)
+              w.spent = true
+            }
+          }
+          if (w.arrived) {
+            this.wheelHit = this.age
+            this.wheel = undefined
+            this.strike(g, 0, 8.5, 4.2)
+          } else if (!w.returned && w.age >= 242) {
+            if (!w.spent) {
+              this.lastEvade = this.age
+              g.emit('evade')
+            }
+            this.wheel = undefined
+            this.retry()
+          }
+          break
+        }
         const d = distance(x, z, this.eye)
         const impact = this.slamTick
         if (t === (this.hits === 1 ? 28 : this.hits === 2 ? this.slamTick - 40 : 45)) g.emit('warning')
@@ -620,6 +655,19 @@ export class Boss {
         )
       }
       case 'hopper':
+        if (this.staggered) return hint('Direct hit', 'Watch the flank', 1)
+        if (this.wheel) {
+          const w = this.wheel
+          if (w.returned) return hint('Flywheel returned', 'Counterattack!', 1)
+          if (w.spent || w.age >= 216) return hint('Flywheel', 'Watch the eye', 1)
+          if (w.age <= 74) return hint('Winding up', 'Bait the throw', w.age / 74)
+          return hint(
+            'Flywheel',
+            w.imminent ? 'Tap Gather now!' : 'Dodge or wait for amber',
+            (w.age - 74) / 118,
+            true,
+          )
+        }
         if (this.hits === 1 && t < this.slamTick)
           return hint(
             'Side sweep',

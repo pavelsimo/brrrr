@@ -259,23 +259,24 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
       const slump = still ? 0 : ease((u - 0.25) / 0.27)
       const jolt = still ? 0 : Math.sin(Math.PI * rise)
       const tilt = q.x > 0 ? -1 : 1
-      const local = level === 'turing' || level === 'hopper' || level === 'pascal'
+      const flat = level === 'hopper' && b.lastHit !== b.wheelHit
+      const local = level === 'turing' || flat || level === 'pascal'
       const x = local ? q.x : 0
       const z = level === 'pascal' ? -6.25 : local ? -q.z : level === 'ampere' ? -5.2 : -8.5
-      const y = level === 'hopper' ? 0.26 : level === 'turing' ? 3.55 : level === 'ampere' ? 2.15 : 4.45
+      const y = flat ? 0.26 : level === 'turing' ? 3.55 : level === 'ampere' ? 2.15 : 4.45
       core.position.set(
         x * (1 - rise),
         T.MathUtils.lerp(y, 5.15, rise) + jolt * 1.32 - slump * 1.78,
         T.MathUtils.lerp(z, -8, rise),
       )
       core.rotation.set(
-        T.MathUtils.lerp(level === 'hopper' ? -Math.PI / 2 : -0.34, -0.5, rise) + 0.34 * slump,
+        T.MathUtils.lerp(flat ? -Math.PI / 2 : -0.34, -0.5, rise) + 0.34 * slump,
         0,
         tilt * (jolt * 0.42 - slump * (level === 'ampere' ? 0.73 : 0.29)),
       )
       core.scale.setScalar(T.MathUtils.lerp(level === 'turing' ? 0.54 : 1, 1.19, rise))
       core.scale.y *= 1 + jolt * 0.13 - slump * 0.12
-      if (level === 'hopper') core.scale.z *= 0.66 + 0.34 * rise
+      if (flat) core.scale.z *= 0.66 + 0.34 * rise
       wings.forEach((o, i) => {
         o.visible = level !== 'ampere'
         const side = i ? 1 : -1

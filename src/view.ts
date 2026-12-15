@@ -775,7 +775,12 @@ export class View {
             )) *
           T.MathUtils.smoothstep(p.y - b.center.y, 0.1, 1.6)
         : 0
-    const scatter = b.active && b.contactAge >= 0 ? 1 - T.MathUtils.smoothstep(b.contactAge, 8, 58) : 0
+    const opening =
+      b.lastHit === b.wheelHit || b.lastHit === b.reversal || !g.hopper
+        ? T.MathUtils.smoothstep(b.contactAge, 0, 15)
+        : 1
+    const scatter =
+      b.active && b.contactAge >= 0 ? opening * (1 - T.MathUtils.smoothstep(b.contactAge, 16, 58)) : 0
     const part = moving ? Math.max(approach, scatter) * (1 - g.tight) : 0
     for (let n = 1; n < g.lanes; n++) {
       const d = slot(n, g.tight)
