@@ -105,20 +105,24 @@ The [input logs](tests/routes.ts) play from spawn without injecting game state. 
 | `public/hopper.glb` | Selected objects from [Experts.blend](art/Experts.blend), exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
 | `public/previews/*.webp` | Course camera views and transparent portraits rendered from the game’s Three.js scenes and character assets. |
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |
-| `public/music/*.ogg` | Nine original 24-bar stereo loops. [score.py](art/score.py) contains the compositions and synthesizer. |
+| `public/music/*.ogg` | Nine course themes and one shared boss theme, each a 24-bar stereo loop. [score.py](art/score.py) contains the compositions and synthesizer. |
 | Audio and sunrise | Synthesized effects and procedural pixel art. |
 | Fonts | Space Grotesk and Barlow Condensed from Fontsource, SIL Open Font License 1.1. |
 | Renderer and decoder | Three.js and meshoptimizer under MIT. Dependency and font notices ship in `public/licenses/`. |
 
-The game fetches the selected course’s loop on launch and plays it through the same Web Audio master gain as the effects. To render a track again, run `python art/score.py pascal` with NumPy, SciPy and FFmpeg with libvorbis installed. Omit the course name to render all nine.
+With music enabled, the game loads the selected course’s loop and the shared [boss theme](public/music/boss.ogg). Entering the dome switches to the boss theme until the dome clears. Boss practice starts on that theme. Both loops use the same Web Audio master gain as the effects.
+
+To render a track again, run `python art/score.py boss` or substitute a course name for `boss`. Install NumPy, SciPy and FFmpeg with libvorbis first. Omit the track name to render all ten.
 
 The game loads the GLBs directly. The Blender scenes and music generator in `art/` are editable sources. CI needs only the exported assets in `public/` to build the game.
 
-## Gameplay trailer
+## Trailer
 
-The [32-second trailer](docs/trailer.mp4) uses [recorded inputs](tests/routes.ts) from all nine courses, with the HUD hidden and the cuts timed to [Rubin’s theme](public/music/rubin.ogg). The Blackwell race uses `core` for 07 and teammates trained on `blackwell` and `right` for the 96-lane finish.
+[The First Warp](docs/trailer.mp4) opens with a 15-second short made with Baku and Blender 5.3. [Arrival.blend](art/Arrival.blend) contains the animated 07 model, three companions and the Hopper landing scene. The five shots start at frames 1, 106, 196, 301 and 406. Render frames 1–450 at 30 fps in Cycles. The captions, music and sound effects were added in the edit.
 
-The [README loop](docs/trailer.gif) shows three moments from Hopper’s `rail` run, ending with a stomp on Deadlock. Keep the loop, video and [poster](docs/trailer.webp) in `docs/` so Vite leaves them out of the game build.
+The gameplay uses [recorded inputs](tests/routes.ts) from all nine courses at 60 fps with the HUD hidden. The lane counter follows the simulation across cuts from Hopper to Rubin and back. The edit switches from [Hopper’s theme](public/music/hopper.ogg) to the [boss theme](public/music/boss.ogg) for the fights. The 96-lane finish uses Blackwell’s `core` route for 07 and teammates trained on `blackwell` and `right`.
+
+Keep the [README loop](docs/trailer.gif), 46-second video and [poster](docs/trailer.webp) in `docs/` so Vite leaves them out of the game build.
 
 ## Distribution
 

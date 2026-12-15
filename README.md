@@ -1,8 +1,8 @@
 # BRRRR
 
-[![07 collects gold rings, gathers the pack for a narrow landing, then stomps Deadlock.](docs/trailer.gif)](docs/trailer.mp4)
+[![07 and three lanes land on a GPU, collect gold rings, and take on Deadlock.](docs/trailer.gif)](docs/trailer.mp4)
 
-[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer](docs/trailer.mp4) · 32 seconds
+[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch The First Warp](docs/trailer.mp4) · 46 seconds
 
 **First run?** Tap **Tutorial** on the title screen, press **T** or use the controller’s **left bumper**.
 

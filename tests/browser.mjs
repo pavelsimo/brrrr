@@ -223,10 +223,11 @@ try {
   assert.equal(await page.locator('#status').textContent(), 'Ready')
   await checkRaceUI()
   const before = await frame()
+  const fingerprint = () =>
+    page.evaluate(() => window.track.buffer.getChannelData(0).slice(1000, 1016).join())
+  const hopperTheme = await fingerprint()
   if (long) {
-    const fingerprint = () =>
-      page.evaluate(() => window.track.buffer.getChannelData(0).slice(1000, 1016).join())
-    const themes = new Set([await fingerprint()])
+    const themes = new Set([hopperTheme])
     for (let course = 2; course <= 9; course++) {
       await page.evaluate(() => (window.track = undefined))
       await page.keyboard.press(String(course))
@@ -525,21 +526,32 @@ try {
     await page.keyboard.press('8')
     await advance(1)
     assert.equal(await page.locator('#status').textContent(), 'Race ready')
+    await page.evaluate(() => (window.track = undefined))
   }
   await page.keyboard.press('1')
   await advance(1)
+  await page.keyboard.press('m')
+  await checkMusic()
+  assert.equal(await fingerprint(), hopperTheme)
   await page.keyboard.press('l')
   assert.ok(await page.locator('#practice').isVisible())
   const saved = () => page.evaluate(() => JSON.stringify(localStorage))
   const beforePractice = await saved()
+  await page.evaluate(() => (window.track = undefined))
   await page.keyboard.press('b')
   await advance(2)
+  await checkMusic()
+  const bossTheme = await fingerprint()
+  assert.notEqual(bossTheme, hopperTheme)
   assert.equal(await page.locator('#bossName').textContent(), 'Deadlock')
   assert.equal(await page.locator('#rushCue').textContent(), 'Move to start')
   assert.ok(await page.locator('#tracker').isHidden())
   await play('72 w,1 j,70', 'stomp')
   assert.equal(await page.locator('#health .empty').count(), 1)
-  await play('42 aw,9 a,6,1 w,12,1 a,19,1 j,70,28 ds,62 d,1 dj,70,50 aw,6 w,1 aw,255 w', 'practice')
+  await play('42 aw,9 a,6,1 w,12,1 a,19,1 j,70,28 ds,62 d,1 dj,70,50 aw,6 w,1 aw,100 w', 'practice')
+  assert.ok(await page.locator('#boss').isHidden())
+  assert.equal(await fingerprint(), hopperTheme)
+  await play('155 w', 'exit')
   assert.equal(await page.locator('#verdict').textContent(), 'Boss clear!')
   assert.ok(await page.locator('#earned').isHidden())
   assert.equal(await saved(), beforePractice)
@@ -574,6 +586,7 @@ try {
       return guardian(48).filter((v, j) => Math.abs(v - start[j]) > 50).length
     })
     assert.ok(changed > 100, await page.locator('#bossName').textContent())
+    assert.equal(await fingerprint(), bossTheme)
     assert.equal(await timer(), '00.00')
   }
   if (long) {

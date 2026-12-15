@@ -2,12 +2,16 @@ import type { Game, Signal } from './sim.ts'
 import type { Level } from './levels.ts'
 import { airBuffer, raceAudio } from './race-audio.ts'
 
+type Track = Level | 'boss'
+
 export class Audio {
   ctx?: AudioContext
   master?: GainNode
   muted = false
   private paused = false
-  private track?: Level
+  private level?: Level
+  private track?: Track
+  private buffers = new Map<Track, AudioBuffer>()
   private request?: AbortController
   private music?: { source: AudioBufferSourceNode; volume: GainNode }
   private air?: AudioBuffer
@@ -22,7 +26,7 @@ export class Audio {
         this.master.connect(limit)
         limit.connect(c.destination)
         this.master.gain.value = this.muted ? 0 : 0.65
-        this.startMusic()
+        this.loadMusic()
       }
       if (this.paused || this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
       this.paused = false
@@ -53,10 +57,43 @@ export class Audio {
     this.movement.update(game, reduced)
   }
 
-  soundtrack(level?: Level) {
-    if (level === this.track) return
-    this.track = level
-    this.request?.abort()
+  soundtrack(game?: Game) {
+    const level = game?.level
+    const track = game?.boss.active ? 'boss' : level
+    if (level !== this.level) {
+      this.request?.abort()
+      if (this.level) this.buffers.delete(this.level)
+      this.level = level
+      this.loadMusic()
+    }
+    if (track === this.track) return
+    this.track = track
+    this.switchMusic()
+  }
+
+  private loadMusic() {
+    const { ctx, level } = this
+    if (!ctx || !level) return
+    // Keep just the current course and the shared battle loop ready for the dome.
+    const { signal } = (this.request = new AbortController())
+    const load = async (track: Track) => {
+      if (this.buffers.has(track)) return
+      try {
+        const res = await fetch(`${import.meta.env.BASE_URL}music/${track}.ogg`, { signal })
+        if (!res.ok) throw new Error(res.statusText)
+        const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+        if (signal.aborted) return
+        this.buffers.set(track, buffer)
+        if (track === this.track) this.switchMusic()
+      } catch (error) {
+        if (!signal.aborted) console.warn('Could not play music for', track, error)
+      }
+    }
+    void load(level)
+    void load('boss')
+  }
+
+  private switchMusic() {
     if (this.music) {
       const { source, volume } = this.music
       const now = source.context.currentTime
@@ -65,31 +102,18 @@ export class Audio {
       source.stop(now + (this.paused ? 0 : 0.2))
       this.music = undefined
     }
-    this.startMusic()
-  }
-
-  private async startMusic() {
     const { ctx, master, track } = this
-    if (!ctx || !master || !track) return
-    const { signal } = (this.request = new AbortController())
-    try {
-      const res = await fetch(`${import.meta.env.BASE_URL}music/${track}.ogg`, { signal })
-      if (!res.ok) throw new Error(res.statusText)
-      const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
-      // Decoding can finish after the player has already switched courses.
-      if (signal.aborted) return
-      const source = ctx.createBufferSource()
-      const volume = ctx.createGain()
-      source.buffer = buffer
-      source.loop = true
-      volume.gain.value = 0
-      volume.gain.setTargetAtTime(0.3, ctx.currentTime, 0.045)
-      source.connect(volume).connect(master)
-      source.start()
-      this.music = { source, volume }
-    } catch (error) {
-      if (!signal.aborted) console.warn('Could not play music for', track, error)
-    }
+    const buffer = track && this.buffers.get(track)
+    if (!ctx || !master || !buffer) return
+    const source = ctx.createBufferSource()
+    const volume = ctx.createGain()
+    source.buffer = buffer
+    source.loop = true
+    volume.gain.value = 0
+    volume.gain.setTargetAtTime(0.3, ctx.currentTime, 0.045)
+    source.connect(volume).connect(master)
+    source.start()
+    this.music = { source, volume }
   }
 
   tone(

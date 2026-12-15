@@ -145,7 +145,10 @@ function refresh() {
   for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const)
     (el(k) as HTMLInputElement).checked = settings[k]
   audio.mute(settings.muted)
-  audio.soundtrack(settings.music && !title.open && !game.finished ? game.level : undefined)
+  syncMusic()
+}
+function syncMusic() {
+  audio.soundtrack(settings.music && !title.open && !game.finished ? game : undefined)
 }
 function choose() {
   if (!ready || selector.open) return
@@ -908,6 +911,7 @@ function step(input: Input) {
           })
       }
     } else if (['loss', 'crash', 'snatch', 'hit', 'heat', 'recover'].includes(type)) gainUntil = 0
+    if (type === 'dome' || type === 'clear') syncMusic()
     audio.play({ type, value: type === 'wake' ? game.awake : value })
     view.signal(type, game.tick / HZ, game.p.z, value)
     if (type === 'finish') {
