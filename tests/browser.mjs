@@ -1,3 +1,4 @@
+import { splitRun } from './split-route.ts'
 import { chromium, firefox } from 'playwright'
 import { preview } from 'vite'
 import { readdir, stat, writeFile, mkdir } from 'node:fs/promises'
@@ -5,7 +6,6 @@ import assert from 'node:assert/strict'
 import {
   rail,
   wings,
-  rally,
   pads,
   tunnel,
   volta,
@@ -329,15 +329,38 @@ try {
   assert.equal(await page.locator('#time').innerText(), '00.00')
   assert.equal(await page.locator('#lanes').innerText(), '4')
   assert.equal(await read(), null)
+  // All devices share a single toggle. Repeats, releases and pause must leave it alone.
+  const meter = page.locator('#coherence')
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('Shift')
+  await page.keyboard.up('Shift')
+  await advance(1)
+  assert.ok(await meter.isVisible())
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await advance(1)
+  assert.ok(await meter.isVisible())
+  await holdPad(2)
+  await holdPad(2)
+  assert.ok(await meter.isHidden())
+  await holdPad(-1)
+  await holdPad(2)
+  await holdPad(-1)
+  assert.ok(await meter.isVisible())
+  await page.evaluate(() => delete navigator.getGamepads)
+  await page.keyboard.press('r')
+  await advance(1)
+  assert.ok(await meter.isHidden())
   console.log('Production smoke passed at', server.resolvedUrls.local[0], size, 'resource bytes')
   async function play(script, name) {
-    const codes = { a: 'a', s: 's', d: 'd', w: 'w', j: 'Space', g: 'Shift', r: 'r' }
+    const codes = { a: 'a', s: 's', d: 'd', w: 'w', j: 'Space', g: 'Shift', b: 'b', r: 'r' }
     let down = '',
       tick = 0
     for (const block of script.split(',')) {
       const [time, cmd = ''] = block.split(' ')
-      for (const c of down) if (!cmd.includes(c)) await page.keyboard.up(codes[c])
-      for (const c of cmd) if (!down.includes(c)) await page.keyboard.down(codes[c])
+      if (cmd.includes('g') !== down.includes('g')) await page.keyboard.press(codes.g)
+      for (const c of down) if (c !== 'g' && !cmd.includes(c)) await page.keyboard.up(codes[c])
+      for (const c of cmd) if (c !== 'g' && !down.includes(c)) await page.keyboard.down(codes[c])
       down = cmd
       let remaining = Number(time)
       while (remaining > 0) {
@@ -353,7 +376,10 @@ try {
         remaining -= n
       }
     }
-    for (const c of down) await page.keyboard.up(codes[c])
+    for (const c of down) {
+      if (c === 'g') await page.keyboard.press(codes.g)
+      else await page.keyboard.up(codes[c])
+    }
     return tick
   }
   if (capture) await mkdir('test-results', { recursive: true })
@@ -407,9 +433,9 @@ try {
       assert.match(await page.locator('#delivered').innerText(), name === 'rail' ? /32.*32/ : /64.*64/)
       await page.locator('#showDetails').evaluate((e) => e.click())
       assert.ok(await page.locator('#runDetails').isVisible())
-      assert.match(await page.locator('#math').innerText(), /32 lanes delivered/)
+      assert.match(await page.locator('#math').innerText(), /32 threads delivered/)
       if (name === 'pads') {
-        assert.match(await page.locator('#gridResult').textContent(), /64 .*45.99s/)
+        assert.match(await page.locator('#gridResult').textContent(), /64 .*47.49s/)
         assert.match(await page.locator('#gridNote').textContent(), /Parallel delivery/)
         assert.match(await page.locator('#compare').textContent(), /07 won by 0.27s/)
       }
@@ -443,6 +469,14 @@ try {
     await plan.evaluate((b) => b.click())
     await advance(2)
     assert.match(await plan.textContent(), /SM 02/)
+    const [launch, rest] = splitRun.split('117 wa,')
+    await play(launch + '80 wa', 'warp-split')
+    assert.equal(await page.locator('#state').textContent(), 'Warp Split')
+    assert.equal(await page.locator('#grid .gold').count(), 16)
+    assert.match(await page.locator('#rushCue').textContent(), /Left.*Spread/)
+    await play('37 wa,' + rest, 'rejoin')
+    assert.match(await page.locator('#stats').textContent(), /perfect gathers/)
+    assert.match(await page.locator('#math').textContent(), /32 threads delivered/)
     await page.keyboard.press('2')
     for (const [name, script] of Object.entries({ volta, ampere, blackwell })) {
       if (name === 'volta') {
@@ -462,7 +496,7 @@ try {
       const model = await lesson(name)
       assert.equal(model.passed, true)
       assert.equal(model.lanes, 32)
-      assert.match(await page.locator('#math').innerText(), /32 lanes delivered/)
+      assert.match(await page.locator('#math').innerText(), /32 threads delivered/)
       assert.equal(await page.locator('#verdict').textContent(), 'Course clear!')
       await checkRaceUI()
       if (name !== 'blackwell') await page.locator('#next').evaluate((e) => e.click())
@@ -470,7 +504,7 @@ try {
     await page.keyboard.press('r')
     await play(right, 'right')
     assert.match(await page.locator('#highlight').textContent(), /09 unlocked/)
-    assert.match(await page.locator('#gridResult').textContent(), /64 .*43.92s/)
+    assert.match(await page.locator('#gridResult').textContent(), /64 .*45.42s/)
     await page.reload()
     await loaded()
     await page.keyboard.press('Enter')
@@ -482,7 +516,7 @@ try {
     console.log('Finale', await page.locator('#gridResult').textContent())
     assert.match(await page.locator('#delivered').innerText(), /96.*96/)
     assert.equal(await page.locator('#blocks .on').count(), 96)
-    assert.match(await page.locator('#gridResult').textContent(), /96 .*43.98s/)
+    assert.match(await page.locator('#gridResult').textContent(), /96 .*45.48s/)
     assert.equal(
       await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.blackwell.dome2.trio')).lanes),
       96,
@@ -515,7 +549,7 @@ try {
       const model = await lesson(name)
       assert.equal(model.passed, true)
       assert.equal(model.lanes, 32)
-      assert.match(await page.locator('#math').innerText(), /32 lanes delivered/)
+      assert.match(await page.locator('#math').innerText(), /32 threads delivered/)
       assert.equal(await page.locator('#verdict').textContent(), 'Course clear!')
       await checkRaceUI()
       if (name !== 'rubin') await page.locator('#next').evaluate((e) => e.click())
@@ -536,78 +570,18 @@ try {
   await checkMusic()
   assert.equal(await fingerprint(), hopperTheme)
   await page.keyboard.press('l')
-  assert.ok(await page.locator('#practice').isVisible())
+  for (const key of ['b', 'g', 'n']) await page.keyboard.press(key)
+  for (const button of [2, 3, 5]) await holdPad(button)
+  await page.evaluate(() => delete navigator.getGamepads)
+  assert.ok(await page.locator('#courses:modal').isVisible())
+  assert.ok(await page.locator('#play:focus').isVisible())
+  await page.keyboard.press('Escape')
   const saved = () => page.evaluate(() => JSON.stringify(localStorage))
-  const beforePractice = await saved()
-  await page.evaluate(() => (window.track = undefined))
-  await page.keyboard.press('b')
-  await advance(2)
-  await checkMusic()
-  const bossTheme = await fingerprint()
-  assert.notEqual(bossTheme, hopperTheme)
-  assert.equal(await page.locator('#bossName').textContent(), 'Deadlock')
-  assert.equal(await page.locator('#rushCue').textContent(), 'Move to start')
-  assert.ok(await page.locator('#tracker').isHidden())
-  await play('72 w,1 j,70', 'stomp')
-  assert.equal(await page.locator('#health .empty').count(), 1)
-  await play('42 aw,9 a,6,1 w,12,1 a,19,1 j,70,28 ds,62 d,1 dj,70,50 aw,6 w,1 aw,100 w', 'practice')
-  assert.ok(await page.locator('#boss').isHidden())
-  assert.equal(await fingerprint(), hopperTheme)
-  await play('155 w', 'exit')
-  assert.equal(await page.locator('#verdict').textContent(), 'Boss clear!')
-  assert.ok(await page.locator('#earned').isHidden())
-  assert.equal(await saved(), beforePractice)
-  await page.locator('#next').evaluate((e) => e.click())
-  await advance(2)
-  assert.equal(await page.locator('#bossName').textContent(), 'Arc Flash')
-  assert.equal(await page.locator('#health .empty').count(), 0)
-  await page.keyboard.press('r')
-  await advance(2)
-  assert.ok(await page.locator('#boss').isVisible())
   await page.keyboard.press('2')
   await advance(2)
   assert.ok(await page.locator('#boss').isHidden())
   assert.equal(await page.locator('#lanes').textContent(), '4')
-  // Compile every entrance shader, including the three moth copies. The
-  // display advances in practice even before the first movement input.
-  for (let i = 0; i < 9; i++) {
-    await page.keyboard.press('l')
-    await page
-      .locator('#markers button')
-      .nth(i)
-      .evaluate((e) => e.click())
-    await page.keyboard.press('b')
-    const changed = await page.evaluate(() => {
-      const ctx = document.createElement('canvas').getContext('2d')
-      function guardian(ticks) {
-        window.advance(ticks)
-        ctx.drawImage(document.getElementById('game'), 0, 0, 240, 150)
-        return ctx.getImageData(90, 20, 60, 50).data
-      }
-      const start = guardian(1)
-      return guardian(48).filter((v, j) => Math.abs(v - start[j]) > 50).length
-    })
-    assert.ok(changed > 100, await page.locator('#bossName').textContent())
-    assert.equal(await fingerprint(), bossTheme)
-    assert.equal(await timer(), '00.00')
-  }
   if (long) {
-    await page.keyboard.press('1')
-    await page.keyboard.press('l')
-    await page.keyboard.press('b')
-    await advance(2)
-    await play(rally, 'flywheel')
-    assert.equal(await page.locator('#verdict').textContent(), 'Boss clear!')
-    assert.match(await page.locator('#stats').textContent(), /2 parries/)
-    assert.equal(await page.locator('#delivered').textContent(), '32 / 32')
-    await page.keyboard.press('6')
-    await page.keyboard.press('l')
-    await page.keyboard.press('b')
-    await advance(2)
-    assert.ok(await page.locator('#briefing').isVisible())
-    await play('32 w,72 wd,1 wdg,55', 'vent-parry')
-    assert.equal(await page.locator('#health .empty').count(), 1)
-    assert.equal(await page.locator('#state').textContent(), 'Guard ready')
     await page.keyboard.press('1')
     await page.keyboard.press('Space')
     await advance(4)
@@ -617,40 +591,6 @@ try {
     assert.ok(await page.locator('#effect').isHidden())
     await play('83 wdg,83 wa,1 waj,6 wa,24 w', 'roll')
     assert.match(await page.locator('#coach').textContent(), /Drones down/)
-    await page.keyboard.press('9')
-    await advance(2)
-    // Start from the last course and wrap through the entire rush. Use the
-    // real result buttons to check that Retry doesn't bank a second win.
-    const { runs } = await import('./overdrive-routes.ts')
-    const { levels } = await import('../src/levels.ts')
-    const before = await saved()
-    await page.keyboard.press('l')
-    await page.keyboard.press('g')
-    for (const [i, level] of [...levels.slice(-1), ...levels.slice(0, -1)].entries()) {
-      await advance(8)
-      assert.ok(await page.locator('#briefing').isVisible())
-      assert.equal(
-        await page
-          .locator('#course')
-          .innerText()
-          .then((s) => s.toLowerCase()),
-        'overdrive · ' + (i + 1) + ' / 9',
-      )
-      await play(runs[level], 'rush-' + level)
-      assert.equal(await page.locator('#score').textContent(), i + 1 + ' / ' + (i + 1))
-      assert.equal(await page.locator('#delivered').textContent(), '32 / 32')
-      if (i === 1) {
-        const time = await page.locator('#elapsed').textContent()
-        await page.locator('#again').evaluate((e) => e.click())
-        await advance(8)
-        await play(runs[level], 'rush-retry')
-        assert.equal(await page.locator('#elapsed').textContent(), time)
-        assert.equal(await page.locator('#score').textContent(), '2 / 2')
-      }
-      if (i < levels.length - 1) await page.locator('#next').evaluate((e) => e.click())
-    }
-    assert.equal(await page.locator('#verdict').textContent(), 'Rush clear!')
-    assert.equal(await saved(), before)
   }
   await page.reload()
   await loaded()
@@ -673,7 +613,7 @@ try {
     await page.keyboard.press('Escape')
     await advance(10)
     await page.keyboard.press('Escape')
-    await play('60 wg,80 w,60 wj,60 wg,100 w,200 j,300 w', 'tutorial-finish')
+    await play('60 wg,80 w,60 wj,60 wg,280 w,200 j,300 w', 'tutorial-finish')
     assert.equal(await page.locator('#verdict').textContent(), 'Tutorial clear!')
     assert.equal(await page.locator('#delivered').textContent(), '32 / 32')
     await click('next')
@@ -729,7 +669,10 @@ try {
     assert.equal(await mobile.locator('#state').textContent(), 'Gathered')
     await send('touchEnd')
     await ticks(24)
-    assert.equal(await mobile.locator('#state').textContent(), 'Warp lanes')
+    assert.equal(await mobile.locator('#state').textContent(), 'Gathered')
+    await tap('#gather')
+    await ticks(24)
+    assert.equal(await mobile.locator('#state').textContent(), 'Threads')
     await tap('#menu')
     await tap('#restart')
     await ticks(8)

@@ -44,8 +44,8 @@ test('Different launchers overlap, a busy one adds transfer latency without reti
     const team = grid.resolve()!
     assert.equal(a.tick, solo)
     assert.equal(team.lanes, 64)
-    assert.equal(b.game.tick, 5519)
-    assert.equal(team.ticks, 5519 + delay)
+    assert.equal(b.game.tick, 5699)
+    assert.equal(team.ticks, 5699 + delay)
     assert.equal(team.blocks[1].delay, delay)
     assert.equal(storage.submitGrid(team), !delay)
     assert.deepEqual(readGrid(JSON.stringify(team)), team)
@@ -62,7 +62,7 @@ test('training another SM preserves the first plan, and switching uses the selec
   assert.equal(storage.plan?.sm, '04')
   storage.choosePlan('02')
   assert.equal(storage.plan?.sm, '02')
-  assert.equal(storage.plan?.ticks, 5519)
+  assert.equal(storage.plan?.ticks, 5699)
 })
 test('Blackwell runs 3 independently trained routes and keeps two distinct record tables', () => {
   const storage = new Storage()
@@ -83,7 +83,7 @@ test('Blackwell runs 3 independently trained routes and keeps two distinct recor
     ['33', '31', '32'],
   )
   assert.equal(score.lanes, 96)
-  assert.equal(score.ticks, 5277)
+  assert.equal(score.ticks, 5457)
   assert.ok(storage.submitGrid(score))
   assert.equal(storage.grids.blackwell?.lanes, 64)
   assert.equal(storage.trio?.lanes, 96)

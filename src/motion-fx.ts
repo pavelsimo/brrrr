@@ -102,47 +102,116 @@ export class Touchdown {
   private mat = new T.Matrix4()
   private scale = new T.Vector3()
   private stamp = -1
+  private wave = {
+    contact: { value: new T.Vector2() },
+    extent: { value: new T.Vector2() },
+    tint: { value: new T.Color() },
+    fade: { value: 0 },
+  }
   private rim = add(
     this.root,
     new T.Mesh(
-      new T.RingGeometry(0.91, 1, 48),
-      new T.MeshBasicMaterial({ color: 0xffe691, transparent: true, depthWrite: false }),
+      new T.RingGeometry(0.58, 1.08, 64).rotateX(-Math.PI / 2),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: this.wave,
+        vertexShader: `
+          uniform vec2 contact;
+          varying vec2 deck, radial;
+          void main(){
+            radial = position.xz;
+            deck = contact + (mat3(modelMatrix) * position).xz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+          }
+        `,
+        fragmentShader: `
+          uniform vec2 extent;
+          uniform vec3 tint;
+          uniform float fade;
+          varying vec2 deck, radial;
+          void main(){
+            vec2 margin = extent - abs(deck);
+            float edge = extent.y > 0. ? min(margin.x,margin.y) : extent.x - length(deck);
+            float d = 1. - length(radial);
+            float aa = max(.005, .55 * fwidth(d));
+            float crest = 1. - smoothstep(.04-aa,.04+aa,abs(d));
+            float glow = 1. - smoothstep(0.,.36,abs(d) * (d < 0. ? 5. : 1.));
+            float alpha = smoothstep(.08,.26,edge) * fade * (.65*crest + .35*glow);
+            gl_FragColor = vec4(mix(tint,vec3(1.),.4*crest*fade),alpha);
+            #include <colorspace_fragment>
+          }
+        `,
+      }),
     ),
   )
-  private sparks = add(this.root, new T.InstancedMesh(new T.OctahedronGeometry(1), bright(0xffffff, 1.7), 24))
+  private sparks = add(this.root, new T.InstancedMesh(new T.OctahedronGeometry(1), bright(0xffffff, 1.7), 32))
   constructor() {
-    this.rim.rotation.x = -Math.PI / 2
     this.sparks.frustumCulled = false
   }
   clear() {
     this.root.visible = false
     this.stamp = -1
   }
-  update(position: T.Vector3, event: number, age: number, impact: number, gathered: boolean) {
-    if (age >= 0.34 || age < 0) return this.clear()
+  update(
+    position: T.Vector3,
+    event: number,
+    age: number,
+    impact: number,
+    gathered: boolean,
+    perfect = false,
+    surface?: import('./course.ts').Surface,
+  ) {
+    const duration = perfect ? 0.48 : 0.34
+    this.sparks.count = perfect ? 32 : 24
+    if (age >= duration || age < 0) return this.clear()
     this.root.visible = true
+    const contact = this.wave.contact.value
     if (this.stamp !== event) {
       this.stamp = event
       this.root.position.copy(position)
-      this.root.position.y += 0.09
-      this.rim.material.color.setHex(gathered ? mint : 0xffe691)
+      if (surface) {
+        // A lip catch can leave 07's centre just beyond the supporting face.
+        contact.set(position.x - surface.x, position.z + surface.z)
+        if (surface.w) {
+          contact.x = T.MathUtils.clamp(contact.x, -surface.w / 2, surface.w / 2)
+          contact.y = T.MathUtils.clamp(contact.y, -surface.d! / 2, surface.d! / 2)
+        } else contact.clampLength(0, surface.r)
+      }
+      this.wave.tint.value.setHex(gathered ? mint : 0xffaf3a)
       const tint = new T.Color()
-      for (let i = 0; i < 24; i++)
-        this.sparks.setColorAt(i, tint.setHex(i % 3 ? (gathered ? mint : amber) : 0xffefb5))
+      for (let i = 0; i < this.sparks.count; i++)
+        this.sparks.setColorAt(
+          i,
+          tint.setHex(perfect ? (i % 2 ? mint : amber) : i % 3 ? (gathered ? mint : amber) : 0xffefb5),
+        )
       this.sparks.instanceColor!.needsUpdate = true
     }
-    const u = age / 0.34
-    const burst = (1 - (1 - u) ** 3) * (1.1 + 1.65 * impact)
-    this.rim.scale.setScalar(0.42 + burst)
-    this.rim.material.opacity = (1 - u) ** 2
-    for (let i = 0; i < 24; i++) {
-      const angle = tau * (i / 24 + 0.031 * Math.sin(i * 37))
+    // Keep the contact in platform space as pistons rise and pads expand.
+    // Only the ground wave is masked. Airborne shards can clear the lip.
+    this.rim.visible = !!surface
+    if (surface) {
+      this.root.position.set(surface.x + contact.x, surface.y + 0.075, -surface.z + contact.y)
+      if (surface.w) this.wave.extent.value.set(surface.w / 2, surface.d! / 2)
+      else this.wave.extent.value.set(surface.r, 0)
+    }
+    const u = age / duration
+    const reach = (perfect ? 1.38 : 1) * (1.1 + 1.65 * impact)
+    const burst = reach * (1 - (1 - u) ** 3)
+    this.rim.scale.setScalar(0.6 + reach * (1 - (1 - u) ** 4))
+    this.wave.fade.value = 1 - T.MathUtils.smoothstep(u, 0.12, 0.86)
+    for (let i = 0; i < this.sparks.count; i++) {
+      const angle = tau * (i / this.sparks.count + (perfect ? 0 : 0.031 * Math.sin(i * 37)))
       const weight = 0.82 + 0.32 * Math.cos(i * 13.9)
       const r = 0.43 + burst * weight
-      const h = Math.sin(Math.PI * u) * (0.36 + 0.32 * Math.sin(i * 17)) * (impact + 0.34)
+      const h = 4 * u * (1 - u) * (0.5 + 0.36 * Math.sin(i * 17)) * (impact + 0.34)
       this.mat
         .makeRotationY(angle)
-        .scale(this.scale.set(0.073, 0.076, 0.31 * weight).multiplyScalar(1 - u))
+        .scale(
+          this.scale
+            .set(perfect ? 0.14 : 0.087, 0.085, (perfect ? 0.66 : 0.39) * weight)
+            .multiplyScalar(1 - u),
+        )
         .setPosition(Math.sin(angle) * r, h, Math.cos(angle) * r)
       this.sparks.setMatrixAt(i, this.mat)
     }

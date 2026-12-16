@@ -22,7 +22,7 @@ export function gesture(g: Game, core: Object3D, wings: Object3D[], time: number
     case 'volta': {
       // Cock one shoulder behind the orb. The open wings brake the
       // forward lunge, then flutter frantically when the charge is stolen.
-      const lean = b.hits === 1 ? 1 : -1
+      const lean = Math.tanh(b.boltLane)
       const cock = beat(t, 8, 52, 77) * opening
       const throwOrb = beat(t, 54, 82, 135)
       const held = b.caught ? rise(b.age - b.caught, 0, 28) : 0
@@ -59,7 +59,7 @@ export function gesture(g: Game, core: Object3D, wings: Object3D[], time: number
       const fire = rise(t, blastTick - 26, blastTick)
       const kick = 1 - rise(b.age - b.lastBlast, 0, 43)
       const pull = wind - 1.55 * fire
-      core.position.x += 3.13 * aim + 2.45 * sweep * Math.sin(time * 2.6) - side * flinch * 1.42
+      core.position.x += 3.13 * aim + 0.65 * sweep * Math.sin(time * 2.6) - side * flinch * 1.42
       core.position.y += -0.43 * lock + pull * 0.37 - 0.96 * recover - 0.64 * flinch
       core.position.z += 1.72 * sweep + 0.21 * pull + 1.12 * fire - 1.04 * kick
       core.rotation.x += -0.15 * pull + 0.26 * fire + 0.22 * recover
@@ -76,7 +76,7 @@ export function gesture(g: Game, core: Object3D, wings: Object3D[], time: number
       break
     }
     case 'kepler': {
-      // Bank through a figure-eight. On impact the wing on the damaged
+      // Bank toward the skater. On impact the wing on the damaged
       // side crumples, dropping the owl before the opposite wing catches it.
       // The final return catches the owl in flight. Swoop into its
       // disabled pose over the same ticks as the incoming streak.
@@ -85,11 +85,11 @@ export function gesture(g: Game, core: Object3D, wings: Object3D[], time: number
       const turn = Math.cos(glide)
       const brake = beat(t % 216, 38, 77, 122) * opening
       const tuck = beat(contact, 8, 28, 69)
-      core.position.x += 4.26 * Math.sin(glide) - side * 1.45 * flinch
+      core.position.x += target * 4.6 + 0.95 * Math.sin(glide) - side * 1.45 * flinch
       core.position.y += 0.71 * Math.cos(2 * glide) - 1.51 * tuck + 0.42 * brake
       core.position.z += 1.17 * Math.sin(2 * glide) + 1.72 * brake
       core.rotation.z += -0.4 * turn + side * (0.68 * flinch - 0.37 * recover)
-      core.rotation.y += 0.31 * turn
+      core.rotation.y += 0.1 * turn
       core.rotation.x += 0.24 * brake + 0.34 * tuck
       core.position.x *= 1 - center
       core.position.y = MathUtils.lerp(core.position.y, 4.45, center) + 0.46 * Math.sin(Math.PI * center)
@@ -110,7 +110,7 @@ export function gesture(g: Game, core: Object3D, wings: Object3D[], time: number
     case 'maxwell': {
       // A low punch alternates with a full-width backhand. The return
       // blast knocks the leading elbow past the visor, then it sags.
-      const s = b.hits % 2 ? 1 : -1
+      const s = b.beamAxis === 'x' ? b.beamDirection : -1
       const pound = b.hits === 2
       const hook = b.hits === 3
       const ready = beat(t, 4, beamStart - 18, beamStart + 6) * opening
@@ -144,7 +144,7 @@ export function gesture(g: Game, core: Object3D, wings: Object3D[], time: number
     case 'rubin': {
       // Wind the gyroscope against the direction of the hoop, then
       // release the spindle. Reversing the spin visibly jars the rotor.
-      const s = Math.sign(b.hoopX(7)) || 1
+      const s = Math.tanh(b.hoop.x)
       const latch = beat(t, 14, 74, 99) * opening
       const whip = beat(t, 68, 99, 150)
       const roll = beat(contact, 3, 18, 59)

@@ -23,11 +23,33 @@ function saves(t: TestContext) {
 
 function legacy(script: string, sm?: string) {
   const demo = new Demonstration()
-  for (const input of frames(script)) demo.record(input)
+  for (const input of frames(script)) demo.record({ ...input, brake: false })
   return { chunks: demo.chunks, sm, version: 7, reached: 1, ticks: 1, lanes: 1, passed: true }
 }
 
 const hopper = 'brrrr.student.hopper.dome2'
+test('NVLink ghosts keep steering offsets on the new bends and only move once', (t) => {
+  const values = saves(t)
+  // Each ghost is steering up at the midpoint. The spawn sample must stay put.
+  for (const [level, z, x, y, newX, newY] of [
+    ['volta', 13300, 0, 1645, 0, 3045],
+    ['maxwell', 18700, -300, 945, 500, 2245],
+    ['turing', 28200, -200, 2345, 1200, 2345],
+  ] as const) {
+    const key = 'brrrr.warp.best.' + level + '.dome2'
+    const original = JSON.stringify({ ticks: 16, lanes: 28, trace: [0, 0, 0, x, z, y] })
+    values.set(key, original)
+    const storage = new Storage()
+    storage.level = level
+    const moved = { ticks: 16, lanes: 28, trace: [0, 0, 0, newX, z, newY] }
+    assert.deepEqual(storage.best, moved)
+    assert.equal(values.get(key), original)
+    const improved = { ...moved, lanes: 32 }
+    assert.ok(storage.submit(improved))
+    assert.deepEqual(new Storage().records[level], improved)
+  }
+})
+
 test('a legacy demonstration and its SM copy validate once and retain their generations', (t) => {
   const values = saves(t)
   values.set(hopper, JSON.stringify(legacy(rail)))
@@ -37,7 +59,7 @@ test('a legacy demonstration and its SM copy validate once and retain their gene
   assert.equal(first.plan?.passed, true)
   assert.equal(first.plan?.sm, '02')
   assert.equal(first.plan?.lanes, 32)
-  assert.equal(first.plan?.ticks, 5519)
+  assert.equal(first.plan?.ticks, 5699)
   assert.equal(first.plan?.version, 7)
   assert.equal(first.paths.hopper.get('02')?.version, 4)
   assert.equal(step.mock.callCount(), first.plan?.ticks)
@@ -90,4 +112,29 @@ test('an obsolete preferred route falls back to a passing SM and cannot run as r
     assert.equal(storage.reserve, undefined)
     assert.deepEqual([...storage.paths.blackwell.keys()], ['31'])
   }
+})
+
+test('current demonstrations store Gather and brake independently, older ones retain their pace', () => {
+  const demo = new Demonstration()
+  demo.record({ gather: true })
+  demo.record({ brake: true })
+  demo.record({ gather: true, brake: true })
+  const saved = { ...legacy('1 w'), chunks: demo.chunks, sm: '02', layout: 13 }
+  assert.deepEqual(
+    readLesson(JSON.stringify(saved))?.chunks.map((chunk) => chunk[4]),
+    [2, 4, 6],
+  )
+  const old = { ...legacy('1 wg,1 wjg'), layout: 12 }
+  assert.deepEqual(
+    readLesson(JSON.stringify(old))?.chunks.map((chunk) => chunk[4]),
+    [6, 7],
+  )
+})
+
+test('an existing B binding never engages the new brake with Gather', (t) => {
+  const values = saves(t)
+  values.set('brrrr.warp.settings', JSON.stringify({ keys: { gather: 'KeyB' } }))
+  const { keys } = new Storage().settings
+  assert.equal(keys.gather, 'KeyB')
+  assert.notEqual(keys.brake, keys.gather)
 })

@@ -144,7 +144,7 @@ function descent(pulse: boolean): Course {
         ]
       : [
           'Dodge red patrols on the slides and jump from the gold stripes.',
-          'Gather to brake on the slides and slip past purple Collectors on the banks.',
+          'Steer through the bends and gather to slip past purple Collectors on the banks.',
         ],
     slides,
     blockers,

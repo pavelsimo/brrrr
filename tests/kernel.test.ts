@@ -26,14 +26,16 @@ test('all kernels double the course and gate delivery on a local boss', () => {
   }
 })
 
-test('the split masks even and odd lanes in turn, then restores full throughput', () => {
+test('Gather selects even lanes and release selects odd until the warp rejoins', () => {
   const g = new Game()
   const s = g.course.terrain.find((q) => q.id === 'mask0')!
   g.lanes = g.awake = 32
   g.p = { ...s, z: s.z - 12 }
   g.land(s)
+  assert.equal(g.mask, 1)
+  g.step({ z: 1, gather: true })
   assert.equal(g.mask, 0)
-  for (let n = 0; n < 270; n++) g.step({ z: 1, gather: n < 60 })
+  for (let n = 1; n < 270; n++) g.step({ z: 1, gather: n < 60 })
   assert.equal(g.mask, 1)
   assert.equal(g.v.z, 6)
   for (let n = 0; n < 320; n++) g.step({ z: 1, gather: n > 100 && n < 190 })
@@ -92,7 +94,7 @@ test('Arc Flash requires a catch and release, and punishes an overloaded charge'
     g.step({ gather: true })
     assert.ok(g.boss.caught)
     assert.equal(g.boss.hits, 0)
-    for (let i = 0; i < 190; i++) g.step({ gather: !release })
+    for (let i = 0; i < 190; i++) g.step({ gather: !release, x: release && i > 76 ? 1 : 0 })
     assert.equal(g.boss.hits, release ? 1 : 0)
     assert.equal(g.lanes, release ? 32 : 30)
   }
@@ -180,7 +182,7 @@ test('the last strike reduces 32 partial sums to one before opening the dome', (
     b = g.boss
   b.hits = b.spec.hp - 1
   b.phase = b.slamTick - 1
-  g.p.x += b.eye.x
+  g.p.x += b.slam.x
   g.p.y += 1.76
   g.ground = ''
   g.v.y = -6
@@ -211,7 +213,7 @@ test('Helix rejects ground contact on a high hoop and an open formation on a low
   }
 })
 
-test('missing a relay beat costs two lanes once, even if the player doubles back', () => {
+test('missing a bug costs two lanes once, even if the player doubles back', () => {
   const g = new Game()
   const deck = g.course.terrain.find((q) => q.id === 'mask0')!
   g.lanes = g.awake = 32
@@ -229,7 +231,7 @@ test('missing a relay beat costs two lanes once, even if the player doubles back
   assert.equal(g.relay, undefined)
 })
 
-test('the outside switches reward steering as well as a change of formation', () => {
+test('a squad out of reach misses even with the correct color', () => {
   const g = new Game()
   const deck = g.course.terrain.find((q) => q.id === 'mask0')!
   g.lanes = g.awake = 32
@@ -243,7 +245,7 @@ test('the outside switches reward steering as well as a change of formation', ()
   )
 })
 
-test('two clean Hopper gates open a three-quarter second transfer to mint in place of shared memory', () => {
+test('two clean Hopper squashes open a three-quarter second transfer to mint in place of shared memory', () => {
   function approach(miss = false) {
     const g = new Game()
     const deck = g.course.terrain.find((s) => s.id === 'mask0')!

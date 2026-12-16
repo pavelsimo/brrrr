@@ -1,9 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { Game } from '../src/sim.ts'
 import { HZ, speed } from '../src/course.ts'
 import { blockerX, blockerY } from '../src/hazards.ts'
-import { center, radius, tunnelSpeed } from '../src/tunnel.ts'
+import { center, openings, radius, tunnelSpeed } from '../src/tunnel.ts'
+import { tunnelCamera } from '../src/motion-camera.ts'
 import { frames, volta, maxwell, turing } from './routes.ts'
 
 for (const [level, script, count] of [
@@ -27,17 +29,57 @@ for (const [level, script, count] of [
       assert.ok((wall.z - last) / tunnelSpeed >= 1)
       last = wall.z
     }
-    let maxTurn = 0
+    let maxTurn = 0,
+      high = 0,
+      low = 0
     for (let n = 0; n < 9 * HZ && g.p.z < walls.at(-1)!.z; n++) {
       g.step()
       if (g.p.z < entry.z + 14) continue
       const axis = center(tube, g.p.z)
       maxTurn = Math.max(maxTurn, Math.abs(axis.x - entry.x))
+      high = Math.max(high, axis.y - straight.y)
+      low = Math.min(low, axis.y - straight.y)
       assert.ok(Math.abs(g.p.x - axis.x) < 1e-6)
       assert.ok(Math.abs(g.p.y + 0.8 - axis.y) < 1e-6)
     }
     assert.ok(maxTurn > 4)
+    assert.ok(high - low > 2 * radius)
+    if (level !== 'volta') assert.ok(low < -radius)
     assert.equal(g.tunnel?.hits, count)
+  })
+
+  test(level + ' keeps the pilot and gate arrows in frame on steep approaches', () => {
+    const tube = new Game(level).course.tunnel!
+    for (const reduced of [false, true]) {
+      const camera = new PerspectiveCamera(reduced ? 49 : 60, 1.6, 0.08, 160)
+      for (const wall of tube.walls) {
+        const gate = center(tube, wall.z)
+        const dir = openings[wall.opening]
+        const arrow = new Vector3(gate.x + dir.x * 3.25, gate.y + dir.y * 3.25, -wall.z)
+        for (let z = wall.z - 16; z <= wall.z; z++) {
+          const axis = center(tube, z)
+          for (const sign of [-1, 1]) {
+            const p = new Vector3(axis.x + sign * 3.25, axis.y - 0.8 + sign * 3.25, -z)
+            tunnelCamera(camera, p, tube, reduced)
+            camera.updateMatrixWorld()
+            if (reduced) assert.equal(camera.rotation.z, 0)
+            const pilot = p
+              .clone()
+              .add(new Vector3(0, 0.8, 0))
+              .project(camera)
+            assert.ok(Math.abs(pilot.x) < 0.8 && pilot.y > -0.5 && pilot.y < 0.7)
+            const cue = arrow.clone().project(camera)
+            assert.ok(Math.abs(cue.x) < 0.9 && Math.abs(cue.y) < 0.9)
+            // The camera must see through the bend without crossing a rib.
+            for (let i = 1; i < 10; i++) {
+              const sight = camera.position.clone().lerp(arrow, i / 10)
+              const at = center(tube, -sight.z)
+              assert.ok(Math.hypot(sight.x - at.x, sight.y - at.y) < radius - 0.5)
+            }
+          }
+        }
+      }
+    }
   })
 
   test(level + ' crosses the tunnel and returns control on a new checkpoint', () => {

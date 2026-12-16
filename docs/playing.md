@@ -12,7 +12,9 @@ Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You
 
 Press **Enter** twice to play Hopper, or **A** twice on a controller. Move to skip the flythrough and start racing.
 
-On a touchscreen, tap **Press Start**, then **Play course**. Tap **Skip** to skip the flythrough. Drag the stick on the left to steer, tap **Jump** and hold **Gather** to pull the pack together. Drag outside the controls to look around. Tap the pause icon to restart or change courses.
+On a touchscreen, tap **Press Start**, then **Play course**. Tap **Skip** to skip the flythrough. Drag the stick on the left to steer, tap **Jump** to leap and tap **Gather** to pull the pack together. Drag outside the controls to look around. Tap the pause icon to restart or change courses.
+
+Tap the rim of the stick for immediate movement or drag from the center to ease into a turn. Tap **Gather** before a jump or in midair. It stays on when you lift your thumb. Tap the same button, now labeled **Spread**, to open the pack. You can also slide between the two buttons to trigger both actions.
 
 To try another course, swipe across the cards or use the arrows or D-pad after the first press. All nine courses are open.
 
@@ -20,7 +22,8 @@ To try another course, swipe across the cards or use the arrows or D-pad after t
 | --- | --- | --- |
 | Move or steer in flight | WASD or arrows | Left stick |
 | Jump | Space | A |
-| Gather or brake on a slide | Hold Shift | Hold X |
+| Toggle Gather | Tap Shift | Tap X |
+| Brake | Hold B | Left trigger |
 | Look around | Drag, Q to center | Right stick |
 | Restart | R | Y |
 | Choose a course | L, or 1–9 to launch directly | Back, then D-pad and A |
@@ -32,19 +35,27 @@ Pause for tips or open **Settings** to change keys, hints, graphics and sound. *
 
 ## Your first run on Hopper
 
-Hold **W** through the spring and the three rings. When you reach the turntable, release W and hold **A** to catch the mint rail. Ride it to 02, then hold **W** to launch to 04. At the first narrow gap, jump near the edge at full speed. Hold **Shift** in midair to gather before you land.
+Hold **W** through the spring and the three rings. When you reach the turntable, release W and hold **A** to catch the mint rail. Ride it to 02, then hold **W** to launch to 04. At the first narrow gap, tap **Shift** and jump near the edge. You can stay gathered for both narrow jumps. Tap **Shift** again to spread out.
+
+For the right path, press **D + Space** on the turntable to reach the first pink pad. Tap **Shift** in midair to keep the pack together. Press **W + Space** on each pad to follow the curve up to 06. Steer back or shuffle to break out of the jump assist.
 
 With **Hints** on, the controls change as you approach these turns. The opening prompts retire after your first clear on that course. Wing pads and moving targets keep their cues.
 
 ## Take the high route
 
-Look for blue wing pads on all nine courses. On Hopper the first one sits before the relay fork. Hold **Gather** and press **Jump** on the pad to launch. Steer left or right to line up each gate.
+Look for blue wing pads on all nine courses. On Hopper the first one sits before the relay fork. Turn on **Gather** and press **Jump** on the pad to launch. Steer left or right to line up each gate.
 
-- **Gold** needs spread wings. Release Gather before you pass through.
-- **Mint** needs folded wings. Hold Gather as you dive.
+- **Gold** needs spread wings. Spread before you pass through.
+- **Mint** needs folded wings. Stay gathered as you dive.
 - **Two red drones** guard the landing. Press Jump again after the last gate to barrel roll through their link.
 
-Each new gate you hit boosts your speed and wakes up to four lanes. Miss one and you slow down. Hit every gate or roll through the drones to fill shared memory and clear nearby locks and patrols at the landing.
+Each new gate you hit boosts your speed and wakes up to four threads. Miss one and you slow down. Hit every gate or roll through the drones to fill shared memory and clear nearby locks and patrols at the landing.
+
+## Matrix floors
+
+Try **Volta** and run straight ahead. The floor lights up the row and column under 07. The signs along the edges stand for +1 and −1. Multiply the four pairs and add them to get the number at the crossing. When all four signs match, the answer is **+4**.
+
+Run or land on a **gold +4** to fill shared memory and build your chain. The floor turns blue once you’ve claimed it. Each floor pays once per run. Look for diamonds, chevrons and diagonal stripes across all nine courses.
 
 ## Practice on the way to the dome
 
@@ -52,15 +63,31 @@ Look for moving targets marked **Breaker**. Each one teaches a move for that cou
 
 ## Keep the warp together
 
-If the outer robots turn red, they’re about to miss the landing. Hold **Gather** to pull them in. Release it to build speed for the next jump. If you fall, you return to a checkpoint and the clock keeps running.
+Tap **Shift**, **X** on a controller or **Gather** on touch to switch formation. Jumping keeps your choice. When Gather is on, the bar under the thread count and the ring around the touch button show your remaining **coherence**.
 
-Gather as you reach your first numbered dock to save up to four lanes at later gates and landings.
+- At **3 seconds**, the meter turns amber and the back of the pack starts shaking.
+- At **5 seconds**, it turns red. Spread out before the countdown hits zero.
+- At **7 seconds**, one thread breaks away. You lose one more each second you stay gathered. Thread 07 always stays.
+
+Spreading out restores two seconds of coherence per second. A full recharge takes **3.5 seconds**. Briefly toggling off only restores the time you earned. Rails and NVLink tunnels pull everyone in automatically and let coherence recover.
+
+You’re **Thread 07**. Each robot in your warp is a thread. Its numbered place in the warp is its lane. Four threads start awake. Gold rings wake the rest, four at a time. Once all 32 have woken up, rings can’t replace lost threads.
+
+With hints on, a mint target shows where you’ll land if you keep steering the same way. An amber target means some threads would miss. Look for their amber squares on the grid. Tap **Gather** to pull them in. A red X marks the nearest edge when 07 would miss. Gather keeps your speed and jump distance unchanged. To brake on touch, drag the stick lightly near the center. If you fall, you return to a checkpoint and the clock keeps running.
+
+Gather as you reach your first numbered dock to save up to four threads at later gates and landings.
+
+For a **Perfect Gather**, jump at full width with all 32 threads, then turn on Gather in midair and keep it on until you land. Choose a narrow platform where the spread formation would lose someone. Land without armor, a shield or a shared memory rescue. Listen for the rising chord and look for **Coalesced!** Check your total in **Run details**.
+
+## Warp Shuffle
+
+On a normal jump, stay spread and steer left or right. Tap **Jump** a second time before the final descent. 07 takes the sideways position of the outermost awake teammate on that side. Watch the lane number flash as you roll. You keep your forward speed and get no extra height. You can shuffle once per jump, then gather to stick the landing.
 
 ## Chase a clean run
 
-Every course offers three medals. Deliver 32 lanes, reach the clean chain target and finish under the time shown in the course picker. You can earn them on separate runs. Finish to bank your medals and longest chain.
+Every course offers three medals. Deliver 32 threads, reach the clean chain target and finish under the time shown in the course picker. You can earn them on separate runs. Finish to bank your medals and longest chain.
 
-Land a forward jump on new ground, bank through a rail turn, clear a relay gate, dodge an NVLink barrier, smash a bot or hit a boss to build your chain. Each step adds a note. Falling, taking damage, spending shared memory to save a lane or missing a boss target breaks the chain. Your best streak stays on the results screen under **Run details**.
+Land a forward jump on new ground, bank through a rail turn, clear a relay gate, dodge an NVLink barrier, smash a bot or hit a boss to build your chain. Each step adds a note. Falling, taking damage, spending shared memory to save a thread or missing a boss target breaks the chain. Your best streak stays on the results screen under **Run details**.
 
 Turn on **Best ghost and splits** in Settings to race your highest-scoring run. At every tenth of the course, a negative time means you reached that point first. A positive time means the ghost got there first. Your fastest time and highest score can come from different runs.
 
@@ -73,10 +100,30 @@ Lean in the direction of the gold arrows as you pass them to boost. You can also
 
 ## Choose a branch
 
-- **Mint** is narrow. Gather before you step on and grab the blue bolt to stay fast.
-- **Purple** runs at half speed. Steer between the gates. Hold **Gather** to slip through the mint jaws and release it to spread across both amber switches. A miss can cost two lanes. Hit every gate to fill shared memory.
+- The **Uniform Branch** (mint) is narrow. Gather before you step on and grab the blue bolt to stay fast.
+- The **Divergent Branch** (purple) starts **Bug Bash**. Your threads split into two squads. Only one can attack at a time, so you run at half speed between dashes.
 
-On **Hopper**, hit the first two gates and watch the rings turn mint. Press **Right + Gather** to launch across to the fast lane, then hold forward. Stay on purple for the final gate if you want shared memory.
+### Bug Bash
+
+Run down the middle of the purple track. **Gather** to send the even squad after mint beetles. **Spread** for the odd squad and gold beetles. If you see a steering arrow, move that way to get within reach. A lone thread can hit either color.
+
+Match the beetle to squash it. For a star, tap **Jump** when the prompt lights up. Your squad dashes forward, sends the beetle tumbling and wakes up to two more threads. On touch, tap Bash while gathered for mint or spread for gold.
+
+A miss can cost two threads. Squash every bug to fill shared memory. Earn every star, including the crowned beetle’s, to reunite early and blast out of the fork with **Turbo**.
+
+On **Hopper**, the order is mint, gold, mint. After two hits, press **Right + Gather** while the rings are lit to launch across to the fast lane, or stay on purple for the crown.
+
+## Warp Split
+
+On **Hopper**, look left at the checkpoint just before the purple and mint fork. With at least two threads, turn on **Gather** and press **Jump** on the twin arrows. The pad works once per run.
+
+07 leads the gold pack on the left. The mint pack flies on the right. Steer both together. Toggle Gather to move the packs together or apart.
+
+1. Steer **left** and spread for the gold rings.
+2. Steer **right** and gather for mint.
+3. **Center** the stick or release left and right. Spread for gold.
+
+Each pair boosts your speed, adds to your chain and wakes up to four dormant threads. A miss slows you down and breaks the chain. Hit all three to fill shared memory. The two packs reunite automatically at the next checkpoint. You can teach 08 this route.
 
 ## Routes worth trying
 
@@ -94,35 +141,25 @@ On **Hopper**, hit the first two gates and watch the rings turn mint. Press **Ri
 
 ## Break the dome
 
-Each course ends with a boss. Watch the cue at the bottom of the screen or pause for a tip.
+Run onto the lift after the last checkpoint. It carries the whole warp up to the arena in 1.5 seconds. The boss starts attacking when the lift docks. Watch the cue at the bottom of the screen or pause for a tip.
 
-Red circles warn where a volley will land. Step clear, or wait for the circle under you to turn amber and **tap Gather**. A successful parry turns the warning mint and gives you a guard against the next hit. Release the button before trying again.
-
-For **Boss practice**, select a course and press **B** on the keyboard or **X** on a controller. You start with 32 lanes. Practice leaves records, ghosts and teammate routes untouched.
+Red circles warn where a volley will land. Step clear, or wait for the circle under you to turn amber and **tap Gather**. A successful parry turns the warning mint and gives you a guard against the next hit. Toggle Gather off before your next parry.
 
 | Course | Boss | How to land a hit |
 | --- | --- | --- |
 | Hopper | Deadlock | Stomp the cyan eye. On the second pass, jump the sweep or run into it and tap Gather to flip Deadlock. Wait for the high dive before jumping the shockwave. |
-| Volta | Arc Flash | Move into the blue orb’s path. Hold Gather to catch it and release before it overloads. |
+| Volta | Arc Flash | Move into the blue orb’s path. Gather to catch it and spread before it overloads. |
 | Ampere | Surge | Take the pink Megacore and sprint into each fist. Ram the visor when it drops. If your power expires, grab another Megacore. |
 | Blackwell | Blackout | Lead the crosshair over a gold tower. Run clear when it locks red and let the blast destroy the tower. |
-| Kepler | Frostbite | Hold Gather and skate through the orbiting blue crystals. Jump red shards or tap Gather at contact to shatter one for a guard. |
+| Kepler | Frostbite | Gather and skate through the orbiting blue crystals. Jump red shards or tap Gather at contact to shatter one for a guard. |
 | Maxwell | Overheat | Jump each firewall just before it reaches you. When two walls cross, clear both. For a faster hit, run to a side vent and tap Gather as it erupts. |
 | Pascal | Stack Overflow | Run onto the piston and steer forward into the high eye. Dodge the low sweep on your way to the next piston. |
-| Turing | Race Condition | Remember which moth wears the crown. Follow it through the Warp Shuffle and jump into it once the copies separate. A decoy costs lanes. |
-| Rubin | Helix | Move left, right, then center. Jump through the high gold hoops and hold Gather on the ground through the low mint hoop. |
+| Turing | Race Condition | Remember which moth wears the crown. Follow it through the Warp Shuffle and jump into it once the copies separate. A decoy costs threads. |
+| Rubin | Helix | Steer to bait the hoop, then line up with the marked lane. Jump through the high gold hoops and gather on the ground through the low mint hoop. |
 
 Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the dotted line stops tracking you, run sideways to dodge. For a counterattack, stay in its path and tap **Gather** just before it reaches you. A clean return hits the visor.
 
-Getting hit costs up to two lanes. You can still win with just 07. When the dome opens, run through the gold gate.
-
-## Take on Overdrive
-
-Select a course and press **G** on the keyboard or **Y** on a controller. You start there with 32 lanes and fight all nine bosses in order, wrapping from Rubin to Hopper. Read the tip before you move. The clock waits for you.
-
-Every fight has a twist. Deadlock slides after landing. Arc Flash makes you carry the charge to a gold pad before releasing Gather. Surge burns one Megacore per ram. Watch for moving towers, spiraling ice, a center vent between crossing firewalls, diagonal piston jumps, a crown trap between two moth shuffles and hoops that curve across the arena.
-
-**Next** carries your surviving lanes and time into the next fight. **Retry** restores the lanes and time you had at the start of this fight. Dodge every hit to earn a perfect fight. Overdrive leaves your course records, ghosts and teammate routes untouched.
+Getting hit costs up to two threads. You can still win with just 07. When the dome opens, run through the gold gate.
 
 ## Race with 08
 
@@ -130,35 +167,41 @@ Reach a checkpoint, then finish, retry or switch courses to let 08 practice your
 
 Before moving, click the route in the grid panel to change 08’s dock. Look for the cyan marker. On Hopper, try sending 08 along the mint rail to 02 while you take the pink pads to 06.
 
-- **Solo score** measures lanes delivered per second. Your ghost follows your best run.
+- **Solo score** measures threads delivered per second. Your ghost follows your best run.
 - **Race results** show who finished first.
-- **Grid time** stops at the last delivery. Docks take 1.5 seconds to recharge, so aim for different ones. More lanes break a tie.
+- **Grid time** stops at the last delivery. Docks take 1.5 seconds to recharge, so aim for different ones. More threads break a tie.
 
 Open **Run details** for individual times, dock delays and rescues. Your browser saves routes and records locally. When the course changes, 08 tries each saved route again. Only routes that still finish can enter a race. If you see **Session only**, reloading clears new progress.
 
 ## NVLink
 
-On Volta, Maxwell and Turing, 07 enters NVLink and follows its bends at twice normal speed. Hold the direction of the green arrows to avoid the purple electricity. W and S steer up and down, A and D steer left and right. Release to center or hold two directions to move diagonally. A check mark means you’re lined up. Keep steering until the meter fills, then follow the next direction shown below it. A shock costs up to four lanes. After the last barrier you land at a checkpoint and regain normal controls.
+07 follows the tunnel at twice normal speed. Volta climbs over one high crest, Maxwell dives twice, and Turing winds through a corkscrew. The warp follows those bends automatically. Steer toward the green arrows to avoid the purple electricity.
+
+W and S steer up and down on screen, even when the tunnel twists. A and D steer left and right. Release to center or hold two directions to move diagonally. When the opening lights up and a check mark appears, you’re lined up. Keep steering until the meter fills, then follow the next direction. A shock costs up to four threads. After the last barrier you land at a checkpoint and regain normal controls.
+
+For a faster line, follow the diagonal arrow to a gold packet. Tap **Jump** after collecting it (on touchscreens, tap the glowing **Boost** button), then clear the green opening to complete a **peer copy**. String copies together for stronger boosts. Two copies in one course tunnel fill shared memory for the platforms ahead. You can skip the gold and fly straight to the opening.
 
 ## Hazards and powers
 
 - Jump red beams or cross while the posts are green. Amber warns that the beam is about to switch on.
 - Dodge the tall red **X** blocks. Some slide along orange tracks. Others mark the bends on downhill slides.
-- Stomp a red **Dropout** for a bounce. Side contact costs up to four lanes.
-- Gather to slip past a purple **Garbage Collector**. Chase it and stomp it to free captured lanes.
-- The blue bolt activates **Overclock** for three seconds of full-speed gathering.
-- Stomp either yellow robot in a **Deadlock**. Jump the red vents to dodge **Thermal Throttle**.
-- Green **Cache Hit** boosts your speed. Purple **Warp Clone** shields your lanes and can break a Deadlock. The orange **Tensor Core** turns the team into a spinning cube that smashes through enemies.
+- Stomp a red **Dropout** for a bounce. Side contact costs up to four threads.
+- Gather to slip past a purple **Garbage Collector**. Chase it and stomp it to free captured threads.
+- The blue bolt activates **Overclock** for three seconds, recharging coherence even while gathered.
+- Stomp either yellow robot in a **Mutex** to break the lock. Jump the red vents to dodge **Thermal Throttle**.
+- Green **Cache Hit** boosts your speed for 1.55 seconds.
+- Purple **Warp Shield** blocks hits for four seconds. Breaking a Mutex spends the shield.
+- The orange **Tensor Core** turns the team into a spinning cube for 2.4 seconds. Roll through enemies and wake up to eight threads per gold ring.
 - The pink **Megacore** merges the team into a giant for four seconds. Run through bots and gates.
 
 ## Course routes
 
 1. **Hopper · Switchyard**. Hold W onto the spring and release as you reach the rotating deck. Ride the mint **PCIe Rail** to 02 or climb the pink pads of the **HBM Stack** to 06. Hold forward on SM 02 or 06 for a catapult ride to 04, or jump across the roofs manually. For the **L2 Bypass**, release W just after launch, drop onto the conveyor, squeeze through the two gates and run forward off the orange vent.
 2. **Volta · Coil gardens**. Run onto copper coils to launch. Gather on a coil for a Tensor Core transformation. Fly through four openings in NVLink after the first coil. Gather before landing on the middle pins, or try the wider path on the left.
-3. **Ampere · Memory channel**. Time your jumps with the orange carriers. Hold Gather and forward on a carrier to surf a **CUDA Stream** to the next bank. Try the right bypass for Megacore.
+3. **Ampere · Memory channel**. Time your jumps with the orange carriers. Gather and hold forward on a carrier to surf a **CUDA Stream** to the next bank. Try the right bypass for Megacore.
 4. **Blackwell · Gravity well**. Finish via two different docks to unlock 09. Try the left and right terraces first, then take the narrow center dock while your teammates split up. Cross the moving platforms or take the outer towers and chain two launches to the summit.
-5. **Kepler · Glacier run**. Steer around red patrols with A and D on the five slides of the **Shader Pipeline**. They cross in pairs on the last three slides. Hold Gather to brake in tight bends and dodge purple Collectors on the banks. Jump forward from the gold stripes.
-6. **Maxwell · Freight frenzy**. Cross ten moving freight platforms. Halfway through, dodge five electrical barriers in NVLink. Watch for patrols riding with you. Take the east dock for Megacore or the west dock for a clone.
+5. **Kepler · Glacier run**. Steer around red patrols with A and D on the five slides of the **Shader Pipeline**. They cross in pairs on the last three slides. Brake in tight bends and gather to slip past purple Collectors on the banks. Jump forward from the gold stripes.
+6. **Maxwell · Freight frenzy**. Cross ten moving freight platforms. Halfway through, dodge five electrical barriers in NVLink. Watch for patrols riding with you. Take the east dock for Megacore or the west dock for Warp Shield.
 7. **Pascal · Skyline lift**. Climb twelve pistons in groups of three. Watch the sliding blocks as you move to the front of each lift, then jump near the top. The wide ledges save your climb.
 8. **Turing · Pulse cascade**. Each of the six **Shader Pipeline** slides ends with a jump to a platform that grows and shrinks. After the third slide, steer through six quick turns in NVLink. Aim for the center and jump again to solid ground. The outline shows each platform’s maximum size.
-9. **Rubin · Switchback skyline**. Run between the mint stripes to ride the first **PCIe Rail**. Jump left to SM 81 for Megacore or right to SM 82 for a clone. Jump back to the middle and ride down. Gather for the gate, jump the gap and clear the patrol. Ride up to the fork, then take the last drop to the narrow platforms. Each rail ends at a checkpoint.
+9. **Rubin · Switchback skyline**. Run between the mint stripes to ride the first **PCIe Rail**. Jump left to SM 81 for Megacore or right to SM 82 for Warp Shield. Jump back to the middle and ride down. Gather for the gate, jump the gap and clear the patrol. Ride up to the fork, then take the last drop to the narrow platforms. Each rail ends at a checkpoint.

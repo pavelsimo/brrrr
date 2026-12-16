@@ -9,15 +9,37 @@ export const openings = {
   down: { x: 0, y: -1 },
 }
 export type Opening = keyof typeof openings
+type Corner = '↖' | '↗' | '↘' | '↙'
 export const tunnelSpeed = 24
 export const radius = 6
 export const edge = 1.15
+export const bank = 3.25
+export const packetRadius = 1.5
+const burstTicks = 72
 export type Tunnel = {
   bend: (u: number) => { x: number; y: number }
   entry: Surface
   exit: Surface
   end: number
-  walls: { z: number; opening: Opening }[]
+  walls: { z: number; opening: Opening; packet: Point & { corner: Corner } }[]
+}
+
+// Keep progress per pilot. The live player, their rival and a saved run
+// can all traverse the same course at different speeds.
+export type TunnelRun = {
+  tube: Tunnel
+  next: number
+  hits: number
+  start: number
+  z: number
+  packet: number
+  loaded: boolean
+  armed: boolean
+  streak: number
+  copies: number
+  boost: number
+  distance: number
+  burst: number
 }
 
 // The first and last stretches stay straight for the camera handoff.
@@ -35,11 +57,18 @@ export function withTunnel(
   c: Course,
   id: string,
   spacing: number,
-  pattern: Opening[],
+  pattern: [Opening, Corner][],
   bend: Tunnel['bend'],
 ): Course {
   const entry = c.terrain.find((s) => s.id === id)!
-  const walls = pattern.map((opening, i) => ({ z: entry.z + 42 + spacing * i, opening }))
+  const walls = pattern.map(([opening, corner], i) => {
+    const z = entry.z + 42 + spacing * i
+    // Packet coordinates are relative to the conduit axis at the pickup,
+    // never to the destination gate, which may be on the far side of a bend.
+    const x = corner === '↖' || corner === '↙' ? -bank : bank
+    const y = corner === '↖' || corner === '↗' ? bank : -bank
+    return { z, opening, packet: { x, y, z: z - (i ? spacing : 42) * 0.48, corner } }
+  })
   const end = walls.at(-1)!.z + 24
   const exit = { ...entry, id: 'tunnelExit', z: end + 4 }
   const length = exit.z - entry.z
@@ -86,7 +115,21 @@ export function enterTunnel(g: Game) {
   if (!tube || g.anchor.z >= tube.end) return
   const { entry } = tube
   if (g.v.z <= 0 || g.p.z < entry.z || g.p.y < entry.y - 0.1 || !on(g.p, entry)) return
-  g.tunnel = { tube, next: 0, hits: 0, start: g.tick, z: g.p.z }
+  g.tunnel = {
+    tube,
+    next: 0,
+    hits: 0,
+    start: g.tick,
+    z: g.p.z,
+    packet: 0,
+    loaded: false,
+    armed: false,
+    streak: 0,
+    copies: 0,
+    boost: 0,
+    distance: 0,
+    burst: -Infinity,
+  }
   g.ground = ''
   g.buffer = g.coyote = g.flight = 0
   g.tight = 1
@@ -102,24 +145,47 @@ export function aligned(p: Point, axis: { x: number; y: number }, opening: Openi
 export function fly(g: Game, input: Input) {
   const run = g.tunnel!
   const { entry, walls, end, exit } = run.tube
-  const z = run.z + ((g.tick - run.start) * tunnelSpeed) / HZ
+  // Add only the distance earned from peer copies. Unboosted runs retain
+  // the exact tick of every gate and the moving platforms after the exit.
+  run.boost = Math.max(0, 1 - (g.tick - run.burst) / burstTicks)
+  const extra = run.boost * (12 + 2 * Math.min(3, run.streak - 1))
+  run.distance += extra / HZ
+  const z = run.z + ((g.tick - run.start) * tunnelSpeed) / HZ + run.distance
   const wall = walls[run.next]
   // Hold a direction to bank to that side. Release to return to center.
   // Axes are independent so a diagonal can clear either matching opening.
-  const steer = (n = 0) => (wall && Math.abs(n) > 0.28 ? Math.sign(n) * 3.25 : 0)
+  const steer = (n = 0) => (wall && Math.abs(n) > 0.28 ? Math.sign(n) * bank : 0)
   const move = (a: number, b: number) => Math.max(-22, Math.min(22, (b - a) * HZ))
   const previous = center(run.tube, g.p.z)
   const axis = center(run.tube, z)
   // Carry the current steering offset around bends, even on a reversal.
   g.v.x = move(g.p.x, previous.x + steer(input.x)) + (axis.x - previous.x) * HZ
   g.v.y = move(g.p.y, wall ? previous.y - 0.8 + steer(input.z) : entry.y) + (axis.y - previous.y) * HZ
-  g.v.z = tunnelSpeed
+  g.v.z = tunnelSpeed + extra
   g.p.x += g.v.x / HZ
   g.p.y += g.v.y / HZ
   g.p.z = z
+  if (wall && run.packet === run.next && z >= wall.packet.z) {
+    run.packet++
+    const dx = g.p.x - axis.x - wall.packet.x
+    const dy = g.p.y + 0.8 - axis.y - wall.packet.y
+    if (Math.hypot(dx, dy) < packetRadius) {
+      run.loaded = true
+      g.emit('pickup', run.next + 1)
+    }
+  }
+  if (run.loaded && input.jump) run.armed = true
   if (wall && z >= wall.z) {
     run.next++
-    if (aligned(g.p, axis, wall.opening) || g.armored || g.clone) g.emit('dodge', run.next)
+    const clear = aligned(g.p, axis, wall.opening)
+    if (clear && run.armed) {
+      run.burst = g.tick
+      run.boost = 1
+      if (++run.copies === 2) g.shared = Math.max(g.shared, 4)
+      g.emit('peerCopy', ++run.streak)
+    } else run.streak = 0
+    run.armed = run.loaded = false
+    if (clear || g.armored || g.clone) g.emit('dodge', run.next)
     else {
       run.hits++
       const lost = Math.min(4, g.lanes - 1)

@@ -90,9 +90,9 @@ export function board(scene: T.Group, finish: number) {
           ? orange
           : cyan
     slab(g, s, rim)
-    if (['bus', 'sync', 'merge', 'sprint', 'port', 'bank'].includes(s.id))
+    if (['sync', 'merge', 'sprint', 'port'].includes(s.id))
       arrows(g, s.x, s.y, s.z + 3, 0, rim)
-    if (s.id === 'bus' || s.id === 'bank' || s.id === 'merge') {
+    if (s.id === 'merge') {
       for (const sign of [-1, 1])
         for (let n = 0; n < 6; n++) {
           const tx = s.x + sign * (s.w! / 2 - 1.6 - 0.28 * n)

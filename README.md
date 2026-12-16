@@ -1,26 +1,32 @@
 # BRRRR
 
-[![07 and three lanes land on a GPU, collect gold rings, and take on Deadlock.](docs/trailer.gif)](docs/trailer.mp4)
+[![07 and three threads land on a GPU, collect gold rings, and take on Deadlock.](docs/trailer.gif)](docs/trailer.mp4)
 
-[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch The First Warp](docs/trailer.mp4) · 46 seconds
+[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch Full Warp](docs/trailer.mp4) · 54 seconds
 
 **First run?** Tap **Tutorial** on the title screen, press **T** or use the controller’s **left bumper**.
 
-On a touchscreen, drag the left stick to move. Tap **Jump** and hold **Gather** with your other thumb.
+On a touchscreen, drag the left stick to move. Tap **Gather** once before or during a jump. Tap **Spread** to open the pack again.
 
 ## One warp, 32 threads
 
-You’re **07**, a **GPU thread** on two little legs. Every robot in your pack is a thread, and each thread has its own **lane** in the **warp**.
+You’re **Thread 07**, a little robot running on a GPU. Every robot in your pack is a thread, and each thread has its own **lane** in the **warp**.
 
 You and three other robots start awake. Each gold ring wakes four more until all 32 of you are running together.
 
-A jump that’s easy for you can leave half the warp in the gap. Spread out to build speed, then hold **Gather** in midair to pull everyone in for a narrow landing. Your score is **lanes delivered per second**. Sometimes the faster run scores less.
+A jump that’s easy for you can leave half the warp in the gap. Toggle **Gather** for a narrow landing without losing speed. Watch the coherence ring. You lose a thread after seven seconds together, then one per second. Spread out to recharge twice as fast. Your score is **threads delivered per second**. Land all 32 on a platform too narrow for your spread formation without using shared memory for a **Perfect Gather**.
 
 Earn **27 medals** across nine courses. Deliver a full warp, string together clean jumps and dodges, and beat the clock. Each medal stays yours across runs.
 
-Try the [13 glider routes](docs/playing.md#take-the-high-route) and 79 optional targets. Press **Shift + Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
+Drifting off course? While spread out, steer sideways and tap **Jump** again for a [Warp Shuffle](docs/playing.md#warp-shuffle). The farther your wing reaches, the farther you can move.
 
-Want to go straight to the bosses? Press **Enter**, then **G** for **Overdrive**. Take one warp through nine remixed fights. Press **B** at course select to practice a single boss. When a red volley marker turns amber, tap **Shift** to parry.
+Take the purple branch for [Bug Bash](docs/playing.md#bug-bash). Gather for mint beetles and spread for gold. Tap Jump as the ring closes to send them flying. Bash every bug for Turbo!
+
+On Hopper, try [Warp Split](docs/playing.md#warp-split). Jump while gathered on the twin arrows before the purple fork. Steer both halves through three pairs of rings.
+
+Try the [13 glider routes](docs/playing.md#take-the-high-route) and 79 optional targets. Turn on Gather and press **Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
+
+In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 
 ## Play locally
 
@@ -31,6 +37,6 @@ npm ci
 npm run dev
 ```
 
-Open the printed URL and press **Enter** twice to start Hopper. Move with **WASD** or the **arrow keys**, jump with **Space**, and hold **Shift** to gather.
+Open the printed URL and press **Enter** twice to start Hopper. Move with **WASD** or the **arrow keys**, jump with **Space**, and tap **Shift** to toggle Gather.
 
 [Player’s guide](docs/playing.md) · [Development](DEVELOPMENT.md) · [Playtest plan](PLAN.md)

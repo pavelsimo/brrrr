@@ -1,4 +1,6 @@
+import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
+import { matrixArt } from './matrix-view.ts'
 import { bankMarkers } from './bank-view.ts'
 import { relayArt } from './relay-view.ts'
 import { express } from './freight.ts'
@@ -178,6 +180,7 @@ function blocker() {
 
 export class Hardware {
   root = new T.Group()
+  tunnelShell?: T.Group
   private machine = new T.Group()
   celebrate: (t: number) => void
   ticks: ((g: Game, b: Student | undefined, t: number, third?: Student) => void)[] = []
@@ -189,16 +192,26 @@ export class Hardware {
     horizon(root, c.color)
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
+    for (const floor of c.matrices.values()) this.ticks.push(matrixArt(root, floor))
     if (game.banks.size) this.ticks.push(bankMarkers(root, game))
     const crossover = game.hopper ? c.terrain.find((s) => s.id === 'uniform0')?.x : undefined
     for (const relay of game.relays.values()) this.ticks.push(relayArt(root, relay, crossover))
+    if (game.splitRoute) {
+      const { pad } = game.splitRoute
+      const update = splitArt(root, game.splitRoute)
+      const sign = plaque(root, 'WARP SPLIT', 3.65, '#ffd966', pad.x, pad.y + 2.6, -pad.z - 1.6)
+      this.ticks.push((g) => {
+        sign.visible = !g.splitUsed && g.lanes > 1 && g.p.z < pad.z - 2 && g.p.z > pad.z - 45
+        update(g)
+      })
+    }
     this.combat = dome(root, game, model)
     for (const q of c.terrain) {
       const split = q.id.startsWith('mask')
       if (!split && !q.id.startsWith('uniform')) continue
       const sign = plaque(
         root,
-        split ? 'DIVERGE' : 'UNIFORM',
+        split ? 'BUG BASH' : 'UNIFORM',
         split ? 6 : 4,
         split ? '#da9cff' : '#65ffdc',
         q.x,
@@ -206,7 +219,7 @@ export class Hardware {
         -q.z + 11,
       )
       this.ticks.push((g) => {
-        sign.visible = g.p.z < q.z - 16
+        sign.visible = !g.split && g.p.z < q.z - 16
       })
     }
     if (game.hopper) {
@@ -232,7 +245,8 @@ export class Hardware {
     if (c.tunnel) {
       const { entry } = c.tunnel
       const sign = plaque(root, 'NVLINK', 5.6, '#73ffcd', entry.x, entry.y + 6.4, -entry.z + 0.45)
-      const update = buildTunnel(root, c.tunnel, c.color)
+      const { shell, update } = buildTunnel(root, c.tunnel, c.color, game.level)
+      this.tunnelShell = shell
       this.ticks.push((g, _, t) => {
         sign.visible = g.p.z < entry.z
         update(g, t)
@@ -469,16 +483,9 @@ export class Hardware {
       }
     }
   }
-  update(
-    game: Game,
-    student: Student | undefined,
-    reduced: boolean,
-    dt: number,
-    third?: Student,
-    preview = false,
-  ) {
+  update(game: Game, student: Student | undefined, reduced: boolean, third?: Student, preview = false) {
     this.freight?.(game, reduced)
-    this.combat(game, reduced ? 0 : game.tick / HZ, preview, dt, reduced)
+    this.combat(game, reduced ? 0 : game.tick / HZ, preview, reduced)
     this.machine.visible = preview || game.p.z > game.course.finish - 92
     for (const tick of this.ticks) tick(game, student, reduced ? 0 : game.tick / HZ, third)
   }

@@ -1,4 +1,3 @@
-import { overdriveTips } from './boss.ts'
 import type { Settings, Storage } from './save.ts'
 import type { Game } from './sim.ts'
 
@@ -8,20 +7,22 @@ export const display = (code: string) => code.replace(/^Key|^Digit|Left$|Right$/
 
 function gameTips(game: Game) {
   const { course } = game
-  const flight = 'In NVLink, hold a direction to fly through the green arrows. Release to center.'
+  const flight =
+    'In NVLink, steer through green arrows. For a boost, fly diagonally into gold, then tap Jump (Boost on touchscreens) before the gate. Two peer copies fill shared memory.'
   const tips = [
     ...course.tips,
-    'Gather before a tight landing to keep your lanes together. Release to build speed for a long jump.',
-    'Each gold ring wakes four lanes. Your score is the number of lanes you deliver per second.',
-    'Stomp red Dropouts for a bounce. Gather to slip past purple Collectors or stomp them to free stolen lanes.',
-    'Dock while gathered to fill shared memory. It can save up to four lanes at a gate or landing.',
+    'Warp Shuffle once per jump. Stay spread, steer sideways and tap Jump again in the air. More threads give you more reach.',
+    'Tap Gather once to pull everyone in. Tap again to spread and recharge coherence. Lose one thread at seven seconds, then one per second.',
+    'Each gold ring wakes four threads. Your score is the number of threads you deliver per second.',
+    'Stomp red Dropouts for a bounce. Gather to slip past purple Collectors or stomp them to free stolen threads.',
+    'Dock while gathered to fill shared memory. It can save up to four threads at a gate or landing.',
     'The grid clock stops when everyone finishes. Take a different dock from 08 to avoid the recharge delay.',
     'Click 08’s route at the starting line to switch between saved routes.',
   ]
   tips.splice(
     game.glide || game.glideHint ? 0 : 2,
     0,
-    'On a wing pad, hold Gather and jump. Bank left or right. Release Gather for gold and hold for mint. Jump again to roll through the drones.',
+    'Jump while gathered on a wing pad. Spread for gold and gather for mint. Jump again to roll through the drones.',
   )
   if (course.tunnel) tips.splice(game.tunnel ? 0 : 1, 0, flight)
   if (course.beams?.length)
@@ -29,21 +30,30 @@ function gameTips(game: Game) {
       'Jump red beams or cross when the posts glow green. Amber means the beam is about to switch on.',
     )
   if (course.locks.length)
-    tips.push('Stomp either yellow robot to break a Deadlock. Jump over hot red vents to avoid slowing down.')
+    tips.push('Stomp either yellow robot to break a Mutex. Jump over hot red vents to avoid slowing down.')
   tips.push(
-    'The blue bolt lets you gather at full speed for three seconds. Pink Megacore turns you into a giant for four seconds.',
-    'Green Cache Hit boosts your speed. Orange Tensor Core rolls through enemies. Purple Warp Clone shields your lanes.',
+    'The blue bolt restores coherence for three seconds, even while gathered. Pink Megacore turns you into a giant for four seconds.',
+    'Green Cache Hit boosts your speed. Orange Tensor Core doubles rings. Purple Warp Shield breaks a Mutex.',
   )
   tips.splice(
     game.boss.active ? 0 : tips.length,
     0,
-    game.boss.overdrive ? overdriveTips[game.level] : game.boss.spec.tip,
-    'Tap Gather when the red circle turns amber to parry a volley. Your guard absorbs the next hit. Release and tap again for another parry.',
+    game.boss.spec.tip,
+    'Tap Gather when the red circle turns amber to parry a volley. Your guard absorbs the next hit. Spread before the next parry.',
   )
   tips.splice(
     game.branch ? 0 : tips.length,
     0,
-    'Gather on the narrow mint track for full speed. Purple runs even and odd lanes one after the other.',
+    'Gather to fit the narrow mint track. On purple, gather for mint bugs and spread for gold. Tap Jump when the prompt lights up. Bash every bug for Turbo!',
+  )
+  if (game.hopper)
+    tips.splice(
+      game.split ? 0 : 3,
+      0,
+      'Jump with Gather on the twin arrows before the fork. Steer both packs left, right, then center. Gather for mint and spread for gold.',
+    )
+  tips.push(
+    'For a Perfect Gather, jump wide with all 32, then gather in the air. Fit a narrow landing without spending shared memory.',
   )
   return tips
 }
@@ -111,10 +121,8 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
   }
 
   function open(game: Game) {
-    const rush = game.boss.overdrive
-    el('pausedCourse').textContent = rush ? game.route : game.course.name
+    el('pausedCourse').textContent = game.course.name
     el('pausedRoute').textContent = game.boss.active ? game.boss.spec.name : game.course.title
-    el('restartLabel').textContent = rush ? 'Retry fight' : 'Restart'
     messages = gameTips(game)
     index = 0
     tip(0)

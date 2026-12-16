@@ -1,5 +1,6 @@
+import { arenaRadius, deckRadius } from './arena.ts'
 import * as T from 'three'
-import { beamStart, clamp } from './boss.ts'
+import { beamStart, clamp, type Boss } from './boss.ts'
 import { add, batch, box, bright } from './geometry.ts'
 
 // Radius is always the tested footprint. The inner sweep counts down to
@@ -110,7 +111,7 @@ export function lane(parent: T.Group, color: number, radius: number) {
     group.visible = visible
     if (!visible) return
     group.position.set(x, 0.124, z)
-    const length = Math.max(0.01, Math.sqrt(12 * 12 - x * x) - z)
+    const length = Math.max(0.01, Math.sqrt(Math.max(0, arenaRadius ** 2 - x * x)) - z)
     path.scale.z = length
     line.color.setHex(tint)
     surface.color.setHex(tint)
@@ -178,7 +179,7 @@ export function firewall(parent: T.Group) {
   const pool = add(
     root,
     new T.Mesh(
-      new T.PlaneGeometry(28, 6),
+      new T.PlaneGeometry(2 * deckRadius, 6),
       new T.ShaderMaterial({
         uniforms,
         transparent: true,
@@ -189,10 +190,10 @@ export function firewall(parent: T.Group) {
       varying vec2 v;
       uniform float origin,time,power;
       void main(){
-        float x=(v.x-.5)*28.;
+        float x=(v.x-.5)*${2 * deckRadius}.;
         float z=5.-v.y*6.;
         float r=length(vec2(x,z+origin));
-        if(r>13.7) discard;
+        if(r>${deckRadius - 0.3}) discard;
         float halfStripe=abs(fract(x*.36+.5)-.5);
         float wave=fract((z+halfStripe*1.17)*.40-time*1.56);
         float edge=1.-smoothstep(.0,.51,abs(z));
@@ -247,8 +248,8 @@ export function firewall(parent: T.Group) {
   box(edge, bright(0xff2b21, 1.7), 1, 0.105, 0.62, 0, 0.19)
   return (d: number, side: boolean, active: boolean, direction: number, phase: number, time: number) => {
     const launched = phase >= beamStart
-    const front = launched ? d * direction : -13
-    root.visible = active && Math.abs(front) < 14
+    const front = launched ? d * direction : 1 - deckRadius
+    root.visible = active && Math.abs(front) < deckRadius
     if (!root.visible) return
     const power = clamp(phase / beamStart)
     uniforms.origin.value = front
@@ -256,10 +257,50 @@ export function firewall(parent: T.Group) {
     uniforms.power.value = 0.27 + 0.73 * power
     root.position.set(side ? front * direction : 0, 0, side ? 0 : -front * direction)
     root.rotation.y = side ? Math.PI * 0.5 * direction : direction > 0 ? Math.PI : 0
-    const span = 2 * Math.sqrt(Math.max(0, 196 - front * front))
+    const span = 2 * Math.sqrt(Math.max(0, deckRadius ** 2 - front * front))
     uniforms.span.value = span
     edge.scale.set(span, launched ? 1 : 0.17 + 0.68 * power, 1)
     heat.scale.set(span, edge.scale.y, 1)
     heat.position.y = 0.78 * edge.scale.y
+  }
+}
+
+export function shockwave(parent: T.Group) {
+  // Clip the expanding ring at the lip of the deck.
+  const wave = add(
+    parent,
+    new T.Mesh(
+      new T.CircleGeometry(deckRadius - 0.1, 96),
+      new T.ShaderMaterial({
+        uniforms: { center: { value: new T.Vector2() }, radius: { value: 0 } },
+        vertexShader: `
+    varying vec2 p;
+    void main() {
+      p = position.xy;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }`,
+        fragmentShader: `
+    varying vec2 p;
+    uniform vec2 center;
+    uniform float radius;
+    void main() {
+      float d = length(p-center) - radius;
+      float band = 1. - smoothstep(.08,.18,abs(d));
+      float trail = smoothstep(-1.3,0.,d) * (1.-smoothstep(.2,.52,d));
+      gl_FragColor = vec4(vec3(1.,.04,.08) + vec3(1.,.55,.15)*band, max(band, trail*.84));
+      #include <colorspace_fragment>
+    }`,
+        transparent: true,
+        depthWrite: false,
+      }),
+    ),
+    0,
+    0.23,
+  )
+  wave.rotation.x = -Math.PI / 2
+  return (b: Boss) => {
+    wave.visible = b.shockwave && b.phase >= b.slamTick && b.shock < arenaRadius + deckRadius
+    wave.material.uniforms.center.value.set(b.slam.x, b.slam.z)
+    wave.material.uniforms.radius.value = b.shock
   }
 }

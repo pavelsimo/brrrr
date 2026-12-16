@@ -139,7 +139,7 @@ export class Breaker {
   }
 
   get hint() {
-    if (this.kind === 'charge' && this.caught >= 0) return 'Release Gather to fire'
+    if (this.kind === 'charge' && this.caught >= 0) return 'Spread to fire'
     if (this.kind === 'lock' && this.lock) return 'Dodge away!'
     return instructions[this.kind]
   }

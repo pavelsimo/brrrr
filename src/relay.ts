@@ -2,63 +2,81 @@ import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
 
-// A pressure switch reads the width of the whole warp. The half-speed
-// branch intentionally lets you change formation without losing momentum.
-export const jawGap = 2.05
-export const padReach = 2.55
+// Mint belongs to the even lanes, gold to the odd lanes. A straight
+// run down the middle puts both squads within reach of their bugs.
+export const reach = 1.65
+export const bashRange = 3.2
 const patterns: Record<Level, string> = {
-  hopper: 'GSG',
-  volta: 'SGS',
-  ampere: 'GSGS',
-  blackwell: 'GSG',
-  kepler: 'SGSG',
-  maxwell: 'GSGS',
-  pascal: 'SGSG',
-  turing: 'GSGSG',
-  rubin: 'SGSGS',
+  hopper: 'MGM',
+  volta: 'GMG',
+  ampere: 'MGMG',
+  blackwell: 'MGM',
+  kepler: 'GMGM',
+  maxwell: 'MGMG',
+  pascal: 'GMGM',
+  turing: 'MGMGM',
+  rubin: 'GMGMG',
 }
-function switches(level: Level, deck: Surface, center: number) {
-  const pattern = deck.id === 'mask0' ? patterns[level] : level === 'turing' ? 'SGSGS' : 'SGSG'
-  return Array.from(pattern, (mode, index) => ({
-    gather: mode === 'G',
-    x: deck.x + Math.sign(center - deck.x) * (mode === 'G' ? 1.1 : -1.2),
-    z: deck.z - 10 + (20 * index) / (pattern.length - 1),
-  }))
+
+function swarm(level: Level, deck: Surface, mintSide: number) {
+  const pattern = deck.id === 'mask0' ? patterns[level] : level === 'turing' ? 'GMGMG' : 'GMGM'
+  return Array.from(pattern, (color, index) => {
+    const side = color === 'M' ? mintSide : -mintSide
+    return {
+      mask: color === 'M' ? 0 : 1,
+      side,
+      x: deck.x + side * 2.75,
+      aim: deck.x + side * 1.15,
+      z: deck.z - 10 + (20 * index) / (pattern.length - 1),
+    }
+  })
 }
 
 export class Relay {
   deck: Surface
-  gates: ReturnType<typeof switches>
-  results: { tick: number; hit: boolean }[] = []
+  mintSide: number
+  bugs: ReturnType<typeof swarm>
+  results: { tick: number; hit: boolean; bash?: boolean }[] = []
+  bashing = false
   constructor(level: Level, deck: Surface, center: number) {
     this.deck = deck
-    this.gates = switches(level, deck, center)
+    this.mintSide = Math.sign(center - deck.x)
+    this.bugs = swarm(level, deck, this.mintSide)
   }
   get next() {
-    return this.gates[this.results.length]
+    return this.bugs[this.results.length]
   }
-  // Two clean beats open Hopper's crossover. Taking it trades the
-  // shared-memory bonus for a catapult onto the adjacent mint runway.
+  turbo(g: Game) {
+    return !this.next && g.tick - this.results.at(-1)!.tick < HZ / 2 && this.results.every((r) => r.bash)
+  }
   canCross(g: Game) {
     return (
       g.hopper &&
       g.ground === this.deck.id &&
+      !this.bashing &&
       this.results.length === 2 &&
       this.results.every((r) => r.hit) &&
       g.tick - this.results[1].tick < HZ * 0.75
     )
   }
-  aligned(tight: number, x: number) {
-    if (!this.next) return false
-    const off = Math.abs(x - this.next.x)
-    // The tight column fits between the shoes, the outer rows touch
-    // both amber switches. Use the same slot radii as the simulation.
-    const wing = 3.88 * (1 - tight) + 0.49 * tight
-    return this.next.gather ? off + wing <= jawGap : wing >= padReach + off
+  aligned(g: Game) {
+    return (
+      !!this.next &&
+      (g.mask === undefined || g.mask === this.next.mask) &&
+      Math.abs(g.p.x - this.next.aim) <= reach
+    )
+  }
+  canBash(g: Game) {
+    return (
+      !this.bashing &&
+      g.ground === this.deck.id &&
+      this.aligned(g) &&
+      g.p.z < this.next.z &&
+      this.next.z - g.p.z <= bashRange
+    )
   }
   cross(g: Game, previousZ: number) {
-    // Cutting across from the mint path should never trigger a missed
-    // switch behind the runner. Skipping one forfeits the perfect bonus.
+    // Cutting across from mint skips earlier bugs without awarding a sweep.
     while (this.next && this.next.z <= previousZ) this.results.push({ tick: -1, hit: false })
     if (
       !this.next ||
@@ -67,13 +85,16 @@ export class Relay {
       g.p.y < this.deck.y - 0.2
     )
       return
-    const hit = this.aligned(g.tight, g.p.x)
-    this.results.push({ tick: g.tick, hit })
+    const bash = this.bashing
+    this.bashing = false
+    const hit = bash || this.aligned(g)
+    this.results.push({ tick: g.tick, hit, bash })
     if (hit) {
-      g.emit('dodge', this.results.length)
+      g.emit(bash ? 'bash' : 'squash', this.results.length)
+      if (bash) g.wake(2)
       if (!this.next && this.results.every((r) => r.hit)) {
         g.shared = Math.max(g.shared, 4)
-        g.emit('charged')
+        g.emit(this.turbo(g) ? 'debugged' : 'charged')
       }
     } else if (g.armored || g.clone) g.emit('shield')
     else {

@@ -1,4 +1,3 @@
-import { Overdrive } from './overdrive.ts'
 import { showMedals } from './medals.ts'
 import { courses, levels, type Level } from './levels.ts'
 import { HZ } from './course.ts'
@@ -23,10 +22,7 @@ const wrap = (n: number) => ((n % size) + size) % size
 export const preview = (id: Level) => import.meta.env.BASE_URL + 'previews/' + id + '.webp'
 export const accent = (id: Level) => '#' + courses[id].color.toString(16).padStart(6, '0')
 
-export function coursePicker(
-  storage: Storage,
-  launch: (id: Level, bossOnly?: boolean, round?: Overdrive) => void,
-) {
+export function coursePicker(storage: Storage, launch: (id: Level) => void) {
   let selected = 0
   const play = () => launch(levels[selected])
   const cards = levels.map((id, i) => {
@@ -85,18 +81,9 @@ export function coursePicker(
   }
   el('prevCourse').onclick = () => move(-1)
   el('nextCourse').onclick = () => move(1)
-  const practice = () => launch(levels[selected], true)
-  const overdrive = () => launch(levels[selected], true, new Overdrive(levels[selected]))
-  el('overdrive').onclick = overdrive
-  el('practice').onclick = practice
   el('play').onclick = play
   dialog.onkeydown = (e) => {
-    if ((e.code === 'KeyB' || e.code === 'KeyG') && !e.repeat) {
-      e.preventDefault()
-      if (e.code === 'KeyG') overdrive()
-      else practice()
-      return
-    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
       move(e.key === 'ArrowLeft' ? -1 : 1)
@@ -169,5 +156,5 @@ export function coursePicker(
     dialog.showModal()
     el('play').focus({ preventScroll: true })
   }
-  return { open, move, play, practice, overdrive }
+  return { open, move, play }
 }

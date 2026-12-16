@@ -1,64 +1,105 @@
 import './touch.css'
 
-export function touchControls(jump: () => void) {
+export function touchControls(jump: () => void, toggleGather: () => void) {
   const stick = document.getElementById('stick')!
   const knob = stick.querySelector('i')!
   const gather = document.getElementById('gather')!
-  const input = { x: 0, z: 0, gather: false }
+  const leap = document.getElementById('jump')!
+  const input = { x: 0, z: 0, brake: false }
+  let owner: number | undefined
+  let originX = 0,
+    originY = 0,
+    travel = 0
 
   function steer(e: PointerEvent) {
-    const { left, top, width } = stick.getBoundingClientRect()
-    const dx = e.clientX - left - width / 2
-    const dy = e.clientY - top - width / 2
-    const scale = Math.max(width * 0.3, Math.hypot(dx, dy))
-    // Let a thumb drift slightly without veering off a straight runway.
-    input.x = Math.abs(dx) < scale * 0.2 ? 0 : dx / scale
-    input.z = Math.abs(dy) < scale * 0.2 ? 0 : -dy / scale
-    knob.style.transform = `translate(${input.x * 75}%, ${-input.z * 75}%)`
+    if (e.pointerId !== owner) return
+    const dx = e.clientX - originX
+    const dy = e.clientY - originY
+    // A soft snap keeps a long straight run steady without a step when banking.
+    const x = Math.sign(dx) * Math.max(0, Math.abs(dx) - Math.abs(dy) * 0.28)
+    const y = Math.sign(dy) * Math.max(0, Math.abs(dy) - Math.abs(dx) * 0.28)
+    const distance = Math.hypot(dx, dy)
+    const strength = distance < 6 ? 0 : Math.min(1, distance / travel)
+    const scale = strength / (Math.hypot(x, y) || 1)
+    input.brake = strength > 0 && strength < 0.55
+    input.x = x * scale
+    input.z = -y * scale
+    knob.style.transform = `translate(${input.x * travel}px, ${-input.z * travel}px)`
   }
 
-  // Each finger owns its control until release, even outside the original target.
-  function bind(node: HTMLElement, press: (e: PointerEvent) => void, release?: () => void) {
-    let owner: number | undefined
-    function reset() {
-      owner = undefined
-      node.classList.remove('pressed')
-      release?.()
+  stick.onpointerdown = (e) => {
+    if (owner !== undefined || e.button !== 0) return
+    e.preventDefault()
+    owner = e.pointerId
+    stick.setPointerCapture(owner)
+    const box = stick.getBoundingClientRect()
+    originX = box.left + box.width / 2
+    originY = box.top + box.height / 2
+    travel = box.width * 0.26
+    // Grab anywhere on the cap to start a relative drag. Tap the rim for instant movement.
+    if (Math.hypot(e.clientX - originX, e.clientY - originY) < box.width * 0.2) {
+      originX = e.clientX
+      originY = e.clientY
     }
-    node.onpointerdown = (e) => {
-      if (owner !== undefined || e.button !== 0) return
-      e.preventDefault()
-      owner = e.pointerId
-      node.setPointerCapture(owner)
-      node.classList.add('pressed')
-      press(e)
-    }
-    node.onpointermove = (e) => {
-      if (node === stick && e.pointerId === owner) steer(e)
-    }
-    node.onpointerup =
-      node.onpointercancel =
-      node.onlostpointercapture =
-        (e) => {
-          if (e.pointerId === owner) reset()
-        }
-    return reset
+    stick.classList.add('pressed')
+    steer(e)
   }
-
-  const releaseStick = bind(stick, steer, () => {
+  stick.onpointermove = steer
+  function center() {
+    owner = undefined
     input.x = input.z = 0
+    input.brake = false
     knob.style.transform = ''
-  })
-  const releaseGather = bind(
-    gather,
-    () => (input.gather = true),
-    () => (input.gather = false),
-  )
-  const releaseJump = bind(document.getElementById('jump')!, jump)
-  function clear() {
-    releaseStick()
-    releaseGather()
-    releaseJump()
+    stick.classList.remove('pressed')
   }
+  stick.onpointerup =
+    stick.onpointercancel =
+    stick.onlostpointercapture =
+      (e) => {
+        if (e.pointerId === owner) center()
+      }
+
+  // A slide can still combine the two actions. Only trigger each once per contact.
+  const contacts = new Map<number, HTMLElement>()
+  function press(id: number, button: HTMLElement) {
+    contacts.set(id, button)
+    if (button === leap) jump()
+    else toggleGather()
+    showJump()
+  }
+  function showJump() {
+    leap.classList.toggle('pressed', Array.from(contacts.values()).includes(leap))
+  }
+  for (const button of [gather, leap]) {
+    button.onpointerdown = (e) => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      button.setPointerCapture(e.pointerId)
+      press(e.pointerId, button)
+    }
+    button.onpointermove = (e) => {
+      const id = e.pointerId
+      if (contacts.get(id) !== button) return
+      const next = button === leap ? gather : leap
+      const box = next.getBoundingClientRect()
+      const dx = e.clientX - box.left - box.width / 2
+      const dy = e.clientY - box.top - box.height / 2
+      if (Math.hypot(dx, dy) < box.width * 0.5) press(id, next)
+    }
+    button.onpointerup =
+      button.onpointercancel =
+      button.onlostpointercapture =
+        (e) => {
+          contacts.delete(e.pointerId)
+          showJump()
+        }
+  }
+
+  function clear() {
+    center()
+    contacts.clear()
+    showJump()
+  }
+  window.addEventListener('resize', clear)
   return { input, clear }
 }

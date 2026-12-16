@@ -1,8 +1,8 @@
+import { arenaLift } from './arena-lift.ts'
 import { counterstrike } from './counterstrike.ts'
 import { aftershock } from './aftershock.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
-import { overdriveArt } from './overdrive-art.ts'
 import { encounterArt } from './boss-view.ts'
 import { scenery } from './arena-wings.ts'
 import { deck } from './arena-deck.ts'
@@ -21,7 +21,7 @@ export function circuit(root: T.Group, game: Game) {
   const start = c.terrain.find((s) => s.id === 'dispatch')!
   const neon = bright(c.color, 1.35)
   for (const s of c.terrain) {
-    if (s.z <= start.z || s.id === 'dome') continue
+    if (s.z <= start.z || s.id === 'dome' || s.id === 'elevator') continue
     if (game.hopper) {
       slab(g, s, neon)
       arrows(g, s.x, s.y, s.z + 1, 0, neon)
@@ -34,7 +34,7 @@ export function circuit(root: T.Group, game: Game) {
         box(g, light, 0.25, 0.06, s.d!, s.x + side * (s.w! / 2 - 0.48), s.y + 0.025, -s.z)
       for (let j = 0; j < 8; j++) {
         for (let k = 0; k < 8; k++) {
-          const lit = !split || k % 2 === Number(j >= 4)
+          const lit = !split || (k + j) % 2 === 0
           box(
             g,
             lit ? light : steel,
@@ -57,6 +57,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const c = game.course,
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
+  const lift = arenaLift(arena, game)
   const surface = deck(arena, game)
   const debris = aftershock(arena, game)
   const reply = counterstrike(arena, game)
@@ -75,11 +76,10 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   }
   halo(back, c.color, 15, 0.41)
   const encounter = encounterArt(arena, game, core, wings)
-  const remix = overdriveArt(arena, game)
   const sparks = add(arena, new T.InstancedMesh(new T.OctahedronGeometry(0.23), amber, 32))
   sparks.frustumCulled = false
   const m = new T.Matrix4()
-  return (g: Game, t: number, preview: boolean, dt: number, reduced: boolean) => {
+  return (g: Game, t: number, preview: boolean, reduced: boolean) => {
     const b = g.boss
     arena.visible = preview || g.p.z > b.center.z - 120
     if (!arena.visible) return
@@ -90,11 +90,12 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     const collapse = b.collapse
     const windup = b.active && !end && b.cue(g).warning
     const hit = reduced || since < 0 ? 1 : Math.min(1, since / 62)
+    lift(g, t, reduced)
     surface(g, t, collapse, reduced, hit)
     debris(g, reduced)
     machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup)
     core.visible = back.visible = b.active
-    const progress = b.active ? appear(b, dt, reduced) : 0
+    const progress = b.active ? appear(b.age, reduced) : 0
     iris(b.center.z - g.p.z, b.clear ? 1 : progress, t, reduced)
     back.scale.setScalar(T.MathUtils.smoothstep(progress, 0, 0.88))
     back.position.x = 0
@@ -102,7 +103,6 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     back.rotation.z = t * 0.45
     encounter(g, t, back, reduced)
     reply(b, reduced, core.position)
-    remix(g, t, reduced)
     // At each reduction stage adjacent values meet halfway. Only one
     // partial sum per pair continues into the next stage.
     const u = Math.min(1, since / (end ? duration : 40))

@@ -1,3 +1,4 @@
+import { arenaRadius } from './arena.ts'
 import * as T from 'three'
 import {
   add,
@@ -45,7 +46,10 @@ function scrim(arena: T.Group, color: number) {
         #include <colorspace_fragment>
       }`,
   })
-  const veil = add(arena, new T.Mesh(new T.CylinderGeometry(15.15, 15.15, 46, 64, 1, true), material))
+  const veil = add(
+    arena,
+    new T.Mesh(new T.CylinderGeometry(arenaRadius + 3.15, arenaRadius + 3.15, 46, 64, 1, true), material),
+  )
   veil.renderOrder = 1
 }
 
@@ -62,7 +66,7 @@ export function scenery(arena: T.Group, game: Game) {
   const clear = new T.Color(mint)
   scrim(arena, color)
   for (const s of [-1, 1]) {
-    const assembly = add(arena, new T.Group(), s * 12.98, 3.54, -10.65)
+    const assembly = add(arena, new T.Group(), s * (arenaRadius + 0.98), 3.54, -10.65)
     assembly.rotation.y = -s * 0.69
     const base = add(assembly, new T.Group())
     const motor = add(assembly, new T.Group())

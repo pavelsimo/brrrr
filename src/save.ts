@@ -1,6 +1,7 @@
 import { medals } from './medals.ts'
 import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
-import { levels, type Level } from './levels.ts'
+import { courses, levels, type Level } from './levels.ts'
+import { center } from './tunnel.ts'
 import {
   currentLesson,
   stronger,
@@ -18,12 +19,38 @@ export const defaults = {
   reduced: false,
   hints: true,
   ghost: false,
-  keys: { jump: 'Space', gather: 'ShiftLeft', restart: 'KeyR', mute: 'KeyM' },
+  keys: { jump: 'Space', gather: 'ShiftLeft', brake: 'KeyB', restart: 'KeyR', mute: 'KeyM' },
 }
 export type Settings = typeof defaults
 const prefs = 'brrrr.warp.settings',
   key = 'brrrr.warp.best'
-export function decode(raw: string | null): Run | undefined {
+
+// Old ghosts recorded world coordinates. Translate only the bent stretch,
+// keeping the steering offset, sample times and progress splits intact.
+function refitTunnel(level: Level, trace: number[]) {
+  const tube = courses[level].tunnel
+  if (!tube) return
+  const previous = {
+    ...tube,
+    bend(u: number) {
+      const arc = Math.sin(Math.PI * u) ** 2
+      const weave = arc * Math.sin(2 * Math.PI * u)
+      if (level === 'volta') return { x: 8 * weave, y: 2 * arc }
+      if (level === 'maxwell') return { x: -8.5 * weave, y: -4 * arc }
+      return { x: 6 * arc * Math.sin(3 * Math.PI * u), y: 5 * weave }
+    },
+  }
+  for (let i = 0; i < trace.length; i += 3) {
+    const z = trace[i + 1] / 100
+    if (z <= tube.entry.z || z >= tube.end) continue
+    const old = center(previous, z)
+    const axis = center(tube, z)
+    trace[i] += Math.round((axis.x - old.x) * 100)
+    trace[i + 2] += Math.round((axis.y - old.y) * 100)
+  }
+}
+
+export function decode(raw: string | null, level?: Level): Run | undefined {
   if (!raw) return
   let r
   try {
@@ -41,8 +68,11 @@ export function decode(raw: string | null): Run | undefined {
     Array.isArray(r.trace) &&
     r.trace.length === Math.ceil(r.ticks / sampleInterval) * 3 &&
     r.trace.every(Number.isFinite)
-  )
-    return r
+  ) {
+    const { ticks, lanes, trace } = r
+    if (level && !r.nvlink) refitTunnel(level, trace)
+    return { ticks, lanes, trace }
+  }
 }
 // Longer routes need independent records and demonstrations. Keep the
 // previous layout keys intact so an older build can still use them.
@@ -138,7 +168,7 @@ export class Storage {
     try {
       this.trio = readGrid(localStorage.getItem(trioKey))
       for (const level of levels) {
-        this.records[level] = decode(window.localStorage.getItem(recordKey(level)))
+        this.records[level] = decode(window.localStorage.getItem(recordKey(level)), level)
         this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))
         const high = Number(localStorage.getItem('brrrr.chain.' + layout(level)))
         if (Number.isSafeInteger(high) && high > 0) this.chains[level] = high
@@ -157,6 +187,13 @@ export class Storage {
         if (typeof p[k] === 'boolean') this.settings[k] = p[k]
       for (const k of Object.keys(defaults.keys) as (keyof Settings['keys'])[])
         if (typeof p.keys?.[k] === 'string' && saved) this.settings.keys[k] = p.keys[k]
+      // Older settings may already use B for a different action.
+      if (!p.keys?.brake && Object.values(p.keys ?? {}).includes('KeyB')) {
+        const used = Object.values(this.settings.keys)
+        this.settings.keys.brake = ['KeyC', 'KeyV', 'KeyF', 'KeyG', 'KeyH'].find(
+          (code) => !used.includes(code),
+        )!
+      }
     } catch {
       this.sessionOnly = true
     }
@@ -218,7 +255,8 @@ export class Storage {
     if (this.best && throughput(r) <= throughput(this.best)) return false
     this.records[this.level] = r
     try {
-      window.localStorage.setItem(recordKey(this.level), JSON.stringify(r))
+      const record = courses[this.level].tunnel ? { ...r, nvlink: 2 } : r
+      window.localStorage.setItem(recordKey(this.level), JSON.stringify(record))
     } catch {
       this.sessionOnly = true
     }

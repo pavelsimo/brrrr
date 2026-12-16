@@ -1,4 +1,5 @@
 import { pistonBase, stroke } from './expansion.ts'
+import { center } from './tunnel.ts'
 import * as T from 'three'
 import { add, box, black, steel, copper, metal, bright, halo, drum, hoop, tau } from './geometry.ts'
 import { runout, section, type Slide } from './slides.ts'
@@ -145,7 +146,9 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
     const z = 18 + 31 * j,
       // Raise the gantry behind spring launches to clear the chase camera.
       launch = forge && c.terrain.some((s) => c.pads.includes(s.id) && Math.abs(z - s.z) < 14),
-      y = base(z) + (launch ? 9 : 0)
+      // Keep the gantry clear of the conduit even at the top of a turn.
+      axis = c.tunnel && z >= c.tunnel.entry.z && z <= c.tunnel.end ? center(c.tunnel, z) : undefined,
+      y = axis ? axis.y : base(z) + (launch ? 9 : 0)
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4

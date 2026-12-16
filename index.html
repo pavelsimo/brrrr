@@ -13,7 +13,7 @@
   <body>
     <canvas
       id="game"
-      aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Hold Gather or Shift. Pause for help."
+      aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Tap Gather or press Shift to toggle your formation. Pause for help."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
       <symbol id="medal" viewBox="0 0 24 24">
@@ -85,10 +85,9 @@
     <div id="coach" class="panel" hidden><kbd></kbd><span></span></div>
     <div id="rush" hidden>
       <span id="rushCount"></span>
+      <span id="bugs" aria-hidden="true"></span>
       <strong id="rushCue"></strong>
       <div class="meter"><i id="rushMeter"></i></div>
-      <span id="briefing" hidden></span>
-      <span id="bossKeys" hidden></span>
       <span id="rushNext" hidden></span>
     </div>
     <div id="contact" aria-hidden="true" hidden></div>
@@ -98,7 +97,16 @@
       <div class="panel warp">
         <b id="gain" role="status" hidden></b>
         <div id="grid" aria-hidden="true"></div>
-        <div><strong id="lanes">4</strong><span> / 32</span><small id="state">Lanes</small></div>
+        <div
+          id="coherence"
+          role="meter"
+          aria-label="Coherence"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+          hidden
+        ></div>
+        <div><strong id="lanes">4</strong><span> / 32</span><small id="state">Threads</small></div>
       </div>
       <div class="panel controls" id="controls"></div>
       <section id="guide" hidden role="status" aria-atomic="true">
@@ -117,18 +125,29 @@
         <svg viewBox="0 0 24 24">
           <path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2c0 5 1 6 5 7m11-7h4c0 5-1 6-5 7M12 16v5m-4 0h8" />
         </svg>
-        <div><small>Best</small><b id="best">—</b> <span>lanes/s</span></div>
+        <div><small>Best</small><b id="best">—</b> <span>threads/s</span></div>
       </div>
     </footer>
     <div id="touchControls" role="group" aria-label="Touch controls">
-      <div id="stick" role="group" aria-label="Drag to move">
+      <div id="stick" role="group" aria-label="Drag to steer or hold a direction">
         <svg viewBox="0 0 100 100" aria-hidden="true">
-          <path d="M44 15l6-6 6 6M85 44l6 6-6 6M44 85l6 6 6-6M15 44l-6 6 6 6" />
+          <circle cx="50" cy="50" r="44" stroke-dasharray="15 39.12 15 0" pathLength="276.48" />
+          <path d="M43 18l7-6 7 6M82 43l6 7-6 7M43 82l7 6 7-6M18 43l-6 7 6 7" />
         </svg>
         <i></i>
       </div>
-      <button id="gather">Gather</button>
-      <button id="jump">Jump</button>
+      <button id="gather" aria-label="Gather" aria-pressed="false">
+        <svg viewBox="0 0 36 24" aria-hidden="true">
+          <path d="M4 5l7 7-7 7m28-14-7 7 7 7M18 6v12" />
+        </svg>
+        <span id="gatherLabel">Gather</span>
+      </button>
+      <button id="jump">
+        <svg viewBox="0 0 32 24" aria-hidden="true">
+          <path d="M5 11l11-8 11 8M5 21l11-8 11 8" />
+        </svg>
+        <span id="jumpLabel">Jump</span>
+      </button>
     </div>
     <section id="intro" hidden aria-label="Course flythrough">
       <div>
@@ -185,7 +204,7 @@
             Resume <kbd aria-hidden="true" id="resumeKey"></kbd>
           </button>
           <button id="restart">
-            <svg><use href="#retry" /></svg><span id="restartLabel">Restart</span>
+            <svg><use href="#retry" /></svg><span>Restart</span>
             <kbd aria-hidden="true" id="restartKey"></kbd>
           </button>
           <button id="switch">
@@ -230,13 +249,21 @@
           <label>Low graphics<input id="low" type="checkbox" /></label>
           <label>Best ghost and splits<input id="ghost" type="checkbox" /></label>
         </div>
+        <div id="touchHelp">
+          <h2>Touch controls</h2>
+          <p>Drag the stick to steer. Drag lightly to brake. Drag the scene to look around.</p>
+          <p>
+            Tap <b>Gather</b> once, then tap <b>Jump</b>. Tap <b>Spread</b> to recharge the ring. You lose one
+            thread at seven seconds and another each second you stay gathered.
+          </p>
+        </div>
         <div class="keySettings">
           <h2>Keyboard</h2>
           <div id="bindings"></div>
           <p>Move with WASD or arrows. Drag to look and press Q to center. Press 1–9 to start a course.</p>
           <p>
-            On a controller, move with the left stick and look with the right. A jumps, X gathers, Y restarts,
-            Back opens courses and Start pauses.
+            On a controller, move with the left stick and look with the right. A jumps, X toggles Gather, LT
+            brakes, Y restarts, Back opens courses and Start pauses.
           </p>
         </div>
       </div>
@@ -260,9 +287,9 @@
               <svg><use href="#cup" /></svg><span id="highlight"></span>
             </div>
             <div class="totals">
-              <div><span id="laneTitle">Lanes</span><strong id="delivered"></strong></div>
+              <div><span id="laneTitle">Threads</span><strong id="delivered"></strong></div>
               <div><span id="timeTitle">Time</span><strong id="elapsed"></strong></div>
-              <div><span id="scoreTitle">Your score</span><strong id="score"></strong></div>
+              <div><span>Your score</span><strong id="score"></strong></div>
             </div>
             <div class="medals" id="earned" aria-label="Course medals"></div>
           </div>
@@ -317,15 +344,9 @@
         </div>
         <div id="markers" role="group" aria-label="Jump to course"></div>
         <div id="hook" aria-live="polite"></div>
-        <div class="courseActions">
-          <button id="play" class="launch" autofocus>
-            <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>Play course
-          </button>
-          <button id="practice" title="Boss practice (B or gamepad X)"><kbd>B</kbd> Boss practice</button>
-          <button id="overdrive" title="Start here. Fight nine remixed bosses with one warp.">
-            <kbd>G</kbd><span>Overdrive<small>9-boss rush</small></span>
-          </button>
-        </div>
+        <button id="play" class="launch" autofocus>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>Play course
+        </button>
         <div id="warning" hidden>Starting a course ends this run.</div>
       </div>
     </dialog>

@@ -1,3 +1,4 @@
+import { squad } from './relay-view.ts'
 import { slot } from './sim.ts'
 import { courses, type Power } from './levels.ts'
 import * as T from 'three'
@@ -303,10 +304,10 @@ export class Actors {
       else if (escort) {
         // Keep 08 on the outside of the sightline as 07 banks into a bend.
         const yaw = game.link ? Math.atan2(-game.v.x, game.v.z) : 0
-        const reach = game.mega ? 3.2 : game.link ? 2.4 : 2.1
+        const reach = game.mega ? 3.2 : game.link ? 2.4 : game.branch ? 0 : 2.1
         this.pupil.position.copy(world(game.p))
         this.pupil.position.x -= Math.cos(yaw) * reach
-        this.pupil.position.z += Math.sin(yaw) * reach + 0.45
+        this.pupil.position.z += Math.sin(yaw) * reach + (game.branch ? 2.85 : 0.45)
         this.pupil.position.y += game.mega ? 3.5 : game.link ? 0.84 : 1.45
       } else if (beside) {
         this.pupil.position.y += game.mega ? 4.7 : 2.08
@@ -318,7 +319,10 @@ export class Actors {
     this.pupil.visible =
       !!learner &&
       (learner.watching || !learner.out) &&
-      (!game.tunnel || (!learner.watching && learner.game.p.z > game.p.z + 4))
+      (!game.tunnel || (!learner.watching && learner.game.p.z > game.p.z + 4)) &&
+      // A missed jump by a racing teammate should not look like a lost
+      // follower tumbling down the center of the player's landing sight.
+      (learner.watching || learner.game.p.y > game.p.y - 3 || Math.abs(learner.game.p.x - game.p.x) > 2.5)
     const hit = enc.bots.find((b) => b.dead && game.tick - b.smashedAt < 45)
     this.shards.visible = !!hit && !reduced
     if (hit && this.shards.visible) {
@@ -383,9 +387,10 @@ export class Actors {
       const p = team.p
       const overlap = this.pupil.position.y - p.y > 1.5
       for (let i = 1; i < team.lanes; i++) {
-        const d = slot(i, team.tight)
+        const wide = slot(i, team.tight)
+        const d = team.relay ? squad(team, i, wide, !reduced) : (team.split?.follower(i, wide) ?? wide)
         echo(
-          p.x + d.x * 0.72,
+          (team.split && i % 2 ? team.split.right : p.x) + d.x * 0.72,
           p.y + 0.37 + d.y + (overlap ? 1.95 : 0),
           p.z + d.z * 0.72,
           0x33efff,
@@ -405,7 +410,8 @@ export class Actors {
       this.extra.rotation.y = game.tick ? Math.PI + Math.atan2(-team.v.x, team.v.z) : 0.3
       if (game.tick)
         for (let i = 1; i < team.lanes; i++) {
-          const d = slot(i, team.tight),
+          const wide = slot(i, team.tight),
+            d = team.relay ? squad(team, i, wide, !reduced) : wide,
             pos = this.extra.position
           echo(pos.x + d.x * 0.62, pos.y + 0.4 + d.y, -pos.z + d.z * 0.62, 0xafff33, near ? 0.52 : 0.83)
         }

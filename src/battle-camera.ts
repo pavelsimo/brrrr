@@ -28,7 +28,8 @@ export function battleCamera(
     ? 0
     : kick(hit) + 0.62 * kick(slam) + (b.defeated ? 1.15 * kick(hit - b.collapseTicks * 0.55) : 0)
   const weight = still ? 0 : MathUtils.smoothstep(Math.abs(p.x - x), 0, 9)
-  const shift = (p.x - x) * (0.28 + weight * 0.16)
+  const flank = MathUtils.smoothstep(Math.abs(p.x - x), 6, 16)
+  const shift = (p.x - x) * (0.28 + weight * 0.16 + flank * 0.18)
   const duel = g.level === 'ampere' && !still ? 1 - MathUtils.smoothstep(rear, 0, 6) : 0
   const vault = g.level === 'pascal' && !still ? MathUtils.smoothstep(p.y - y, 0, 4.5) : 0
   // The moths are airborne even at rest. Tilt up as the player
@@ -38,11 +39,6 @@ export function battleCamera(
   const lock =
     siege && !still && !b.defeated
       ? MathUtils.smoothstep(b.phase, 164, 213) * (1 - MathUtils.smoothstep(b.phase, 257, 300))
-      : 0
-  // After the second punch the last core drops near the camera.
-  const refill =
-    !still && g.level === 'ampere' && b.overdrive && b.hits === 2
-      ? MathUtils.smoothstep(hit, 0, 40) * (1 - MathUtils.smoothstep(hit, 118, 163))
       : 0
   // Start at the warp's shoulder. Lift into the tactical view before the
   // first hit. A side sweep needs the whole runway, a stomp needs the eye.
@@ -61,7 +57,7 @@ export function battleCamera(
   // Look across the charge to separate 07 from the sweeping fist.
   // A running reversal carries that angle into the upward recoil.
   const flip = dive ? 1 - MathUtils.smoothstep(b.age - b.reversal, 12, 72) : 0
-  const shoulder = (b.overdrive ? 1 : -1) * (sweep * 3.25 + flip * 2.45)
+  const shoulder = -sweep * 3.25 - flip * 2.45
   const highDive =
     dive && b.hits === 2 ? MathUtils.smoothstep(b.phase, 8, 41) * (1 - MathUtils.smoothstep(slam, -39, 1)) : 0
   const contact = still || hit < 0 ? 0 : 1 - MathUtils.smoothstep(hit, 0, 46)
@@ -72,7 +68,8 @@ export function battleCamera(
   const push = close * (wide ? 0.45 : 1) + finish
   const height =
     (siege ? 17 : high ? 14 : 11.6) +
-    rear * 0.49 -
+    rear * 0.49 +
+    flank * 3 -
     finish * 1.65 -
     duel * 1.18 -
     vault * 1.23 -
@@ -82,7 +79,8 @@ export function battleCamera(
     sweep * 1.65
   const reach =
     (siege ? 20 : wide ? 19 : 17.6) +
-    rear * 1.09 -
+    rear * 1.09 +
+    flank * 4.5 -
     1.35 * finish -
     duel * 1.52 -
     vault * 2.3 -
@@ -93,13 +91,13 @@ export function battleCamera(
   const position = new Vector3(
     x + shift + shoulder - 3.75 * wind,
     y + height - 1.24 * flip - 3.7 * wind,
-    -z + reach + refill * 4.5 - lock * 3.2 - wind * 2.45,
+    -z + reach - lock * 3.2 - wind * 2.45,
   )
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
   const aim = new Vector3(
-    x + shift * 0.6,
+    x + shift * (0.6 + 0.28 * flank),
     y +
       3.32 +
       finish * 0.8 -
@@ -109,7 +107,7 @@ export function battleCamera(
       highDive * 1.47 +
       flip * 0.6 -
       close * (g.level === 'pascal' || g.level === 'ampere' ? -0.5 : 0.4),
-    -z + (siege ? 3.2 : 1.4) + rear * 0.35 + refill * 2.4,
+    -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'

@@ -1,10 +1,10 @@
 import type { Audio } from './audio.ts'
-import { beamStart, blastTick, clamp, distance, lockTick, reveal, towers, trap } from './boss.ts'
+import { beamStart, blastTick, clamp, lockTick, reveal, shuffled } from './boss.ts'
 import { HZ } from './course.ts'
 import { airBuffer } from './race-audio.ts'
 import type { Game } from './sim.ts'
 
-// Only short voices, so a restart or a switch out of practice never leaves a
+// Only short voices, so a restart or a course change never leaves a
 // motor running. The shared master handles mute, pause and peak limiting.
 function instrument(ctx: AudioContext, master: GainNode) {
   const noise = airBuffer(ctx)
@@ -194,7 +194,7 @@ export function battleSound(audio: Audio, game: Game) {
         play('air', 2200, 130, 0.39, 0.44, side)
         play('triangle', 184, 70, 0.32, 0.12, side, { delay: 0.058 })
       }
-      if (t === b.slamTick + 34 || t === b.slamTick + 124) play('sine', 660, 988, 0.23, 0.058, pan(b.eye.x))
+      if (t === b.slamTick + 34 || t === b.slamTick + 124) play('sine', 660, 988, 0.23, 0.058, pan(b.slam.x))
       break
     }
     case 'volta': {
@@ -202,7 +202,7 @@ export function battleSound(audio: Audio, game: Game) {
         const age = b.age - b.caught
         if (age % (age > 125 ? 12 : 24) === 0) {
           const hz = 196 * 2 ** (age / 100)
-          play('triangle', hz, hz * 1.45, 0.17, 0.063, pan(b.overdrive ? b.relay.x : x))
+          play('triangle', hz, hz * 1.45, 0.17, 0.063, pan(x))
         }
       } else if (t === 72) {
         play('triangle', 1175, 185, 0.31, 0.081, pan(b.bolt.x))
@@ -221,9 +221,7 @@ export function battleSound(audio: Audio, game: Game) {
       const left = blastTick - t
       const side = pan(b.lock.x)
       if (t > 0 && t < lockTick && (lockTick - t) % 45 === 0) {
-        const aligned = towers.some(
-          (_, i) => !b.broken.has(i) && distance(b.lock.x, b.lock.z, b.tower(i)) < 2.6,
-        )
+        const aligned = b.targetedTower >= 0
         play('sine', 740, 988, 0.093, 0.052, side)
         if (aligned) play('sine', 1480, 1480, 0.12, 0.046, side, { delay: 0.055 })
       }
@@ -242,7 +240,7 @@ export function battleSound(audio: Audio, game: Game) {
     case 'pascal': {
       if (b.launched === b.age) {
         play('triangle', 240, 56, 0.18, 0.12, pan(x))
-        play('air', 620, 3300, 0.33, 0.26, pan(x), { attack: 0.066, endPan: pan(b.highEyeX) })
+        play('air', 620, 3300, 0.33, 0.26, pan(x), { attack: 0.066, endPan: pan(b.piston.x) })
       }
       if (t >= beamStart && (t - beamStart) % 18 === 0) {
         const pair = b.crossfire
@@ -259,19 +257,13 @@ export function battleSound(audio: Audio, game: Game) {
       break
     }
     case 'turing': {
-      if (t === b.shuffled - 42) play('air', 570, 3600, 0.35, 0.19, 0, { attack: 0.31 })
-      if (t === b.shuffled) {
+      if (t === shuffled - 42) play('air', 570, 3600, 0.35, 0.19, 0, { attack: 0.31 })
+      if (t === shuffled) {
         play('sine', 155, 44, 0.21, 0.12, 0)
         for (const side of [-0.78, 0.78]) play('air', 2700, 350, 0.24, 0.13, side)
       }
-      if (b.overdrive && t === trap.start)
-        play('triangle', 180, 810, (trap.fire - trap.start) / HZ, 0.045, pan(x), { attack: 0.66 })
-      if (b.overdrive && t === trap.fire) {
-        play('air', 2100, 130, 0.38, 0.32, pan(b.lock.x))
-        play('sine', 140, 38, 0.29, 0.14, pan(b.lock.x))
-      }
       if (t === 36 || t === 81) play('sine', 988, 1319, 0.29, 0.056, pan(b.moth(b.real).x))
-      if (t >= reveal && t < b.shuffled && (t - reveal) % 21 === 0) {
+      if (t >= reveal && t < shuffled && (t - reveal) % 21 === 0) {
         const side = pan(b.moth(b.real).x)
         play('air', 2160, 660, 0.19, 0.16, side, { attack: 0.047 })
         play('sine', 660, 494, 0.14, 0.034, side)

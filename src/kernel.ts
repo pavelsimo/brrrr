@@ -1,3 +1,5 @@
+import { deckRadius, liftHeight } from './arena.ts'
+import { matrixFloors } from './matrix.ts'
 import { disc, rect, railAt, railLink } from './course.ts'
 import { finale, build } from './finale.ts'
 import type { Course, Level } from './levels.ts'
@@ -74,9 +76,10 @@ export function extend(level: Level, course: Course) {
     }
     return rail
   })
-  const arena = disc('dome', x, z + 20, y, 14)
+  const elevator = rect('elevator', x, z + 15, y, 18, 16)
+  const arena = disc('dome', x, z + 20, y + liftHeight, deckRadius)
   const finish = arena.z + 24
-  terrain.push(arena, rect('port', x, finish - 2, y, 16, 20))
+  terrain.push(elevator, arena, rect('port', x, finish - 2, arena.y, 16, 20))
   return {
     ...course,
     slides: course.slides ? extra.slides : undefined,
@@ -88,7 +91,9 @@ export function extend(level: Level, course: Course) {
     heat: extra.heat,
     rails,
     terrain,
+    matrices: matrixFloors(level, terrain),
     arena,
+    elevator,
     checkpoints,
     powers,
     rings,

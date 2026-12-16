@@ -78,8 +78,18 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
       const wall = tunnel.tube.walls[tunnel.next]
       const near = wall ? Math.max(0, 1 - (wall.z - g.p.z) / 11) ** 2 : 0
       const side = wall?.opening === 'left' ? -1 : wall?.opening === 'right' ? 1 : 0
-      whir(108 + 48 * lift + 36 * near, 0.016, bank * 0.35)
+      // Sweep into the packet on its own side, then pitch the motor up
+      // at the gate. The rising interval confirms the boost is armed.
+      const packet = wall && tunnel.packet === tunnel.next ? wall.packet : undefined
+      const approach = packet ? Math.max(0, 1 - (packet.z - g.p.z) / 14) ** 2 : 0
+      const pan = packet ? Math.sign(packet.x) : side
+      const charge = tunnel.armed ? 1 : tunnel.loaded ? 0.5 : 0
+      const burst = tunnel.boost
+      whir(108 + lift * 48 + near * 36 + burst * 94, 0.016 + burst * 0.028, bank * 0.35)
       coil(670 + lift * 480 + near * 1900, 0.065 + 0.16 * near, side * 0.66)
+      flyby(392 + 196 * approach + 392 * charge, 0.026 * approach + charge * 0.017, pan * 0.7)
+      surge(360 + 1260 * burst, 0.15 * burst, -bank * 0.57)
+      return
     } else {
       whir()
       coil()

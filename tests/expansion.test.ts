@@ -5,15 +5,18 @@ import { HZ } from '../src/course.ts'
 import { runout } from '../src/slides.ts'
 import { frames, pascal, turing } from './routes.ts'
 
-test('Kepler accelerates without forward input, Gather brakes, and ignoring the first bend drops 07', () => {
+test('Kepler accelerates without forward input, Gather preserves slide speed, and ignoring the first bend drops 07', () => {
   const fast = new Game('kepler'),
+    gathered = new Game('kepler'),
     slow = new Game('kepler')
-  for (const g of [fast, slow]) {
+  for (const g of [fast, gathered, slow]) {
     for (const action of frames('100 w')) g.step(action)
     assert.equal(g.ground, 'slide1')
-    for (let i = 0; i < 60; i++) g.step({ gather: g === slow })
+    for (let i = 0; i < 60; i++) g.step({ gather: g === gathered, brake: g === slow })
     assert.equal(g.ground, 'slide1')
   }
+  assert.deepEqual(gathered.p, fast.p)
+  assert.deepEqual(gathered.v, fast.v)
   assert.ok(fast.p.z > slow.p.z + 1)
   assert.ok(fast.p.y < slow.p.y)
   while (fast.ground && fast.tick < 3 * HZ) fast.step()

@@ -234,7 +234,8 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
               : 0
     const cast = still ? 0 : charge
     const look = level === 'blackwell' ? Math.atan2(b.lock.x, Math.max(6, 9 - b.lock.z)) : aim
-    core.rotation.set(-0.34 - 0.14 * cast, look * 0.62, 0.08 * sway)
+    const pitch = Math.atan2(3.35 + b.center.y - g.p.y, Math.hypot(dx, 8.5 + b.center.z - g.p.z))
+    core.rotation.set(-0.34 + 0.48 * (pitch - 0.32) - 0.14 * cast, look * 0.86, 0.08 * sway)
     core.position.set(0, 4.15 + 0.31 * sway + 0.52 * cast, -8.5 - 0.63 * cast)
     core.scale.setScalar(1.13 + 0.045 * cast)
     wings.forEach((o, i) => {

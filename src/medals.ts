@@ -18,7 +18,7 @@ const targets: Record<Level, [number, number]> = {
 export function medals(level: Level, ticks = Infinity, lanes = 0, chain = 0) {
   const [pace, combo] = targets[level]
   return [
-    { label: '32 lanes', earned: lanes === 32 },
+    { label: 'Full Warp', earned: lanes === 32 },
     { label: combo + ' chain', earned: chain >= combo },
     { label: 'Under ' + pace + 's', earned: ticks < pace * HZ },
   ]

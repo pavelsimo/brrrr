@@ -221,6 +221,14 @@ function build(kind: Counter) {
   const group = new T.Group()
   const body = add(group, breakerModel(kind))
   const arrow = kind === 'eye' ? add(group, new T.Group()) : undefined
+  const sight = kind === 'eye' ? add(group, new T.Group(), 0, 1.12) : undefined
+  if (sight) {
+    for (let j = 0; j < 4; j++) {
+      const arc = new T.RingGeometry(0.94, 1.06, 10, 1, (j * tau) / 4 + 0.21, tau / 4 - 0.42)
+      add(sight, new T.Mesh(arc, yolk)).rotation.x = -Math.PI / 2
+    }
+    batch(sight)
+  }
   if (arrow) {
     chevrons(arrow, yolk, -1, 1.84, 0, 1.33)
     batch(arrow)
@@ -251,7 +259,7 @@ function build(kind: Counter) {
     }
     batch(lock)
   }
-  return { group, body, wings, decoys, shade, ring, gems, bolt, lock, arrow }
+  return { group, body, wings, decoys, shade, ring, gems, bolt, lock, arrow, sight }
 }
 
 function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, reduced: boolean) {
@@ -270,8 +278,15 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
   body.visible = hit < 0 || (!reduced && age < (flung ? 0.51 : 0.16))
   body.scale.set(swell * scale, (1 - squash) * scale, swell * scale)
   body.position.set(0, -squash * 0.66, 0)
-  if (arrow) {
-    arrow.visible = hit < 0 && distance > 1
+  if (arrow && model.sight) {
+    // At close range the arrow would pass through 07. Fold it into a
+    // contracting sight on the eye, then pop the casing away on impact.
+    const sight = model.sight
+    const approach = !g.ground && distance < 6 && distance > -1 && Math.abs(g.p.x - p.x) < 3.8
+    sight.visible = hit < 0 && approach && g.p.y > p.y - 0.25
+    sight.scale.setScalar(reduced ? 1.3 : 1 + 0.9 * T.MathUtils.smoothstep(distance, 1, 6))
+    sight.rotation.y = t * 2.8
+    arrow.visible = hit < 0 && distance > 1 && !sight.visible
     arrow.scale.setScalar(scale * T.MathUtils.smoothstep(distance, 1, 3))
     arrow.position.y = 0.12 * Math.sin(phase * 2)
   }
@@ -328,8 +343,9 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
   }
   const live = hit >= 0 && age < 0.58
   ring.visible = live && age < 0.37
-  ring.position.y = -0.65 + age * 1.6
-  ring.scale.setScalar(0.55 + age * (reduced ? 2 : 8))
+  const eye = kind === 'eye' && !reduced
+  ring.position.y = eye ? 1.08 - squash * 0.85 : -0.65 + age * 1.6
+  ring.scale.setScalar(eye ? 1 + 2.6 * (1 - (1 - age / 0.37) ** 3) : 0.55 + age * (reduced ? 2 : 8))
   for (const [i, gem] of gems.entries()) {
     gem.visible = live && !reduced
     if (!gem.visible) continue

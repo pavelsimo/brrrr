@@ -150,6 +150,16 @@ export class Audio {
       this.tone(135, 0.12 + force * 0.09, 0.08 + force * 0.18, 'sine', t, 36)
       this.tone(490, 0.06, 0.06 * force, 'triangle', t, 115)
     }
+    if (type === 'coalesce') {
+      // Four rising banks resolve into a short motor trill.
+      for (const [i, hz] of [392, 494, 587, 784].entries()) {
+        this.tone(hz, 0.28, 0.085, 'triangle', t + i * 0.038)
+        this.tone(156 + i * 20, 0.084, 0.085, 'sawtooth', t + i * 0.038, 62)
+      }
+      this.tone(1568, 0.36, 0.05, 'sine', t + 0.155)
+    }
+    if (type === 'warpSplit') for (const end of [330, 988]) this.tone(494, 0.43, 0.12, 'triangle', t, end)
+    if (type === 'splitMiss') this.tone(247, 0.27, 0.115, 'triangle', t, 98)
     if (type === 'chain') {
       const note = [392, 494, 587, 659, 784][(value - 1) % 5]
       this.tone(note, 0.22, 0.075, 'sine', t + 0.025)
@@ -171,6 +181,10 @@ export class Audio {
       this.tone(pitch * 0.5, 0.24, 0.11, 'triangle', t, pitch)
       this.tone(pitch * 2, 0.29, 0.065, 'sine', t + 0.046)
     }
+    if (type === 'matrix') {
+      for (const [i, hz] of [523, 784, 1047, 1568].entries())
+        this.tone(hz, 0.26, 0.095, 'triangle', t + i * 0.049)
+    }
     if (type === 'breaker') {
       const pitch = [523, 659, 784, 988][(value - 1) % 4]
       this.tone(178, 0.17, 0.18, 'triangle', t, 52)
@@ -179,6 +193,11 @@ export class Audio {
     }
     if (type === 'decoy' || type === 'miss') this.tone(400, 0.48, 0.12, 'square', t, 95)
     if (type === 'warning') this.tone(236, 0.42, 0.13, 'triangle', t, 66)
+    if (type === 'elevator') {
+      this.tone(88, 0.18, 0.16, 'triangle', t, 32)
+      this.tone(46, 1.34, 0.11, 'sawtooth', t + 0.08, 172)
+      this.tone(164, 1.26, 0.08, 'sine', t + 0.1, 660)
+    }
     if (type === 'dome') this.tone(50, 0.88, 0.18, 'sawtooth', t, 168)
     if (type === 'strike') {
       this.tone(145, 0.42, 0.16, 'sawtooth', t, 36)
@@ -189,6 +208,35 @@ export class Audio {
     if (type === 'tunnel') {
       this.tone(55, 1, 0.13, 'sawtooth', t, 640)
       this.tone(120, 1.4, 0.2, 'triangle', t, 960)
+    }
+    if (type === 'shuffle') {
+      this.tone(185, 0.21, 0.14, 'triangle', t, 1175)
+      this.tone(988, 0.15, 0.08, 'sine', t + 0.055, 494)
+      this.tone(165, 0.15, 0.14, 'sine', t + 0.09, 61)
+    }
+    if (type === 'pickup') {
+      this.tone(740, 0.13, 0.11, 'triangle', t, 988)
+      this.tone(1480, 0.21, 0.075, 'sine', t + 0.056)
+    }
+    if (type === 'peerCopy') {
+      const note = [494, 587, 740, 988][Math.min(3, value - 1)]
+      this.tone(145, 0.31, 0.24, 'sine', t, 39)
+      this.tone(92, 0.43, 0.13, 'triangle', t, note)
+      this.tone(note, 0.34, 0.075, 'sine', t + 0.082, note * 2)
+    }
+    if (type === 'debugged')
+      [784, 988, 1175, 1568].forEach((note, i) =>
+        this.tone(note, 0.28, 0.095, 'triangle', t + 0.12 + i * 0.05),
+      )
+    if (type === 'pounce') this.tone(140, 0.16, 0.13, 'triangle', t, 790)
+    if (type === 'squash' || type === 'bash') {
+      const note = [392, 494, 587, 784, 988][value - 1]
+      this.tone(240, 0.13, 0.19, 'triangle', t, 46)
+      this.tone(note, 0.19, 0.14, 'sine', t + 0.02, note * 1.5)
+      if (type === 'bash') {
+        this.tone(118, 0.25, 0.1, 'sawtooth', t, 35)
+        this.tone(note * 2, 0.25, 0.1, 'triangle', t + 0.09)
+      }
     }
     if (type === 'dodge') this.tone(330 * 2 ** (value / 6), 0.23, 0.13, 'sine', t, 1280)
     if (type === 'crash') this.tone(185, 0.32, 0.21, 'sawtooth', t, 34)

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
 import { levels, type Level } from '../src/levels.ts'
 import { frames } from './routes.ts'
+import { arenaRadius } from '../src/arena.ts'
 import { parryTicks } from '../src/counterplay.ts'
 
 function arena(level: Level, x: number, z: number, phase = 0) {
@@ -60,38 +61,33 @@ test('a late tap turns a firewall back while a long hold still burns', () => {
 })
 
 test('every dome has a marked, finite volley within the playable radius', () => {
-  for (const level of levels)
-    for (const overdrive of [false, true]) {
-      const g = arena(level, 0, -10, 2)
-      g.boss.overdrive = overdrive
-      g.step()
-      assert.ok(g.boss.volley.length >= 1 && g.boss.volley.length <= 4, level)
-      for (const shot of g.boss.volley) {
-        assert.ok(Math.hypot(shot.x, shot.z) <= 12)
-        assert.ok(shot.z <= 5)
-        assert.ok(shot.land - shot.start > parryTicks * 2)
-      }
+  for (const level of levels) {
+    const g = arena(level, 0, -10, 2)
+    for (let i = 0; i < (g.hopper ? g.boss.aimTicks : 1); i++) g.step()
+    assert.ok(g.boss.volley.length >= 1 && g.boss.volley.length <= 4, level)
+    for (const shot of g.boss.volley) {
+      assert.ok(Math.hypot(shot.x, shot.z) <= arenaRadius)
+      assert.ok(shot.z <= 5)
+      assert.ok(shot.land - shot.start > parryTicks * 2)
     }
+  }
 })
 
-test('a moving runner can return the first vent from practice before the firewall arrives', () => {
-  for (const hard of [false, true]) {
-    const g = arena('maxwell', 0, -11)
-    g.boss.overdrive = hard
-    g.boss.step(g)
-    const result: string[] = []
-    for (const input of frames('32 w,72 wd,1 wdg,55')) {
-      g.step(input)
-      result.push(...g.events.map((e) => e.type))
-    }
-    assert.equal(g.boss.hits, 1)
-    assert.equal(g.lanes, 32)
-    assert.equal(g.boss.attempts, 0)
-    assert.deepEqual(
-      result.filter((e) => e !== 'warning'),
-      ['parry', 'strike'],
-    )
+test('a moving runner can return the first vent from the dome entrance before the firewall arrives', () => {
+  const g = arena('maxwell', 0, -11)
+  g.boss.step(g)
+  const result: string[] = []
+  for (const input of frames('32 w,72 wd,1 wdg,55')) {
+    g.step(input)
+    result.push(...g.events.map((e) => e.type))
   }
+  assert.equal(g.boss.hits, 1)
+  assert.equal(g.lanes, 32)
+  assert.equal(g.boss.attempts, 0)
+  assert.deepEqual(
+    result.filter((e) => e !== 'warning'),
+    ['parry', 'strike'],
+  )
 })
 
 test('shattering a red icicle earns a guard without counting as a blue crystal', () => {
@@ -122,7 +118,7 @@ test('a running parry reverses the sweep and launches 07 into the last dive', ()
   const g = arena('hopper', 0, -11)
   g.boss.step(g)
   const events: string[] = []
-  for (const input of frames('72 w,1 j,70,30 aw,30,20 d,1 dg,50 d,40 s,10 w,1 j,70,69 aw,220 w')) {
+  for (const input of frames('72 w,1 j,70,30 aw,30,20 d,1 dg,50 d,28 s,22,1 j,70,69 aw,250 w')) {
     g.step(input)
     if (g.boss.age === g.boss.reversal) {
       assert.equal(g.boss.hits, 2)
@@ -148,12 +144,4 @@ test('an early press cannot turn a future threat mint before the parry window', 
   assert.match(g.boss.cue(g).action, /amber/)
   for (let i = 50; i < 83; i++) g.step({ gather: i === 82 })
   assert.equal(g.boss.cue(g).action, 'Parry ready')
-})
-
-test('Overdrive vents now flush out a player who camps in the center', () => {
-  const g = arena('maxwell', 0, 0, 1)
-  g.boss.overdrive = true
-  for (let i = 0; i < 90; i++) g.step()
-  assert.equal(g.lanes, 30)
-  assert.equal(g.boss.hits, 1)
 })

@@ -71,7 +71,7 @@ export function flywheelView(parts: T.Group, core: T.Object3D, wings: T.Object3D
     const panic = Number(returned)
     const flail = still ? 0 : panic * Math.sin(t * 0.41)
     const aim = Math.atan2(g.p.x - b.center.x, Math.max(5, 8.5 + b.center.z - g.p.z))
-    const eye = b.eye
+    const eye = b.slam
     core.position.set(
       eye.x * (1 - riseUp) - 0.58 * wind + 0.31 * flail,
       0.26 +

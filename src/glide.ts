@@ -178,11 +178,7 @@ export class Glide {
         if (!path.ranked.has(this.next)) {
           path.ranked.add(this.next)
           g.emit('jet', this.hits)
-          if (g.awake < 32) {
-            g.lanes += 4
-            g.awake += 4
-            g.emit('wake', 4)
-          }
+          g.wake(4)
         }
       } else this.speed = 9
       this.next++

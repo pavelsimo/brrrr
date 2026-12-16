@@ -181,7 +181,7 @@ test('Dropout contact costs up to four lanes once, leaving the player alive', ()
   g.encounters.touch(g, g.p.y)
   assert.equal(g.lanes, 5)
 })
-test('Overclock keeps full speed while gathered and expires after three seconds', () => {
+test('Overclock protects coherence for three seconds without changing Gather speed', () => {
   const g = new Game('volta'),
     e = g.encounters
   g.p = { ...e.items[0], y: 1 }
@@ -192,11 +192,13 @@ test('Overclock keeps full speed while gathered and expires after three seconds'
   g.v.z = 12
   g.step({ z: 1, gather: true })
   assert.equal(g.v.z, 12)
+  assert.equal(g.coherence.remaining, 7 * HZ)
   e.advance(3 * HZ)
   e.touch(g, g.p.y)
   assert.equal(e.effect, null)
   g.step({ z: 1, gather: true })
-  assert.ok(g.v.z < 12)
+  assert.equal(g.v.z, 12)
+  assert.equal(g.coherence.remaining, 7 * HZ - 1)
 })
 test('Megacore protects the entire team and smashes on contact for four seconds', () => {
   const g = new Game('ampere'),

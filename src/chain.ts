@@ -22,6 +22,7 @@ export class Chain {
         case 'spring':
         case 'tunnel':
         case 'glide':
+        case 'warpSplit':
         case 'dome':
           this.takeoff = undefined
           break
@@ -34,8 +35,11 @@ export class Chain {
           }
           this.takeoff = undefined
           break
+        case 'squash':
+        case 'bash':
         case 'dodge':
         case 'jet':
+        case 'matrix':
         case 'breaker':
         case 'strike':
         case 'smash':
@@ -51,6 +55,7 @@ export class Chain {
         case 'snatch':
         case 'hit':
         case 'miss':
+        case 'splitMiss':
         case 'decoy':
         case 'shared':
           broken = true

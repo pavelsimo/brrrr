@@ -1,8 +1,9 @@
+import { arenaRadius, deckRadius } from './arena.ts'
 import { parryTicks } from './counterplay.ts'
 import { flywheelView } from './flywheel-view.ts'
 import { gesture } from './guardian-motion.ts'
 import { counterplayArt } from './counterplay-view.ts'
-import { arc, firewall, lane, target } from './boss-signals.ts'
+import { arc, firewall, lane, shockwave, target } from './boss-signals.ts'
 import { contactShadow, guardianRig, impact } from './boss-effects.ts'
 import { arrows } from './board.ts'
 import * as T from 'three'
@@ -28,6 +29,7 @@ import {
   clamp,
   fists,
   lockTick,
+  reactor,
   returnTicks,
   reveal,
   shuffled,
@@ -108,7 +110,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const ready = Math.abs(g.p.x - b.center.x - x) < 1.8
           const cast = smooth((b.phase - 63) / 27)
           ring.visible = b.contactAge >= 0
-          guide(ring.visible && !b.overdrive, x, -z, time, ready, tint)
+          guide(ring.visible, x, -z, time, ready, tint)
           footprint(ring.visible, x, -z, time, clamp(b.phase / 90), false, 0.15, tint)
           light.color.setHex(tint).multiplyScalar(1.62)
           ring.position.set(x, high ? 2.95 : 0.96, -z)
@@ -130,6 +132,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         }
       }
       case 'hopper': {
+        const wave = shockwave(parts)
         const diveArt = add(parts, new T.Group())
         const wheel = flywheelView(parts, core, wings)
         const danger = target(diveArt, 3.2, 0xff2647)
@@ -179,6 +182,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const point = new T.Vector3()
         return (game, time, back, reduced = false) => {
           const b = game.boss
+          wave(b)
           diveArt.visible = !b.wheel
           wheel(game, time, reduced)
           if (b.wheel) {
@@ -196,7 +200,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const dive = returning + flight ** 2 * landing
           const settle = t - b.slamTick
           const shock = reduced || settle < 0 ? 0 : (1 - smooth(settle / 34)) * Math.cos(settle * 0.26)
-          const { x, z } = b.eye
+          const { x, z } = b.slam
           const px = game.p.x - b.center.x,
             pz = game.p.z - b.center.z
           const height = game.p.y - b.center.y
@@ -254,7 +258,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             scrape.instanceMatrix.needsUpdate = true
           }
           back.visible = dive < 0.3
-          const q = returning ? b.impact : b.eye
+          const q = returning ? b.impact : b.slam
           const crouch = reduced ? 0 : smooth((t - 14) / 27) * (1 - smooth((t - 42) / 17))
           const vault = reduced ? 0 : Math.sin(flight * Math.PI) * landing
           core.position.lerp(point.set(q.x, 0.26, -q.z), dive)
@@ -497,11 +501,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const groundHit = impact(parts, 0xc283ff)
         return (g, time, back, reduced) => {
           const b = g.boss
-          const pickupPos = b.reactor
           pickup.visible = !g.mega
-          pickup.position.set(pickupPos.x, 1.4 + 0.22 * Math.sin(time * 5), -pickupPos.z)
+          pickup.position.set(reactor.x, 1.4 + 0.22 * Math.sin(time * 5), -reactor.z)
           pickup.rotation.y = 0.33 * Math.sin(time * 3)
-          power(!g.mega, pickupPos.x, -pickupPos.z, time * 2)
+          power(!g.mega, reactor.x, -reactor.z, time * 2)
           const age = b.age - b.lastHit
           const scan = Math.atan2(g.p.x - b.center.x, 13)
           const side = Math.sign(b.impact.x)
@@ -759,7 +762,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const tint = locked ? 0xff2444 : gold
           const aim = b.targetedTower
           nodes.forEach(({ tower, gem, glow, lamps }, i) => {
-            const q = b.tower(i)
+            const q = towers[i]
             tower.position.set(q.x, 0, -q.z)
             tower.visible = live && !b.broken.has(i)
             const focus = i === aim
@@ -777,7 +780,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             glow.material.opacity = focus ? 0.98 : 0.56
             glow.material.color.setHex(focus ? tint : gold)
           })
-          const q = aim >= 0 ? b.tower(aim) : b.lock
+          const q = aim >= 0 ? towers[aim] : b.lock
           armed(aim >= 0 && !locked, q.x, -q.z, time * 2, 1, false, 0.15, locked ? 0xff2342 : mint)
           const show = live && age > 17 && b.contactAge >= 0
           track(
@@ -836,7 +839,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const ice = add(
           parts,
           new T.Mesh(
-            new T.CircleGeometry(12, 80),
+            new T.CircleGeometry(arenaRadius, 80),
             new T.MeshBasicMaterial({ transparent: true, opacity: 0.23, color: 0x78dcff, depthWrite: false }),
           ),
           0,
@@ -871,7 +874,6 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           return g
         })
         return ({ boss: b }, time) => {
-          track.visible = !b.overdrive
           shards.forEach((s, i) => {
             const q = b.crystal(i)
             s.visible = !b.broken.has(i)
@@ -883,6 +885,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
       case 'maxwell':
       case 'pascal': {
         const wall = firewall(parts)
+        const secondWall = level === 'maxwell' ? firewall(parts) : undefined
         const piston = add(parts, new T.Group())
         const crown = add(piston, new T.Group())
         drum(piston, black, 1.94, 0.27, 0.12, 12)
@@ -917,6 +920,14 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             side = b.beamAxis === 'x'
           const age = b.phase - beamStart
           wall(d, side, b.contactAge >= 0 && !(b.crossed & 1), b.beamDirection, b.phase, time)
+          secondWall?.(
+            b.crossFront,
+            !side,
+            b.crossfire && b.contactAge >= 0 && !(b.crossed & 2),
+            b.crossDirection,
+            b.phase,
+            reduced ? 0 : time,
+          )
           const jumping = level === 'pascal'
           piston.visible = eye.visible = focus.visible = jumping
           const firing = reduced ? 0 : smooth((age + 10) / 12) * (1 - smooth((age - 2) / 34))
@@ -935,18 +946,17 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             const open = exposed && !reduced ? smooth(b.launchAge / 18) : 0
             const recoil = reduced ? 0 : 1 - smooth((b.contactAge - 18) / 26)
             const slide = reduced ? 1 : smooth((b.contactAge - 19) / 33)
-            const x = T.MathUtils.lerp(b.impact.x, b.highEyeX, slide)
+            const x = T.MathUtils.lerp(b.impact.x, pad.x, slide)
             const y = 4.4 + 0.12 * Math.sin(time * 4)
             core.position.set(x, y + 0.69 * recoil, -6.2 - 1.24 * recoil)
             core.scale.setScalar(1.09 - 0.09 * recoil)
             // Lock the guards across the eye, then flare them outward
             // as 07 leaves the piston. The aim ring stays on the hitbox.
             const brace = reduced ? 0 : smooth(b.phase / 56) * (1 - open)
-            const focusSide = Math.sign(b.piston.x - b.highEyeX)
             core.rotation.set(
               -0.21 - 0.33 * recoil + 0.14 * brace,
-              0.12 * focusSide * brace,
-              0.34 * recoil * Math.sign(b.highEyeX - b.impact.x) + focusSide * 0.16 * brace,
+              0.6 * Math.atan2(g.p.x - b.center.x - x, Math.max(5, 6.2 + b.center.z - g.p.z)) * (1 - open),
+              0.34 * recoil * Math.sign(pad.x - b.impact.x),
             )
             back.position.x = x
             wings.forEach((wing, i) => {
@@ -980,8 +990,8 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
                 .set(1.7 * s, -0.58, 2.59)
                 .applyMatrix4(wing.matrix)
                 .applyMatrix4(core.matrix)
-              const front = Math.abs(d) > 13 ? -b.beamDirection * 13 : d
-              const tip = Math.sqrt(196 - front * front) * s
+              const front = Math.abs(d) > deckRadius - 1 ? -b.beamDirection * (deckRadius - 1) : d
+              const tip = Math.sqrt(deckRadius ** 2 - front * front) * s
               edge.set(side ? front : tip, 0.73, side ? tip : -front)
             }
             coils[i](zap, hand, edge, time + 0.3 * i, 0.105 * cast, 0.32)
@@ -1033,40 +1043,35 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             gust: impact(parts, mint),
           }
         })
-        return ({ boss: b }, time, back, reduced) => {
+        return ({ boss: b, p }, time, back, reduced) => {
           core.visible = back.visible = false
-          // At the turn the leader spreads its wings and flashes its
-          // crown once, before the second pass hides it among the decoys.
-          const turn = b.overdrive
-            ? smooth((b.phase - shuffled + 19) / 12) * (1 - smooth((b.phase - shuffled - 33) / 13))
-            : 0
           // The next shuffle chooses a different leader on the very
           // frame a hit lands. Keep the crown at the struck position
           // through recoil before showing the next round's leader.
-          const ready = b.phase >= b.shuffled
+          const ready = b.phase >= shuffled
           const hit = b.contactAge < 42
           const struck = 1 - smooth((b.contactAge - 22) / 20)
           const revealNext = smooth((b.contactAge - 39) / 18)
           const opening = 1 - smooth((b.phase - reveal + 8) / 17)
-          const flutter = ready && !reduced ? 1 - smooth((b.phase - b.shuffled - 10) / 32) : 0
-          const show = Math.max(struck, Math.max(turn, opening) * revealNext)
+          const flutter = ready && !reduced ? 1 - smooth((b.phase - shuffled - 10) / 32) : 0
+          const show = Math.max(struck, opening * revealNext)
           crown.visible = show > 0
           crown.scale.setScalar(show)
           // Crossing moths fly over the pair moving one slot. Keep both
           // flights clear of 07, and land exactly on the playable rings.
           const flying = b.phase > reveal && !ready
-          const duration = (b.shuffled - reveal) / (b.overdrive ? 2 : 1)
+          const duration = shuffled - reveal
           const air = flying ? Math.abs(Math.sin(((b.phase - reveal) / duration) * Math.PI)) : 0
-          const lift = smooth((b.phase - reveal) / 22) * smooth((b.shuffled - b.phase) / 22)
+          const lift = smooth((b.phase - reveal) / 22) * smooth((shuffled - b.phase) / 22)
           // Perch above the floor rings rather than covering 07 during
           // takeoff. Spread the wings as the attack window opens.
-          const perch = smooth((b.phase - b.shuffled + 39) / 39) + 1 - smooth(b.contactAge / 38)
+          const perch = smooth((b.phase - shuffled + 39) / 39) + 1 - smooth(b.contactAge / 38)
           // Fold all three sets of wings on the upstroke. The downbeat
           // blows a ring of dust off each pad on its first playable tick.
-          const beatAge = b.phase - b.shuffled
+          const beatAge = b.phase - shuffled
           const coil = reduced ? 0 : smooth((beatAge + 47) / 25) * (1 - smooth((beatAge + 12) / 12))
           const land = reduced ? 0 : smooth((beatAge + 10) / 10) * (1 - smooth(beatAge / 17))
-          const rightToLeft = b.hits === 1 && b.phase < reveal + duration
+          const rightToLeft = b.hits === 1
           moths.forEach(({ body, wings, shadow, mark, gust, shell }, i) => {
             const q = b.moth(i)
             const winner = hit ? q.x === b.impact.x : i === b.real
@@ -1096,7 +1101,8 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             )
             body.rotation.set(
               -0.37 - recoil * 0.52 - 0.38 * coil + 0.19 * land,
-              -0.027 * x - escape * 0.62 * panic,
+              0.5 * Math.atan2(p.x - b.center.x - x, Math.max(5, z + b.center.z - p.z)) -
+                escape * 0.62 * panic,
               0.11 * beat + (reduced ? 0 : air * (i - 1) * 0.28) - recoil * 0.73 - escape * 0.61 * panic,
             )
             body.scale.setScalar(0.54 + 0.06 * display + 0.085 * recoil - 0.042 * air - 0.102 * panic)
@@ -1104,7 +1110,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             body.scale.x *= 1 - 0.14 * coil + 0.15 * land
             gust(q.x, 0.16, -q.z, reduced ? 1 : beatAge / 29, 2.02)
             shadow(x, -z, body.position.y)
-            mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - b.shuffled) / 360), false, 0.17, 0xba6cfa)
+            mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - shuffled) / 360), false, 0.17, 0xba6cfa)
             if (winner) {
               crown.position.set(x, body.position.y + 3.64, -z)
               crown.rotation.set(-0.41, 0, 0.08 * beat)

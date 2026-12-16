@@ -28,7 +28,7 @@ for (const level of levels) {
         g.tight = 1
         g.breakers.update(g)
         assert.equal(g.breakers.count, 0)
-        assert.match(g.breakers.hint!, /Release/)
+        assert.match(g.breakers.hint!, /Spread/)
         g.tight = 0
         break
       case 'ram':

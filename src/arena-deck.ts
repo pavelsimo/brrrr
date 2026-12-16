@@ -1,6 +1,7 @@
+import { arenaRadius, deckRadius, liftTicks } from './arena.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, copper, drum, hoop, metal, mint, steel, tau } from './geometry.ts'
-import { blastTick, lockTick } from './boss.ts'
+import { blastTick, lockTick, towers } from './boss.ts'
 import { arrows } from './board.ts'
 import type { Game } from './sim.ts'
 
@@ -25,7 +26,7 @@ const enamel = `
     return 1./(1.+dot(q,q));
   }
   void main(){
-    float r=length(p);
+    float r=length(p)*${12 / arenaRadius};
     float a=atan(p.y,p.x+.0001)/6.2831853;
     float sector=fract(a*16.+.5);
     float edge=(sector-.5)*r*.3927;
@@ -133,7 +134,7 @@ export function deck(arena: T.Group, game: Game) {
   drum(floor, black, 14, 2, -1, 96)
   drum(floor, steel, 13.72, 0.12, -0.05, 96)
   drum(floor, black, 13.43, 0.08, -0.02, 96)
-  hoop(floor, trim, 11.99, 0.067, 0.055)
+  const boundary = hoop(arena, trim, arenaRadius, 0.067, 0.055)
   hoop(floor, detail, 13.84, 0.07, 0.03)
   hoop(floor, copper, 13.59, 0.08)
   for (let i = 0; i < 32; i++) {
@@ -149,6 +150,7 @@ export function deck(arena: T.Group, game: Game) {
       box(floor, mat, w, h, d, r * x, y, r * z).rotation.y = a
   }
   batch(floor)
+  floor.scale.set(deckRadius / 14, 1, deckRadius / 14)
   const uniforms = {
     tint: { value: new T.Color(color) },
     towers: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
@@ -163,7 +165,7 @@ export function deck(arena: T.Group, game: Game) {
     victory: { value: 0 },
   }
   const face = new T.Mesh(
-    new T.CircleGeometry(12, 128),
+    new T.CircleGeometry(arenaRadius, 128),
     new T.ShaderMaterial({
       uniforms,
       defines: game.level === 'blackwell' ? { GRAVITY_WELL: 1 } : {},
@@ -183,11 +185,11 @@ export function deck(arena: T.Group, game: Game) {
   add(arena, face, 0, 0.045).rotation.x = -Math.PI / 2
   // Hide the finish machinery until the final sum unlocks the gate.
   const exit = add(arena, new T.Group())
-  for (const s of [-1, 1]) arrows(exit, 3 * s, 0.05, 10, 0, bright(mint, 1.5))
+  for (const s of [-1, 1]) arrows(exit, 3 * s, 0.05, arenaRadius - 2, 0, bright(mint, 1.5))
   batch(exit)
   const plate = metal(0x213044, 0.46, 0.56)
   const doors = [-1, 1].map((s) => {
-    const door = add(arena, new T.Group(), 0, 0, -13.7)
+    const door = add(arena, new T.Group(), 0, 0, 0.3 - deckRadius)
     box(door, black, 8.5, 12, 1.1, s * 4.25, 4.4, -0.54)
     box(door, plate, 7.92, 11.7, 0.48, s * 4.3, 4.63)
     for (let i = 0; i < 3; i++) {
@@ -208,17 +210,23 @@ export function deck(arena: T.Group, game: Game) {
   })
   return (g: Game, t: number, victory: number, reduced: boolean, hit: number) => {
     const b = g.boss
+    // The annular deck rises from under the car and meets it at the top.
+    const dock = b.age ? 1 : T.MathUtils.smoothstep(g.liftAge, liftTicks - 96, liftTicks - 18)
+    floor.position.y = (g.ascending ? g.p.y - b.center.y : 0) - (1 - dock) * 7
+    face.position.y = floor.position.y + 0.045
+    boundary.position.y = floor.position.y + 0.055
+    boundary.visible = face.visible = floor.visible = !!b.age || g.ascending
     const unlock = reduced ? Number(b.clear) : T.MathUtils.smoothstep(victory, 0.37, 1)
     exit.visible = unlock > 0.72
     doors.forEach((door, i) => {
       door.position.x = (i ? 1 : -1) * 8.7 * unlock
-      door.position.z = -13.7 - 3.8 * unlock
+      door.position.z = 0.3 - deckRadius - 3.8 * unlock
     })
     if (g.level === 'blackwell') {
       const age = b.age - b.lastBlast
       const power = T.MathUtils.smoothstep(b.phase, lockTick, blastTick)
       uniforms.towers.value.forEach((v, i) => {
-        const q = b.tower(i)
+        const q = towers[i]
         v.set(q.x, q.z, Number(b.active && !b.broken.has(i)))
       })
       uniforms.laser.value.set(

@@ -162,7 +162,7 @@ test('Rubin smashes the lock on the needle, crosses right and banks left for Cac
 })
 
 test('Maxwell can thread the upper catwalk between the staggered blockers', () => {
-  const { g, events } = fromCheckpoint('maxwell', 'join4', '85 wa,35 waj,45 wg,48 w,15 wa,61 w,25 wd,105 w')
+  const { g, events } = fromCheckpoint('maxwell', 'join4', '85 wa,35 waj,45 wgb,48 w,15 wa,61 w,25 wd,105 w')
   assert.equal(g.ground, 'join5')
   assert.equal(events.filter((e) => e === 'jump').length, 1)
   assert.ok(events.includes('cache'))

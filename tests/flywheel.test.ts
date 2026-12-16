@@ -40,7 +40,7 @@ test('return, reversal and eye stomp deliver 32 lanes without damage', () => {
 test('the wheel locks before release, bounces twice and passes a sidestepping player', () => {
   const g = practice()
   const b = g.boss
-  for (const i of frames('20 w,380')) g.step(i)
+  for (const i of frames('20 w,30,50 d,300')) g.step(i)
   const w = b.wheel!
   const lock = [w.aimX, w.aimZ]
   const contacts: number[] = []

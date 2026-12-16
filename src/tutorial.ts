@@ -13,6 +13,7 @@ export class Tutorial {
     | 'gather'
     | 'spread'
     | 'dome'
+    | 'lift'
     | 'approach'
     | 'stomp'
     | 'bounce'
@@ -29,13 +30,15 @@ export class Tutorial {
         return forward ? { z: 1 } : undefined
       case 'turn':
         return (i.x ?? 0) < -0.4 ? { x: -1 } : undefined
+      case 'lift':
+        return { z: 1 }
       case 'rail':
       case 'bounce':
         return {}
       case 'jump':
-        return forward && i.jump ? { z: 1, jump: true } : undefined
+        return forward && i.jump ? { z: 1, jump: true, gather: i.gather } : undefined
       case 'air':
-        return { z: 1 }
+        return { z: 1, gather: i.gather }
       case 'gather':
         return forward && i.gather ? { z: 1, gather: true } : undefined
       case 'spread':
@@ -75,14 +78,17 @@ export class Tutorial {
         break
       case 'dome': {
         // Skip the rest of the course and play one real dive, stomp and exit.
-        const c = g.boss.center
-        g.p = { x: c.x, y: c.y, z: c.z - 11 }
+        const c = g.course.elevator
+        g.p = { x: c.x, y: c.y, z: c.z - 6 }
         g.v = { x: 0, y: 0, z: 0 }
-        g.ground = 'dome'
+        g.land(c)
         g.boss.spec = { ...g.boss.spec, hp: 1 }
-        this.stage = 'approach'
+        this.stage = 'lift'
         break
       }
+      case 'lift':
+        if (g.boss.active) this.stage = 'approach'
+        break
       case 'approach':
         if (g.boss.phase >= 72) this.stage = 'stomp'
         break
@@ -95,7 +101,8 @@ export class Tutorial {
     }
   }
 
-  prompt(pad: boolean, jump: string, gather: string): [number, string, string, string] {
+  prompt(pad: boolean, jump: string, gather: string, gathered = false): [number, string, string, string] {
+    const spread = gather === 'Gather' ? 'Spread' : gather
     const up = pad ? 'Stick ↑' : 'W'
     const left = pad ? 'Stick ←' : 'A / ←'
     switch (this.stage) {
@@ -104,7 +111,7 @@ export class Tutorial {
           1,
           pad ? up : 'W / ↑',
           'Hold forward through the rings',
-          'You’re 07. Each ring wakes four more robots. Aim for 32 lanes.',
+          'You’re Thread 07. Each ring wakes four friends. 32 threads make a warp.',
         ]
       case 'turn':
         return [
@@ -114,7 +121,12 @@ export class Tutorial {
           'Let go of forward and hold left. The rail will carry you up.',
         ]
       case 'rail':
-        return [2, '✓', 'Riding the rail', 'The rail gathers your pack. Dock this way to protect four lanes.']
+        return [
+          2,
+          '✓',
+          'Riding the rail',
+          'The rail gathers your pack. Dock this way to protect four threads.',
+        ]
       case 'launch':
         return [
           3,
@@ -127,30 +139,32 @@ export class Tutorial {
           this.second ? 5 : 4,
           up + ' + ' + jump,
           this.second ? 'Jump the second gap' : 'Jump at the edge',
-          'Keep holding forward and tap Jump. A wide pack runs faster.',
+          'Keep moving forward. You can toggle Gather before jumping or in the air.',
         ]
       case 'air':
       case 'gather':
         return [
           this.second ? 5 : 4,
-          up + ' + ' + gather,
-          'Hold Gather until you land',
-          'Red robots will miss the landing. Pull them in with Gather.',
+          gathered ? up : up + ' + ' + gather,
+          gathered ? 'Stay gathered until you land' : 'Tap ' + gather + ' to pull everyone in',
+          'One tap keeps Gather on. At seven seconds you start losing threads.',
         ]
       case 'spread':
         return [
           5,
           up,
-          'Release ' + gather + ' and run forward',
-          'All 32 landed! Spread out to build speed for the next jump.',
+          gathered ? 'Tap ' + spread + ' and run forward' : 'Run forward',
+          'All 32 landed! Spread out to recharge coherence twice as fast.',
         ]
       case 'dome':
         return [
           6,
           up,
-          'Release ' + gather + ' and head to the boss',
+          gathered ? 'Tap ' + spread + ' and head to the boss' : 'Head to the boss',
           'Two clean jumps! Hold forward to skip ahead to the dome.',
         ]
+      case 'lift':
+        return [6, '↑', 'Riding the arena lift', 'Deadlock will aim at you when the lift docks.']
       case 'approach':
         return [6, up, 'Run toward Deadlock', 'Watch for the red circle on the floor.']
       case 'stomp':
@@ -167,7 +181,7 @@ export class Tutorial {
           7,
           up,
           'Run through the gold gate',
-          'Your score is lanes delivered per second. More lanes and less time win.',
+          'Your score is threads delivered per second. Bring everyone home.',
         ]
     }
   }

@@ -35,11 +35,12 @@ export function stage(level: Level) {
   const lit = bright(course.color, 0.65)
   const towers = metal(level === 'rubin' ? 0x123353 : volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
   for (const s of course.terrain) {
-    if (s.id === 'dome') continue
+    if (s.id === 'dome' || s.id === 'elevator') continue
     const { x, y, z } = s
     if (s.w) {
       slab(g, s, s.id === 'port' ? gold : neon)
-      if (s.d! >= 11 && !course.rails.some((link) => link.from === s)) arrows(g, x, y, z + 1, 0, neon)
+      if (s.d! >= 11 && !course.matrices.has(s.id) && !course.rails.some((link) => link.from === s))
+        arrows(g, x, y, z + 1, 0, neon)
       if (s.w >= 10) {
         const h = y + 16
         box(g, towers, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)

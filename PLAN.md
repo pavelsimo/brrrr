@@ -4,11 +4,13 @@ Automated keyboard runs cover all nine courses. Human playtesting is pending.
 
 ## First run
 
-Let a new player try Hopper with the default HUD. Watch how they leave the rotating deck, where they first lose lanes and whether they recognize 08 as their teammate. Can they find the controls and start a rematch?
+Let a new player try Hopper with the default HUD. Watch how they leave the rotating deck, where they first lose threads and whether they recognize 08 as their teammate. Can they find the controls and start a rematch?
+
+On the first narrow jump, can players tell a Perfect Gather from a shared memory rescue? Check whether the ripple and sound arrive with the landing. Try again with Reduced motion.
 
 ## Enemies and powers
 
-On Volta, watch how players react to the first Dropout and Collector. Can they recognize a stomp, recover stolen lanes and explain the blue and pink pickups? Check whether the bot observing from 07's shoulder obscures a landing.
+On Volta, watch how players react to the first Dropout and Collector. Can they recognize a stomp, recover stolen threads and explain the blue and pink pickups? Check whether the bot observing from 07's shoulder obscures a landing.
 
 ## NVLink and hazards
 
@@ -36,8 +38,12 @@ On Blackwell, finish via the left and right docks, reload, and challenge the pla
 
 ## Divergence and bosses
 
-Can players spot the full-speed route before they reach the fork? Do they notice the even and odd lanes taking turns? Can they recognize the open eye on Hopper and return a charge on Volta? Try baiting Blackwell’s strike and following the crowned moth on Turing. Can players recover after a missed attack? Test each boss with Reduced motion and a single lane. Check that Boss practice leaves saved routes and records intact.
+On Hopper, can players spot the Warp Split pad and steer both packs through the three pairs? Watch for missed releases on touch and gamepad.
+
+Can players spot the full-speed route before they reach the fork? In Bug Bash, do they see which squad is awake? Can they hit the crowned bug and earn Turbo? Watch for accidental jumps on touch and accidental launches across to mint on Hopper.
+
+Can they recognize the open eye on Hopper and return a charge on Volta? Try baiting Blackwell’s strike and following the crowned moth on Turing. Can players recover after a missed attack? Test each boss with Reduced motion and a single thread.
 
 ## Rematches
 
-Compare each player’s first clear with a rematch. Log completion time, lanes, falls and route choice. Does the player try a different path to beat 08? Can they find their fastest times in the course picker?
+Compare each player’s first clear with a rematch. Log completion time, threads, falls and route choice. Does the player try a different path to beat 08? Can they find their fastest times in the course picker?

@@ -47,7 +47,7 @@ test('Ampere chains three Cache boosts down the low road and rejoins the bridge'
   const { g, events } = branch(
     'ampere',
     0,
-    '64 w,70 wa,40 waj,48 wg,95 w,40 wa,116 w,26 wd,39 w,29 wd,119 w,28 wdj,40 wg',
+    '64 w,70 wa,40 waj,48 wgb,95 w,40 wa,116 w,26 wd,39 w,29 wd,119 w,28 wdj,40 wg',
   )
   assert.equal(g.dock, '21')
   assert.equal(g.ground, 'bridge2')
@@ -79,9 +79,9 @@ test('Pascal can race all four outside banks without riding any pistons', () => 
   const { g, contacts, events } = branch(
     'pascal',
     0,
-    '120 w,72 wdj,80 w,28 wdj,100 w,60 wd,130 w,102 wa,29 wag,80 a,' +
-      '69 w,22 waj,106 w,78 wa,122 w,104 wd,28 wdg,80 d,' +
-      '61 w,36 wdj,94 w,78 wd,122 w,104 wa,28 wag,80 a,' +
+    '120 w,72 wdj,80 w,28 wdj,100 w,60 wd,130 w,102 wa,29 wagb,80 a,' +
+      '69 w,22 waj,106 w,78 wa,122 w,104 wd,28 wdgb,80 d,' +
+      '61 w,36 wdj,94 w,78 wd,122 w,104 wa,28 wagb,80 a,' +
       '69 w,55 waj,67 w,72 wa,88 w,130 wd,60 w',
   )
   assert.equal(g.ground, 'dispatch')

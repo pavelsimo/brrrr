@@ -20,7 +20,7 @@ export type Lesson = {
 }
 // Bump when course geometry, physics or the policy changes. The lesson's
 // version counts training generations and survives a layout migration.
-const lessonLayout = 7
+const lessonLayout = 13
 export function currentLesson(lesson: Lesson) {
   return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
@@ -34,7 +34,7 @@ export class Demonstration {
     const x = i.x ?? 0,
       z = i.z ?? 0,
       yaw = i.yaw ?? 0,
-      b = Number(!!i.jump) + 2 * Number(!!i.gather)
+      b = Number(!!i.jump) + 2 * Number(!!i.gather) + 4 * Number(!!i.brake)
     const prev = this.chunks.at(-1)
     if (prev && prev[1] === x && prev[2] === z && prev[3] === yaw && prev[4] === b) prev[0]++
     else this.chunks.push([1, x, z, yaw, b])
@@ -64,6 +64,9 @@ export function readLesson(raw: string | null): Lesson | undefined {
         a[0] < 1
       )
         return
+      // Before layout 13, Gather also braked. Preserve the old timing only
+      // when converting an existing demonstration, never for live input.
+      if ((v.layout ?? 0) < 13 && a[4] & 2) a[4] |= 4
       total += a[0]
     }
     if (total > 0 && total <= limit) {
@@ -100,6 +103,9 @@ function observe(g: Game) {
     Number(g.clone),
     g.hold * 0.03,
     Number(!!g.ride),
+    Number(g.canShuffle),
+    Number(g.tunnel?.loaded ?? false),
+    Number(g.tunnel?.armed ?? false),
     Number(g.encounters.effect === 'clock'),
   ]
 
@@ -120,6 +126,7 @@ function observe(g: Game) {
 // The airborne observation for a jump and a glider can share a position
 // but have different controls. Flight lessons stay local to their launch pad.
 function support(g: Game) {
+  if (g.split) return 'warpSplit'
   if (g.glide) return 'flight/' + g.glide.path.from.id
   return g.tunnel ? 'tunnel' : g.ground
 }
@@ -131,7 +138,7 @@ export class Policy {
     if (!chunks.length) return
     const demo = new Game(level)
     for (const [count, x, z, yaw, b] of chunks) {
-      const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2) }
+      const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2), brake: !!(b & 4) }
       for (let j = 0; j < count && !demo.finished; j++) {
         const key = support(demo)
         const bucket = this.examples.get(key) ?? []
@@ -224,7 +231,7 @@ export class Student {
   }
 }
 // Validate in the same physics as a live race. Keep the student that gets
-// furthest, then prefer more lanes per second on completed courses.
+// furthest, then prefer more threads per second on completed courses.
 export function train(level: Level, lesson: Lesson | undefined, demo: Demonstration): Lesson | undefined {
   if (!demo.checkpoint) return lesson
   const chunks: Chunk[] = []

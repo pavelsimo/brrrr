@@ -285,7 +285,7 @@ const layouts: Record<Level, Course> = {
     title: 'Memory channel',
     color: 0x5ad9ff,
     tips: [
-      'Hold Gather and forward on an orange carrier to ride a CUDA Stream to the next bank.',
+      'Gather and hold forward on an orange carrier to ride a CUDA Stream to the next bank.',
       'Cut left at SM 21. Follow the yellow Cache boosts down the low road and jump back to the bridge.',
     ],
     terrain: [
@@ -471,24 +471,62 @@ const layouts: Record<Level, Course> = {
   },
 }
 
-// Smooth arcs meet the straight entrance and exit with zero lateral speed.
+// The squared sine eases both axes into the straight camera handoffs.
 const arc = (u: number) => Math.sin(Math.PI * u) ** 2
-const weave = (u: number) => arc(u) * Math.sin(2 * Math.PI * u)
 
 const approaches: Record<Level, Course> = {
   ...layouts,
-  volta: withTunnel(layouts.volta, 'bank', 30, ['left', 'up', 'right', 'down'], (u) => ({
-    x: 8 * weave(u),
-    y: 2 * arc(u),
-  })),
-  maxwell: withTunnel(layouts.maxwell, 'sync', 27, ['right', 'down', 'left', 'up', 'right'], (u) => ({
-    x: -8.5 * weave(u),
-    y: -4 * arc(u),
-  })),
-  turing: withTunnel(layouts.turing, 'bank2', 24, ['down', 'up', 'right', 'left', 'down', 'right'], (u) => ({
-    x: 6 * arc(u) * Math.sin(3 * Math.PI * u),
-    y: 5 * weave(u),
-  })),
+  // Cross the summit of the coil on the way from left to right.
+  volta: withTunnel(
+    layouts.volta,
+    'bank',
+    30,
+    [
+      ['left', '↖'],
+      ['up', '↗'],
+      ['right', '↘'],
+      ['down', '↙'],
+    ],
+    (u) => ({
+      x: 9 * arc(u) * Math.sin(2 * Math.PI * u),
+      y: 16 * arc(u),
+    }),
+  ),
+  // Two dives below the freight deck with a high pass between them.
+  maxwell: withTunnel(
+    layouts.maxwell,
+    'sync',
+    27,
+    [
+      ['right', '↘'],
+      ['down', '↗'],
+      ['left', '↙'],
+      ['up', '↘'],
+      ['right', '↗'],
+    ],
+    (u) => ({
+      x: 8 * arc(u),
+      y: 9 * arc(u) - 11 * arc(2 * u),
+    }),
+  ),
+  // Wind around the axis, opening out into a full corkscrew in the middle.
+  turing: withTunnel(
+    layouts.turing,
+    'bank2',
+    24,
+    [
+      ['down', '↗'],
+      ['up', '↙'],
+      ['right', '↖'],
+      ['left', '↗'],
+      ['down', '↖'],
+      ['right', '↙'],
+    ],
+    (u) => ({
+      x: -8 * arc(u) * Math.sin(3 * Math.PI * u),
+      y: -12 * arc(u) * Math.cos(3 * Math.PI * u),
+    }),
+  ),
 }
 
 export const courses = Object.fromEntries(

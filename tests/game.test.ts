@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Clock, Game, ghostAt, entrance, throughput, slot } from '../src/sim.ts'
-import { HZ, highway, gates, deck, spindle, cones, roofs } from '../src/course.ts'
+import { HZ, highway, gates, deck, spindle, cones, roofs, dist } from '../src/course.ts'
 import { decode, Storage } from '../src/save.ts'
 import { frames, rail, tunnel, pads } from './routes.ts'
 
@@ -67,7 +67,7 @@ test('unprotected landings remove individual lanes and keep the lead alive', () 
 })
 test('at full speed an ungathered warp loses lanes at the final gate', () => {
   // Reaching the dome nine ticks earlier also moves the eye stomp forward.
-  const late = replay(rail.replace('45 wg,51 w', '82 w').replace('283 w,', '274 w,'))
+  const late = replay(rail.replace('45 wgb,51 w', '82 w').replace('283 w,', '274 w,'))
   assert.equal(late.g.finished, true)
   assert.ok(late.g.lanes < 16)
   assert.ok(throughput(late.g.run) < throughput(replay(rail).g.run))
@@ -77,16 +77,17 @@ test('the conveyor cannot carry the leader through the side of a gate', () => {
   assert.ok(Math.abs(g.p.z - gates[0].z) < 0.1)
   assert.equal(g.p.y, -3.6)
 })
-test('gathering slows travel and the final long gap needs speed', () => {
+test('the final long gap is equally reachable with Gather on and off', () => {
   const gap = highway.find((s) => s.id === 'merge')!
   for (const gather of [false, true]) {
     const g = new Game()
     g.p = { x: gap.x, y: gap.y, z: 144.3 }
     g.ground = gap.id
     g.tight = +gather
-    g.v.z = gather ? 6.2 : 12
+    g.v.z = 12
     replay(gather ? '100 wjg' : '100 wj', g)
-    assert.equal(g.ground === 'sprint', !gather)
+    assert.equal(g.ground, 'sprint')
+    assert.equal(g.v.z, 12)
   }
 })
 test('a close jump onto Volta catches the lip even a couple of ticks after crossing its height', () => {
@@ -98,6 +99,44 @@ test('a close jump onto Volta catches the lip even a couple of ticks after cross
   }
   assert.equal(replay('75 w,102 wj', new Game('volta')).g.ground, '')
 })
+test('right then forward clears the HBM Stack with early, late and gathered jumps', () => {
+  // The middle approach jumps during the short drop from the spindle onto the deck.
+  for (const approach of ['230 w,20 d', '240 w,30 d', '220 w,64 d']) {
+    for (const gather of [false, true]) {
+      const { g } = replay(approach)
+      for (const pad of [...cones, roofs[5]]) {
+        const held = pad === cones[0] ? { x: 1, gather } : { z: 1, gather }
+        g.step({ ...held, jump: true })
+        const vote = g.landingVote
+        assert.ok(vote && !vote.miss)
+        for (let i = 0; !g.ground && i < HZ; i++) g.step(held)
+        assert.equal(g.ground, pad.id)
+        assert.deepEqual(g.p, { x: vote.x, y: vote.y, z: vote.z })
+        if (pad.r) {
+          assert.ok(dist(g.p, pad) < pad.r / 2)
+          // Keep moving for a quarter second before reacting to the landing.
+          for (let i = 0; i < HZ / 4; i++) g.step(held)
+          assert.equal(g.ground, pad.id)
+        }
+      }
+      assert.equal(g.dock, '06')
+      if (gather) assert.equal(g.lanes, 28)
+    }
+  }
+})
+
+test('the HBM assist supports short taps from rest and lets the player steer back out', () => {
+  const { g } = replay('225 w,46 d,45 dj,90 g')
+  for (const pad of cones.slice(1)) {
+    replay('1 wjg,100 g', g)
+    assert.equal(g.ground, pad.id)
+  }
+  assert.equal(g.lanes, 28)
+  replay('10 wj,40 s', g)
+  assert.ok(g.v.z < 0)
+  assert.equal(g.dock, '')
+})
+
 test('descending onto the lip of a pink pad or roof gives stable footing', () => {
   for (const s of [cones[2], roofs[1]]) {
     const g = new Game()

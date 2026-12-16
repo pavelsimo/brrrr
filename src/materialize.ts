@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Boss } from './boss.ts'
+import { HZ } from './course.ts'
 import type { Level } from './levels.ts'
 
 // Time of arrival at each point in the model's rest pose. Keep the first
@@ -183,15 +183,9 @@ export function materialize(core: T.Object3D, level: Level) {
     part.add(new T.Points(geometry, sparks))
   }
 
-  // Practice starts inside the dome with the simulation idle. The display
-  // clock still runs there and stops in menus. Retries reuse the same art.
-  let previous: Boss | undefined
-  return (boss: Boss, dt: number, reduced: boolean) => {
-    if (previous !== boss) {
-      previous = boss
-      formation.value = 0
-    }
-    formation.value = reduced ? 1 : Math.min(1, formation.value + dt / seconds)
+  // Use the attack clock so the iris always clears before the opening hit.
+  return (age: number, reduced: boolean) => {
+    formation.value = reduced ? 1 : Math.min(1, age / (HZ * seconds))
     for (const sparks of particles) sparks.visible = formation.value < 1
     return formation.value
   }
