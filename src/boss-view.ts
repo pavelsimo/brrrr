@@ -782,7 +782,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           })
           const q = aim >= 0 ? towers[aim] : b.lock
           armed(aim >= 0 && !locked, q.x, -q.z, time * 2, 1, false, 0.15, locked ? 0xff2342 : mint)
-          const show = live && age > 17 && b.contactAge >= 0
+          const show = live && !b.charging && age > 17 && b.contactAge >= 0
           track(
             show,
             x,
@@ -1055,7 +1055,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const opening = 1 - smooth((b.phase - reveal + 8) / 17)
           const flutter = ready && !reduced ? 1 - smooth((b.phase - shuffled - 10) / 32) : 0
           const show = Math.max(struck, opening * revealNext)
-          crown.visible = show > 0
+          crown.visible = show > 0 && !b.charging
           crown.scale.setScalar(show)
           // Crossing moths fly over the pair moving one slot. Keep both
           // flights clear of 07, and land exactly on the playable rings.
@@ -1139,8 +1139,12 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
   const counterplay = counterplayArt(arena, level)
   return (g, time, back, reduced = false) => {
     const b = g.boss
+    // The moths themselves live in the moving target group. Leave their
+    // silhouettes and the gold towers visible while the weapons are idle.
     parts.visible =
-      b.active && (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
+      b.active &&
+      (!b.charging || level === 'turing' || level === 'blackwell') &&
+      (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
     perform(g, time, back, reduced, () => {
       if (!reduced && (!b.defeated || b.contactAge < 0)) gesture(g, core, wings, time)
       update(g, time, back, reduced)

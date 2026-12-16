@@ -98,8 +98,7 @@ export class Relay {
       }
     } else if (g.armored || g.clone) g.emit('shield')
     else {
-      const lost = Math.min(2, g.lanes - 1)
-      g.lanes -= lost
+      const lost = g.lose(2)
       g.emit('crash', lost)
     }
   }

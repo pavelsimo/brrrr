@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { arenaRadius, liftHeight, liftTicks } from '../src/arena.ts'
+import { powerUpTicks } from '../src/boss.ts'
+import { HZ } from '../src/course.ts'
 import { levels, type Level } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 
 test('every final checkpoint leads to a protected ascent and exactly one boss entrance', () => {
   for (const level of levels) {
-    const g = new Game(level)
+    const g = new Game(level, { bossIntro: true })
     const { terrain, checkpoints, arena, elevator } = g.course
     const pad = terrain.find((s) => s.id === checkpoints.at(-1))!
     g.anchor = { ...pad }
@@ -31,10 +33,36 @@ test('every final checkpoint leads to a protected ascent and exactly one boss en
     assert.equal(g.p.y, arena.y)
     assert.equal(g.ground, 'dome')
     assert.equal(g.anchor.id, 'dome')
-    assert.equal(g.boss.age, 1)
     assert.equal(g.buffer, 0)
     assert.ok(g.events.some((e) => e.type === 'dome'))
+    const dock = g.tick
+    const position = { ...g.p }
+    assert.equal(powerUpTicks, 3 * HZ)
+    for (let i = 0; i < powerUpTicks; i++) {
+      const b = g.boss
+      assert.ok(b.active && b.charging, level)
+      assert.equal(b.age, 0)
+      assert.equal(b.phase, 0)
+      assert.equal(b.volley.length, 0)
+      assert.equal(b.hits, 0)
+      assert.equal(g.lanes, 32)
+      assert.deepEqual(g.p, position)
+      const cue = b.cue(g)
+      assert.equal(cue.label, 'GPU power-up · ' + (3 - Math.floor(i / HZ)))
+      assert.equal(cue.progress, (i + 1) / powerUpTicks)
+      assert.equal(cue.warning, false)
+      g.step({ z: 1, jump: true, gather: true })
+      assert.equal(g.tick, dock)
+      assert.deepEqual(g.events, [])
+    }
+    assert.ok(!g.boss.charging)
+    assert.equal(g.boss.age, 1)
+    assert.equal(g.boss.phase, 1)
+    assert.equal(g.boss.deflecting, false)
+    assert.equal(g.buffer, 0)
+    assert.ok(g.hopper || g.boss.volley.length > 0, level)
     g.step()
+    assert.equal(g.tick, dock + 1)
     assert.equal(g.boss.age, 2)
     assert.ok(!g.events.some((e) => e.type === 'dome'))
   }

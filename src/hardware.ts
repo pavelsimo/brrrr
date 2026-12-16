@@ -485,7 +485,7 @@ export class Hardware {
   }
   update(game: Game, student: Student | undefined, reduced: boolean, third?: Student, preview = false) {
     this.freight?.(game, reduced)
-    this.combat(game, reduced ? 0 : game.tick / HZ, preview, reduced)
+    this.combat(game, reduced ? 0 : (game.tick + game.boss.introAge) / HZ, preview, reduced)
     this.machine.visible = preview || game.p.z > game.course.finish - 92
     for (const tick of this.ticks) tick(game, student, reduced ? 0 : game.tick / HZ, third)
   }

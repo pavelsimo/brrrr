@@ -93,7 +93,8 @@ function companions() {
   })
   const mat = new T.MeshStandardMaterial({ vertexColors: true })
   mat.onBeforeCompile = localLights
-  return new T.InstancedMesh(mergeGeometries(geos), mat, 31)
+  // A full pack behind 07 and, after a hit, another scattered on the deck.
+  return new T.InstancedMesh(mergeGeometries(geos), mat, 62)
 }
 export class View {
   scene = new T.Scene()
@@ -120,6 +121,15 @@ export class View {
   power = new Circuitry()
   board = board(this.hopperRoot, courses.hopper.finish)
   actors = new Actors(this.scene)
+  // Gold rings mark scattered threads until 07 sweeps them up.
+  private beacons = Array.from({ length: 6 }, () => {
+    const g = add(this.scene, new T.Group())
+    hoop(g, bright(gold, 1.6), 1.9, 0.07)
+    hoop(g, bright(gold, 1.1), 1.35, 0.035, 0.02)
+    halo(g, gold, 5, 0.6, 0, 0.5)
+    g.visible = false
+    return g
+  })
   breakers = new BreakerView()
   glide = new GlideView()
   guardians!: T.Group
@@ -611,8 +621,8 @@ export class View {
     if (this.resetCamera) p.copy(world(g.p))
     this.shuffle.update(g, p, settings.reduced)
     this.glide.update(g, p, this.camera, settings.reduced, settings.low)
-    const vx = g.v.x,
-      vz = g.v.z,
+    const vx = g.boss.charging ? 0 : g.v.x,
+      vz = g.boss.charging ? 0 : g.v.z,
       travel = Math.hypot(vx, vz)
     const below = g.hopper && p.y < -0.65 && g.p.z > 0 && g.p.z < 29 && Math.abs(p.x) < 6.6
     const slide = g.slide
@@ -627,7 +637,7 @@ export class View {
     const steer = rail && g.lean ? -g.lean : T.MathUtils.clamp(turn * 2 - vx * 0.032, -1, 1)
     this.steering += (steer - this.steering) * mix(15)
     if (!g.tick) this.idle += Math.min(dt, 0.067)
-    const clock = t + this.idle
+    const clock = t + this.idle + g.boss.introAge / HZ
     const moving = !settings.reduced
     if (this.previousRail && g.ground === this.previousRail.to.id) {
       this.transferTime = this.landTime = t
@@ -800,7 +810,7 @@ export class View {
       yaw = 0,
       roll = 0,
     ) => {
-      if (index >= 31) return
+      if (index >= 62) return
       if (shadows.visible) {
         mat.makeScale(size, 1, size).setPosition(x + 0.09, shadow + 0.071, z)
         shadows.setMatrixAt(index, mat)
@@ -999,7 +1009,36 @@ export class View {
         moving ? age * 12 * Math.sign(q.x - p.x) : 0,
       )
     }
-    shadows.count = index
+    this.beacons.forEach((beacon, i) => {
+      const q = g.loose[i]
+      beacon.visible = !!q
+      if (!q) return
+      const age = g.tick - q.tick,
+        left = (q.until - g.tick) / HZ
+      const drop = moving ? Math.max(0, 1 - age / 24) : 0
+      // Blink through the last second and a half.
+      const on = left > 1.5 || !moving || Math.floor(left * 7) % 2 === 0
+      const wave = moving ? 0.07 * Math.sin(t * 6) : 0
+      beacon.position.set(q.x, q.y + 0.08, -q.z)
+      beacon.scale.setScalar((1 - drop) * (1 + wave))
+      beacon.visible = on
+      if (!on) return
+      for (let n = 0; n < q.count; n++) {
+        const a = n * 2.4 + (moving ? t * 1.6 : 0)
+        const r = 0.35 + 0.24 * Math.sqrt(n)
+        addLane(
+          q.x + Math.sin(a) * r,
+          q.y + 0.55 + wave + drop * (3 + (n % 3)),
+          -q.z + Math.cos(a) * r,
+          0.62,
+          0xffc04d,
+          drop * 5,
+          moving ? t * 2 : 0,
+          drop * 4,
+        )
+      }
+    })
+    shadows.count = Math.min(index, shadows.instanceMatrix.count)
     if (shadows.visible) shadows.instanceMatrix.needsUpdate = true
     this.lanes.count = index
     this.lanes.instanceMatrix.needsUpdate = true
@@ -1077,7 +1116,7 @@ export class View {
     this.slipstream.update(t, moving && !settings.low && !g.boss.active ? rush : 0, this.bank)
     const nextFov = this.baseFov + speedFov
     // Clip the last overhead gantry when pulling back for a dome entrance.
-    this.camera.near = g.boss.active ? 7 : 0.08
+    this.camera.near = g.boss.active ? (g.boss.charging && moving ? 1.5 : 7) : 0.08
     this.camera.fov += (nextFov - this.camera.fov) * (this.resetCamera || !moving ? 1 : mix(8))
     this.camera.updateProjectionMatrix()
     if (g.tunnel) {

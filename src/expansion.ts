@@ -83,7 +83,8 @@ function descent(pulse: boolean): Course {
       powers.push(item('clone', 5, z - 8.5, y))
     } else if (!last) {
       const id = 'bank' + i
-      terrain.push(rect(id, x, slides[i + 1].z - 6, y, 13, 12))
+      // Kepler's banks only fit a gathered pack. Turing already has pads.
+      terrain.push(rect(id, x, slides[i + 1].z - 6, y, pulse ? 13 : 6.5, 12))
       checkpoints.push(id)
       if (i % 2 === 1) powers.push(item('clock', x, slides[i + 1].z - 7, y))
     }
@@ -219,8 +220,8 @@ function convoy(): Course {
       ...fork(21, 1),
       rect('bank', 4, 57, 3, 15, 12),
       disc('sling', 7.3, 87.9, 4, 2.5),
-      rect('sync', -3, 103, 5, 16, 12),
-      rect('merge', 4, 149, 8, 15, 12),
+      rect('sync', -3, 103, 5, 6.5, 12),
+      rect('merge', 4, 149, 8, 6.5, 12),
       end(191, 10),
     ],
     lifts: (t) =>

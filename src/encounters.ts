@@ -77,9 +77,9 @@ export class Encounters {
       if (stomp || (g.armored && d < 2.55)) {
         bot.smashedAt = g.tick
         this.smashed++
-        g.lanes += bot.caught
-        this.rescued += bot.caught
-        g.emit('smash', bot.caught)
+        const saved = g.join(bot.caught)
+        this.rescued += saved
+        g.emit('smash', saved)
         if (stomp && !g.armored) {
           p.y = top
           g.launch(8.7)
@@ -89,8 +89,8 @@ export class Encounters {
         const reach = vacuum ? 2.45 - 1.3 * g.tight : 1.1
         if (d > reach) continue
         bot.hit = true
-        const n = Math.min(g.lanes - 1, 4)
-        g.lanes -= n
+        // A collector keeps its catch until it's stomped.
+        const n = g.lose(4, !vacuum)
         if (vacuum) bot.caught = n
         else
           for (let j = 0; j < n; j++)

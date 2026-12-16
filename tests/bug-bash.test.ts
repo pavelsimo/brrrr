@@ -72,14 +72,15 @@ test('only an aligned Jump inside the ring starts a dash and recovery cancels it
   }
 })
 
-test('a lone thread can bash either color and never loses the last lane', () => {
+test('a lone thread can bash either color and win lost threads back', () => {
   const g = new Game()
   g.lanes = 1
   g.awake = 32
   const relay = start(g)
-  while (g.relay && g.tick < 600) g.step({ z: 1, jump: relay.canBash(g) })
+  while (g.relay && g.tick < 600)
+    g.step({ z: 1, gather: g.mask !== undefined && relay.next?.mask === 0, jump: relay.canBash(g) })
   assert.ok(relay.results.every((r) => r.bash))
-  assert.equal(g.lanes, 1)
+  assert.equal(g.lanes, 1 + 2 * relay.bugs.length)
   assert.equal(g.ground, 'join0')
 })
 
@@ -99,7 +100,7 @@ test('07 and 08 can finish Hopper after bashing all three bugs from a running st
   }
   assert.ok(g.finished)
   assert.equal(g.lanes, 32)
-  assert.equal(g.tick, 5491)
+  assert.equal(g.tick, 5516)
   assert.equal([...g.relays.values()][0].results.filter((r) => r.bash).length, 3)
   demo.checkpoint = demo.ticks
   const lesson = train('hopper', undefined, demo)

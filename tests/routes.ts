@@ -12,10 +12,15 @@ export function frames(script: string) {
   })
 }
 
+// Deadlock's last dive lands across the deck. Run at it, hop the ring and
+// come down on the eye, then head for the gate.
+const chase =
+  '80,2 ds,1 dsj,17 ds,4 d,4 ds,4 d,4 ds,4 d,4 ds,8 d,4 ds,8 d,4 s,8,44 w,4 aw,4 w,8 aw,4 w,8 aw,4 w,4 aw,8 w,4 a,4,4 a,4,4 aw,240 w'
 // Tick counts at 120 Hz. g is Gather, b is brake, j jumps on the first tick.
 export const rail =
   '220 w,90 a,600,60 wdj,48 dgb,20 gb,51 dj,56 dgb,22 gb,184 w,46 wj,39 wgb,55 w,50 wj,36 wgb,45 w,92 wj,71 w,22 wdj,28 w,37 wgb,35 w,49 wj,36 wgb,21 w,40 awj,9 w,35 wgb,15 w,60 awj,25 wgb,18 w,51 wdj,142 w,100 wj,25 w,45 wgb,51 w,100 wj,190 w,70 wgb,105 w,46 wa,45 w,46 wd,88 w,70 wgb,237 w,1 wdj,48 wd,20 wdgb,24 wgb,86 w,1 wdj,10 wd,38 w,44 wgb,92 w,1 waj,64 wa,135 w,1 wdj,1 wd,47 w,44 wgb,68 w,1 wdj,48 w,44 wgb,89 w,1 wdj,283 w,180 w,' +
-  '17,1 j,70,42 aw,9 a,6,1 w,12,1 a,19,1 j,70,28 ds,62 d,1 dj,70,50 aw,6 w,1 aw,235 w'
+  '17,1 j,70,42 aw,9 a,6,1 w,12,1 a,19,1 j,70,' +
+  chase
 // Two eye stomps, then leave the relay on the blue wing pad. Roll into
 // the drones after the third gate and join the usual line at the merge.
 const blocks = rail.split(',')
@@ -23,22 +28,23 @@ export const wings = [
   ...blocks.slice(0, 13),
   '19 wj,22 wd,9 w',
   ...blocks.slice(14, 17),
-  '4 w,1 wajgb,145 wa,83 wdgb,83 wa,1 waj,6 wa,95 w',
+  '4 w,1 wajgb,145 wa,83 wdgb,83 wa,1 waj,6 wa,20 w,90,61 w',
   ...blocks.slice(34),
 ].join(',')
-// Dodge the dive, reflect the flywheel, reverse the sweep and stomp.
+// Dodge the dive, reflect the flywheel, reverse the sweep and chase the last dive.
 export const rally =
-  '36 wa,40 w,17,1 dj,50 d,65,51 a,66,57 d,90,1 gb,30 w,50 a,80,20 d,1 dgb,45 d,30 s,37,1 j,71,81 aw,240 w'
+  '36 wa,40 w,17,1 dj,50 d,65,51 a,66,57 d,90,1 gb,30 w,50 a,80,20 d,1 dgb,12 d,80,2 as,1 asj,37 as,4 a,4 as,8 a,20,36 w,8 dw,4 w,8 dw,4 w,4 dw,4 w,4 dw,4 w,8 dw,4 w,4 dw,4 w,4 dw,4 w,4,240 w'
 // Jump right onto the stack, then tap Jump while moving forward with Gather on.
 export const pads =
   '225 w,46 d,45 dj,55 gb,' +
   '1 wjgb,82 wgb,'.repeat(5) +
   '72 wjgb,16 gb,' +
   '51 aj,44 agb,16 gb,56 aj,50 agb,38 gb,190 w,46 wj,39 wgb,55 w,50 wj,36 wgb,45 w,92 wj,71 w,22 wdj,28 w,37 wgb,35 w,49 wj,36 wgb,21 w,40 awj,9 w,35 wgb,15 w,60 awj,25 wgb,18 w,51 wdj,142 w,100 wj,25 w,45 wgb,51 w,100 wj,190 w,70 wgb,105 w,46 wa,45 w,46 wd,88 w,70 wgb,238 w,1 wdj,48 wd,23 wdgb,21 wgb,86 w,1 wdj,12 wd,36 w,44 wgb,93 w,1 waj,64 wa,134 w,1 wdj,1 wd,47 w,44 wgb,69 w,1 wdj,48 w,44 wgb,88 w,1 wdj,283 w,180 w,' +
-  '11,1 w,5,1 j,70,42 aw,9 a,9,1 w,7,1 a,21,1 j,70,28 ds,62 d,1 dj,70,50 aw,4 w,1 aw,237 w'
+  '11,1 w,5,1 j,70,42 aw,9 a,9,1 w,7,1 a,21,1 j,70,80,2 ds,1 dsj,21 ds,8 d,4 ds,4 d,4 ds,8 d,4 ds,8 d,4 s,8,44 w,4 aw,4 w,8 aw,4 w,8 aw,4 w,4 aw,8 w,4 a,4,4 a,4 w,4 a,240 w'
 export const tunnel =
   '60 w,190,20 d,64 wgb,93 agb,97 wgb,125 w,40 wgb,134 w,43 aw,96 awj,9 w,16 awj,94 w,47 wdj,66 w,103 wdj,40 w,54 wdj,33 wgb,37 w,50 wj,36 wgb,15 w,67 wdj,45 w,36 awj,75 w,109 awj,53 w,100 wj,25 w,45 wgb,51 w,100 wj,197 w,70 wgb,105 w,46 wa,45 w,46 wd,88 w,70 wgb,238 w,1 wdj,48 wd,13 wdgb,31 wgb,85 w,1 wdj,6 wd,42 w,44 wgb,114 w,1 waj,65 wa,110 w,1 wdj,48 w,44 wgb,68 w,1 wdj,48 w,44 wgb,88 w,1 wdj,283 w,180 w,' +
-  '10,1 w,6,1 j,70,42 aw,9 a,11,1 w,1,1 a,20,1 a,4,1 j,70,28 ds,62 d,1 dj,70,50 aw,9 w,1 aw,232 w'
+  '10,1 w,6,1 j,70,42 aw,9 a,11,1 w,1,1 a,20,1 a,4,1 j,70,' +
+  chase
 export const volta =
   '120 w,95 wj,44 w,100 wj,35 wgb,116 w,78 wgb,220 a,150 w,150 d,150 s,110 w,16 wgb,65 w,62 wj,36 wgb,15 w,62 wj,36 wgb,15 w,62 wj,36 wgb,15 w,70 wj,285 w,99 wj,69 w,132 wj,97 w,46 wd,45 w,46 wa,88 w,70 wgb,105 w,46 wd,45 w,46 wa,195 w,54 wdj,107 w,85 waj,21 w,52 wd,62 w,30 wa,189 w,1 wj,106 w,1 wj,222 w,1 wj,48 w,26 wgb,77 w,1 wj,48 w,26 wgb,85 w,1 wj,179 w,1 waj,48 wa,22 wagb,22 wgb,87 w,1 waj,11 wa,37 w,44 wgb,92 w,1 wdj,64 wd,134 w,1 waj,1 wa,47 w,57 wgb,61 w,1 waj,48 w,57 wgb,55 w,1 waj,211 w,180 w,' +
   '63 aw,31 wgb,87 gb,15,86 d,2 dgb,94 gb,15,37 a,6,6 gb,1 agb,132 gb,15,295 w'

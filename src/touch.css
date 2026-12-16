@@ -195,6 +195,9 @@
   transform: translateX(-50%);
   bottom: var(--edge);
 }
+.touch #rush.battle {
+  bottom: auto;
+}
 .touch #guide,
 .touch #coach,
 .touch #rush {
@@ -257,6 +260,9 @@
   .touch #coach,
   .touch #rush {
     max-width: calc(100vw - 2 * var(--pad));
+  }
+  .touch #rush.battle {
+    bottom: auto;
   }
   .touch #chain {
     bottom: var(--edge);

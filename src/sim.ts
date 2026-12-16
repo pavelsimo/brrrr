@@ -3,6 +3,7 @@ import { approach, fold, runningSpeed, steer, move, contact, NearestRim } from '
 import { splitRoute, WarpSplit, onSplitPad } from './warp-split.ts'
 import { flightPaths, padUnder, takeOff, type Glide, type FlightPath } from './glide.ts'
 import { matrixCell } from './matrix.ts'
+import { fallCost, landingCap, regroup, scatter, type Loose } from './rescue.ts'
 import { Breakers } from './breakers.ts'
 import { banks } from './banking.ts'
 import { atSpur, canCutHopper, crossRelay, cutHopper, cutRubin } from './rail-cuts.ts'
@@ -137,6 +138,9 @@ export class Game {
   private voteTick = -1
   private vote?: LandingVote
   gatherPressed = false
+  // Wing and twin pads need a Gather tap made on the deck. Staying folded
+  // after a landing and hopping again is an ordinary jump.
+  primed = false
   buffer = 0
   coyote = 0
   railExit = false
@@ -222,14 +226,14 @@ export class Game {
   encounters: Encounters
   moving: Surface[]
   lifts: Surface[]
-  constructor(level: Level = 'hopper') {
+  constructor(level: Level = 'hopper', { bossIntro = false } = {}) {
     this.level = level
     this.course = courses[level]
     for (const deck of this.course.terrain)
       if (deck.id.startsWith('mask')) this.relays.set(deck, new Relay(level, deck, this.course.arena.x))
     if (this.hopper) this.banks.set(undefined, banks())
     for (const link of this.course.rails) this.banks.set(link, banks(link))
-    this.boss = new Boss(level, this.course.arena)
+    this.boss = new Boss(level, this.course.arena, bossIntro)
     this.encounters = new Encounters(this.course)
     this.lifts = this.course.lifts(0)
     this.breakers = new Breakers(this)
@@ -251,6 +255,7 @@ export class Game {
   taken = new Set<number>()
   events: Signal[] = []
   fallen: (Point & { tick: number })[] = []
+  loose: Loose[] = []
   trace: number[] = []
   finished = false
   route = ''
@@ -406,6 +411,8 @@ export class Game {
       }
       if (hit) {
         let risk = 0
+        // Match checkFormation: shared memory and the cap spare the rest.
+        let exposed = this.shared + landingCap
         if (
           !armored &&
           effect !== 'clone' &&
@@ -416,8 +423,11 @@ export class Game {
           hit !== vent &&
           !(hit === spring && dist(p, spring) <= 1.32 && v.z > 0)
         ) {
-          for (let i = 1; i < this.lanes; i++)
-            if (!this.fits(hit, p.x + slot(i, tight).x, p.z)) risk |= 1 << i
+          for (let i = 1; i < this.lanes && exposed; i++) {
+            if (this.fits(hit, p.x + slot(i, tight).x, p.z)) continue
+            risk |= 1 << i
+            exposed--
+          }
         }
         return { x: p.x, y: hit.y, z: p.z, risk: risk >>> 0, miss: false }
       }
@@ -441,7 +451,7 @@ export class Game {
   emit(type: string, value = 0) {
     this.events.push({ type, value })
   }
-  recover() {
+  recover(lost = 0) {
     const { x, z, y, id } = this.anchor
     this.p = { x, z, y }
     this.v = { x: 0, z: 0, y: 0 }
@@ -464,7 +474,7 @@ export class Game {
     this.hold = 0
     if (this.relay) this.relay.bashing = false
     this.branch = undefined
-    this.emit('recover')
+    this.emit('recover', lost)
   }
   launch(power: number) {
     this.stackTarget = undefined
@@ -484,7 +494,19 @@ export class Game {
     this.v.y = power
     this.emit(power === jump ? 'jump' : 'spring')
   }
-  // Loss is permanent. Rings only wake dormant threads.
+  // Every hit takes threads the same way and never the last one. They land
+  // nearby, so a quick detour can win them back.
+  lose(amount: number, loose = true) {
+    const lost = Math.min(amount, this.lanes - 1)
+    this.lanes -= lost
+    if (loose) scatter(this, lost)
+    return lost
+  }
+  join(amount: number) {
+    const n = Math.min(32 - this.lanes, amount)
+    this.lanes += n
+    return n
+  }
   checkFormation(supports: (x: number) => boolean) {
     if (this.armored || this.clone) return
     let lost = 0,
@@ -499,13 +521,14 @@ export class Game {
           saved++
           continue
         }
+        if (lost === landingCap) continue
         this.fallen.push({ x, y: this.p.y + off.y, z, tick: this.tick })
         lost++
       }
     }
     if (saved) this.emit('shared', saved)
     if (lost) {
-      this.lanes -= lost
+      this.lose(lost)
       this.emit('loss', lost)
     }
   }
@@ -532,12 +555,19 @@ export class Game {
   step(i: Input = {}) {
     this.events.length = 0
     if (this.finished) return
+    // The cinematic consumes no race inputs or time. Resume on the same
+    // opening combat tick as a recorded run or a teammate simulation.
+    if (this.boss.charging) {
+      this.boss.step(this)
+      return
+    }
     const dir = direction(i)
     this.steering = dir
     if (!this.tick && !dir.x && !dir.z && !i.jump) return
     if (this.ascending) i = {}
     this.gatherPressed = !!i.gather && !this.gathering
     this.gathering = !!i.gather
+    this.primed = this.gathering && !!this.ground && (this.primed || this.gatherPressed)
     const automatic = this.autoGather
     this.braking = !!i.brake
     // Ease back into running at a rail, tunnel or airborne route's handoff.
@@ -582,12 +612,12 @@ export class Game {
       this.split.step(this, dir.x)
       return
     }
-    if (i.gather && (i.jump || this.buffer) && this.splitRoute && onSplitPad(this)) {
+    if (this.primed && (i.jump || this.buffer) && this.splitRoute && onSplitPad(this)) {
       this.wideJump = undefined
       this.split = new WarpSplit(this, this.splitRoute)
       return
     }
-    const pad = i.gather && (i.jump || this.buffer) && padUnder(this)
+    const pad = this.primed && (i.jump || this.buffer) && padUnder(this)
     if (pad) {
       this.wideJump = undefined
       takeOff(this, pad)
@@ -776,8 +806,11 @@ export class Game {
     else this.ground = ''
     this.relay?.cross(this, prevZ)
     this.encounters.touch(this, before.y)
-    if (this.fell()) this.recover()
-    else enterTunnel(this)
+    if (this.fell()) {
+      const lost = this.lose(fallCost, false)
+      this.recover(lost)
+      scatter(this, lost)
+    } else enterTunnel(this)
     this.after()
     if (this.wideJump !== undefined) this.checkGather(this.wideJump, hit)
   }
@@ -917,25 +950,28 @@ export class Game {
       }
     }
   }
-  wake(amount: number) {
-    const n = Math.min(32 - this.awake, amount)
-    if (n <= 0) return
-    this.lanes += n
-    this.awake += n
+  // Dormant threads wake first. Gates and bugs revive lost threads with
+  // whatever is left over. A ring lies on the way, so it only revives one.
+  wake(amount: number, revive = amount) {
+    const fresh = Math.min(32 - this.awake, amount)
+    const n = this.join(fresh + Math.min(amount - fresh, revive))
+    if (!n) return
+    this.awake = Math.min(32, this.awake + fresh)
     this.emit('wake', n)
   }
   after() {
-    if (this.awake < 32)
+    regroup(this)
+    if (this.lanes < 32)
       this.course.rings.forEach((q, n) => {
         if (
-          this.awake === 32 ||
+          this.lanes === 32 ||
           this.taken.has(n) ||
           dist(q, this.p) > 1.65 ||
           Math.abs(this.p.y + 0.9 - q.y) > 2
         )
           return
         this.taken.add(n)
-        this.wake(this.cube ? 8 : 4)
+        this.wake(this.cube ? 8 : 4, this.cube ? 2 : 1)
       })
     this.breakers.update(this)
     this.boss.step(this)

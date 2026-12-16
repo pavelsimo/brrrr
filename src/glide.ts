@@ -1,7 +1,7 @@
 import { HZ, speed, type Point, type Surface } from './course.ts'
 import type { Game, Input } from './sim.ts'
 
-// A wing pad launches only with the explicit Gather + Jump chord. Both
+// A wing pad launches only with a fresh Gather tap on the deck, then Jump. Both
 // endpoints are ordinary checkpoints, so a failed approach still has a route.
 export function flightPaths(g: Game) {
   const paths: FlightPath[] = []
@@ -20,13 +20,13 @@ export function flightPaths(g: Game) {
   // Uppercase requires wide wings. Lowercase requires folding for a dive.
   switch (g.level) {
     case 'hopper':
-      add('sync', 'merge', 0, -2.5, 2.1, 'LrL')
+      add('sync', 'merge', 0, -2.5, -1.5, 'LrL')
       break
     case 'volta':
       add('join0', 'join1', 0, 1.5, -1, 'RlR')
       break
     case 'ampere':
-      add('sync', 'bus', -1, 3, 2, 'lRr')
+      add('sync', 'bus', -1, 3, -1.5, 'lRr')
       break
     case 'blackwell':
       add('bus', 'merge', 3.2, 3, -4, 'RlL')
@@ -163,9 +163,9 @@ export class Glide {
         if (bot.dead || Math.abs(bot.p.z - path.end) > 5 || Math.abs(bot.p.x - path.to.x) > 5) continue
         bot.smashedAt = g.tick
         g.encounters.smashed++
-        g.lanes += bot.caught
-        g.encounters.rescued += bot.caught
-        g.emit('smash', bot.caught)
+        const saved = g.join(bot.caught)
+        g.encounters.rescued += saved
+        g.emit('smash', saved)
       }
     }
     const gate = this.gates[this.next]

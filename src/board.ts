@@ -43,6 +43,19 @@ export function arrows(group: T.Group, x: number, y: number, z: number, angle: n
       arrow.rotation.y = angle - sign * 0.53
     }
 }
+// Point at the next deck. Where the road forks, mark each lane instead of
+// leading straight into the gap between them.
+export function guide(group: T.Group, s: Surface, terrain: readonly Surface[], z: number, mat: T.Material) {
+  const edge = s.z + s.d! / 2
+  const ahead = terrain.filter((q) => {
+    const front = q.z - (q.w ? q.d! / 2 : q.r)
+    return q !== s && q.id !== 'dome' && front > edge - 1 && front < edge + 6
+  })
+  const clear = ahead.some((q) => Math.abs(q.x - s.x) < (q.w ? q.w / 2 : q.r) - 0.3)
+  if (clear || ahead.length < 2) return arrows(group, s.x, s.y, z, 0, mat)
+  const reach = Math.max(0, s.w! / 2 - 1.8)
+  for (const q of ahead) arrows(group, Math.max(s.x - reach, Math.min(s.x + reach, q.x)), s.y, z, 0, mat)
+}
 export function slab(group: T.Group, s: Surface, rim: T.Material) {
   const w = s.w!,
     d = s.d!,
@@ -90,8 +103,7 @@ export function board(scene: T.Group, finish: number) {
           ? orange
           : cyan
     slab(g, s, rim)
-    if (['sync', 'merge', 'sprint', 'port'].includes(s.id))
-      arrows(g, s.x, s.y, s.z + 3, 0, rim)
+    if (['sync', 'merge', 'sprint', 'port'].includes(s.id)) guide(g, s, highway, s.z + 3, rim)
     if (s.id === 'merge') {
       for (const sign of [-1, 1])
         for (let n = 0; n < 6; n++) {

@@ -33,6 +33,10 @@ The [touch test](tests/touch.mjs) sends simultaneous Chromium touch contacts and
 - [power.ts](src/power.ts) animates the circuit traces, capacitor arcs and meter banks. The display clock advances at the starting line, pauses in menus and freezes with Reduced motion. Thread count controls the animation speed. Launch, ring and dock events send waves along the course without changing simulation ticks.
 - [frame.ts](src/frame.ts) paints the pixel-art skyline behind the finish.
 
+## Losing and rescuing threads
+
+Every hit goes through `lose` in [sim.ts](src/sim.ts). It never takes 07 and hands the rest to [rescue.ts](src/rescue.ts), which drops them on a deck ahead, at least 2.2 units off the running line. `landingCap`, `fallCost` and the six-second timer live there. Collectors keep what they catch, and threads lost to coherence or inside a tunnel are gone. A ring revives one lost thread, while `wake` from gates and bugs revives its full amount. Run `node --test tests/rescue.test.ts` after changing a course to check that bundles land on solid ground.
+
 ## Matrix floors
 
 [Matrix floors](src/matrix.ts) multiply a 7 × 4 matrix by a 4 × 7 matrix. The border shows the rows of the first and the columns of the second. [Matrix art](src/matrix-view.ts) caches a texture for each pattern and reads the current run’s hits, so a retry can reuse the stage. Contact resolves after the formation check. A +4 fills shared memory for subsequent landings. [Matrix tests](tests/matrix.test.ts) verify the products, border, contact and reward limits.
@@ -43,11 +47,13 @@ The [touch test](tests/touch.mjs) sends simultaneous Chromium touch contacts and
 
 [Warp Split](src/warp-split.ts) runs above Hopper’s relay from dispatch to join0. Both formations use the same steering input and separate according to Gather. The gates in [split-view.ts](src/split-view.ts) use the simulation’s spacing. [Thread tests](tests/threads.test.ts) exercise the route with 07 and 08, missed pairs, Tensor Core and the Perfect Gather checks.
 
-Perfect Gather compares the wide formation with the landing surface after resolving hazards. The event triggers sound, lighting and the run tally without changing movement or throughput. The existing `lanes` fields and asset names remain compatible with saved runs and models. Lesson layout 12 replays saved inputs with the current movement rules before a teammate can race.
+Perfect Gather compares the wide formation with the landing surface after resolving hazards. The event triggers sound, lighting and the run tally without changing movement or throughput. The existing `lanes` fields and asset names remain compatible with saved runs and models. Lesson layout 14 replays saved inputs with the current movement rules before a teammate can race.
 
 On Hopper, jumping right from the turntable or forward from an HBM pad guides the pilot toward the next landing. The simulation and landing marker both use `steerAir` in [sim.ts](src/sim.ts). Reversing direction or shuffling cancels the assist. [Route tests](tests/game.test.ts) cover jump timing, braking and Gather.
 
 ## Second half and bosses
+
+Live games enable `bossIntro` for a three-second GPU power-up at the top of the lift. The dome music and entrance animation start on docking. Only `boss.introAge` advances during the reveal. The race clock, recording and teammates wait until the first combat tick, so existing input logs and medal times stay valid. Reduced motion keeps the same countdown with a fixed camera.
 
 [kernel.ts](src/kernel.ts) extends each layout after an NVLink section has been inserted. The original port becomes the dispatch checkpoint. Each section adds 48 units and a checkpoint.
 
@@ -55,7 +61,7 @@ On the purple branch, [Bug Bash](src/relay.ts) executes one squad at a time. Gat
 
 [boss.ts](src/boss.ts) runs one fight per block. The nine fights use different collision and timing rules. [boss-view.ts](src/boss-view.ts) reads the same trajectories and attack phases as the simulation to animate the Blender parts, moving targets and danger zones. [dome.ts](src/dome.ts) renders the arena and the final reduction from 32 partial sums to one. The reduction preserves the number of threads delivered. [Kernel tests](tests/kernel.test.ts) exercise the forks, dome lock, each boss and the reduction.
 
-[Counterplay](src/counterplay.ts) schedules dome volleys. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 27-tick window. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
+[Counterplay](src/counterplay.ts) schedules dome volleys. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 27-tick window. If nothing lands in it, `whiffTicks` locks the next press for 48 ticks. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
 
 Rubin’s Helix is built in [boss-view.ts](src/boss-view.ts). For the other eight bosses, the Blender scene contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
 

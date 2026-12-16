@@ -43,7 +43,7 @@ With **Hints** on, the controls change as you approach these turns. The opening 
 
 ## Take the high route
 
-Look for blue wing pads on all nine courses. On Hopper the first one sits before the relay fork. Turn on **Gather** and press **Jump** on the pad to launch. Steer left or right to line up each gate.
+Look for blue wing pads on all nine courses. On Hopper the first one sits before the relay fork. Tap **Gather** on the deck, then press **Jump** on the pad to launch. If you land already gathered, spread and tap Gather again. Steer left or right to line up each gate.
 
 - **Gold** needs spread wings. Spread before you pass through.
 - **Mint** needs folded wings. Stay gathered as you dive.
@@ -71,7 +71,9 @@ Tap **Shift**, **X** on a controller or **Gather** on touch to switch formation.
 
 Spreading out restores two seconds of coherence per second. A full recharge takes **3.5 seconds**. Briefly toggling off only restores the time you earned. Rails and NVLink tunnels pull everyone in automatically and let coherence recover.
 
-You’re **Thread 07**. Each robot in your warp is a thread. Its numbered place in the warp is its lane. Four threads start awake. Gold rings wake the rest, four at a time. Once all 32 have woken up, rings can’t replace lost threads.
+You’re **Thread 07**. Each robot in your warp is a thread. Its numbered place in the warp is its lane. Four threads start awake. Gold rings wake the rest, four at a time. Once all 32 have woken up, each ring you haven’t collected can bring one lost thread back.
+
+A bad landing costs six threads at most. Lost threads tumble onto the deck ahead inside a gold ring. Run through it within six seconds to win them all back. Falling costs two threads, and they wait just past the checkpoint. Glider gates, Warp Split and Bug Bash stars also revive lost threads.
 
 With hints on, a mint target shows where you’ll land if you keep steering the same way. An amber target means some threads would miss. Look for their amber squares on the grid. Tap **Gather** to pull them in. A red X marks the nearest edge when 07 would miss. Gather keeps your speed and jump distance unchanged. To brake on touch, drag the stick lightly near the center. If you fall, you return to a checkpoint and the clock keeps running.
 
@@ -86,6 +88,8 @@ On a normal jump, stay spread and steer left or right. Tap **Jump** a second tim
 ## Chase a clean run
 
 Every course offers three medals. Deliver 32 threads, reach the clean chain target and finish under the time shown in the course picker. You can earn them on separate runs. Finish to bank your medals and longest chain.
+
+Each run also earns a rank from D to S, based on threads delivered and the time medal’s pace. Deliver all 32 within that time for an S. The results screen shows what you need for the next rank.
 
 Land a forward jump on new ground, bank through a rail turn, clear a relay gate, dodge an NVLink barrier, smash a bot or hit a boss to build your chain. Each step adds a note. Falling, taking damage, spending shared memory to save a thread or missing a boss target breaks the chain. Your best streak stays on the results screen under **Run details**.
 
@@ -115,7 +119,7 @@ On **Hopper**, the order is mint, gold, mint. After two hits, press **Right + Ga
 
 ## Warp Split
 
-On **Hopper**, look left at the checkpoint just before the purple and mint fork. With at least two threads, turn on **Gather** and press **Jump** on the twin arrows. The pad works once per run.
+On **Hopper**, look left at the checkpoint just before the purple and mint fork. With at least two threads, tap **Gather** on the deck and press **Jump** on the twin arrows. The pad works once per run.
 
 07 leads the gold pack on the left. The mint pack flies on the right. Steer both together. Toggle Gather to move the packs together or apart.
 
@@ -123,7 +127,7 @@ On **Hopper**, look left at the checkpoint just before the purple and mint fork.
 2. Steer **right** and gather for mint.
 3. **Center** the stick or release left and right. Spread for gold.
 
-Each pair boosts your speed, adds to your chain and wakes up to four dormant threads. A miss slows you down and breaks the chain. Hit all three to fill shared memory. The two packs reunite automatically at the next checkpoint. You can teach 08 this route.
+Each pair boosts your speed, adds to your chain and wakes or revives up to four threads. A miss slows you down and breaks the chain. Hit all three to fill shared memory. The two packs reunite automatically at the next checkpoint. You can teach 08 this route.
 
 ## Routes worth trying
 
@@ -141,13 +145,13 @@ Each pair boosts your speed, adds to your chain and wakes up to four dormant thr
 
 ## Break the dome
 
-Run onto the lift after the last checkpoint. It carries the whole warp up to the arena in 1.5 seconds. The boss starts attacking when the lift docks. Watch the cue at the bottom of the screen or pause for a tip.
+Run onto the lift after the last checkpoint. It carries the whole warp up to the arena in 1.5 seconds. When the lift docks, the boss draws power from the GPU for three seconds. Your warp and the race clock pause. Read the tip at the bottom of the screen and get ready to move when the meter fills.
 
-Red circles warn where a volley will land. Step clear, or wait for the circle under you to turn amber and **tap Gather**. A successful parry turns the warning mint and gives you a guard against the next hit. Toggle Gather off before your next parry.
+Red circles warn where a volley will land. Step clear, or wait for the circle under you to turn amber and **tap Gather**. A successful parry turns the warning mint and gives you a guard against the next hit. Toggle Gather off before your next parry. If you tap too early, you can’t parry again for 0.4 seconds, so dodge instead.
 
 | Course | Boss | How to land a hit |
 | --- | --- | --- |
-| Hopper | Deadlock | Stomp the cyan eye. On the second pass, jump the sweep or run into it and tap Gather to flip Deadlock. Wait for the high dive before jumping the shockwave. |
+| Hopper | Deadlock | Stomp the eye once it opens cyan. On the second pass, jump the sweep or run into it and tap Gather to flip Deadlock. The last dive lands across the deck, so run for the circle and jump the shockwave on the way to the eye. |
 | Volta | Arc Flash | Move into the blue orb’s path. Gather to catch it and spread before it overloads. |
 | Ampere | Surge | Take the pink Megacore and sprint into each fist. Ram the visor when it drops. If your power expires, grab another Megacore. |
 | Blackwell | Blackout | Lead the crosshair over a gold tower. Run clear when it locks red and let the blast destroy the tower. |
@@ -159,7 +163,7 @@ Red circles warn where a volley will land. Step clear, or wait for the circle un
 
 Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the dotted line stops tracking you, run sideways to dodge. For a counterattack, stay in its path and tap **Gather** just before it reaches you. A clean return hits the visor.
 
-Getting hit costs up to two threads. You can still win with just 07. When the dome opens, run through the gold gate.
+Getting hit costs up to two threads. Grab them from the gold ring before they fade. You can still win with just 07. Press **Jump** during the power-up to skip it. When the dome opens, run through the gold gate.
 
 ## Race with 08
 

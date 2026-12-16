@@ -17,6 +17,8 @@ export type Volley = {
 }
 
 export const parryTicks = 27
+// How long a missed parry locks the next one.
+export const whiffTicks = 48
 export const counterNames = {
   hopper: 'Fault line',
   volta: 'Fork lightning',

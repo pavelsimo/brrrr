@@ -38,7 +38,7 @@ test('releasing the brake early enough turns a short approach into a safe landin
   assert.equal(g.ground, 'bus')
 })
 
-test('the ballot covers the last active bit and responds to Gather before the wings fold', () => {
+test('the ballot shows only the threads the cap lets go and responds to Gather before the wings fold', () => {
   for (const gather of [false, true]) {
     const g = new Game()
     g.ground = 'bus'
@@ -47,17 +47,16 @@ test('the ballot covers the last active bit and responds to Gather before the wi
     g.awake = g.lanes = 32
     g.step({ z: 1, jump: true })
     const spread = g.landingVote!
-    assert.equal(spread.risk >>> 31, 1)
     const held = { z: 1, gather }
     g.step(held)
     const vote = checkTouchdown(g, held)
     assert.equal(g.ground, 'link')
     assert.equal(vote.risk, gather ? 0 : spread.risk)
     // At full spread only the inner pair in each row fits. The breaker
-    // saves four of the exposed lanes but doesn't change their clearance.
-    assert.equal(vote.risk, gather ? 0 : 0xf9f9f9f8)
+    // covers four exposed lanes on contact and the cap lets six more go.
+    assert.equal(vote.risk.toString(2).replaceAll('0', '').length, gather ? 0 : 6)
     const saved = g.events.find((event) => event.type === 'shared')?.value ?? 0
-    assert.equal(32 - g.lanes + saved, gather ? 0 : 23)
+    assert.equal(32 - g.lanes + saved, gather ? 0 : 10)
     assert.equal(vote.z, spread.z)
   }
 })

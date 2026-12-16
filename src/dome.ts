@@ -8,7 +8,8 @@ import { scenery } from './arena-wings.ts'
 import { deck } from './arena-deck.ts'
 import { aperture } from './aperture.ts'
 import { materialize } from './materialize.ts'
-import { arrows, goal, slab } from './board.ts'
+import { powerUp } from './power-up.ts'
+import { goal, guide, slab } from './board.ts'
 import type { Game } from './sim.ts'
 
 const cyan = bright(mint, 1.35),
@@ -24,7 +25,7 @@ export function circuit(root: T.Group, game: Game) {
     if (s.z <= start.z || s.id === 'dome' || s.id === 'elevator') continue
     if (game.hopper) {
       slab(g, s, neon)
-      arrows(g, s.x, s.y, s.z + 1, 0, neon)
+      guide(g, s, c.terrain, s.z + 1, neon)
       box(g, black, s.w! - 0.7, 28, s.d! - 0.7, s.x, s.y - 15, -s.z)
     }
     const split = s.id.startsWith('mask')
@@ -68,6 +69,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   for (const part of core.children) batch(part as T.Group, 'faces')
   const iris = aperture(arena, game.boss.spec.sides, c.color)
   const appear = materialize(core, game.level)
+  const charge = powerUp(arena, game)
   const back = add(arena, new T.Group(), 0, 4.6, -10.65)
   const shield = hoop(back, neon, 4.5, 0.075, 0, false)
   for (let i = 0; i < game.boss.spec.sides; i++) {
@@ -95,7 +97,8 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     debris(g, reduced)
     machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup)
     core.visible = back.visible = b.active
-    const progress = b.active ? appear(b.age, reduced) : 0
+    charge(b, reduced)
+    const progress = b.active ? appear(b.introAge + b.age, reduced) : 0
     iris(b.center.z - g.p.z, b.clear ? 1 : progress, t, reduced)
     back.scale.setScalar(T.MathUtils.smoothstep(progress, 0, 0.88))
     back.position.x = 0

@@ -148,7 +148,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       launch = forge && c.terrain.some((s) => c.pads.includes(s.id) && Math.abs(z - s.z) < 14),
       // Keep the gantry clear of the conduit even at the top of a turn.
       axis = c.tunnel && z >= c.tunnel.entry.z && z <= c.tunnel.end ? center(c.tunnel, z) : undefined,
-      y = axis ? axis.y : base(z) + (launch ? 9 : 0)
+      y = axis ? axis.y : base(z) + (launch ? 9 : climb ? 8 : 0)
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4

@@ -24,7 +24,7 @@ Take the purple branch for [Bug Bash](docs/playing.md#bug-bash). Gather for mint
 
 On Hopper, try [Warp Split](docs/playing.md#warp-split). Jump while gathered on the twin arrows before the purple fork. Steer both halves through three pairs of rings.
 
-Try the [13 glider routes](docs/playing.md#take-the-high-route) and 79 optional targets. Turn on Gather and press **Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
+Try the [13 glider routes](docs/playing.md#take-the-high-route) and 79 optional targets. Tap Gather, then press **Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
 
 In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 

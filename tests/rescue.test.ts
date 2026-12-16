@@ -1,0 +1,165 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/sim.ts'
+import { courses, levels, type Level } from '../src/levels.ts'
+import { coach } from '../src/coaching.ts'
+import { grade } from '../src/medals.ts'
+import { HZ, on } from '../src/course.ts'
+import { fallCost, landingCap } from '../src/rescue.ts'
+
+function full(level: Level = 'hopper') {
+  const g = new Game(level)
+  g.tick = 1
+  g.lanes = g.awake = 32
+  return g
+}
+function arena(level: Level) {
+  const g = full(level)
+  g.p = { ...g.boss.center, z: g.boss.center.z - 8 }
+  g.ground = 'dome'
+  g.anchor = { ...g.p, id: 'dome' }
+  return g
+}
+
+test('a rough landing costs six threads at most, and running through them wins them back', () => {
+  const g = full()
+  const deck = g.course.terrain.find((s) => s.id === 'join1')!
+  g.p = { ...deck, z: deck.z - 7 }
+  g.ground = deck.id
+  g.anchor = { ...deck }
+  g.taken = new Set(g.course.rings.keys())
+  g.checkFormation(() => false)
+  assert.equal(g.lanes, 32 - landingCap)
+  const [q] = g.loose
+  assert.equal(q.count, landingCap)
+  assert.ok(g.course.terrain.some((s) => s.y === q.y && on(q, s, 0)))
+  assert.ok(q.z > g.p.z + 4)
+  let back = 0
+  for (let i = 0; i < 2 * HZ && g.loose.length; i++) {
+    g.step({ x: q.x - g.p.x, z: q.z - g.p.z })
+    back += g.events.find((e) => e.type === 'regroup')?.value ?? 0
+  }
+  assert.equal(back, landingCap)
+  assert.equal(g.lanes, 32)
+})
+
+test('scattered threads fade after six seconds', () => {
+  const g = full()
+  const deck = g.course.terrain.find((s) => s.id === 'join1')!
+  g.p = { ...deck }
+  g.ground = deck.id
+  g.taken = new Set(g.course.rings.keys())
+  g.lose(4)
+  assert.equal(g.loose.length, 1)
+  for (let i = 0; i < 6 * HZ; i++) g.step()
+  assert.equal(g.loose.length, 0)
+  assert.equal(g.lanes, 28)
+})
+
+test('every course puts scattered threads on solid ground', () => {
+  for (const level of levels) {
+    const g = full(level)
+    for (const s of courses[level].terrain) {
+      if (!s.w || ['dome', 'elevator', 'port'].includes(s.id)) continue
+      g.loose = []
+      g.p = { x: s.x, y: s.y, z: s.z }
+      g.lanes = 32
+      g.lose(4)
+      for (const q of g.loose)
+        assert.ok(
+          g.course.terrain.some((d) => d.y === q.y && on(q, d, 0)),
+          level + ' ' + s.id,
+        )
+    }
+  }
+})
+
+test('a fall costs two threads that wait past the checkpoint, and the lead always survives', () => {
+  for (const lanes of [32, 1]) {
+    const g = full()
+    const bus = g.course.terrain.find((s) => s.id === 'bus')!
+    g.lanes = lanes
+    g.taken = new Set(g.course.rings.keys())
+    g.anchor = { ...bus }
+    g.p = { x: bus.x + 40, y: 5, z: bus.z }
+    g.ground = ''
+    g.step()
+    const lost = Math.min(fallCost, lanes - 1)
+    assert.deepEqual(
+      g.events.filter((e) => e.type === 'recover'),
+      [{ type: 'recover', value: lost }],
+    )
+    assert.equal(g.lanes, lanes - lost)
+    assert.equal(g.loose.length, Number(lost > 0))
+  }
+})
+
+test('rescues can never push a warp past 32 threads', () => {
+  const g = full()
+  g.lose(4)
+  g.wake(8)
+  assert.equal(g.lanes, 32)
+  assert.equal(g.join(4), 0)
+  assert.equal(g.awake, 32)
+})
+
+test('jumping on the spot cannot finish Deadlock', () => {
+  for (const every of [15, 20, 24, 30]) {
+    const g = arena('hopper')
+    for (let i = 0; i < 40 * HZ; i++) g.step({ jump: i % every === 0 })
+    assert.equal(g.boss.hits, 2)
+  }
+})
+
+test('the crown moves to a different moth between visits and replays the same way', () => {
+  const order = (tick: number) => {
+    const g = arena('turing')
+    g.tick = tick
+    g.boss.step(g)
+    return [0, 1, 2].map((hits) => ((g.boss.hits = hits), g.boss.real)).join('')
+  }
+  const seen = new Set(Array.from({ length: 54 }, (_, i) => order(9000 + i)))
+  assert.equal(seen.size, 27)
+  assert.equal(order(9001), order(9001))
+})
+
+test('wing pads ignore a Gather held over from the last landing', () => {
+  for (const tap of [false, true]) {
+    const g = full()
+    g.p = { ...g.paths[0].pad }
+    g.ground = ''
+    g.v.y = -1
+    while (!g.ground) g.step({ gather: true })
+    if (tap) g.step({})
+    g.step({ gather: true })
+    g.step({ gather: true, jump: true })
+    assert.equal(!!g.glide, tap)
+  }
+})
+
+test('jump advice appears before a gap on every course with one, and only near the edge', () => {
+  for (const level of levels.filter((l) => l !== 'hopper')) {
+    const g = full(level)
+    const tips = new Set<string>()
+    for (const s of g.course.terrain) {
+      if (!s.w) continue
+      g.ground = s.id
+      g.p = { x: s.x, y: s.y, z: s.z + s.d! / 2 - 3 }
+      g.v = { x: 0, y: 0, z: 12 }
+      const tip = coach(g, false, 'Z', 'C')
+      if (tip?.[0] === 'Z') tips.add(tip[1])
+      g.p.z -= 8
+      if (s.d! > 12) assert.notEqual(coach(g, false, 'Z', 'C')?.[0], 'Z')
+    }
+    assert.ok(tips.size > 0, level)
+  }
+})
+
+test('ranks reward a full pack, then speed, and name the next step', () => {
+  assert.deepEqual(grade('hopper', 50 * HZ, 32), { rank: 'S', goal: '' })
+  assert.equal(grade('hopper', 62 * HZ, 2).rank, 'D')
+  assert.equal(grade('hopper', 50 * HZ, 24).goal, '2 more threads for an A')
+  assert.equal(grade('hopper', 60 * HZ, 32).rank, 'A')
+  assert.match(grade('hopper', 60 * HZ, 32).goal, /^10\.0\ds faster for an S$/)
+  assert.equal(grade('hopper', 60 * HZ, 31).goal, '1 more thread and a faster run for an S')
+})

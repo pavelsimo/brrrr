@@ -40,9 +40,6 @@ export function battleCamera(
     siege && !still && !b.defeated
       ? MathUtils.smoothstep(b.phase, 164, 213) * (1 - MathUtils.smoothstep(b.phase, 257, 300))
       : 0
-  // Start at the warp's shoulder. Lift into the tactical view before the
-  // first hit. A side sweep needs the whole runway, a stomp needs the eye.
-  const opening = still ? 0 : (1 - MathUtils.smoothstep(b.age, 1, 69)) * MathUtils.smoothstep(rear, 1, 6)
   const dive = !still && g.hopper && !b.defeated
   // Drop to the pilot's shoulder as the flywheel comes off the floor.
   // Leave the center line clear so the player can read both bounces.
@@ -74,7 +71,6 @@ export function battleCamera(
     duel * 1.18 -
     vault * 1.23 -
     hunt * 1.9 -
-    opening * 8.6 -
     push * 0.91 -
     sweep * 1.65
   const reach =
@@ -85,7 +81,6 @@ export function battleCamera(
     duel * 1.52 -
     vault * 2.3 -
     hunt * 3.7 -
-    opening * 6.1 -
     push * 2.68 +
     highDive * 1.9
   const position = new Vector3(
@@ -93,6 +88,16 @@ export function battleCamera(
     y + height - 1.24 * flip - 3.7 * wind,
     -z + reach - lock * 3.2 - wind * 2.45,
   )
+  // Follow the power into the visor, then give the player the full
+  // arena back before targeting begins. The moths perch farther forward.
+  const opening = b.charging && !still ? 1 - MathUtils.smoothstep(b.charge, 0.6, 0.94) : 0
+  if (opening) {
+    const advance = MathUtils.smoothstep(b.charge, 0, 0.62)
+    position.lerp(
+      new Vector3(x, y + 7 - 3.6 * advance, -z + 24 - (g.level === 'turing' ? 8 : 15) * advance),
+      opening,
+    )
+  }
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
@@ -109,10 +114,12 @@ export function battleCamera(
       close * (g.level === 'pascal' || g.level === 'ampere' ? -0.5 : 0.4),
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
+  if (opening) aim.lerp(new Vector3(x, y + 4, -z - 7), opening)
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   const feet = Math.atan2(camera.position.y - y, camera.position.z - p.z)
   const safe = Math.atan(0.59 * Math.tan(MathUtils.degToRad(camera.fov / 2)))
-  camera.rotation.x = Math.min(camera.rotation.x, safe - feet) - impulse * 0.015
+  if (!opening) camera.rotation.x = Math.min(camera.rotation.x, safe - feet)
+  camera.rotation.x -= impulse * 0.015
   camera.rotation.z = impulse * 0.017 * (b.impact.x < 0 ? -1 : 1)
 }

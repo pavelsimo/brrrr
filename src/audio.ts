@@ -47,7 +47,7 @@ export class Audio {
   drive(game: Game, reduced = false) {
     const { ctx, master } = this
     if (!ctx || !master || this.paused) return
-    if (this.muted || !game.tick || game.finished) {
+    if (this.muted || !game.tick || game.finished || game.boss.charging) {
       this.movement?.stop()
       this.movement = undefined
       return
@@ -243,7 +243,7 @@ export class Audio {
     if (type === 'exit') this.tone(720, 0.62, 0.15, 'triangle', t, 130)
     if (type === 'slide') this.tone(88, 0.65, 0.14, 'triangle', t, 720)
     if (type === 'rail') this.tone(80, 0.35, 0.15, 'triangle', t, 380)
-    if (type === 'wake') {
+    if (type === 'wake' || type === 'regroup') {
       const note = [523, 587, 659, 784, 880, 988, 1047][value / 4 - 2] ?? 523
       this.tone(note * 0.75, 0.09, 0.1, 'triangle', t, note)
       this.tone(note, 0.36, 0.13, 'sine', t + 0.048)

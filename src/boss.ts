@@ -1,6 +1,6 @@
 import { arenaPoint, arenaRadius } from './arena.ts'
 import { Flywheel } from './flywheel.ts'
-import { counterNames, hazard, parryTicks, plan, type Volley } from './counterplay.ts'
+import { counterNames, hazard, parryTicks, plan, whiffTicks, type Volley } from './counterplay.ts'
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
@@ -8,60 +8,70 @@ import type { Game } from './sim.ts'
 const guardians = {
   rubin: {
     name: 'Helix',
+    opening: 'Jump through gold',
     hp: 3,
     sides: 9,
     tip: 'Line up with the incoming hoops. Jump through the high gold ones and gather on the ground through mint.',
   },
   hopper: {
     name: 'Deadlock',
+    opening: 'Stomp the open eye',
     hp: 3,
     sides: 6,
-    tip: 'Stomp the cyan eye. On the side sweep, jump or run at the face and tap Gather to counter.',
+    tip: 'Stomp the eye once it opens cyan. Jump the side sweep, or run at the face and tap Gather. Chase the last dive.',
   },
   volta: {
     name: 'Arc Flash',
+    opening: 'Gather to catch the orb',
     hp: 3,
     sides: 3,
     tip: 'Gather to catch a blue charge. Spread to send it back before it overloads.',
   },
   ampere: {
     name: 'Surge',
+    opening: 'Grab the Megacore',
     hp: 3,
     sides: 4,
     tip: 'Grab the pink Megacore. Run into both fists at speed, then ram the visor. The power returns if it expires.',
   },
   blackwell: {
     name: 'Blackout',
+    opening: 'Lure the beam to gold',
     hp: 3,
     sides: 8,
     tip: 'Lure the crosshair over a gold shield tower. Once it locks red, run out of the blast.',
   },
   kepler: {
     name: 'Frostbite',
+    opening: 'Gather for blue ice',
     hp: 3,
     sides: 5,
     tip: 'Skate through the blue crystals while gathered. Jump red shards or tap Gather at contact to shatter them.',
   },
   maxwell: {
     name: 'Overheat',
+    opening: 'Jump the firewall',
     hp: 4,
     sides: 7,
     tip: 'Jump the firewalls or tap Gather as a side vent erupts to send the flames back.',
   },
   pascal: {
     name: 'Stack Overflow',
+    opening: 'Ride the piston',
     hp: 3,
     sides: 4,
     tip: 'Run onto the rising piston, then steer forward in the air to hit the high eye. Watch for the low sweep.',
   },
   turing: {
     name: 'Race Condition',
+    opening: 'Track the crown',
     hp: 3,
     sides: 3,
     tip: 'Track the crowned moth through the shuffle. Jump into the real one once the three copies separate.',
   },
 } as const
 
+export const powerUpTicks = 3 * HZ
 export const returnTicks = 30
 export const reductionTicks = 108
 export const towers = [
@@ -78,6 +88,8 @@ export const fists = [
 export const beamStart = 78
 export const lockTick = 204,
   blastTick = 300
+// How far the final dive lands from 07.
+const lastDive = 7
 export const reveal = 120,
   shuffled = 246
 const distance = (x: number, z: number, q: { x: number; z: number }) => Math.hypot(x - q.x, z - q.z)
@@ -86,10 +98,12 @@ export const clamp = (n: number) => Math.max(0, Math.min(1, n))
 // All attack positions are local to the dome, with +z towards the exit.
 // The renderer and simulation use these same trajectories on the 120 Hz clock.
 export class Boss {
-  spec: { name: string; hp: number; sides: number; tip: string }
+  spec: { name: string; hp: number; sides: number; tip: string; opening: string }
   level: Level
   center: Surface
   age = 0
+  private readonly playIntro: boolean
+  introAge = 0
   phase = 0
   hits = 0
   lastHit = -999
@@ -114,8 +128,16 @@ export class Boss {
   lastEvade = -999
   private guarded = -999
   private press = -999
+  private lastCatch = -999
   get deflecting() {
     return this.age - this.press < parryTicks
+  }
+  // Pressing too early leaves the guard open for 0.4 seconds. A parry,
+  // a catch or a hit during the window always pays for itself.
+  get recharging() {
+    const since = this.age - this.press
+    const paid = Math.max(this.lastParry, this.lastHit, this.lastCatch) >= this.press
+    return !paid && since >= parryTicks && since < parryTicks + whiffTicks
   }
   covers(shot: Volley) {
     return this.age - this.press + (shot.land - this.phase) < parryTicks
@@ -129,7 +151,7 @@ export class Boss {
   private barrage(g: Game, x: number, y: number, z: number) {
     // A quick release and press can rearm even before the formation
     // has opened completely. A long hold cannot refresh the window.
-    if (g.gatherPressed && this.age - this.press >= parryTicks) this.press = this.age
+    if (g.gatherPressed && !this.deflecting && !this.recharging) this.press = this.age
     // Attack clocks restart after a miss or a hit. Unbounded phases
     // (the skating and ramming fights) keep attacking until interrupted.
     const repeat = this.level === 'ampere' || this.level === 'kepler'
@@ -156,13 +178,27 @@ export class Boss {
     }
   }
 
-  constructor(level: Level, center: Surface) {
+  constructor(level: Level, center: Surface, playIntro = false) {
+    this.playIntro = playIntro
     this.level = level
     this.spec = guardians[level]
     this.center = center
   }
+  get charging() {
+    return this.introAge > 0 && this.age === 0
+  }
+  // Seen it before? Jump straight into the fight.
+  skipIntro() {
+    if (this.charging) this.introAge = powerUpTicks
+  }
+  get charge() {
+    return this.introAge / powerUpTicks
+  }
+  get entered() {
+    return this.introAge > 0 || this.age > 0
+  }
   get active() {
-    return this.age > 0 && !this.clear
+    return this.entered && !this.clear
   }
   get defeated() {
     return this.hits === this.spec.hp
@@ -202,6 +238,13 @@ export class Boss {
       // Cross the predicted lane, leaving the exposed eye just beyond it.
       const side = Math.sign(dx) || -1
       this.aim = arenaPoint(dx + side * 1.3, dz)
+    } else if (this.level === 'hopper' && this.hits === 2) {
+      // The last dive lands across the middle of the deck. Cross the
+      // shockwave to reach the eye instead of waiting underneath it.
+      const d = Math.hypot(dx, dz + 3)
+      const ux = d > 0.5 ? -dx / d : 1,
+        uz = d > 0.5 ? -(dz + 3) / d : 0
+      this.aim = arenaPoint(dx + ux * lastDive, dz + uz * lastDive, 2)
     } else this.aim = arenaPoint(dx, dz)
   }
   get slam() {
@@ -303,8 +346,12 @@ export class Boss {
   get crossDirection() {
     return -this.beamDirection
   }
+  // Deal the crown from the tick 07 arrived, so every visit has its own
+  // order while a recorded run still replays exactly.
+  private seed?: number
   get real() {
-    return (([0, 2, 2][this.hits] ?? 0) + this.attempts) % 3
+    const deal = this.seed === undefined ? 0 : Math.floor((this.seed + 26) / 3 ** this.hits) % 3
+    return (([0, 2, 2][this.hits] ?? 0) + this.attempts + deal) % 3
   }
   moth(i: number) {
     const u = clamp((this.phase - reveal) / (shuffled - reveal))
@@ -353,16 +400,22 @@ export class Boss {
       g.emit('shield')
       return
     }
-    const lost = Math.min(2, g.lanes - 1)
-    g.lanes -= lost
+    const lost = g.lose(2)
     g.v.y = 5
     g.ground = ''
     g.coyote = g.buffer = 0
     g.emit('crash', lost)
   }
   step(g: Game) {
-    if (this.clear || (!this.age && g.ground !== 'dome')) return
-    if (!this.age) g.emit('dome')
+    if (this.clear || (!this.entered && g.ground !== 'dome')) return
+    if (!this.entered) {
+      this.seed = g.tick
+      g.emit('dome')
+    }
+    if (!this.age && this.playIntro && this.introAge < powerUpTicks) {
+      this.introAge++
+      return
+    }
     this.age++
     if (this.replyTicks && this.contactAge === 0) g.emit('strike', this.hits)
     if (this.defeated) {
@@ -459,7 +512,7 @@ export class Boss {
           }
         } else if (t >= 72 && distance(x, z, this.bolt) < 1.9 && y < 1.5) {
           if (g.tight > 0.55) {
-            this.caught = this.age
+            this.caught = this.lastCatch = this.age
             g.emit('catch')
           } else {
             this.hurt(g)
@@ -576,6 +629,11 @@ export class Boss {
     }
   }
   cue(g: Game) {
+    const cue = this.advice(g)
+    if (this.recharging && /tap Gather/i.test(cue.action)) cue.action = 'Too early · Dodge!'
+    return cue
+  }
+  private advice(g: Game) {
     const t = this.phase
     const hint = (label: string, action: string, progress: number, warning = false) => ({
       label,
@@ -583,6 +641,12 @@ export class Boss {
       progress: clamp(progress),
       warning,
     })
+    if (this.charging)
+      return hint(
+        'GPU power-up · ' + (1 + Math.floor((powerUpTicks - this.introAge) / HZ)),
+        this.spec.opening,
+        this.charge,
+      )
     if (this.contactAge < 0)
       return hint(
         'Return shot',
@@ -658,7 +722,7 @@ export class Boss {
           )
         if (this.age - this.reversal < 54) return hint('Sweep reversed', 'Counterattack!', 1)
         if (this.hits === 2 && t < this.aimTicks)
-          return hint('High dive', 'Wait for the drop', t / (this.slamTick - 40))
+          return hint('High dive', 'Chase the circle', t / (this.slamTick - 40))
         if (this.shockwave && t >= 45 && t <= 324) {
           const gap = distance(g.p.x - this.center.x, g.p.z - this.center.z, this.slam) - this.shock
           if (t <= this.slamTick || gap >= -0.5)

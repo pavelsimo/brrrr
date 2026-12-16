@@ -1,7 +1,7 @@
 import { railArt, skyline } from './rail-view.ts'
 import { skyway } from './skyways.ts'
 import * as T from 'three'
-import { arrows, barrierArt, slab } from './board.ts'
+import { arrows, barrierArt, guide, slab } from './board.ts'
 import { courses, type Level } from './levels.ts'
 import {
   add,
@@ -40,7 +40,7 @@ export function stage(level: Level) {
     if (s.w) {
       slab(g, s, s.id === 'port' ? gold : neon)
       if (s.d! >= 11 && !course.matrices.has(s.id) && !course.rails.some((link) => link.from === s))
-        arrows(g, x, y, z + 1, 0, neon)
+        guide(g, s, course.terrain, z + 1, neon)
       if (s.w >= 10) {
         const h = y + 16
         box(g, towers, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)

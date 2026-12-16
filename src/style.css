@@ -606,8 +606,11 @@ kbd {
 #grid .masked {
   background: #866ba8;
 }
+/* Danger circles fill the lower half of the dome, so cues sit up top. */
 #rush.battle {
   --signal: var(--mint);
+  top: var(--pad);
+  bottom: auto;
   min-width: min(250px, 46vw);
   background: linear-gradient(90deg, transparent, #030f24ed 16% 84%, transparent);
   padding: 5px 26px 8px;
@@ -628,6 +631,18 @@ kbd {
 }
 #rush.battle #rushCue {
   font-size: clamp(18px, min(3vw, 4.1vh), 34px);
+}
+#rush.battle.charging #rushCount {
+  display: block;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+#rush.battle.charging .meter {
+  height: 7px;
+  mask: repeating-linear-gradient(90deg, black 0 calc(6.25% - 2px), transparent 0 6.25%);
+}
+#rush.battle.charging #rushMeter {
+  background: linear-gradient(90deg, #40cfff, var(--mint) 88%, white);
 }
 #rush.warning {
   --signal: #ff8875;
@@ -686,13 +701,13 @@ body:has(#boss:not([hidden])) .location {
 }
 #toast.combat {
   top: auto;
-  bottom: calc(var(--pad) + 72px);
+  bottom: var(--pad);
   font-size: 14px;
   padding: 5px 10px;
 }
 @media (max-height: 480px) {
   #rush.battle {
-    bottom: 4px;
+    top: 4px;
     padding-block: 0 4px;
   }
   #rush.battle #rushCount {
@@ -700,6 +715,9 @@ body:has(#boss:not([hidden])) .location {
   }
 }
 @media (max-width: 660px) {
+  #rush.battle {
+    top: calc(var(--pad) + 74px);
+  }
   #boss {
     width: min(36vw, 160px);
     font-size: clamp(14px, 4.4vw, 22px);

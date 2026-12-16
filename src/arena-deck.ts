@@ -211,11 +211,11 @@ export function deck(arena: T.Group, game: Game) {
   return (g: Game, t: number, victory: number, reduced: boolean, hit: number) => {
     const b = g.boss
     // The annular deck rises from under the car and meets it at the top.
-    const dock = b.age ? 1 : T.MathUtils.smoothstep(g.liftAge, liftTicks - 96, liftTicks - 18)
+    const dock = b.entered ? 1 : T.MathUtils.smoothstep(g.liftAge, liftTicks - 96, liftTicks - 18)
     floor.position.y = (g.ascending ? g.p.y - b.center.y : 0) - (1 - dock) * 7
     face.position.y = floor.position.y + 0.045
     boundary.position.y = floor.position.y + 0.055
-    boundary.visible = face.visible = floor.visible = !!b.age || g.ascending
+    boundary.visible = face.visible = floor.visible = b.entered || g.ascending
     const unlock = reduced ? Number(b.clear) : T.MathUtils.smoothstep(victory, 0.37, 1)
     exit.visible = unlock > 0.72
     doors.forEach((door, i) => {
@@ -233,7 +233,7 @@ export function deck(arena: T.Group, game: Game) {
         b.lock.x,
         b.lock.z,
         Number(b.phase >= lockTick),
-        b.active && !b.defeated && age > 17 ? 0.42 + power : 0,
+        b.active && !b.charging && !b.defeated && age > 17 ? 0.42 + power : 0,
       )
       uniforms.scorch.value.set(
         b.blast.x,

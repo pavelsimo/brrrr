@@ -24,8 +24,7 @@ export class Hazards {
       g.emit('shield')
       return
     }
-    const lost = Math.min(4, g.lanes - 1)
-    g.lanes -= lost
+    const lost = g.lose(4)
     g.emit('crash', lost)
   }
   locks: (Point & { broken: boolean; impact?: { tick: number; x: number } })[]
@@ -91,8 +90,7 @@ export class Hazards {
         continue
       q.last = g.tick
       g.v.z *= 0.22
-      const count = Math.min(4, g.lanes - 1)
-      g.lanes -= count
+      const count = g.lose(4)
       g.emit('heat', count)
     }
   }

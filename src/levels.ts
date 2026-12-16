@@ -177,7 +177,6 @@ const layouts: Record<Level, Course> = {
       { x: 2.8, z: 79.5, y: 15.6 },
     ],
     heat: [],
-    beams: [{ x: -3.38, z: 51, y: 13.79, width: 10, phase: 58 }],
     blockers: [
       { x: -3.38, z: 89, y: 15.6, range: 5.3 },
       { x: -3.38, z: 45.5, y: 13.79, range: 4.2 },

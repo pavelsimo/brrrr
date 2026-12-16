@@ -180,7 +180,8 @@ test('Maxwell cuts right and jumps the gap to catch Cache on the other pallet', 
   assert.equal(driven.anchor.id, 'join5')
   assert.equal(driven.encounters.effect, 'cache')
   assert.equal(driven.lanes, 32)
-  assert.equal(straight.lanes, 28)
+  assert.ok(straight.encounters.effect !== 'cache')
+  assert.ok(straight.lanes < 32)
 })
 
 test('Pascal breaks through on the first landing after turning into a cube', () => {

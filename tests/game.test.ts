@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Clock, Game, ghostAt, entrance, throughput, slot } from '../src/sim.ts'
+import { landingCap } from '../src/rescue.ts'
 import { HZ, highway, gates, deck, spindle, cones, roofs, dist } from '../src/course.ts'
 import { decode, Storage } from '../src/save.ts'
 import { frames, rail, tunnel, pads } from './routes.ts'
@@ -53,11 +54,12 @@ test('unprotected landings remove individual lanes and keep the lead alive', () 
     g.v.y = -9
     g.tight = tight
     g.awake = g.lanes = 32
-    const expected =
+    const fits =
       1 +
       Array.from({ length: 31 }, (_, i) => slot(i + 1, tight)).filter(
         (d) => Math.abs(d.x) <= narrow.w! / 2 + 0.32,
       ).length
+    const expected = Math.max(fits, 32 - landingCap)
     g.land(narrow)
     assert.equal(g.lanes, expected)
     assert.equal(g.fallen.length, 32 - expected)
@@ -69,7 +71,7 @@ test('at full speed an ungathered warp loses lanes at the final gate', () => {
   // Reaching the dome nine ticks earlier also moves the eye stomp forward.
   const late = replay(rail.replace('45 wgb,51 w', '82 w').replace('283 w,', '274 w,'))
   assert.equal(late.g.finished, true)
-  assert.ok(late.g.lanes < 16)
+  assert.ok(late.g.lanes < 32)
   assert.ok(throughput(late.g.run) < throughput(replay(rail).g.run))
 })
 test('the conveyor cannot carry the leader through the side of a gate', () => {

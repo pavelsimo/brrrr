@@ -118,7 +118,9 @@ test('a running parry reverses the sweep and launches 07 into the last dive', ()
   const g = arena('hopper', 0, -11)
   g.boss.step(g)
   const events: string[] = []
-  for (const input of frames('72 w,1 j,70,30 aw,30,20 d,1 dg,50 d,28 s,22,1 j,70,69 aw,250 w')) {
+  for (const input of frames(
+    '72 w,1 j,70,30 aw,30,20 d,1 dg,13 d,80,5 as,1 asj,18 as,4 s,4 as,12 s,4 as,4 s,12,4 a,8,76 w,4 dw,4 w,4 dw,4 w,4 dw,4 w,12 dw,240 w',
+  )) {
     g.step(input)
     if (g.boss.age === g.boss.reversal) {
       assert.equal(g.boss.hits, 2)
@@ -136,12 +138,25 @@ test('a running parry reverses the sweep and launches 07 into the last dive', ()
   )
 })
 
-test('an early press cannot turn a future threat mint before the parry window', () => {
+test('an early press misses, locks the guard briefly and never turns the threat mint', () => {
   const g = arena('volta', 0, -5)
   for (let i = 0; i < 50; i++) g.step({ gather: i === 49 })
   assert.equal(g.boss.deflecting, true)
   assert.equal(g.boss.covers(g.boss.volley[0]), false)
   assert.match(g.boss.cue(g).action, /amber/)
   for (let i = 50; i < 83; i++) g.step({ gather: i === 82 })
+  assert.equal(g.boss.recharging, true)
+  assert.equal(g.boss.deflecting, false)
+  assert.equal(g.boss.cue(g).action, 'Too early · Dodge!')
+  while (g.boss.phase < 94) g.step()
+  assert.equal(g.lanes, 30)
+})
+
+test('a single tap inside the window still parries', () => {
+  const g = arena('volta', 0, -5)
+  for (let i = 0; i < 83; i++) g.step({ gather: i === 82 })
   assert.equal(g.boss.cue(g).action, 'Parry ready')
+  for (let i = 0; i < 12; i++) g.step()
+  assert.equal(g.lanes, 32)
+  assert.equal(g.boss.recharging, false)
 })

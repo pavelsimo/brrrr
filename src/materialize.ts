@@ -2,8 +2,7 @@ import * as T from 'three'
 import { HZ } from './course.ts'
 import type { Level } from './levels.ts'
 
-// Time of arrival at each point in the model's rest pose. Keep the first
-// dive and the crown shuffle readable even if the player moves immediately.
+// Time of arrival at each point in the model's rest pose.
 const entrances = {
   rubin: {
     seconds: 1.05,
@@ -183,7 +182,7 @@ export function materialize(core: T.Object3D, level: Level) {
     part.add(new T.Points(geometry, sparks))
   }
 
-  // Use the attack clock so the iris always clears before the opening hit.
+  // The boss assembles during the opening power-up.
   return (age: number, reduced: boolean) => {
     formation.value = reduced ? 1 : Math.min(1, age / (HZ * seconds))
     for (const sparks of particles) sparks.visible = formation.value < 1

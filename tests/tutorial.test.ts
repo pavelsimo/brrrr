@@ -4,7 +4,7 @@ import { Game, type Input } from '../src/sim.ts'
 import { Tutorial } from '../src/tutorial.ts'
 
 test('the tutorial waits for each action and delivers a full warp through the real gate', () => {
-  const g = new Game()
+  const g = new Game('hopper', { bossIntro: true })
   const guide = new Tutorial()
   const run = (input: Input) => {
     for (let n = 0; n < 1000 && !g.finished; n++) {

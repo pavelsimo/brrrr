@@ -80,7 +80,7 @@ export function arenaLift(arena: T.Group, game: Game) {
   batch(guides)
   const pulse = halo(car, mint, 13, 0.35, 0, 0.3, 1)
   return (g: Game, t: number, reduced: boolean) => {
-    shaft.visible = !g.boss.age
+    shaft.visible = !g.boss.entered
     if (!shaft.visible) return
     const travel = liftTravel(g.liftAge)
     const dock = T.MathUtils.smoothstep(g.liftAge, liftTicks - 18, liftTicks)

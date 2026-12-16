@@ -1,5 +1,33 @@
 import type { Game } from './sim.ts'
+import type { Surface } from './course.ts'
+import { under } from './slides.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
+
+// Look for the next landing while there's still time to react to it.
+function edge(g: Game, pad: boolean, jump: string) {
+  const { p, v, ground, course } = g
+  const s = [...course.terrain, ...g.lifts].find((q) => q.id === ground)
+  if (!s?.w || v.z < 3 || s.id === 'port' || s.id === 'elevator') return
+  if (course.rails.some((r) => r.from === s)) return
+  const lip = s.z + s.d! / 2
+  if (lip - p.z > 8) return
+  if (under(course.slides, lip + 1)) return
+  const half = (q: Surface) => (q.w ? q.w / 2 : q.r)
+  const ahead = [...course.terrain, ...g.lifts].filter((q) => {
+    const front = q.z - (q.w ? q.d! / 2 : q.r)
+    return q !== s && q.id !== 'dome' && front > p.z && front < lip + 11 && Math.abs(q.y - s.y) < 4
+  })
+  if (!ahead.length) return
+  const off = (q: Surface) => Math.max(0, Math.abs(q.x - p.x) - half(q) + 0.3)
+  const next = ahead.reduce((a, b) => (off(b) < off(a) ? b : a))
+  if (off(next) > 0.4) {
+    const right = next.x > p.x
+    return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', 'Line up with the next deck']
+  }
+  const gap = next.z - (next.w ? next.d! / 2 : next.r) - lip
+  if (gap < 0.6 && next.y - s.y < 0.1) return
+  return [jump, half(next) < 3.7 && !g.gathering ? 'Jump near the edge, then gather' : 'Jump near the edge']
+}
 
 // Advice follows the surface under 07 so a fall or a detour can't put the
 // instructions ahead of the player.
@@ -15,7 +43,9 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string) {
     if (atSpur(g)) return [left + ' + ' + jump, 'Jump to gold now']
     if (g.nextBank?.side === -1) return [left, 'Lean left for the gold shortcut']
   }
-  if (!g.hopper) return
+  // The forecast knows which threads miss the next landing.
+  if (!ground && !g.gathering && g.landingVote?.risk) return [gather, 'Tap to pull everyone in']
+  if (!g.hopper || p.z > 80) return edge(g, pad, jump)
   if (g.railExit && g.anchor.id === 'dispatch') return [forward, 'Straight ahead for a speed boost']
   if (g.rail >= 0 || g.railExit) {
     if (canCutHopper(g)) return [jump, 'Launch to 02 now']

@@ -29,7 +29,7 @@ test('Perfect Gather needs a wide takeoff, all 32 threads and an unassisted land
     if (mode === 'rescue') assert.ok(landed.some((e) => e.type === 'shared'))
   }
 })
-test('Tensor Core doubles ring yield without waking lost threads or reusing rings', () => {
+test('Tensor Core doubles ring yield, revives lost threads and never reuses rings', () => {
   const g = new Game()
   g.encounters.activate(g, 'tensor')
   g.p = { ...g.course.rings[0] }
@@ -37,15 +37,16 @@ test('Tensor Core doubles ring yield without waking lost threads or reusing ring
   assert.equal(g.lanes, 12)
   g.after()
   assert.equal(g.lanes, 12)
+  // Four dormant threads wake in full, then one ring revives two of the lost.
   g.awake = 28
   g.lanes = 24
   g.p = { ...g.course.rings[1] }
   g.after()
   assert.equal(g.awake, 32)
-  assert.equal(g.lanes, 28)
+  assert.equal(g.lanes, 30)
   assert.deepEqual(
     g.events.filter((e) => e.type === 'wake').map((e) => e.value),
-    [8, 4],
+    [8, 6],
   )
 })
 function pad() {

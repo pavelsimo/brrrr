@@ -265,7 +265,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       break
     // Opposing freight pallets swing close together and then separate.
     case 'yard':
-      road('loading', -4.5, 8, 21, 8)
+      road('loading', -4.5, 8, 21, 6.5)
       road('unloading', -5, 25, 40, 9)
       item('mega', -4.5, 15)
       bot(-4.5, 19, 1.5)
@@ -276,7 +276,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       item('cache', 6, 11, 1)
       break
     case 'furnace':
-      road('intake', 3.3, 8, 22, 10)
+      road('intake', 3.3, 8, 22, 6.5)
       road('kiln', -1.6, 24, 40, 11)
       item('mega', 3, 16)
       c.heat.push(point(3.3, 20), point(-1.6, 32))

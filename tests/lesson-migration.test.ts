@@ -59,7 +59,7 @@ test('a legacy demonstration and its SM copy validate once and retain their gene
   assert.equal(first.plan?.passed, true)
   assert.equal(first.plan?.sm, '02')
   assert.equal(first.plan?.lanes, 32)
-  assert.equal(first.plan?.ticks, 5699)
+  assert.equal(first.plan?.ticks, 5724)
   assert.equal(first.plan?.version, 7)
   assert.equal(first.paths.hopper.get('02')?.version, 4)
   assert.equal(step.mock.callCount(), first.plan?.ticks)

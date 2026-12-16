@@ -1,4 +1,5 @@
 import { splitRun } from './split-route.ts'
+import { powerUpTicks } from '../src/boss.ts'
 import { chromium, firefox } from 'playwright'
 import { preview } from 'vite'
 import { readdir, stat, writeFile, mkdir } from 'node:fs/promises'
@@ -374,6 +375,17 @@ try {
           await writeFile('test-results/' + name + tick + '.jpg', Buffer.from(bytes.split(',')[1], 'base64'))
         } else await advance(n)
         remaining -= n
+      }
+      // Route scripts count race inputs. The lift and the tutorial both
+      // hold forward across docking, so keep that input through the reveal.
+      if (cmd === 'w' && (await page.locator('#rush.charging').isVisible())) {
+        assert.match(await page.locator('#rushCount').textContent(), /GPU power-up/)
+        const dock = await timer()
+        await advance(120)
+        assert.equal(await timer(), dock)
+        assert.ok(await page.locator('#rush.charging').isVisible())
+        await advance(powerUpTicks - 120)
+        assert.ok(await page.locator('#rush.charging').isHidden())
       }
     }
     for (const c of down) {

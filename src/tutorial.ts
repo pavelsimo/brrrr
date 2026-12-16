@@ -87,7 +87,7 @@ export class Tutorial {
         break
       }
       case 'lift':
-        if (g.boss.active) this.stage = 'approach'
+        if (g.boss.age) this.stage = 'approach'
         break
       case 'approach':
         if (g.boss.phase >= 72) this.stage = 'stomp'
@@ -164,7 +164,7 @@ export class Tutorial {
           'Two clean jumps! Hold forward to skip ahead to the dome.',
         ]
       case 'lift':
-        return [6, '↑', 'Riding the arena lift', 'Deadlock will aim at you when the lift docks.']
+        return [6, '↑', 'Riding the arena lift', 'Deadlock needs three seconds to power up.']
       case 'approach':
         return [6, up, 'Run toward Deadlock', 'Watch for the red circle on the floor.']
       case 'stomp':

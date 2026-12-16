@@ -24,6 +24,34 @@ export function medals(level: Level, ticks = Infinity, lanes = 0, chain = 0) {
   ]
 }
 
+// One letter for the whole run: threads delivered, scaled by the pace goal.
+const ranks: [string, number][] = [
+  ['S', 1],
+  ['A', 0.8],
+  ['B', 0.6],
+  ['C', 0.35],
+  ['D', 0],
+]
+export function grade(level: Level, ticks: number, lanes: number) {
+  const pace = targets[level][0] * HZ
+  const speed = Math.min(1, pace / ticks)
+  const value = (lanes / 32) * speed
+  const i = ranks.findIndex(([, least]) => value >= least)
+  const rank = ranks[i][0]
+  if (!i) return { rank, goal: '' }
+  const [next, least] = ranks[i - 1]
+  const need = Math.ceil((least * 32) / speed - 1e-9) - lanes
+  const more = (n: number) => n + ' more ' + (n === 1 ? 'thread' : 'threads')
+  // Threads come first. Once the pack is full, the rest is speed.
+  const goal =
+    lanes + need <= 32
+      ? more(need)
+      : lanes < 32
+        ? more(32 - lanes) + ' and a faster run'
+        : ((ticks - pace / least) / HZ + 0.005).toFixed(2) + 's faster'
+  return { rank, goal: goal + ' for ' + (next === 'A' || next === 'S' ? 'an ' : 'a ') + next }
+}
+
 export function showMedals(
   row: Element,
   goals: ReturnType<typeof medals>,

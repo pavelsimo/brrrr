@@ -296,8 +296,9 @@ export class Actors {
       const other = learner.game
       const idle = !game.tick
       const watching = learner.watching
-      const beside = !idle && world(game.p).distanceToSquared(world(other.p)) < 1.6
-      const escort = !idle && !learner.racing && (watching || beside)
+      // Run beside 07, never on top. The player has to see their own feet.
+      const beside = !idle && world(game.p).distanceToSquared(world(other.p)) < 6
+      const escort = !idle && (watching || beside)
       this.pupil.scale.setScalar(escort ? 0.72 : 1)
       this.pupil.position.copy(world(watching ? game.p : other.p))
       if (idle) this.pupil.position.add(new T.Vector3(-1.89, 1.25, -1.23))
@@ -309,8 +310,6 @@ export class Actors {
         this.pupil.position.x -= Math.cos(yaw) * reach
         this.pupil.position.z += Math.sin(yaw) * reach + (game.branch ? 2.85 : 0.45)
         this.pupil.position.y += game.mega ? 3.5 : game.link ? 0.84 : 1.45
-      } else if (beside) {
-        this.pupil.position.y += game.mega ? 4.7 : 2.08
       }
       this.pupil.position.y += reduced ? 0 : Math.sin(t * 5) * 0.07
       this.pupil.rotation.y = idle ? -0.25 : watching ? 0.65 : Math.PI + Math.atan2(-other.v.x, other.v.z)
@@ -319,6 +318,9 @@ export class Actors {
     this.pupil.visible =
       !!learner &&
       (learner.watching || !learner.out) &&
+      // 08 fights its own copy of the boss. Its moves would point at the
+      // wrong moth, or give the right one away.
+      !(game.boss.active && game.level === 'turing') &&
       (!game.tunnel || (!learner.watching && learner.game.p.z > game.p.z + 4)) &&
       // A missed jump by a racing teammate should not look like a lost
       // follower tumbling down the center of the player's landing sight.
@@ -382,19 +384,20 @@ export class Actors {
       this.echoes.setMatrixAt(count, m)
       this.echoes.setColorAt(count++, color.setHex(col))
     }
-    if (learner?.racing && game.tick && this.pupil.visible) {
+    if (learner?.racing && game.tick && this.pupil.visible && !game.boss.active) {
       const team = learner.game
       const p = team.p
-      const overlap = this.pupil.position.y - p.y > 1.5
+      // Fade the other warp out as it closes in on 07.
+      const apart = T.MathUtils.smoothstep(world(game.p).distanceTo(world(p)), 2.5, 7)
       for (let i = 1; i < team.lanes; i++) {
         const wide = slot(i, team.tight)
         const d = team.relay ? squad(team, i, wide, !reduced) : (team.split?.follower(i, wide) ?? wide)
         echo(
           (team.split && i % 2 ? team.split.right : p.x) + d.x * 0.72,
-          p.y + 0.37 + d.y + (overlap ? 1.95 : 0),
+          p.y + 0.37 + d.y,
           p.z + d.z * 0.72,
           0x33efff,
-          overlap ? 0.52 : 0.83,
+          0.83 * apart,
         )
       }
     }

@@ -61,6 +61,20 @@ export function battleSound(audio: Audio, game: Game) {
     play = instrument(ctx, master)
     instruments.set(master, play)
   }
+  if (b.charging) {
+    // Short, rising pulses converge from the two banks of hardware.
+    const tick = b.introAge - 1
+    if (tick % (HZ / 2) === 0) {
+      const pitch = 98 * 2 ** (2 * b.charge)
+      for (const side of [-1, 1]) {
+        const sweep = { attack: 0.26, endPan: 0 }
+        play('sine', pitch, pitch * 1.5, 0.46, 0.055, side, sweep)
+        play('air', pitch * 2, pitch * 6, 0.44, 0.05, side, sweep)
+      }
+    }
+    return
+  }
+  if (b.age === 1) play('triangle', 784, 392, 0.22, 0.09, 0)
   const t = b.phase
   const x = game.p.x - b.center.x
   const z = game.p.z - b.center.z

@@ -7,7 +7,7 @@ import { Splits } from './splits.ts'
 import { aligned, center } from './tunnel.ts'
 import { Tutorial } from './tutorial.ts'
 import { coach } from './coaching.ts'
-import { showMedals } from './medals.ts'
+import { grade, showMedals } from './medals.ts'
 import { Chain } from './chain.ts'
 import { Flythrough } from './flythrough.ts'
 import { Grid, docks, hopperRoutes, type GridRun } from './grid.ts'
@@ -39,7 +39,7 @@ let splitUntil = 0
 let chain = new Chain()
 let gainUntil = 0
 const contact = el('contact')
-let game = new Game(),
+let game = new Game('hopper', { bossIntro: true }),
   student = new Student('hopper', storage.plan),
   grid = new Grid(game, student),
   demo = new Demonstration()
@@ -60,7 +60,7 @@ let pending: Input = {},
 // Keep the latch across pauses and device changes. Replays record its resolved state.
 let gatherOn = false
 function toggleGather() {
-  if (intro) return
+  if (intro || game.boss.charging) return
   if (tutorial && !['jump', 'air', 'gather', 'spread', 'dome'].includes(tutorial.stage)) return
   gatherOn = !gatherOn
 }
@@ -207,7 +207,6 @@ function restart(course?: Level, guided = !course && !!tutorial) {
   if (!tutorial && !game.finished) storage.teach(demo)
   tutorial = guided ? new Tutorial() : undefined
   document.body.classList.toggle('guided', !!tutorial)
-  el('guide').hidden = !tutorial
   storage.level = level
   demo = new Demonstration()
   student = new Student(level, tutorial ? undefined : storage.plan, student)
@@ -215,7 +214,7 @@ function restart(course?: Level, guided = !course && !!tutorial) {
   if (menu.open) menu.close()
   if (result.open) result.close()
   gatherOn = false
-  game = new Game(level)
+  game = new Game(level, { bossIntro: true })
   grid = new Grid(
     game,
     student,
@@ -291,6 +290,7 @@ function finish() {
   result.style.setProperty('--chip', accent(game.level))
   result.style.setProperty('--scene', 'url("' + preview(game.level) + '")')
   el('route').textContent = game.course.name + '  /  ' + (game.route || game.course.title)
+  const { rank, goal } = grade(game.level, run.ticks, run.lanes)
   el('verdict').innerHTML = team ? 'Grid <em>clear!</em>' : 'Course <em>clear!</em>'
   el('delivered').innerHTML =
     (team?.lanes ?? run.lanes) + '<small> / ' + (team ? team.blocks.length * 32 : 32) + '</small>'
@@ -333,15 +333,16 @@ function finish() {
     ? 'Tutorial · No records saved'
     : (race ? race + ' · ' : '') +
       (improved ? 'New personal best' : 'Best · ' + throughput(prev!).toFixed(2) + ' threads/s')
-  el('highlight').textContent = team
+  const news = team
     ? gridBest
       ? 'New grid record'
       : race
     : improved
-      ? 'New personal best'
-      : run.lanes === 32
-        ? 'Full warp delivered'
-        : 'Block 07 delivered'
+      ? prev
+        ? 'New best'
+        : 'First clear'
+      : ''
+  el('highlight').textContent = ['Rank ' + rank, news, goal].filter(Boolean).join(' · ')
   if (tutorial) {
     el('route').textContent = 'Hopper / Tutorial'
     el('verdict').innerHTML = 'Tutorial <em>clear!</em>'
@@ -622,7 +623,7 @@ function formationStatus() {
   if (game.relay) return 'Bug Bash'
   if (game.split) return 'Warp Split'
   if (game.boss.active && game.boss.guard) return 'Guard ready'
-  if (game.shared) return 'Shared Memory ×' + game.shared
+  if (game.shared && !game.boss.active) return 'Shared Memory ×' + game.shared
   if (game.armored) return 'Merged'
   return gatherOn || game.tight > 0.55 ? 'Gathered' : 'Threads'
 }
@@ -699,13 +700,17 @@ function hud() {
   }
   const boss = game.boss
   const fork = !!relay || !!game.split
-  el('rush').hidden = !!tutorial || (!wall && !boss.active && !game.ascending && !fork)
+  el('guide').hidden = !tutorial || boss.charging
+  el('rush').hidden = (!!tutorial && !boss.charging) || (!wall && !boss.active && !game.ascending && !fork)
+  el('rush').classList.toggle('charging', boss.charging)
   let tip
   if (settings.hints && !tutorial && !intro && !boss.active && !game.ascending && !fork && !run) {
     const flight = game.glideHint
     const floor = game.course.matrices.get(game.ground)
     const pad = game.splitRoute?.pad
-    const launch = gatherOn ? jumpKey : gatherKey + ' → ' + jumpKey
+    const launch = game.primed ? jumpKey : gatherKey + (gatherOn ? ' twice → ' : ' → ') + jumpKey
+    // Landing advice beats anything optional.
+    const lesson = storage.best ? undefined : coach(game, device !== 'keyboard', jumpKey, gatherKey)
     if (
       pad &&
       !game.splitUsed &&
@@ -715,19 +720,19 @@ function hud() {
       game.p.x < pad.x + 6
     )
       tip = onSplitPad(game) ? [launch, 'Warp Split'] : ['← Warp Split', launch + ' on the twin arrows']
-    else if (flight)
+    else if (flight && (game.glide || !lesson || flight.startsWith('Gather')))
       tip = [
         game.glide && game.glide.next === game.glide.gates.length - 1
           ? 'Then ' + jumpKey + ' to roll'
           : 'Glider',
         game.glide ? flight : flight.replace('Gather + Jump', launch),
       ]
+    else if (lesson) tip = lesson
     else if (game.breakers.hint) tip = ['Breaker', game.breakers.hint.replace('Gather', gatherKey)]
     else if (floor && game.tick && !game.matrixHits.has(game.ground) && game.p.z < floor.deck.z + 1)
       tip = ['Matrix', 'Hit a gold +4 for shared memory']
     else if (game.canShuffle && !game.shuffles && !game.hopper && game.lanes >= 3)
       tip = ['← / → + ' + jumpKey, 'Warp Shuffle']
-    else if (!storage.best) tip = coach(game, device !== 'keyboard', jumpKey, gatherKey)
   }
   const prompt = el('coach')
   prompt.hidden = !tip
@@ -757,7 +762,7 @@ function hud() {
       hp.children[i].classList.toggle('empty', i >= hp.childElementCount - damage)
     hp.classList.toggle('impact', !settings.reduced && boss.contactAge >= 0 && boss.contactAge < 22)
     const cue = boss.cue(game)
-    hudText('rushCount', cue.label)
+    hudText('rushCount', boss.charging && !tutorial ? jumpKey + ' to skip' : cue.label)
     const parry = gatherOn ? 'Spread, then gather' : cue.action.replace(/(tap) Gather/i, '$1 ' + gatherKey)
     hudText('rushCue', /tap Gather/i.test(cue.action) ? parry : cue.action)
     el('rushMeter').style.width = cue.progress * 100 + '%'
@@ -895,7 +900,7 @@ function message(type: string, value: number) {
     case 'shield':
       return 'Impact blocked'
     case 'crash':
-      return value ? 'Impact −' + threads(value) : 'Impact'
+      return value ? 'Impact −' + threads(value) + (game.loose.length ? ' · Grab them!' : '') : 'Impact'
     case 'exit':
       return 'Transfer complete · ' + value + ' / ' + game.course.tunnel!.walls.length
     case 'rail':
@@ -942,9 +947,13 @@ function message(type: string, value: number) {
     case 'hit':
       return 'Dropout −' + threads(value)
     case 'loss':
-      return game.coherence.remaining === 0 ? 'Decoupled −1 · Spread out!' : '−' + threads(value)
+      return game.coherence.remaining === 0
+        ? 'Decoupled −1 · Spread out!'
+        : '−' + threads(value) + ' · Grab them!'
     case 'recover':
-      return 'Back in play'
+      return value ? 'Fell −' + value + ' · Grab them back!' : 'Back in play'
+    case 'regroup':
+      return 'Regrouped +' + threads(value)
     case 'checkpoint':
       return game.anchor.id === 'dispatch'
         ? 'Divergence · Gather for mint, spread for gold'
@@ -958,6 +967,14 @@ function step(input: Input) {
   view.last.set(game.p.x, game.p.y, -game.p.z)
   const raw = { ...input, ...pending }
   pending = {}
+  // Keep the reveal on the fixed clock but out of splits, demos and grid races.
+  if (game.boss.charging) {
+    if (raw.jump && !tutorial) game.boss.skipIntro()
+    game.step()
+    battleSound(audio, game)
+    tutorial?.update(game)
+    return
+  }
   const action = tutorial ? tutorial.input(raw) : raw
   if (!action) return
   const anchor = game.anchor.id
@@ -1031,7 +1048,7 @@ function step(input: Input) {
       }
     } else if (['loss', 'crash', 'snatch', 'hit', 'heat', 'recover'].includes(type)) gainUntil = 0
     if (type === 'dome' || type === 'clear') syncMusic()
-    audio.play({ type, value: type === 'wake' ? game.awake : value })
+    audio.play({ type, value: type === 'wake' || type === 'regroup' ? game.lanes : value })
     view.signal(type, game.tick / HZ, game.p.z, value)
     if (type === 'finish') {
       finish()
