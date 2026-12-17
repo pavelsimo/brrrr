@@ -12,6 +12,9 @@ const targets: Record<Level, [number, number]> = {
   maxwell: [80, 25],
   pascal: [70, 20],
   turing: [105, 30],
+  tesla: [32, 12],
+  fermi: [36, 15],
+  ada: [38, 15],
   rubin: [50, 10],
 }
 

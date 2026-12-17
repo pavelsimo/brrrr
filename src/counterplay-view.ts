@@ -51,6 +51,7 @@ function projectile(level: Level) {
       hoop(shape, rim, 0.88, 0.068, -0.46)
       break
     }
+    case 'fermi':
     case 'rubin':
       drum(shape, black, 0.79, 0.37, 0, 12)
       hoop(shape, hot, 0.99, 0.14)
@@ -61,6 +62,7 @@ function projectile(level: Level) {
         box(shape, hot, 0.13, 0.25, 0.85, Math.sin(a) * 1.13, 0.09, Math.cos(a) * 1.13).rotation.y = a + 0.61
       }
       break
+    case 'tesla':
     case 'volta':
     case 'blackwell':
       add(shape, new T.Mesh(new T.IcosahedronGeometry(0.66, 1), level === 'volta' ? rim : black))
@@ -79,6 +81,7 @@ function projectile(level: Level) {
         ).rotation.z = 0.15 * Math.cos(a)
       }
       break
+    case 'ada':
     case 'turing':
       for (const s of [-1, 1]) {
         box(shape, casing, 0.74, 1.96, 0.28, s * 0.38, 0, 0, 0.13).rotation.z = -0.42 * s

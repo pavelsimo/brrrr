@@ -6,7 +6,7 @@ import type { Game } from './sim.ts'
 // A single curved comet carries a distant hit back to the visor. Sample its
 // tail analytically so skipping frames or restarting cannot leave a streak.
 export function counterstrike(arena: T.Group, { level }: Game) {
-  if (level !== 'blackwell' && level !== 'maxwell' && level !== 'kepler' && level !== 'rubin') return () => {}
+  if (['hopper', 'volta', 'ampere', 'pascal', 'turing'].includes(level)) return () => {}
   const color =
     level === 'kepler' ? 0x55dfff : level === 'maxwell' ? 0xff7535 : level === 'rubin' ? mint : gold
   const group = add(arena, new T.Group())

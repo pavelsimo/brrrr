@@ -4,6 +4,9 @@ import { HZ } from './course.ts'
 import type { Storage } from './save.ts'
 
 const hooks: Record<Level, string> = {
+  tesla: 'Gather on mint and jump across a whole row of memory in one burst.',
+  fermi: 'Spread on gold to vault the moving banks. Gather to land on the pins.',
+  ada: 'Jump from a prism. Gather for mint on the left or spread for gold on the right.',
   rubin: 'Ride four PCIe rails between rooftops. Choose a dock before the first drop.',
   hopper: 'Ride the PCIe Rail, climb the HBM Stack or dive into the L2 Bypass.',
   volta: 'Launch off a copper coil into NVLink. Dodge four gates.',

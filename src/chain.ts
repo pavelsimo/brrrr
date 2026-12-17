@@ -16,6 +16,7 @@ export class Chain {
     for (const { type } of events) {
       switch (type) {
         case 'jump':
+        case 'pulse':
           this.takeoff = p.z
           break
         case 'rail':

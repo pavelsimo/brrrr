@@ -29,6 +29,9 @@ const placements: Record<Level, Record<string, keyof typeof patterns>> = {
   maxwell: { merge: 'diamond', join2: 'stripe' },
   pascal: { join0: 'chevron', join2: 'stripe' },
   turing: { join0: 'diamond', join5: 'chevron', join9: 'stripe' },
+  tesla: { buffer: 'stripe', join0: 'chevron' },
+  fermi: { treble: 'diamond', join2: 'stripe' },
+  ada: { merge: 'chevron', join2: 'diamond' },
   rubin: { roof: 'chevron', join0: 'stripe' },
 }
 

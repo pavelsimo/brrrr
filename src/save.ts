@@ -85,17 +85,10 @@ export class Storage {
   level: Level = 'hopper'
   records: Partial<Record<Level, Run>> = {}
   lessons: Partial<Record<Level, Lesson>> = {}
-  paths: Record<Level, Map<string, Lesson>> = {
-    hopper: new Map(),
-    volta: new Map(),
-    ampere: new Map(),
-    blackwell: new Map(),
-    kepler: new Map(),
-    maxwell: new Map(),
-    pascal: new Map(),
-    turing: new Map(),
-    rubin: new Map(),
-  }
+  paths = Object.fromEntries(levels.map((id) => [id, new Map<string, Lesson>()])) as Record<
+    Level,
+    Map<string, Lesson>
+  >
   grids: Partial<Record<Level, GridRun>> = {}
   fastest: Partial<Record<Level, number>> = {}
   chains: Partial<Record<Level, number>> = {}

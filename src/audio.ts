@@ -221,6 +221,13 @@ export class Audio {
       this.tone(988, 0.15, 0.08, 'sine', t + 0.055, 494)
       this.tone(165, 0.15, 0.14, 'sine', t + 0.09, 61)
     }
+    if (type === 'note') {
+      const hz = [349, 440, 523, 392, 494, 587][value]
+      this.tone(hz, 0.6, 0.16, 'sine', t)
+      this.tone(hz * 2, 0.25, 0.07, 'triangle', t)
+    }
+    if (type === 'chord') for (const hz of [523, 659, 784]) this.tone(hz, 0.68, 0.1, 'triangle', t + 0.12)
+    if (type === 'refract') this.tone(1320, 0.37, 0.13, 'sine', t, 440)
     if (type === 'pickup') {
       this.tone(740, 0.13, 0.11, 'triangle', t, 988)
       this.tone(1480, 0.21, 0.075, 'sine', t + 0.056)
@@ -269,7 +276,8 @@ export class Audio {
       for (let j = 0; j < 3; j++)
         this.tone(f * (1 + j), 0.4, 0.15, 'triangle', t + 0.076 * j, f * (1 + j) * 2)
     }
-    if (['cache', 'catapult', 'slipstream'].includes(type)) this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
+    if (['cache', 'catapult', 'slipstream', 'pulse'].includes(type))
+      this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
     if (['unlock', 'tensor', 'clone', 'dock'].includes(type))
       [196, 294, 392].forEach((hz, i) => this.tone(hz, 0.45, 0.18, 'triangle', t + 0.055 * i, hz * 2))
     if (['heat', 'busy'].includes(type)) this.tone(175, 0.35, 0.15, 'triangle', t, 62)

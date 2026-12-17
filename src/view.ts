@@ -1,3 +1,4 @@
+import { pulseGuardian } from './pulse-view.ts'
 import { squad } from './relay-view.ts'
 import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
@@ -523,7 +524,7 @@ export class View {
       this.landTime = t
       this.impact = T.MathUtils.clamp(value / 16, 0.4, 1.15)
     }
-    if (['spring', 'catapult', 'slipstream'].includes(type)) this.boostTime = t
+    if (['spring', 'catapult', 'slipstream', 'pulse'].includes(type)) this.boostTime = t
     if (type === 'jump' || this.boostTime === t) this.springTime = t
     if (['warpSplit', 'peerCopy', 'jet', 'glide', 'pounce', 'debugged'].includes(type)) this.boostTime = t
     if (type === 'wake') {
@@ -580,6 +581,9 @@ export class View {
       maxwell: 0x642834,
       pascal: 0x175357,
       turing: 0x511c55,
+      tesla: 0x293856,
+      fermi: 0x104548,
+      ada: 0x482561,
       rubin: 0x1d3858,
     }[g.level]
     ;(this.scene.background as T.Color).setHex(sky)
@@ -600,7 +604,14 @@ export class View {
     })
     let hw = this.hardware.get(g.level)
     if (!hw) {
-      hw = new Hardware(g, g.level === 'rubin' ? helix() : this.guardians.getObjectByName(g.level)!)
+      hw = new Hardware(
+        g,
+        g.course.pulses
+          ? pulseGuardian(g)
+          : g.level === 'rubin'
+            ? helix()
+            : this.guardians.getObjectByName(g.level)!,
+      )
       if (hw.tunnelShell) this.power.wire(hw.tunnelShell)
       this.power.install(g, hw.root)
       this.hardware.set(g.level, hw)

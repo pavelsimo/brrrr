@@ -19,6 +19,9 @@ import {
   pascal,
   turing,
   rubin,
+  tesla,
+  fermi,
+  ada,
 } from './routes.ts'
 const all = await readdir('dist', { recursive: true })
 assert.ok(!all.some((x) => /^(art|docs)\/|\.(blend|wav|pdf|mp4)$/i.test(x)))
@@ -236,15 +239,15 @@ try {
   const hopperTheme = await fingerprint()
   if (long) {
     const themes = new Set([hopperTheme])
-    for (let course = 2; course <= 9; course++) {
+    for (const key of '234567890-=') {
       await page.evaluate(() => (window.track = undefined))
-      await page.keyboard.press(String(course))
+      await page.keyboard.press(key)
       await checkMusic()
       themes.add(await fingerprint())
     }
-    assert.equal(themes.size, 9)
+    assert.equal(themes.size, 12)
     await advance(600)
-    assert.equal(await page.locator('#introName').textContent(), 'Rubin')
+    assert.equal(await page.locator('#introName').textContent(), 'Ada Lovelace')
     assert.ok(await intro.isVisible())
     await advance(1800)
     assert.ok(await intro.isHidden())
@@ -458,10 +461,10 @@ try {
   await page.keyboard.press('r')
   await advance(1)
   await page.keyboard.press('l')
-  assert.equal(await page.locator('#list button').count(), 9)
+  assert.equal(await page.locator('#list button').count(), 12)
   assert.equal(await selected(), 'Hopper')
   await page.keyboard.press('ArrowLeft')
-  assert.equal(await selected(), 'Rubin')
+  assert.equal(await selected(), 'Ada Lovelace')
   await page.locator('#nextCourse').evaluate((e) => e.click())
   assert.equal(await selected(), 'Hopper')
   if (long) {
@@ -527,7 +530,7 @@ try {
       await page.reload()
       await loaded()
       await page.keyboard.press('Enter')
-      assert.equal(await page.locator('#medalTotal').textContent(), '3 / 27')
+      assert.equal(await page.locator('#medalTotal').textContent(), '3 / 36')
       assert.equal(await page.locator('#list .current .earned').count(), 3)
       await page.keyboard.press('Enter')
       await page.keyboard.press('Space')
@@ -612,7 +615,16 @@ try {
       (await lesson('volta')).ticks + 180, // Tied at the same dock, plus one full recharge.
     )
     await page.keyboard.press('5')
-    for (const [name, script] of Object.entries({ kepler, maxwell, pascal, turing, rubin })) {
+    for (const [name, script] of Object.entries({
+      kepler,
+      maxwell,
+      pascal,
+      turing,
+      rubin,
+      tesla,
+      fermi,
+      ada,
+    })) {
       await play(script, name)
       assert.ok(await page.locator('#result').isVisible(), name)
       const model = await lesson(name)
@@ -621,7 +633,7 @@ try {
       assert.match(await page.locator('#math').innerText(), /32 threads delivered/)
       assert.equal(await page.locator('#verdict').textContent(), 'Course clear!')
       await checkRaceUI()
-      if (name !== 'rubin') await page.locator('#next').evaluate((e) => e.click())
+      if (name !== 'ada') await page.locator('#next').evaluate((e) => e.click())
     }
     await page.reload()
     await loaded()

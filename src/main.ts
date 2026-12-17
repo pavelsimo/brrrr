@@ -428,6 +428,7 @@ for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'dialogue', 'ghost
     if (k === 'reduced' && toggle.checked) showIntro(false)
   }
 }
+const courseKeys = [...'1234567890'].map((n) => 'Digit' + n).concat('Minus', 'Equal')
 window.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !ready) return
   const code = e.code
@@ -448,7 +449,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (title.open && !selector.open) return
-  const shortcut = /^Digit[1-9]$/.test(code) ? levels[Number(code.at(-1)) - 1] : undefined
+  const shortcut = levels[courseKeys.indexOf(code)]
   if (menu.open && !selector.open && paused.keydown(e, !!shortcut)) return
   if (!e.repeat && !Object.values(keys).includes(code)) {
     if (code === 'KeyL') {
@@ -936,6 +937,16 @@ function message(type: string, value: number) {
       return (
         'SM ' + String(value).padStart(2, '0') + (game.shared ? ' · Shared Memory ×4' : ' · Block docked')
       )
+    case 'refract':
+      return 'Refracted!'
+    case 'chord':
+      return 'Three keys · Chord complete!'
+    case 'pulse':
+      return game.level === 'tesla'
+        ? 'Coalesced burst!'
+        : game.level === 'fermi'
+          ? 'Parallel banks!'
+          : 'Prism jump!'
     case 'catapult':
       return 'SM launch!'
     case 'slipstream':

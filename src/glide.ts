@@ -47,6 +47,15 @@ export function flightPaths(g: Game) {
       add('join2', 'join3', 0, 1, -1, 'lRr')
       add('join7', 'join8', 1, 1, -1, 'Rlr')
       break
+    case 'tesla':
+      add('join0', 'join1', -3, 1, -1, 'LrR')
+      break
+    case 'fermi':
+      add('join0', 'join1', 3, 1, -1, 'rLR')
+      break
+    case 'ada':
+      add('join0', 'join1', -3, 1, -1, 'RlL')
+      break
     case 'rubin':
       add('join1', 'join2', 3.3, 1, -1, 'RlR')
       break

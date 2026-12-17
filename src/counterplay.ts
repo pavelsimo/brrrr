@@ -28,6 +28,9 @@ export const counterNames = {
   maxwell: 'Flare vents',
   pascal: 'Pile driver',
   turing: 'Wing storm',
+  tesla: 'Arc discharge',
+  fermi: 'Dissonance',
+  ada: 'Light scatter',
   rubin: 'Rotor blades',
 }
 
@@ -50,6 +53,19 @@ export function plan(b: Boss, x: number, z: number) {
     })
   }
   switch (b.level) {
+    case 'tesla':
+      cast(x, z, 2.7, 118)
+      if (phase) cast(-b.socket.x, -3, 2.6, 150, 4 * side)
+      break
+    case 'fermi':
+      cast(x, z, 2.6, 90)
+      if (phase) cast(0, 0, 2.5, 72, 3 * side)
+      break
+    case 'ada':
+      cast(x, z, 2.4, 102)
+      if (phase) cast(-b.socket.x, 1, 2.5, 120, -3 * side)
+      if (phase === 2) cast(5, -3, 2.5, 118, 3)
+      break
     case 'rubin': {
       // Split the deck around the safe return lane.
       const dir = x > 0 ? -1 : 1

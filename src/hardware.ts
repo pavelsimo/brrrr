@@ -1,3 +1,4 @@
+import { pulseArt } from './pulse-view.ts'
 import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
 import { matrixArt } from './matrix-view.ts'
@@ -190,6 +191,7 @@ export class Hardware {
     const c = game.course,
       root = this.root
     horizon(root, c.color)
+    if (c.pulses) this.ticks.push(pulseArt(root, game, plaque))
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
     for (const floor of c.matrices.values()) this.ticks.push(matrixArt(root, floor))
@@ -382,7 +384,7 @@ export class Hardware {
         rot.rotation.y = t * 2
         marker.visible = !!planned
         trace.visible = !!planned && !player.dock
-        sign.visible = player.p.z < s.z + 1
+        sign.visible = player.p.z < s.z + (c.pulses?.[s.id] ? -7 : 1)
         g.visible = player.p.z < s.z + 14
         burst.visible = active
         burst.position.y = 0.2 + ago * 0.067

@@ -273,6 +273,32 @@ export function scenery(arena: T.Group, game: Game) {
         })
         break
       }
+      case 'tesla':
+      case 'fermi':
+      case 'ada': {
+        const n = game.boss.spec.sides
+        rim(base, copper, 4.2, 0.22)
+        hub(base, black, 4, 0.64, -0.5, n)
+        for (let i = 0; i < n; i++) {
+          const a = (i * tau) / n
+          box(
+            motor,
+            i % 2 ? lead : secondary,
+            0.66,
+            2.7,
+            0.44,
+            2.5 * Math.sin(a),
+            2.5 * Math.cos(a),
+            0,
+          ).rotation.z = -a
+        }
+        hub(motor, steel, 1.35, 0.85, 0.2, n)
+        rim(motor, lead, 1, 0.08, 0.7)
+        motors.push((t, k) => {
+          motor.rotation.z = s * (t * 0.32 + k * 0.4)
+        })
+        break
+      }
       case 'rubin': {
         for (let i = 0; i < 3; i++) {
           const o = rim(

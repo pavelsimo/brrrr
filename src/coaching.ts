@@ -1,3 +1,4 @@
+import { canRefract } from './pulse.ts'
 import { jumpBufferTicks, type Game } from './sim.ts'
 import type { Surface } from './course.ts'
 import { under } from './slides.ts'
@@ -36,8 +37,21 @@ function edge(g: Game, pad: boolean, jump: string) {
 // instructions ahead of the player.
 export function coach(g: Game, pad: boolean, jump: string, gather: string) {
   const { ground, p } = g
+  if (g.ride && canRefract(g.ride, g.tick)) return [gather, g.gathering ? 'Switch to gold' : 'Switch to mint']
   if (!g.tick || g.ride || g.boss.active || g.tunnel || g.mask !== undefined) return
   const forward = pad ? '↑' : 'W'
+  const pulse = g.course.pulses?.[ground]
+  if (pulse) {
+    if (pulse.gather && pulse.spread)
+      return [
+        gather + ' / ' + jump,
+        g.gathering ? 'Mint left · Spread for right' : 'Gold right · Gather for left',
+      ]
+    const ready = g.gathering === !!pulse.gather
+    return ready
+      ? [forward + ' + ' + jump, 'Launch across the gap']
+      : [gather, pulse.gather ? 'Gather, then jump for a burst' : 'Spread, then jump over the banks']
+  }
   if (g.slide) return [pad ? '← / →' : 'A / D', 'Steer through the bends']
   if (g.level === 'ampere' && ground.startsWith('carrier'))
     return [forward + ' + ' + gather, 'Ride the stream']

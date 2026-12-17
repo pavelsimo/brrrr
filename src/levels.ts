@@ -1,3 +1,5 @@
+import { generations } from './generations.ts'
+import type { Pulse } from './pulse.ts'
 import { extend } from './kernel.ts'
 import type { Beam, Blocker } from './hazards.ts'
 import { withTunnel, type Tunnel } from './tunnel.ts'
@@ -26,6 +28,9 @@ export const levels = [
   'pascal',
   'turing',
   'rubin',
+  'tesla',
+  'fermi',
+  'ada',
 ] as const
 export type Level = (typeof levels)[number]
 export type EnemySpec = Point & { kind: 'dropout' | 'collector'; range: number; platform?: string }
@@ -46,6 +51,7 @@ export type Course = {
   gates: typeof gates
   lifts: (tick: number) => Surface[]
   pads: string[]
+  pulses?: Record<string, Pulse>
   checkpoints: string[]
   finish: number
   enemies: EnemySpec[]
@@ -81,6 +87,7 @@ const port = (z: number, y: number) => block('port', 0, z - 2, y, 14, 16)
 
 const layouts: Record<Level, Course> = {
   ...expansion,
+  ...generations,
   rubin: {
     name: 'Rubin',
     title: 'Switchback skyline',

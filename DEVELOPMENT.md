@@ -14,7 +14,7 @@ BROWSER=firefox npm run smoke
 npm run preview
 ```
 
-Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chromium uses software rendering. `REPLAY=1` adds thirteen route demonstrations, SM switching, reload checks, two- and three-block records, course bests and a rematch to the production smoke test. `CAPTURE=1` saves canvas samples under `test-results/`. Run `node tests/perf.mjs` for frame timing on an accelerated desktop.
+Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chromium uses software rendering. `REPLAY=1` adds sixteen route demonstrations, SM switching, reload checks, two- and three-block records, course bests and a rematch to the production smoke test. `CAPTURE=1` saves canvas samples under `test-results/`. Run `node tests/perf.mjs` for frame timing on an accelerated desktop.
 
 The [touch test](tests/touch.mjs) sends simultaneous Chromium touch contacts and checks course selection.
 
@@ -24,9 +24,10 @@ The [touch test](tests/touch.mjs) sends simultaneous Chromium touch contacts and
 
 [Peer copy tests](tests/peer-copy.test.ts) cover optional boosts in NVLink tunnels.
 
-- [levels.ts](src/levels.ts) and [expansion.ts](src/expansion.ts) define all nine layouts and encounters. [course.ts](src/course.ts) provides surface helpers and Hopper's routes. Positive Z means forward, so Three.js negates Z. [board.ts](src/board.ts) and [stages.ts](src/stages.ts) build platform and scenery meshes. [view.ts](src/view.ts) loads the original study assets, caches stages and renders the formation. [actors.ts](src/actors.ts) draws 08, bots and pickups.
+- [levels.ts](src/levels.ts), [expansion.ts](src/expansion.ts) and [generations.ts](src/generations.ts) define all twelve layouts and encounters. [course.ts](src/course.ts) provides surface helpers and Hopper's routes. Positive Z means forward, so Three.js negates Z. [board.ts](src/board.ts) and [stages.ts](src/stages.ts) build platform and scenery meshes. [view.ts](src/view.ts) loads the original study assets, caches stages and renders the formation. [actors.ts](src/actors.ts) draws 08, bots and pickups.
 - [encounters.ts](src/encounters.ts) handles patrols, stomps, capture and rescue, and five timed powers. [hazards.ts](src/hazards.ts) handles paired locks, cyclic heat, pulsing beams and sliding blocks. [hardware.ts](src/hardware.ts) builds the docks, route markers, streams, hazards, matrix display and animated turbines. Each pickup is single use per run. A new pickup replaces the current effect.
 - [sim.ts](src/sim.ts) runs at 120 Hz. The group runs at 12 units per second in either formation. Braking is a separate input for ground movement, jumps and slides. Overclock restores coherence even while gathered. [Coherence](src/coherence.ts) drains for seven seconds, then costs one follower per second starting at zero. Spreading restores two ticks per tick. The input layer toggles Gather and recordings store its active state each tick. A formation change takes 27 ticks. Each follower is tested for lateral clearance at the leader's landing line and at gates. Row depth is visual. The rail gathers the team automatically. Jump buffering and coyote time last 14 and 12 ticks respectively.
+- [Formation jumps](src/pulse.ts) use a deck ID and an optional destination per formation. On a two-way launch, keep the destinations at the same Z. Switching before halfway eases the original arc toward the other landing. [Pulse art](src/pulse-view.ts) samples the same curve as the simulation. [Course tests](tests/generations.test.ts) exercise both formations, alternate paths, chord rewards and boss counters.
 - Rubin connects rectangular decks with `railLinks`. Each entry names the departure deck, the arrival deck and a signed bend. A negative bend turns left first. [course.ts](src/course.ts) samples the curve by distance for the rider, followers, rings and [twin pipes](src/rail-view.ts). Climbs run at 16 units per second and drops at 20. The `drop` section in [kernel.ts](src/kernel.ts) adds the final descent. [Rail tests](tests/rails.test.ts) cover both directions, jumping off and recovery.
 - [slides.ts](src/slides.ts) supplies the same curved cross sections to collision detection and the meshes in [skyways.ts](src/skyways.ts). Slides accelerate toward 16 units per second, or 10 while braking. The last six units are flat. Leaving a side gives three ticks of jump grace. Moving platforms carry riders by their change in position each tick. Shrinking platforms check support against the new edges.
 - [tunnel.ts](src/tunnel.ts) inserts NVLink at a wide checkpoint. [levels.ts](src/levels.ts) defines each bend, gold packet and safe opening. Travel starts at 24 units per second along Z. Steering stays relative to the centerline. [tunnel-view.ts](src/tunnel-view.ts) and the [chase camera](src/motion-camera.ts) sample the same path. Turing rotates the housing one octagon face between gates, keeping the openings upright. Reduced motion freezes the lights and arcs and disables camera roll and zoom. [save.ts](src/save.ts) adjusts older ghost positions on load. Run `node --test tests/tunnel.test.ts` to check flight, camera clearance, collisions and checkpoint handoffs.
@@ -57,17 +58,17 @@ Live games enable `bossIntro` for a three-second GPU power-up at the top of the 
 
 [kernel.ts](src/kernel.ts) extends each layout after an NVLink section has been inserted. The original port becomes the dispatch checkpoint. Each section adds 48 units and a checkpoint.
 
-On the purple branch, [Bug Bash](src/relay.ts) executes one squad at a time. Gather selects even lanes and release selects odd lanes. A Jump within range commits the selected squad until contact. Both the HUD and [beetles](src/relay-view.ts) use the same timing window. [Bug Bash tests](tests/bug-bash.test.ts) exercise all 11 forks and a full Hopper race with 08.
+On the purple branch, [Bug Bash](src/relay.ts) executes one squad at a time. Gather selects even lanes and release selects odd lanes. A Jump within range commits the selected squad until contact. Both the HUD and [beetles](src/relay-view.ts) use the same timing window. [Bug Bash tests](tests/bug-bash.test.ts) exercise all 14 forks and a full Hopper race with 08.
 
-[boss.ts](src/boss.ts) runs one fight per block. The nine fights use different collision and timing rules. [boss-view.ts](src/boss-view.ts) reads the same trajectories and attack phases as the simulation to animate the Blender parts, moving targets and danger zones. [dome.ts](src/dome.ts) renders the arena and the final reduction from 32 partial sums to one. The reduction preserves the number of threads delivered. [Kernel tests](tests/kernel.test.ts) exercise the forks, dome lock, each boss and the reduction.
+[boss.ts](src/boss.ts) runs one fight per block. The twelve fights use different collision and timing rules. [boss-view.ts](src/boss-view.ts) reads the same trajectories and attack phases as the simulation to animate the Blender parts, moving targets and danger zones. [dome.ts](src/dome.ts) renders the arena and the final reduction from 32 partial sums to one. The reduction preserves the number of threads delivered. [Kernel tests](tests/kernel.test.ts) exercise the forks, dome lock, each boss and the reduction.
 
 [Counterplay](src/counterplay.ts) schedules dome volleys. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 27-tick window. If nothing lands in it, `whiffTicks` locks the next press for 48 ticks. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
 
-Rubin’s Helix is built in [boss-view.ts](src/boss-view.ts). For the other eight bosses, the Blender scene contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
+Rubin’s Helix is built in [boss-view.ts](src/boss-view.ts). [pulse-view.ts](src/pulse-view.ts) builds Short Circuit, Discord and Mirage. For the other eight bosses, the Blender scene contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
 
 ## Editing a course flythrough
 
-Edit `flythrough` beside the course layout in [levels.ts](src/levels.ts) or [expansion.ts](src/expansion.ts). Set `seconds` for the base shot. An NVLink section adds two seconds. [Flythrough](src/flythrough.ts) opens on the dispatch checkpoint near the middle of the course and ends at the gameplay camera. List `via` waypoints in order from dispatch toward the start.
+Edit `flythrough` beside the course layout in [levels.ts](src/levels.ts), [expansion.ts](src/expansion.ts) or [generations.ts](src/generations.ts). Set `seconds` for the base shot. An NVLink section adds two seconds. [Flythrough](src/flythrough.ts) opens on the dispatch checkpoint near the middle of the course and ends at the gameplay camera. List `via` waypoints in order from dispatch toward the start.
 
 ```ts
 flythrough: {
@@ -79,13 +80,13 @@ flythrough: {
 },
 ```
 
-`at` accepts a terrain or lift ID, resolved at tick zero, or a point in course coordinates. The camera looks toward that landmark from `side` units to the right, `height` above and `back` behind it. Defaults are 0, 9 and 15. Kepler and Turing generate both the bend and exit shots from each slide. Select the course with 1–9 to check framing and clearance after edits.
+`at` accepts a terrain or lift ID, resolved at tick zero, or a point in course coordinates. The camera looks toward that landmark from `side` units to the right, `height` above and `back` behind it. Defaults are 0, 9 and 15. Kepler and Turing generate both the bend and exit shots from each slide. Select the course with 1–9, 0, − or = to check framing and clearance after edits.
 
 The camera follows a spline with eased starts and stops. A separate preview animates the lifts and patrols while the race, recording and training clocks stay idle. Run `node --test tests/flythrough.test.ts` to check every path and handoff.
 
 ## Medals and ghost splits
 
-[Chain](src/chain.ts) reads the complete event list after each simulation tick. A loss on the landing tick takes priority over a new link. [Medal tests](tests/medals.test.ts) replay all nine courses against the targets in [medals.ts](src/medals.ts). Each course saves its fastest time, full delivery and best chain independently from the throughput record.
+[Chain](src/chain.ts) reads the complete event list after each simulation tick. A loss on the landing tick takes priority over a new link. [Medal tests](tests/medals.test.ts) replay all twelve courses against the targets in [medals.ts](src/medals.ts). Each course saves its fastest time, full delivery and best chain independently from the throughput record.
 
 [Splits](src/splits.ts) compares both runs at the same 15 Hz sample points. It records the first crossing of each tenth of the course so retries and different routes stay comparable. [Race audio](src/race-audio.ts) reads the interpolated frame’s game state. Keep its stereo pass timing in sync with [freight.ts](src/freight.ts) when changing train speeds.
 
@@ -126,6 +127,9 @@ The [input logs](tests/routes.ts) play from spawn without injecting game state. 
 | Pascal | 64.608 s | 0.50 |
 | Turing | 97.733 s | 0.33 |
 | Rubin | 43.650 s | 0.73 |
+| Tesla | 26.133 s | 1.22 |
+| Fermi | 30.408 s | 1.05 |
+| Ada Lovelace | 31.558 s | 1.01 |
 
 ## Asset inventory
 
@@ -136,14 +140,14 @@ The [input logs](tests/routes.ts) play from spawn without injecting game state. 
 | `public/hopper.glb` | Selected objects from [Experts.blend](art/Experts.blend), exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
 | `public/previews/*.webp` | Course camera views and transparent portraits rendered from the game’s Three.js scenes and character assets. |
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |
-| `public/music/*.ogg` | Nine course themes and one shared boss theme, each a 24-bar stereo loop. [score.py](art/score.py) contains the compositions and synthesizer. |
+| `public/music/*.ogg` | Twelve course themes and one shared boss theme, each a 24-bar stereo loop. [score.py](art/score.py) contains the compositions and synthesizer. |
 | Audio and sunrise | Synthesized effects and procedural pixel art. |
 | Fonts | Space Grotesk and Barlow Condensed from Fontsource, SIL Open Font License 1.1. |
 | Renderer and decoder | Three.js and meshoptimizer under MIT. Dependency and font notices ship in `public/licenses/`. |
 
 With music enabled, the game loads the selected course’s loop and the shared [boss theme](public/music/boss.ogg). Entering the dome switches to the boss theme until the dome clears. Both loops use the same Web Audio master gain as the effects.
 
-To render a track again, run `python art/score.py boss` or substitute a course name for `boss`. Install NumPy, SciPy and FFmpeg with libvorbis first. Omit the track name to render all ten.
+To render a track again, run `python art/score.py boss` or substitute a course name for `boss`. Install NumPy, SciPy and FFmpeg with libvorbis first. Omit the track name to render all thirteen.
 
 The game loads the GLBs directly. The Blender scenes and music generator in `art/` are editable sources. CI needs only the exported assets in `public/` to build the game.
 
@@ -151,7 +155,7 @@ The game loads the GLBs directly. The Blender scenes and music generator in `art
 
 [Full Warp](docs/trailer.mp4) opens with a 15-second short made with Baku and Blender 5.3. [Arrival.blend](art/Arrival.blend) contains the animated 07 model, three companions and the Hopper landing scene. The five shots start at frames 1, 106, 196, 301 and 406. Render frames 1–450 at 30 fps in Cycles. The captions, music and sound effects were added in the edit.
 
-The gameplay uses [recorded inputs](tests/routes.ts) from all nine courses at 60 fps with the HUD hidden. The cut includes two Perfect Gathers, [Warp Split](tests/split-route.ts), a glider roll, Tensor Core, Warp Shield and Megacore. The thread counter follows the simulation across cuts from Hopper to Rubin and back. The edit switches from [Hopper’s theme](public/music/hopper.ogg) to the [boss theme](public/music/boss.ogg) for the fights. The 96-thread finish uses Blackwell’s `core` route for 07 and teammates trained on `blackwell` and `right`.
+The gameplay uses [recorded inputs](tests/routes.ts) from the original nine courses at 60 fps with the HUD hidden. The cut includes two Perfect Gathers, [Warp Split](tests/split-route.ts), a glider roll, Tensor Core, Warp Shield and Megacore. The thread counter follows the simulation across cuts from Hopper to Rubin and back. The edit switches from [Hopper’s theme](public/music/hopper.ogg) to the [boss theme](public/music/boss.ogg) for the fights. The 96-thread finish uses Blackwell’s `core` route for 07 and teammates trained on `blackwell` and `right`.
 
 Keep the [README loop](docs/trailer.gif), 54-second video and [poster](docs/trailer.webp) in `docs/` so Vite leaves them out of the game build.
 

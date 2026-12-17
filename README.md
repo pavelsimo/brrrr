@@ -10,6 +10,10 @@ On a touchscreen, drag the left stick to move. Tap **Gather** once before or dur
 
 Blue **08** [speaks up as you run](docs/playing.md#your-companion-08). Watch for shortcuts, boss hints and the occasional bad joke.
 
+## Three new courses
+
+Open the course picker and press **0** for Tesla, **−** for Fermi or **=** for Ada Lovelace. [Jump across a row of memory, play a chord on moving platforms or switch rooftops in midair](docs/playing.md#formation-jumps).
+
 ## One warp, 32 threads
 
 You’re **Thread 07**, a little robot running on a GPU. Every robot in your pack is a thread, and each thread has its own **lane** in the **warp**.
@@ -18,7 +22,7 @@ You and three other robots start awake. Each gold ring wakes four more until all
 
 A jump that’s easy for you can leave half the warp in the gap. Toggle **Gather** for a narrow landing without losing speed. Watch the coherence ring. You lose a thread after seven seconds together, then one per second. Spread out to recharge twice as fast. Your score is **threads delivered per second**. Land all 32 on a platform too narrow for your spread formation without using shared memory for a **Perfect Gather**.
 
-Earn **27 medals** across nine courses. Deliver a full warp, string together clean jumps and dodges, and beat the clock. Each medal stays yours across runs.
+Earn **36 medals** across twelve courses. Deliver a full warp, string together clean jumps and dodges, and beat the clock. Each medal stays yours across runs.
 
 Drifting off course? While spread out, steer sideways and tap **Jump** again for a [Warp Shuffle](docs/playing.md#warp-shuffle). The farther your wing reaches, the farther you can move.
 
@@ -26,7 +30,7 @@ Take the purple branch for [Bug Bash](docs/playing.md#bug-bash). Gather for mint
 
 On Hopper, try [Warp Split](docs/playing.md#warp-split). Jump while gathered on the twin arrows before the purple fork. Steer both halves through three pairs of rings.
 
-Try the [13 glider routes](docs/playing.md#take-the-high-route) and 79 optional targets. Tap Gather, then press **Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
+Try the [16 glider routes](docs/playing.md#take-the-high-route) and 98 optional targets. Tap Gather, then press **Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
 
 In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 

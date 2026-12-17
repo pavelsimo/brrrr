@@ -172,6 +172,15 @@ export function battleSound(audio: Audio, game: Game) {
   }
 
   switch (level) {
+    case 'tesla':
+      if (b.chargeTicks === 1) play('sine', 220, 880, 0.35, 0.08, pan(b.socket.x))
+      break
+    case 'fermi':
+    case 'ada': {
+      const hz = level === 'fermi' ? [349, 440, 523, 698][b.hits] : b.socket.high ? 1047 : 523
+      if (t === 1 || t === 30 || t === 180) play('sine', hz, hz, 0.38, 0.08, pan(b.socket.x))
+      break
+    }
     case 'rubin': {
       const ring = b.hoop
       const hz = ring.high ? 784 : 392

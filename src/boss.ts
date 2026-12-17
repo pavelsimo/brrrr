@@ -6,6 +6,27 @@ import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
 
 const guardians = {
+  tesla: {
+    name: 'Short Circuit',
+    opening: 'Gather inside mint',
+    hp: 3,
+    sides: 6,
+    tip: 'Gather inside each mint socket until it fills. Move on as soon as the charge fires.',
+  },
+  fermi: {
+    name: 'Discord',
+    opening: 'Sprint through gold',
+    hp: 4,
+    sides: 8,
+    tip: 'Spread and run through each gold key at speed. Keep moving to dodge the volley.',
+  },
+  ada: {
+    name: 'Mirage',
+    opening: 'Jump into gold',
+    hp: 3,
+    sides: 5,
+    tip: 'Jump into the floating gold prism. Gather on the ground for mint, then jump for gold again.',
+  },
   rubin: {
     name: 'Helix',
     opening: 'Jump through gold',
@@ -85,6 +106,8 @@ export const fists = [
   { x: 5, z: 0 },
   { x: 0, z: 3.3 },
 ]
+export const socketRadius = 2.25
+export const socketCharge = 42
 export const beamStart = 78
 export const lockTick = 204,
   blastTick = 300
@@ -364,7 +387,17 @@ export class Boss {
     const arc = Math.sin(u * Math.PI)
     return { x: 6 * (i - 1 + (to - i) * (0.5 - 0.5 * Math.cos(u * Math.PI))), z: 1 + 3 * (i - 1) * arc }
   }
+  // The target stays put after a miss. Only a hit advances the phrase.
+  get socket() {
+    const keys = this.level === 'fermi' ? [-5, 5, -5, 5] : [-5, 5, 0]
+    const x = keys[this.hits] ?? 0
+    const z = this.level === 'fermi' ? -4 : this.hits === 2 ? 2 : -3
+    const high = this.level === 'ada' && this.hits !== 1
+    return { x, z, high, gather: !high && this.level !== 'fermi' }
+  }
+  chargeTicks = 0
   private retry() {
+    this.chargeTicks = 0
     this.volley.length = 0
     this.phase = 0
     this.attempts++
@@ -372,12 +405,16 @@ export class Boss {
     this.crossed = 0
   }
   private strike(g: Game, x: number, z: number, y = 1) {
+    this.chargeTicks = 0
     if (this.level === 'ampere') this.ram = { x: g.v.x, z: g.v.z }
     this.crossed = 0
     // Commit the objective immediately so a crossing cannot score twice.
     // Time the damage flash, HUD, audio and collapse to the return flight.
     // A reflected vent already travelled to the visor before strike().
     const remote =
+      this.level === 'tesla' ||
+      this.level === 'fermi' ||
+      this.level === 'ada' ||
       this.level === 'rubin' ||
       this.level === 'blackwell' ||
       this.level === 'kepler' ||
@@ -440,6 +477,25 @@ export class Boss {
     if (this.level === 'blackwell' && t <= lockTick) this.lock = { x, z }
     this.barrage(g, x, y, z)
     switch (this.level) {
+      case 'tesla':
+      case 'fermi':
+      case 'ada': {
+        const q = this.socket
+        const inside = distance(x, z, q) <= socketRadius
+        const folded = g.tight > 0.7 && !!g.ground
+        if (this.level === 'tesla') this.chargeTicks = inside && folded ? this.chargeTicks + 1 : 0
+        const hit =
+          this.level === 'tesla'
+            ? this.chargeTicks >= socketCharge
+            : this.level === 'fermi'
+              ? !!g.ground && speed >= 8 && g.tight < 0.3
+              : q.high
+                ? y > 1.2
+                : folded
+        if (inside && hit) this.strike(g, q.x, q.z, q.high ? 2.4 : 0.6)
+        else if (t >= 300) this.retry()
+        break
+      }
       case 'rubin': {
         const q = this.hoop
         if (t === 90) g.emit('warning')
@@ -685,6 +741,18 @@ export class Boss {
         true,
       )
     switch (this.level) {
+      case 'tesla':
+        return hint(
+          'Mint socket',
+          this.chargeTicks ? 'Stay gathered' : 'Gather inside mint',
+          this.chargeTicks / socketCharge,
+        )
+      case 'fermi':
+        return hint('Gold key', 'Spread and sprint through', t / 300)
+      case 'ada':
+        return this.socket.high
+          ? hint('High prism', 'Jump into gold', t / 300)
+          : hint('Low prism', 'Gather on mint', t / 300)
       case 'rubin': {
         const { high, z } = this.hoop
         const near = z - (g.p.z - this.center.z) < 5

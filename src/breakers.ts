@@ -105,6 +105,21 @@ function placements(g: Game) {
       set('crown', 'surge', -1)
       set('crown', 'join10', -4)
       break
+    case 'tesla':
+      for (const id of ['word1', 'word2', 'word3', 'word4', 'word5', 'write']) set('low', id)
+      break
+    case 'fermi':
+      for (let i = 0; i < 6; i++) set('ram', 'bank' + i)
+      set('ram', 'bassOut')
+      break
+    case 'ada':
+      set('high', 'rose', -4)
+      set('low', 'dawn', 3)
+      set('high', 'facet', -4)
+      set('low', 'focus', 3)
+      set('high', 'green', -4)
+      set('low', 'jade', 4)
+      break
     case 'rubin':
       set('high', 'west', -6, 1)
       set('high', 'east', -6, -1)

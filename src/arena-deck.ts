@@ -122,6 +122,9 @@ export const accents = {
   maxwell: 0xffae33,
   pascal: 0x41dae2,
   turing: 0x7d80ff,
+  tesla: 0x50fce6,
+  fermi: 0xff9a34,
+  ada: 0x42caff,
   rubin: 0x66e8f5,
 }
 

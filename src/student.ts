@@ -112,7 +112,7 @@ function observe(g: Game) {
   for (const q of g.lifts) {
     const near = Math.abs(p.z - q.z) < 20
     features.push(near ? q.x * 0.5 : 0)
-    if (g.level === 'pascal' || g.level === 'turing') {
+    if (g.level === 'pascal' || g.level === 'turing' || g.level === 'fermi') {
       features.push(near ? q.y - p.y : 0, near ? q.w! : 0)
     }
   }

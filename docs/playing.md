@@ -16,7 +16,7 @@ On a touchscreen, tap **Press Start**, then **Play course**. Tap **Skip** to ski
 
 Tap the rim of the stick for immediate movement or drag from the center to ease into a turn. Tap **Gather** before a jump or in midair. It stays on when you lift your thumb. Tap the same button, now labeled **Spread**, to open the pack. You can also slide between the two buttons to trigger both actions.
 
-To try another course, swipe across the cards or use the arrows or D-pad after the first press. All nine courses are open.
+To try another course, swipe across the cards or use the arrows or D-pad after the first press. All twelve courses are open.
 
 | Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ To try another course, swipe across the cards or use the arrows or D-pad after t
 | Brake | Hold B | Left trigger |
 | Look around | Drag, Q to center | Right stick |
 | Restart | R | Y |
-| Choose a course | L, or 1–9 to launch directly | Back, then D-pad and A |
+| Choose a course | L, or 1–9, 0, − and = to launch directly | Back, then D-pad and A |
 | Pause | Esc | Start |
 | Mute all sound | M | X while paused |
 | After a finish | R to retry, Enter for the next course, click Run details | A to retry, X for the next course, B for details |
@@ -49,7 +49,7 @@ With **Hints** on, the controls change as you approach these turns. The opening 
 
 ## Take the high route
 
-Look for blue wing pads on all nine courses. On Hopper the first one sits before the relay fork. Tap **Gather** on the deck, then press **Jump** on the pad to launch. If you land already gathered, spread and tap Gather again. Steer left or right to line up each gate.
+Look for blue wing pads on all twelve courses. On Hopper the first one sits before the relay fork. Tap **Gather** on the deck, then press **Jump** on the pad to launch. If you land already gathered, spread and tap Gather again. Steer left or right to line up each gate.
 
 - **Gold** needs spread wings. Spread before you pass through.
 - **Mint** needs folded wings. Stay gathered as you dive.
@@ -57,11 +57,21 @@ Look for blue wing pads on all nine courses. On Hopper the first one sits before
 
 Each new gate you hit boosts your speed and wakes up to four threads. Miss one and you slow down. Hit every gate or roll through the drones to fill shared memory and clear nearby locks and patrols at the landing.
 
+## Formation jumps
+
+On courses 10–12, a dotted arc shows where **Jump** will take you. Any part of the marked deck works. On a single-color deck, switch to the other formation for a normal jump.
+
+The routes borrow three ideas from [Modal’s GPU Glossary](https://modal.com/gpu-glossary). The game takes a few liberties with the hardware.
+
+- **Tesla** turns [memory coalescing](https://modal.com/gpu-glossary/perf/memory-coalescing) into a shortcut. Nearby memory requests can share a transfer. Gather on mint to cross a row in one jump.
+- **Fermi** turns [bank conflicts](https://modal.com/gpu-glossary/perf/bank-conflict) into a musical choice. Different banks can work in parallel. Spread on gold to play them together, or stay gathered and land on each moving key separately. Play all three keys in a group to wake up to eight threads, once per group.
+- **Ada Lovelace** takes its branching paths from [warp divergence](https://modal.com/gpu-glossary/perf/warp-divergence). Your entire pack follows one branch. Gather for mint on the left or spread for gold on the right. Toggle formation once during the first half of the jump to bend the arc toward the opposite landing.
+
 ## Matrix floors
 
 Try **Volta** and run straight ahead. The floor lights up the row and column under 07. The signs along the edges stand for +1 and −1. Multiply the four pairs and add them to get the number at the crossing. When all four signs match, the answer is **+4**.
 
-Run or land on a **gold +4** to fill shared memory and build your chain. The floor turns blue once you’ve claimed it. Each floor pays once per run. Look for diamonds, chevrons and diagonal stripes across all nine courses.
+Run or land on a **gold +4** to fill shared memory and build your chain. The floor turns blue once you’ve claimed it. Each floor pays once per run. Look for diamonds, chevrons and diagonal stripes across all twelve courses.
 
 ## Practice on the way to the dome
 
@@ -148,6 +158,9 @@ Each pair boosts your speed, adds to your chain and wakes or revives up to four 
 | Pascal | Follow the outside springs around the piston stacks. Cut right for Tensor and steer left onto the anvil. |
 | Turing | Follow the rim around the pulsing pads. Steer around both sweepers on the late descent. |
 | Rubin | After the long drop, grab the shield before takeoff. Leap left to smash the lock. Dodge right, then cut back left for Cache. |
+| Tesla | Jump from the first dock while spread. Gather in the air and zigzag through the mint hoops for shared memory. |
+| Fermi | Take the left dock for Warp Shield and jump while gathered onto the first moving key. Listen for the chord on the third. |
+| Ada Lovelace | Take both high rails by choosing mint first and gold second. For both low routes, reverse the order. |
 
 ## Break the dome
 
@@ -166,6 +179,9 @@ Red circles warn where a volley will land. Step clear, or wait for the circle un
 | Pascal | Stack Overflow | Run onto the piston and steer forward into the high eye. Dodge the low sweep on your way to the next piston. |
 | Turing | Race Condition | Remember which moth wears the crown. Follow it through the Warp Shuffle and jump into it once the copies separate. A decoy costs threads. |
 | Rubin | Helix | Steer to bait the hoop, then line up with the marked lane. Jump through the high gold hoops and gather on the ground through the low mint hoop. |
+| Tesla | Short Circuit | Gather inside each mint socket until it fills. Leaving early resets the charge. |
+| Fermi | Discord | Spread and sprint through four gold keys. Reverse as soon as the next key appears. |
+| Ada Lovelace | Mirage | Jump into gold, gather on the ground at mint, then jump for the last gold prism. |
 
 Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the dotted line stops tracking you, run sideways to dodge. For a counterattack, stay in its path and tap **Gather** when the line turns amber. From a standstill you have about 0.4 seconds. A clean return hits the visor.
 
@@ -215,3 +231,6 @@ For a faster line, follow the diagonal arrow to a gold packet. Tap **Jump** afte
 7. **Pascal · Skyline lift**. Climb twelve pistons in groups of three. Watch the sliding blocks as you move to the front of each lift, then jump near the top. The wide ledges save your climb.
 8. **Turing · Pulse cascade**. Each of the six **Shader Pipeline** slides ends with a jump to a platform that grows and shrinks. After the third slide, steer through six quick turns in NVLink. Aim for the center and jump again to solid ground. The outline shows each platform’s maximum size.
 9. **Rubin · Switchback skyline**. Run between the mint stripes to ride the first **PCIe Rail**. Jump left to SM 81 for Megacore or right to SM 82 for Warp Shield. Jump back to the middle and ride down. Gather for the gate, jump the gap and clear the patrol. Ride up to the fork, then take the last drop to the narrow platforms. Each rail ends at a checkpoint.
+10. **Tesla · Burst boulevard**. Jump to either dock and gather for the first burst. Keep the pack tight through the gate, then jump to the next mint deck. Take the narrow strip after the matrix floor. Past Bug Bash, grab Megacore on the right and burst from the next checkpoint.
+11. **Fermi · Bank organ**. Spread and jump to vault the first three keys. Gather for the two round pins, then spread on the next gold deck. After the gate, gather for one more pin. Cross the three bells past Bug Bash and spread for the final vault.
+12. **Ada Lovelace · Prism relay**. Choose a rail or the rooftops at each prism. Jump back to the middle after each branch. Beyond Bug Bash, pick up Warp Shield on the middle step to break the lock, then jump from the final prism and steer back to the center on your next jump.

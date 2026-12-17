@@ -17,6 +17,9 @@ import {
   pascal,
   turing,
   rubin,
+  tesla,
+  fermi,
+  ada,
 } from './routes.ts'
 import { type Level } from '../src/levels.ts'
 
@@ -50,6 +53,9 @@ for (const [level, script, required] of [
   ['pascal', pascal, series('piston', 12)],
   ['turing', turing, [...series('slide', 6, 1), ...series('pulse', 6)]],
   ['rubin', rubin, ['roof', 'west', 'ridge', 'valley', 'launch', 'dispatch', 'join1']],
+  ['tesla', tesla, ['west', 'bus', 'address', 'buffer', 'byte', 'burstEnd']],
+  ['fermi', fermi, ['east', 'treble', 'pinA', 'pinB', 'chord', 'octave', 'crescendo']],
+  ['ada', ada, ['west', 'sky', 'prism', 'sun', 'flare', 'jade']],
 ] as const) {
   test(
     level + ' via ' + required[0] + ': 07 and the saved student independently finish with 32 lanes',

@@ -15,6 +15,9 @@ const patterns: Record<Level, string> = {
   maxwell: 'MGMG',
   pascal: 'GMGM',
   turing: 'MGMGM',
+  tesla: 'MGM',
+  fermi: 'GMGM',
+  ada: 'MGMGM',
   rubin: 'GMGMG',
 }
 

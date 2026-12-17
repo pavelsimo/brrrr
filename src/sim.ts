@@ -1,3 +1,4 @@
+import { planPulse, refract, rideSample, type Ride } from './pulse.ts'
 import { Coherence } from './coherence.ts'
 import { approach, fold, runningSpeed, steer, move, contact, NearestRim } from './landing.ts'
 import { splitRoute, WarpSplit, onSplitPad } from './warp-split.ts'
@@ -267,7 +268,8 @@ export class Game {
   shared = 0
   delay = 0
   tunnel?: TunnelRun
-  ride?: { from: Point; to: Surface; start: number; duration: number; kind: 'slipstream' | 'catapult' }
+  ride?: Ride
+  bankKeys = 0
   hold = 0
   get cube() {
     return !this.glide && !this.split && this.encounters.effect === 'tensor'
@@ -278,33 +280,27 @@ export class Game {
   get armored() {
     return this.mega || this.cube
   }
-  startRide(id: string, kind: 'slipstream' | 'catapult', duration: number) {
-    const to = this.course.terrain.find((s) => s.id === id)!
-    this.ride = { from: { ...this.p }, to, kind, start: this.tick, duration }
+  private startRide(ride: Ride) {
+    this.ride = ride
     this.ground = ''
     this.coyote = this.buffer = this.flight = this.hold = 0
-    this.emit(kind)
+    this.emit(ride.kind)
   }
   // An assisted jump still covers the full distance in course space.
   rideStep() {
-    const { from, to, kind, start, duration } = this.ride!
-    const u = (this.tick - start) / duration,
-      height = kind === 'catapult' ? 6 : 3
-    const z = to.z - (kind === 'slipstream' ? 3 : 0)
-    this.v = {
-      x: ((to.x - from.x) * HZ) / duration,
-      z: ((z - from.z) * HZ) / duration,
-      y: ((to.y - from.y + 4 * height * (1 - 2 * u)) * HZ) / duration,
-    }
-    this.p = {
-      x: from.x + (to.x - from.x) * u,
-      y: from.y + (to.y - from.y) * u + 4 * u * (1 - u) * height,
-      z: from.z + (z - from.z) * u,
-    }
+    const ride = this.ride!
+    if (ride.prism) refract(this, ride)
+    const { to, kind, start, duration } = ride
+    const u = (this.tick - start) / duration
+    const sample = rideSample(ride, u)
+    this.v = sample.v
+    this.p = sample.p
     if (u >= 1) {
       this.ride = undefined
-      this.brake = 1
-      this.tight = 1
+      if (kind !== 'pulse') {
+        this.brake = 1
+        this.tight = 1
+      }
       this.land(to)
       this.v.x = 0
       this.v.z = speed
@@ -637,18 +633,22 @@ export class Game {
       this.after()
       return
     }
+    if (i.jump || this.buffer) {
+      const ride = planPulse(this)
+      if (ride) return this.startRide(ride)
+    }
     const catapult = this.hopper && ['02', '06'].includes(this.ground) && dir.z > 0.92
     const surf = this.level === 'ampere' && this.ground.startsWith('carrier') && i.gather && dir.z > 0.7
     this.hold = catapult || surf ? this.hold + 1 : 0
     if (!i.jump && this.hold >= (catapult ? 14 : 23)) {
-      if (catapult) this.startRide('04', 'catapult', 93)
-      else
-        this.startRide(
-          this.ground === 'carrier' ? 'sync' : 'merge',
-          'slipstream',
-          this.ground === 'carrier2' ? 135 : 88,
-        )
-      return
+      const id = catapult ? '04' : this.ground === 'carrier' ? 'sync' : 'merge'
+      return this.startRide({
+        from: { ...this.p },
+        to: this.course.terrain.find((s) => s.id === id)!,
+        kind: catapult ? 'catapult' : 'slipstream',
+        duration: catapult ? 93 : this.ground === 'carrier2' ? 135 : 88,
+        start: this.tick,
+      })
     }
     const p = this.p,
       v = this.v
@@ -907,6 +907,19 @@ export class Game {
         this.dockedAt = this.tick
         if (this.tight >= 0.8) this.shared = 4
         this.emit('dock', Number(this.dock))
+      }
+    }
+    if (this.level === 'fermi' && s.id.startsWith('bank')) {
+      const key = Number(s.id.slice(4))
+      const bit = 1 << key
+      if (!(this.bankKeys & bit)) {
+        this.bankKeys |= bit
+        this.emit('note', key)
+        const chord = 7 << (key < 3 ? 0 : 3)
+        if ((this.bankKeys & chord) === chord) {
+          this.wake(8)
+          this.emit('chord')
+        }
       }
     }
     if (this.course.pads.includes(s.id)) {

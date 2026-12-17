@@ -24,6 +24,8 @@ import {
   tau,
 } from './geometry.ts'
 import {
+  socketRadius,
+  socketCharge,
   beamStart,
   blastTick,
   clamp,
@@ -88,6 +90,37 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
   }
   function build(): Update {
     switch (level) {
+      case 'tesla':
+      case 'fermi':
+      case 'ada': {
+        const mark = target(parts, socketRadius, mint)
+        const light = bright(gold, 1.5)
+        const floor = marker(parts, light, socketRadius)
+        const prism = add(parts, new T.Mesh(new T.OctahedronGeometry(1.05), light))
+        const glow = halo(parts, gold, 5, 0.46, 0, 0, 0)
+        return (g, time, _, reduced) => {
+          const b = g.boss
+          const { x, z, high, gather } = b.socket
+          const color = gather ? mint : gold
+          const visible = !b.defeated
+          light.color.setHex(color).multiplyScalar(1.5)
+          floor.visible = visible
+          floor.position.set(x, 0.17, -z)
+          floor.rotation.y = reduced ? 0 : time * 0.65
+          const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / 300
+          mark(visible, x, -z, time, fill, false, 0.16, color)
+          prism.visible = glow.visible = visible && level === 'ada'
+          prism.position.set(x, high ? 2.45 : 0.68, -z)
+          prism.scale.setScalar(high ? 1 : 0.54)
+          prism.rotation.y = reduced ? 0 : time * 1.7
+          glow.position.copy(prism.position)
+          glow.material.color.setHex(color)
+          if (!reduced)
+            wings.forEach((wing, i) => {
+              wing.rotation.z += (i ? 1 : -1) * 0.28 * Math.sin(time * 4 + fill * Math.PI)
+            })
+        }
+      }
       case 'rubin': {
         const ring = add(parts, new T.Group())
         const light = bright(gold, 1.52)

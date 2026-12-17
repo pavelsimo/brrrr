@@ -4,6 +4,13 @@ import type { Level } from './levels.ts'
 
 // Time of arrival at each point in the model's rest pose.
 const entrances = {
+  tesla: { seconds: 0.91, color: 0xffbe47, field: 'return .15 + .12*abs(p.x) + .043*floor(p.y*2.);' },
+  fermi: { seconds: 1.04, color: 0xadff52, field: 'return .31 + .21*sin(3.*p.x) + .09*p.y;' },
+  ada: {
+    seconds: 1.15,
+    color: 0xff66ca,
+    field: 'return .1 + .12*length(p.xy) + .13*cos(5.*atan(p.y,p.x+.0001));',
+  },
   rubin: {
     seconds: 1.05,
     color: 0x54ffdc,

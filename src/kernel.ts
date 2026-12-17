@@ -6,6 +6,9 @@ import type { Course, Level } from './levels.ts'
 
 // Each section includes its exit checkpoint. The next one starts there.
 const programs = {
+  tesla: ['forkR', 'stride', 'burst'],
+  fermi: ['forkL', 'chimes', 'organ'],
+  ada: ['forkR', 'spectrum', 'refraction'],
   rubin: ['forkL', 'drop', 'skyline', 'helix'],
   hopper: ['forkR', 'switchyard', 'deadlock'],
   volta: ['forkL', 'capacitors', 'arc', 'transformer', 'overload', 'discharge'],

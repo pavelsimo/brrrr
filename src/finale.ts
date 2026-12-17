@@ -70,6 +70,55 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     })
   }
   switch (name) {
+    case 'stride':
+      road('interleave', 0, 8, 18, 12)
+      road('strideA', -3, 21, 29, 6, 1)
+      road('strideB', 3, 21, 29, 6, 1)
+      road('write', 0, 33, 40, 10, 2)
+      item('clone', -3, 23, 1)
+      lock(-3, 27, 1)
+      item('mega', 3, 23, 1)
+      bot(3, 27, 1, 1)
+      return 2
+    case 'burst':
+      road('fragmentA', -3, 11, 19, 7)
+      road('fragmentB', 2, 22, 30, 7)
+      road('burstEnd', 0, 32, 40, 14)
+      block(-3, 16, 2)
+      item('cache', 2, 25)
+      break
+    case 'chimes':
+      drum('bellA', -2, 15, 4.5, 1)
+      drum('bellB', 2, 26, 4, 2)
+      drum('bellC', -1, 36, 3.5, 3)
+      item('clock', -2, 15, 1)
+      road('bass', 10, 10, 23, 6, 1.5)
+      road('bassOut', 9, 26, 39, 7, 3)
+      block(10, 19, 1.5, 1.5)
+      item('cache', 9, 29, 3)
+      return 3
+    case 'organ':
+      piston('keyA', 14, 0, 60, -3)
+      piston('keyB', 25, 2, 135, 3)
+      road('crescendo', 0, 32, 40, 12, 5)
+      item('tensor', 0, 36, 5)
+      return 5
+    case 'spectrum':
+      road('red', 0, 8, 17, 15)
+      road('green', 0, 20, 29, 11, 1)
+      road('blue', 0, 32, 40, 7, 2)
+      block(-4, 12, 2)
+      block(4, 12, 2)
+      item('clone', 0, 24, 1)
+      lock(0, 35, 2)
+      return 2
+    case 'refraction':
+      road('jade', -5, 22, 36, 7, 4)
+      road('honey', 5, 22, 36, 10, 1)
+      item('clock', -5, 31, 4)
+      item('mega', 5, 30, 1)
+      bot(5, 34, 3, 1, 'collector')
+      return 2
     // Cut left and weave through traffic or flatten the convoy on the right.
     case 'switchyard':
       road('freight', 4.5, 8, 40, 7)

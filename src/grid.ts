@@ -12,6 +12,9 @@ function pair(base: number): Dock[] {
 }
 export const hopperRoutes = { rail: 'PCIe Rail', pads: 'HBM Stack', bypass: 'L2 Bypass' }
 export const docks: Record<Level, Dock[]> = {
+  tesla: pair(90),
+  fermi: pair(100),
+  ada: pair(110),
   kepler: pair(40),
   maxwell: pair(50),
   pascal: pair(60),

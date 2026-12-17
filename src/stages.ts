@@ -1,3 +1,4 @@
+import { pulseCity } from './pulse-view.ts'
 import { railArt, skyline } from './rail-view.ts'
 import { skyway } from './skyways.ts'
 import * as T from 'three'
@@ -39,7 +40,12 @@ export function stage(level: Level) {
     const { x, y, z } = s
     if (s.w) {
       slab(g, s, s.id === 'port' ? gold : neon)
-      if (s.d! >= 11 && !course.matrices.has(s.id) && !course.rails.some((link) => link.from === s))
+      if (
+        !course.pulses?.[s.id] &&
+        s.d! >= 11 &&
+        !course.matrices.has(s.id) &&
+        !course.rails.some((link) => link.from === s)
+      )
         guide(g, s, course.terrain, z + 1, neon)
       if (s.w >= 10) {
         const h = y + 16
@@ -69,7 +75,7 @@ export function stage(level: Level) {
   const lifts = initial.map((s) => {
     const mesh = add(root, new T.Group())
     slab(mesh, { ...s, x: 0, z: 0, y: 0 }, gold)
-    if (level === 'pascal') {
+    if (level === 'pascal' || level === 'fermi') {
       drum(mesh, steel, 1.25, 8, 0, 24).position.y = -5
       for (let n = 0; n < 6; n++)
         drum(mesh, n % 2 ? neon : copper, 1.4, 0.26, 0, 24).position.y = -1.42 - 0.58 * n
@@ -95,8 +101,9 @@ export function stage(level: Level) {
     box(g, i % 5 ? steel : low, 0.24, 0.14, length, i, -15, -length / 2 + 12)
   }
   for (const rail of course.rails) railArt(g, rail)
-  if (extra || level === 'rubin') {
-    if (level === 'rubin') skyline(g, length, neon)
+  if (extra || level === 'rubin' || course.pulses) {
+    if (course.pulses) pulseCity(g, level, length, neon)
+    else if (level === 'rubin') skyline(g, length, neon)
     else skyway(level, g, root, neon, gold)
     batch(g, 'course')
     return { root, barriers, lifts, initial, scenery: g, fans }

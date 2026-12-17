@@ -11,6 +11,9 @@ const greetings: Record<Level, string> = {
   maxwell: 'We’re hopping freight trains!',
   pascal: 'Those pistons go all the way up!',
   turing: 'The pads grow. Watch their edges!',
+  tesla: 'Gather on mint. Let’s jump the row!',
+  fermi: 'Spread on gold. All keys at once!',
+  ada: 'Gather goes left. Spread goes right!',
   rubin: 'Spot the gold rail on the left?',
 }
 
@@ -41,6 +44,9 @@ const bosses: Record<Level, [string, string, string]> = {
   ],
   pascal: ['How do we get up there?', 'That piston reaches the eye!', 'Ride the piston. Steer forward!'],
   turing: ['Three moths. One crown.', 'Keep your eye on the crown.', 'Track it through the swap, then jump!'],
+  tesla: ['One socket for all of us?', 'Stay inside the mint ring.', 'Gather and hold still in mint!'],
+  fermi: ['Race you to the gold key!', 'It needs a running start.', 'Spread and sprint through gold!'],
+  ada: ['Two colors. Two tricks.', 'Check the height of the prism.', 'Jump for gold. Gather for mint!'],
   rubin: ['Those hoops are aiming at us!', 'Gold hoops are up high.', 'Line up. Jump as gold reaches you!'],
 }
 
