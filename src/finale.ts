@@ -92,7 +92,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       block(0, 20, 1.3)
       lock(0, 28)
       road('flyover', -7, 10, 26, 7, 1.6)
-      road('offramp', -6, 29, 39, 7, 1)
+      road('offramp', -8, 29, 39, 7, 1)
       item('clock', -7, 14, 1.6)
       beam(-7, 22, 6, 40, 1.6)
       break
@@ -178,7 +178,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       drum('orbitA', -8, 11, 3.2, 0, true)
       drum('orbitB', -10, 25, 3.8, 3, true)
       item('cache', -8, 20, 6)
-      ferry('shuttle', 9, 23, 2, 5.5, 21, 2.4, 1)
+      ferry('shuttle', 11.5, 23, 2, 5.5, 21, 2.4, 1)
       return 3.55
     case 'crossfire':
       road('violet', 3.3, 9, 23, 8, 1.4)
@@ -241,7 +241,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       road('needle', -3, 10, 18, 4.5, 2)
       road('crossbar', 0, 18, 24, 10, 2)
       road('spire', 3.65, 24, 30, 5.1, 2)
-      road('elbow', 0.6, 30, 35, 10, 2)
+      road('elbow', 0, 30, 35, 10, 2)
       road('throat', -1.7, 35, 40, 4.4, 2)
       // Collect before takeoff so the player can still choose either bypass.
       item('clone', -0.5, 3.5)
@@ -271,8 +271,8 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       bot(-4.5, 19, 1.5)
       bot(-5, 29, 1, 0, 'collector')
       c.heat.push(point(-5, 34))
-      ferry('crateA', 6, 16, 1, 7, 10, 3.8, 0)
-      ferry('crateB', 6, 32, 1, 7, 10, 3.8, Math.PI)
+      ferry('crateA', 6, 16, 1, 7, 10, 2.5, 0)
+      ferry('crateB', 6, 32, 1, 7, 10, 2.5, Math.PI)
       item('cache', 6, 11, 1)
       break
     case 'furnace':
@@ -296,7 +296,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     // Run across the first pallet before it retreats, then jump from
     // its right lip. The upper catwalk gives a narrow alternative.
     case 'transfer':
-      ferry('palletA', -1.5, 15, 0, 9.5, 14, 2.8, 4.52)
+      ferry('palletA', 0.5, 15, 0, 6.5, 14, 2.8, 4.52)
       ferry('palletB', 7, 33.5, 1.4, 8.5, 13, 2.7, 5.35)
       block(1.45, 20, 1.1)
       item('cache', 5, 31, 1.4)
@@ -375,7 +375,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       item('tensor', 0, 16, 1.6)
       lock(0, 31, 3)
       drum('jumpA', 8, 12, 3, 0, true)
-      drum('jumpB', 8, 25, 3.6, 3, true)
+      drum('jumpB', 10.5, 25, 3.6, 3, true)
       item('cache', 8, 19, 6.8)
       return 3
     case 'mirror':
@@ -401,7 +401,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       lock(-4.5, 29)
       bot(-4.5, 35, 2, 0, 'collector')
       road('rightInput', 6, 8, 18, 8)
-      pulse('rightPulse', 6, 31, 1, 4.5)
+      pulse('rightPulse', 7.5, 31, 1, 4.5)
       item('cache', 6, 12)
       break
     case 'cascade': {

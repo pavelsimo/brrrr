@@ -65,6 +65,8 @@ test('every course puts scattered threads on solid ground', () => {
       g.p = { x: s.x, y: s.y, z: s.z }
       g.lanes = 32
       g.lose(4)
+      if (g.course.checkpoints.includes(s.id) || s.id === 'runway')
+        assert.equal(g.loose.length, 1, level + ' ' + s.id)
       for (const q of g.loose)
         assert.ok(
           g.course.terrain.some((d) => d.y === q.y && on(q, d, 0)),
@@ -162,4 +164,42 @@ test('ranks reward a full pack, then speed, and name the next step', () => {
   assert.equal(grade('hopper', 60 * HZ, 32).rank, 'A')
   assert.match(grade('hopper', 60 * HZ, 32).goal, /^10\.0\ds faster for an S$/)
   assert.equal(grade('hopper', 60 * HZ, 31).goal, '1 more thread and a faster run for an S')
+})
+
+test('short checkpoints leave a reachable rescue after a fall', () => {
+  for (const level of ['hopper', 'kepler', 'turing'] as const) {
+    const g = new Game(level)
+    for (let i = 0; i < 360 && !g.events.some((e) => e.type === 'recover'); i++)
+      g.step(level === 'hopper' ? { x: 1 } : { z: 1 })
+    const q = g.loose.find((drop) => drop.tick === g.tick)
+    assert.ok(q, level)
+    assert.equal(q.count, fallCost)
+    assert.ok(Math.abs(q.x - g.p.x) >= 2.2)
+    const start = g.lanes
+    for (let i = 0; i < HZ && g.loose.includes(q); i++) g.step({ x: q.x - g.p.x, z: q.z - g.p.z })
+    assert.deepEqual(
+      g.events.find((e) => e.type === 'regroup'),
+      { type: 'regroup', value: fallCost },
+    )
+    assert.equal(g.lanes, start + fallCost)
+  }
+})
+
+test('coincident rescues announce the actual total once, including at the cap', () => {
+  for (const lanes of [28, 31]) {
+    const g = arena('hopper')
+    g.boss.step(g)
+    g.lose(2)
+    g.lose(2)
+    assert.equal(g.loose.length, 2)
+    g.lanes = lanes
+    g.tick += 30
+    g.p = { ...g.loose[0] }
+    g.after()
+    assert.equal(g.lanes, 32)
+    assert.deepEqual(
+      g.events.filter((e) => e.type === 'regroup'),
+      [{ type: 'regroup', value: 32 - lanes }],
+    )
+  }
 })

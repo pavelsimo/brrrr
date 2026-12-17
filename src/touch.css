@@ -189,59 +189,57 @@
 .touch footer {
   justify-content: center;
 }
-.touch :is(#coach, #rush) {
+.touch #rush {
   right: auto;
   left: 50%;
   transform: translateX(-50%);
   bottom: var(--edge);
 }
+.touch #boss {
+  top: calc(var(--pad) + 48px);
+}
 .touch #rush.battle {
   bottom: auto;
 }
+/* Leave the strip above the stick free for teammate hints. */
+@media (min-width: 521px) and (max-height: 500px) {
+  .touch #chain {
+    top: var(--pad);
+    bottom: auto;
+    left: calc(var(--pad) + 128px);
+  }
+  .touch #chainCount {
+    font-size: 30px;
+  }
+}
+.touch #toast.combat {
+  width: max-content;
+  max-width: calc(100vw - 2.8 * var(--stick) - 2 * var(--side));
+}
+@media (max-width: 840px) {
+  .touch #rush.battle {
+    top: calc(var(--pad) + 55px);
+    min-width: 0;
+    width: calc(100vw - 2 * var(--pad) - 350px);
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 560px) {
+  .touch #rush.battle {
+    top: calc(var(--pad) + 108px);
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--pad));
+    padding-inline: 18px;
+  }
+}
 .touch #guide,
-.touch #coach,
 .touch #rush {
   max-width: calc(100vw - 2.65 * var(--stick) - 2 * var(--side));
   white-space: normal;
 }
-.touch #coach kbd,
 .touch #guideKey {
   flex: none;
   white-space: nowrap;
-}
-.touch #coach {
-  width: max-content;
-}
-/* Use the vacated grid slot for running directions, clear of the landing. */
-.touch.running #tracker[hidden] ~ #coach.panel {
-  left: var(--pad);
-  top: calc(var(--pad) + 56px);
-  bottom: auto;
-  transform: none;
-  max-width: min(45vw, 274px);
-  padding: 6px 10px;
-  height: auto;
-  gap: 8px;
-  flex-wrap: wrap;
-  background: #071629a3;
-  box-shadow: none;
-  text-shadow: 0 1px 3px #040a18;
-}
-.touch #coach kbd {
-  font: 700 17px/1 var(--display);
-  text-align: center;
-  text-shadow: none;
-  box-shadow: none;
-}
-.touch #coach span {
-  flex: 1 1 90px;
-}
-@media (max-width: 520px) {
-  .touch.running #tracker[hidden] ~ #coach.panel {
-    max-width: calc(100vw - 2 * var(--pad) - 145px);
-    font-size: 12px;
-    padding: 5px 7px;
-  }
 }
 @media (max-height: 480px), (max-width: 520px) and (max-height: 690px) {
   .touch #guideTip {
@@ -253,21 +251,22 @@
 }
 @media (max-width: 520px), (max-width: 680px) and (min-height: 481px) {
   .touch footer,
-  .touch :is(#coach, #rush) {
+  .touch #rush {
     bottom: calc(var(--edge) + var(--stick) * 1.16 + 12px);
   }
   .touch #guide,
-  .touch #coach,
   .touch #rush {
     max-width: calc(100vw - 2 * var(--pad));
   }
   .touch #rush.battle {
     bottom: auto;
   }
+  .touch #toast.combat {
+    bottom: calc(var(--edge) + var(--stick) * 1.16 + 12px);
+    max-width: calc(100vw - 2 * var(--pad));
+  }
   .touch #chain {
-    bottom: var(--edge);
-    left: 50%;
-    transform: translateX(-50%);
+    bottom: calc(var(--edge) + var(--stick) * 1.16 + 58px);
   }
 }
 @media (max-width: 390px) {
@@ -418,17 +417,6 @@
     width: 46%;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .touch:not(:has(#reduced:checked)) #coach.opening {
-    animation: fadeOpeningCue 0.25s 0.85s both;
-  }
-}
-@keyframes fadeOpeningCue {
-  to {
-    opacity: 0;
-  }
-}
-
 #touchControls #gather.charging::after {
   content: '';
   position: absolute;

@@ -1,5 +1,5 @@
 import { arenaPoint } from './arena.ts'
-import { HZ, dist, type Point } from './course.ts'
+import { HZ, dist, on, type Point } from './course.ts'
 import type { Game } from './sim.ts'
 
 // A rough landing drops at most this many threads, after shared memory.
@@ -45,7 +45,16 @@ function spot(g: Game): Point | undefined {
     nearest = d
     best = { x, y: s.y, z }
   }
-  return best
+  if (best) return best
+  // Short checkpoints and banks before slides may have no deck ahead.
+  // Leave room to turn toward the bundle without walking off the edge.
+  for (const s of g.course.terrain) {
+    if (!s.w || !s.d || s.y !== p.y || !on(p, s, 0) || s.id === 'elevator' || s.id === 'port') continue
+    const side = p.x > s.x ? -1 : 1
+    const offset = Math.min(detour, s.w / 2 - 0.75 + Math.abs(p.x - s.x))
+    if (offset < reach + 0.4) continue
+    return { x: p.x + side * offset, y: s.y, z: Math.min(p.z + 4, s.z + s.d / 2 - 1) }
+  }
 }
 
 export function scatter(g: Game, count: number) {
@@ -57,12 +66,13 @@ export function scatter(g: Game, count: number) {
 
 export function regroup(g: Game) {
   if (!g.loose.length) return
+  let restored = 0
   g.loose = g.loose.filter((q) => {
     if (g.tick >= q.until) return false
     // Give the tumble a moment to land before it can be collected.
     if (g.tick - q.tick < 24 || dist(q, g.p) > reach || Math.abs(q.y - g.p.y) > 2.6) return true
-    const n = g.join(q.count)
-    if (n) g.emit('regroup', n)
+    restored += g.join(q.count)
     return false
   })
+  if (restored) g.emit('regroup', restored)
 }

@@ -1,8 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { HZ, on, type Surface } from '../src/course.ts'
+import { courses, levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 import { section } from '../src/slides.ts'
 import { frames } from './routes.ts'
+
+test('course decks can share an edge without cutting into each other', () => {
+  for (const level of levels) {
+    const course = courses[level]
+    // The arena elevator has an apron under the final checkpoint.
+    const fixed = course.terrain.filter((s) => s !== course.elevator && s !== course.arena)
+    const decks = fixed.filter((s) => s.w)
+    function check(deck: Surface, other: Surface) {
+      const overlap = other.w
+        ? Math.abs(deck.x - other.x) < (deck.w! + other.w) / 2 - 1e-6 &&
+          Math.abs(deck.z - other.z) < (deck.d! + other.d!) / 2 - 1e-6
+        : on(other, deck, other.r - 1e-6)
+      assert.ok(!overlap, level + ' ' + deck.id + ' overlaps ' + other.id)
+    }
+    for (const [i, deck] of decks.entries()) {
+      for (const other of decks.slice(i + 1)) check(deck, other)
+    }
+    // Five seconds covers a full cycle of even the slowest ferry.
+    for (let tick = 0; tick < 5 * HZ; tick++) {
+      const moving = course.lifts(tick)
+      for (const [i, deck] of moving.entries()) {
+        for (const other of fixed) check(deck, other)
+        for (const other of moving.slice(i + 1)) check(deck, other)
+      }
+    }
+  }
+})
 
 test('Volta catches a close first jump once and still rejects a clear undershoot', () => {
   for (const runup of [75, 79, 80]) {

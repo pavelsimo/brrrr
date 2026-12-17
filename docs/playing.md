@@ -33,9 +33,15 @@ To try another course, swipe across the cards or use the arrows or D-pad after t
 
 Pause for tips or open **Settings** to change keys, hints, graphics and sound. **Reduced motion** skips the flythrough, stops tips rotating and stills the circuit lights.
 
+## Your companion 08
+
+Look for a speech bubble over the blue robot at the starting line. Once you move, 08’s portrait appears beside each message. Keep running. The messages appear and clear on their own.
+
+08 points out shortcuts, celebrates rescues and offers a clue if you get stuck in a fight. Miss again for a more specific suggestion. Turn off **08 dialogue** in Settings for a quieter run. **Hints** controls the movement prompts separately.
+
 ## Your first run on Hopper
 
-Hold **W** through the spring and the three rings. When you reach the turntable, release W and hold **A** to catch the mint rail. Ride it to 02, then hold **W** to launch to 04. At the first narrow gap, tap **Shift** and jump near the edge. You can stay gathered for both narrow jumps. Tap **Shift** again to spread out.
+Hold **W** through the spring and the three rings. When you reach the turntable, release W and hold **A** to catch the mint rail. Ride it to 02, then hold **W** to launch to 04. At the first narrow gap, keep running through “Get ready for the gap”. When you see “Jump now”, tap **Space**, then **Shift** during the jump. You can stay gathered for both narrow jumps. Tap **Shift** again to spread out.
 
 For the right path, press **D + Space** on the turntable to reach the first pink pad. Tap **Shift** in midair to keep the pack together. Press **W + Space** on each pad to follow the curve up to 06. Steer back or shuffle to break out of the jump assist.
 
@@ -161,7 +167,7 @@ Red circles warn where a volley will land. Step clear, or wait for the circle un
 | Turing | Race Condition | Remember which moth wears the crown. Follow it through the Warp Shuffle and jump into it once the copies separate. A decoy costs threads. |
 | Rubin | Helix | Steer to bait the hoop, then line up with the marked lane. Jump through the high gold hoops and gather on the ground through the low mint hoop. |
 
-Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the dotted line stops tracking you, run sideways to dodge. For a counterattack, stay in its path and tap **Gather** just before it reaches you. A clean return hits the visor.
+Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the dotted line stops tracking you, run sideways to dodge. For a counterattack, stay in its path and tap **Gather** when the line turns amber. From a standstill you have about 0.4 seconds. A clean return hits the visor.
 
 Getting hit costs up to two threads. Grab them from the gold ring before they fade. You can still win with just 07. Press **Jump** during the power-up to skip it. When the dome opens, run through the gold gate.
 

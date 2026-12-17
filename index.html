@@ -13,7 +13,7 @@
   <body>
     <canvas
       id="game"
-      aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Tap Gather or press Shift to toggle your formation. Pause for help."
+      aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Tap Gather or press Shift to toggle your formation. 08 gives you tips as you run."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
       <symbol id="medal" viewBox="0 0 24 24">
@@ -63,17 +63,27 @@
         </button>
       </div>
     </header>
-    <div id="tracker" class="panel">
-      <div class="gridtitle"><strong>GRID</strong><span id="gridBest">2 BLOCKS</span></div>
-      <div class="track"><b id="lead">07</b><span id="playerStatus"></span></div>
-      <div class="meter"><i id="playerProgress"></i></div>
-      <div class="track"><b id="partner"></b><span id="status"></span></div>
-      <div class="meter"><i id="progress"></i></div>
-      <div id="reserve" hidden>
-        <div class="track"><b id="third"></b><span id="thirdStatus"></span></div>
-        <div class="meter"><i id="thirdProgress"></i></div>
+    <aside id="comms" aria-label="Teammate">
+      <div id="coach" hidden><kbd id="cueKey"></kbd> <span id="cueLine"></span></div>
+      <div id="tracker" class="panel">
+        <div class="gridtitle"><strong>GRID</strong><span id="gridBest">2 BLOCKS</span></div>
+        <div class="track"><b id="lead">07</b><span id="playerStatus"></span></div>
+        <div class="meter"><i id="playerProgress"></i></div>
+        <div class="track"><b id="partner"></b><span id="status"></span></div>
+        <div class="meter"><i id="progress"></i></div>
+        <div id="reserve" hidden>
+          <div class="track"><b id="third"></b><span id="thirdStatus"></span></div>
+          <div class="meter"><i id="thirdProgress"></i></div>
+        </div>
+        <button id="plan" hidden></button>
       </div>
-      <button id="plan" hidden></button>
+    </aside>
+    <div id="speech" role="status" aria-atomic="true" hidden>
+      <div class="bubble">
+        <img src="./previews/pupil.webp" alt="" />
+        <b>08</b>
+        <span id="remark"></span>
+      </div>
     </div>
     <div id="split" hidden></div>
     <div id="effect" hidden></div>
@@ -82,7 +92,6 @@
       <strong id="bossName"></strong>
       <div id="health"></div>
     </div>
-    <div id="coach" class="panel" hidden><kbd></kbd><span></span></div>
     <div id="rush" hidden>
       <span id="rushCount"></span>
       <span id="bugs" aria-hidden="true"></span>
@@ -245,6 +254,7 @@
           <label>Mute all<input id="muted" type="checkbox" /></label>
           <label>Music<input id="music" type="checkbox" /></label>
           <label>Hints<input id="hints" type="checkbox" /></label>
+          <label>08 dialogue<input id="dialogue" type="checkbox" /></label>
           <label>Reduced motion<input id="reduced" type="checkbox" /></label>
           <label>Low graphics<input id="low" type="checkbox" /></label>
           <label>Best ghost and splits<input id="ghost" type="checkbox" /></label>

@@ -18,6 +18,7 @@ export const defaults = {
   low: false,
   reduced: false,
   hints: true,
+  dialogue: true,
   ghost: false,
   keys: { jump: 'Space', gather: 'ShiftLeft', brake: 'KeyB', restart: 'KeyR', mute: 'KeyM' },
 }
@@ -183,7 +184,7 @@ export class Storage {
       }
       const saved = localStorage.getItem(prefs)
       const p = JSON.parse(saved ?? localStorage.getItem('brrrr.settings') ?? '{}')
-      for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const)
+      for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'dialogue', 'ghost'] as const)
         if (typeof p[k] === 'boolean') this.settings[k] = p[k]
       for (const k of Object.keys(defaults.keys) as (keyof Settings['keys'])[])
         if (typeof p.keys?.[k] === 'string' && saved) this.settings.keys[k] = p.keys[k]

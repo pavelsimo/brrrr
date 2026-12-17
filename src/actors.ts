@@ -143,6 +143,7 @@ const pickups = kinds.map(power)
 const dropout = enemy(false),
   collector = enemy(true)
 export class Actors {
+  speakingAt = -Infinity
   pupil = student()
   extra = student(true)
   bots = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.enemies.length)) }, () => [
@@ -314,6 +315,12 @@ export class Actors {
       this.pupil.position.y += reduced ? 0 : Math.sin(t * 5) * 0.07
       this.pupil.rotation.y = idle ? -0.25 : watching ? 0.65 : Math.PI + Math.atan2(-other.v.x, other.v.z)
       this.pupil.rotation.z = reduced || !escort ? 0 : -0.08 + 0.06 * Math.sin(t * 5)
+      // A quick double nod from the companion. Never move a racing opponent.
+      const speech = (game.tick - this.speakingAt) / (HZ * 0.55)
+      this.pupil.rotation.x =
+        !reduced && watching && speech >= 0 && speech < 1
+          ? 0.24 * Math.sin(tau * 2 * speech) * Math.sin(Math.PI * speech)
+          : 0
     }
     this.pupil.visible =
       !!learner &&

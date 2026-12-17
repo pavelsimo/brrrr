@@ -140,6 +140,13 @@ export class Audio {
     osc.stop(at + duration + 0.01)
   }
 
+  chirp() {
+    if (!this.ctx || this.muted) return
+    const t = this.ctx.currentTime
+    this.tone(660, 0.09, 0.055, 'sine', t, 880)
+    this.tone(988, 0.14, 0.045, 'sine', t + 0.085, 1175)
+  }
+
   play({ type, value }: Signal) {
     if (!this.ctx || this.muted) return
     const t = this.ctx.currentTime

@@ -1,0 +1,191 @@
+/* Controls can change mid-jump. Keep them separate from readable dialogue. */
+#comms {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: min(295px, 32vw);
+}
+body:has(dialog[open]) :is(#comms, #speech) {
+  visibility: hidden;
+}
+#coach {
+  background: #06142be8;
+  border: 1px solid #b2d8ff52;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: clamp(14px, 1.15vw, 18px);
+  line-height: 1.4;
+}
+#cueKey {
+  display: inline-block;
+  background: var(--mint);
+  color: #05152b;
+  margin-right: 3px;
+  font: inherit;
+  padding-block: 0;
+  box-shadow: none;
+}
+
+/* Once 07 moves, the portrait takes over from the robot in the world. */
+#speech {
+  position: fixed;
+  pointer-events: none;
+  z-index: 3;
+  left: 50%;
+  bottom: max(5vh, var(--pad));
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(52vw, 620px);
+  font-size: clamp(18px, 1.7vw, 29px);
+  --ink: #041831;
+  --paper: #f3fcff;
+  --blue: #42f4ff;
+}
+.bubble {
+  position: relative;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 1.4em;
+  padding: 0.6em 1em 0.6em 3.62em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  box-shadow:
+    inset 0 -4px #bde7f5,
+    0 3px 0 var(--ink),
+    0 6px 18px #01102970;
+  transform-origin: left center;
+}
+.bubble img {
+  position: absolute;
+  width: 3.6em;
+  left: -0.6em;
+  top: 50%;
+  translate: 0 -55%;
+  background: radial-gradient(circle, #16658d, var(--ink) 70%);
+  border: 3px solid var(--blue);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.bubble b {
+  position: absolute;
+  left: 0.55em;
+  top: calc(50% + 0.75em);
+  padding: 0.05em 0.34em 0.1em;
+  font: italic 900 0.95em/1 var(--display);
+  letter-spacing: 0.02em;
+  background: var(--blue);
+  border: 2px solid var(--ink);
+  border-radius: 0.35em;
+  transform: rotate(-6deg);
+}
+#speech.nearby {
+  top: calc(var(--speaker-y) - 22px);
+  --center: clamp(22vw, var(--speaker-x), 78vw);
+  left: var(--center);
+  bottom: auto;
+  translate: -50% -100%;
+  max-width: 40vw;
+}
+.nearby .bubble {
+  padding: 0.7em 1em;
+  text-align: center;
+  transform-origin: bottom;
+  border-radius: 1em;
+  box-shadow:
+    0 3px 0 var(--ink),
+    0 8px 24px #01102966;
+}
+.nearby .bubble::after {
+  content: '';
+  position: absolute;
+  left: clamp(1.3em, 50% + var(--speaker-x) - var(--center), 100% - 1.3em);
+  bottom: -0.53em;
+  width: 0.86em;
+  height: 0.86em;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: var(--paper);
+  border: solid var(--ink);
+  border-width: 0 3px 3px 0;
+}
+.nearby img {
+  display: none;
+}
+.nearby b {
+  top: -0.95em;
+  left: 0.5em;
+}
+body:has(#speech:not([hidden])) #toast.combat {
+  bottom: calc(5vh + clamp(76px, 6vw, 115px));
+}
+@media (max-width: 900px), (max-height: 500px) {
+  #comms {
+    max-width: min(35vw, 245px);
+    top: calc(var(--pad) + 56px);
+    gap: 4px;
+  }
+  #coach {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  #speech {
+    font-size: 16px;
+  }
+}
+.touch #speech:not(.nearby) {
+  max-width: max(180px, 100vw - 2.85 * var(--stick) - 2 * var(--side));
+}
+@media (max-width: 760px) {
+  body:not(.touch) #speech:not(.nearby) {
+    bottom: 86px;
+    max-width: 80vw;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #speech {
+    font-size: clamp(14px, 2.45vw, 17px);
+  }
+  .touch #tracker {
+    width: 164px;
+    padding: 5px 8px;
+  }
+  .touch #tracker .gridtitle,
+  .touch #tracker .meter {
+    display: none;
+  }
+  .touch #tracker .track {
+    margin-top: 0;
+  }
+  .touch #plan {
+    margin-top: 4px;
+    padding-block: 4px;
+  }
+}
+@media (max-width: 640px) {
+  body.guided .warp {
+    left: auto;
+    right: var(--pad);
+    top: calc(var(--pad) + 56px);
+  }
+}
+@media (max-width: 520px), (max-width: 680px) and (min-height: 481px) {
+  #comms {
+    max-width: calc(100vw - 2 * var(--pad) - 145px);
+  }
+  #speech.nearby {
+    max-width: 74vw;
+    --center: clamp(40vw, var(--speaker-x), 60vw);
+  }
+  .touch #speech:not(.nearby) {
+    bottom: calc(var(--edge) + var(--stick) * 1.16 + 18px);
+    max-width: calc(100vw - 58px);
+  }
+  .touch:has(#speech:not([hidden])) #toast.combat {
+    bottom: calc(var(--edge) + var(--stick) * 1.16 + 96px);
+  }
+  .touch:has(#speech:not([hidden])) #chain {
+    bottom: calc(var(--edge) + var(--stick) * 1.16 + 101px);
+  }
+}

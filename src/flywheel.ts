@@ -1,5 +1,7 @@
 import type { Point } from './course.ts'
-import { parryTicks } from './counterplay.ts'
+
+// Allow a reaction to the amber wheel without changing other attacks.
+export const wheelParryTicks = 48
 
 const blend = (v: number) => v * v * (3 - 2 * v)
 const mix = (a: number, b: number, u: number) => a + (b - a) * u
@@ -55,18 +57,17 @@ export class Flywheel {
       this.x = mix(4.7, 3, u)
       this.y = mix(6.6, 4.4, u)
       this.z = mix(8.7, 6.9, u)
-    } else {
-      this.travel(t, this)
+    } else this.travel(t, this)
+    if (t > 74 && !this.spent) {
       // Predict contact at the current position. Near the thrower the
       // first bounce can hit, on the back line the second one usually does.
-      if (!this.spent)
-        for (let k = 1; k <= parryTicks && t + k < 242; k++) {
-          this.travel(t + k, this.sample)
-          if (this.overlaps(this.sample, x, y, z)) {
-            this.imminent = true
-            break
-          }
+      for (let at = Math.max(97, t + 1); at <= t + wheelParryTicks && at < 242; at++) {
+        this.travel(at, this.sample)
+        if (this.overlaps(this.sample, x, y, z)) {
+          this.imminent = true
+          break
         }
+      }
     }
   }
 

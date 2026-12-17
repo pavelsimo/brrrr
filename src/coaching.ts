@@ -1,7 +1,10 @@
-import type { Game } from './sim.ts'
+import { jumpBufferTicks, type Game } from './sim.ts'
 import type { Surface } from './course.ts'
 import { under } from './slides.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
+
+// At running speed the rising gaps on Hopper are reachable from the last 6.3 units.
+const inReach = (s: Surface, z: number) => s.z + s.d! / 2 - z <= 6.3
 
 // Look for the next landing while there's still time to react to it.
 function edge(g: Game, pad: boolean, jump: string) {
@@ -68,14 +71,34 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string) {
     return [forward + ' + ' + jump, ground === 'cone6' ? 'Jump to 06' : 'Jump to the next pink pad']
   if (ground === 'deck' || ground === 'spindle' || (!ground && p.z > 7 && p.z < 11 && p.y > 1.8)) {
     if (p.x > 3) return [(pad ? '→' : 'D') + ' + ' + jump, 'Jump to the pink pads']
-    if (p.z > 17.6) return [pad ? '↓' : 'S', 'Move back toward the mint rail']
+    // On the spring approach, turning before z=9 misses the near end.
+    if (p.z < 9.4) return [forward, 'Get ready to turn left']
+    if (p.z > 16.8 && g.v.x >= 0) return [pad ? '↓' : 'S', 'Move back toward the mint rail']
     return [pad ? '←' : 'A', 'Turn left onto the mint rail']
   }
   if (p.z < 7 && p.y >= 0 && p.x > -5 && p.x < 4) return [forward, 'Hold through the rings']
   if (p.z > 42 && p.z < 80 && p.x > -7 && p.y >= 13) {
-    if (!ground) return g.gathering ? undefined : [gather, 'Tap to pull everyone in']
+    if (!ground) {
+      // A late first jump leaves little runway. Cue the next tap as soon
+      // as the jump buffer can carry it through the predicted landing.
+      if (g.coyote) return [jump, 'Jump now']
+      if (!g.gathering) return [gather, 'Tap to pull everyone in']
+      const vote = g.landingVote
+      if (
+        vote &&
+        !vote.miss &&
+        vote.ticks < jumpBufferTicks &&
+        vote.surface.id.startsWith('link') &&
+        inReach(vote.surface, vote.z)
+      )
+        return [jump, 'Jump now']
+      return
+    }
     if (ground === 'bus' && p.x > -1) return [forward, 'Run onto the right bend']
-    if (ground === 'bus' || ground.startsWith('link'))
-      return g.gathering ? [jump, 'Jump near the edge'] : [jump, 'Jump near the edge, then gather']
+    if (ground === 'bus' || ground.startsWith('link')) {
+      const surface = g.course.terrain.find((s) => s.id === ground)!
+      if (!inReach(surface, p.z)) return [forward, 'Get ready for the gap']
+      return [jump, g.gathering ? 'Jump now' : 'Jump now, then gather']
+    }
   }
 }

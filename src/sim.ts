@@ -46,7 +46,10 @@ export type Input = {
   gather?: boolean
   brake?: boolean
 }
-type LandingVote = Point & { risk: number; miss: boolean }
+type LandingVote = Point & { risk: number } & (
+    { miss: true } | { miss: false; surface: Surface; ticks: number }
+  )
+export const jumpBufferTicks = 14
 export type Signal = { type: string; value: number }
 export type Run = { ticks: number; lanes: number; trace: number[] }
 export const throughput = (r: Run) => (r.lanes * HZ) / r.ticks
@@ -67,7 +70,7 @@ export function direction({ x = 0, z = 0, yaw = 0 }: Input) {
     z: (z * Math.cos(yaw) - x * Math.sin(yaw)) / length,
   }
 }
-// Followers occupy the same slots for rendering and for platform/gate tests.
+// Platform and gate tests use the base slots before visual steering lag.
 // Gather folds the wings into a tight column around the lead lane.
 export function slot(n: number, tight: number) {
   const sign = n % 2 ? 1 : -1
@@ -429,7 +432,7 @@ export class Game {
             exposed--
           }
         }
-        return { x: p.x, y: hit.y, z: p.z, risk: risk >>> 0, miss: false }
+        return { x: p.x, y: hit.y, z: p.z, risk: risk >>> 0, miss: false, surface: hit, ticks: n }
       }
       if (v.y <= 0) for (const s of tops) rim.visit(p, s)
       if (this.fell(p)) break
@@ -667,7 +670,7 @@ export class Game {
         this.shuffles++
         this.buffer = 0
         this.emit('shuffle', lane)
-      } else this.buffer = 14
+      } else this.buffer = jumpBufferTicks
     }
     if (this.detach) this.detach--
     const slide = this.slide

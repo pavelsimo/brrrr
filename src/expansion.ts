@@ -219,7 +219,7 @@ function convoy(): Course {
       rect('runway', 0, 4, 0, 12, 18),
       ...fork(21, 1),
       rect('bank', 4, 57, 3, 15, 12),
-      disc('sling', 7.3, 87.9, 4, 2.5),
+      disc('sling', 7.3, 88, 4, 2.5),
       rect('sync', -3, 103, 5, 6.5, 12),
       rect('merge', 4, 149, 8, 6.5, 12),
       end(191, 10),

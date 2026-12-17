@@ -1,5 +1,5 @@
 import { arenaPoint, arenaRadius } from './arena.ts'
-import { Flywheel } from './flywheel.ts'
+import { Flywheel, wheelParryTicks } from './flywheel.ts'
 import { counterNames, hazard, parryTicks, plan, whiffTicks, type Volley } from './counterplay.ts'
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
@@ -128,19 +128,20 @@ export class Boss {
   lastEvade = -999
   private guarded = -999
   private press = -999
+  private guardTicks = parryTicks
   private lastCatch = -999
   get deflecting() {
-    return this.age - this.press < parryTicks
+    return this.age - this.press < this.guardTicks
   }
   // Pressing too early leaves the guard open for 0.4 seconds. A parry,
   // a catch or a hit during the window always pays for itself.
   get recharging() {
     const since = this.age - this.press
     const paid = Math.max(this.lastParry, this.lastHit, this.lastCatch) >= this.press
-    return !paid && since >= parryTicks && since < parryTicks + whiffTicks
+    return !paid && since >= this.guardTicks && since < this.guardTicks + whiffTicks
   }
   covers(shot: Volley) {
-    return this.age - this.press + (shot.land - this.phase) < parryTicks
+    return this.age - this.press + (shot.land - this.phase) < this.guardTicks
   }
   private parry(g: Game) {
     if (this.lastParry >= this.press) return
@@ -151,7 +152,10 @@ export class Boss {
   private barrage(g: Game, x: number, y: number, z: number) {
     // A quick release and press can rearm even before the formation
     // has opened completely. A long hold cannot refresh the window.
-    if (g.gatherPressed && !this.deflecting && !this.recharging) this.press = this.age
+    if (g.gatherPressed && !this.deflecting && !this.recharging) {
+      this.press = this.age
+      this.guardTicks = this.wheel?.imminent ? wheelParryTicks : parryTicks
+    }
     // Attack clocks restart after a miss or a hit. Unbounded phases
     // (the skating and ramming fights) keep attacking until interrupted.
     const repeat = this.level === 'ampere' || this.level === 'kepler'
@@ -700,7 +704,7 @@ export class Boss {
           if (w.age <= 74) return hint('Winding up', 'Bait the throw', w.age / 74)
           return hint(
             'Flywheel',
-            w.imminent ? 'Tap Gather now!' : 'Dodge or wait for amber',
+            w.imminent ? (this.deflecting ? 'Parry ready' : 'Tap Gather now!') : 'Dodge or wait for amber',
             (w.age - 74) / 118,
             true,
           )

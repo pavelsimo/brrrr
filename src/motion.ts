@@ -1,4 +1,5 @@
 import { MathUtils } from 'three'
+import { HZ, speed } from './course.ts'
 
 const { clamp, smoothstep } = MathUtils
 
@@ -40,7 +41,36 @@ export function pose(
   }
 }
 
-/** X stays exactly on the tested slot. Only height, depth and attitude ripple through the pack. */
+// Sample 07 before each physics step. Both wings follow the same path,
+// with the deepest slots trailing by up to a quarter second.
+export class ThreadTrail {
+  private history = new Float64Array(HZ / 4 + 1)
+  private empty = true
+
+  clear() {
+    this.empty = true
+  }
+
+  record(x: number) {
+    if (this.empty) this.history.fill(x)
+    else this.history.copyWithin(1, 0)
+    this.history[0] = x
+    this.empty = false
+  }
+
+  offset(depth: number, tight: number, x: number, alpha: number) {
+    if (this.empty) return 0
+    // Gather already puts the first pair well behind 07.
+    const ticks = clamp(6 * (1 - tight) + depth * 7, 1, HZ / 4)
+    const age = ticks - alpha
+    const i = Math.floor(age)
+    const past = MathUtils.lerp(this.history[i], this.history[Math.ceil(age)], age - i)
+    // A Warp Shuffle can cover several lanes in a fraction of a second.
+    const limit = (speed * ticks) / HZ
+    return clamp(past - x, -limit, limit)
+  }
+}
+
 export function follower(
   n: number,
   t: number,

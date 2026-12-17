@@ -8,7 +8,7 @@ import { battleCamera } from './battle-camera.ts'
 import { Exhaust, Touchdown, Slipstream, bossLocator } from './motion-fx.ts'
 import { accelerators } from './rail-view.ts'
 import { railShot, railTransfer, tunnelCamera } from './motion-camera.ts'
-import { pose, follower } from './motion.ts'
+import { pose, follower, ThreadTrail } from './motion.ts'
 import { center } from './tunnel.ts'
 import type { Flythrough } from './flythrough.ts'
 import { Circuitry } from './power.ts'
@@ -173,6 +173,7 @@ export class View {
   hurtTime = -99
   flash = -99
   shuffle = new ShuffleView()
+  trail = new ThreadTrail()
   exhaust = new Exhaust()
   slipstream = new Slipstream()
   touchdown = new Touchdown()
@@ -183,6 +184,7 @@ export class View {
   short = new T.Group()
   pulse = new T.Group()
   guide = new T.Group()
+  touch = false
   resetCamera = false
   obstacles = roofs.map(
     (s) =>
@@ -508,6 +510,7 @@ export class View {
     if (type === 'coalesce' || type === 'debugged') this.perfectTime = t
     if (['coalesce', 'wake', 'dock', 'kernel', 'dodge'].includes(type)) this.power.surge(z)
     if (type === 'recover' || type === 'tunnel' || type === 'exit') {
+      this.trail.clear()
       this.exhaust.clear()
       this.touchdown.clear()
       this.previousRail = undefined
@@ -974,10 +977,14 @@ export class View {
           (vote
             ? vote.risk & (1 << n)
             : support && !g.ground && p.y - shadow < 3 && !g.fits(support, g.p.x + d.x))
+        // Keep the landing ballot on the actual slots. Give the inside
+        // wing room to pass behind 07 as the formation bends.
+        const lag = f && !b.active ? this.trail.offset(-d.z, g.tight, p.x, alpha) : 0
+        const back = Math.min(0.7, Math.abs(lag)) * (1 - 0.6 * g.tight)
         addLane(
-          p.x + d.x,
+          p.x + d.x + lag,
           (slide ? section(slide, g.p.z + d.z).y : p.y) + size * 0.58 + d.y + bob,
-          p.z - d.z + (f?.back ?? 0),
+          p.z - d.z + (f?.back ?? 0) + back,
           size * (f?.scale ?? 1),
           moving && t - this.perfectTime < 0.38
             ? 0xffe681
@@ -1144,7 +1151,7 @@ export class View {
     }
     if (g.boss.active) {
       this.yaw = this.pitch = 0
-      battleCamera(this.camera, p, g, this.resetCamera, settings.reduced, dt)
+      battleCamera(this.camera, p, g, this.resetCamera, settings.reduced, dt, this.touch)
       this.focus.copy(p)
       this.resetCamera = false
       this.draw()

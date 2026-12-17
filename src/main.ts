@@ -6,6 +6,8 @@ import { battleSound } from './battle-sound.ts'
 import { Splits } from './splits.ts'
 import { aligned, center } from './tunnel.ts'
 import { Tutorial } from './tutorial.ts'
+import { Companion } from './companion.ts'
+import './companion.css'
 import { coach } from './coaching.ts'
 import { grade, showMedals } from './medals.ts'
 import { Chain } from './chain.ts'
@@ -31,6 +33,8 @@ const storage = new Storage(),
   settings = storage.settings,
   audio = new Audio(),
   clock = new Clock()
+let companion = new Companion()
+const speech = el('speech')
 const result = el('result') as HTMLDialogElement
 const selector = el('courses') as HTMLDialogElement
 const title = el('title') as HTMLDialogElement
@@ -84,12 +88,13 @@ function useDevice(next: Device) {
 function controls() {
   const padActive = device === 'gamepad'
   document.body.classList.toggle('touch', device === 'touch')
-  jumpKey = device === 'touch' ? 'Jump' : padActive ? 'A' : display(keys.jump)
-  gatherKey = device === 'touch' ? 'Gather' : padActive ? 'X' : display(keys.gather)
+  view.touch = device === 'touch'
+  jumpKey = device === 'touch' ? 'Jump' : padActive ? 'A' : display(keys.jump, keys)
+  gatherKey = device === 'touch' ? 'Gather' : padActive ? 'X' : display(keys.gather, keys)
   courseLabel()
   menu.classList.toggle('gamepad', padActive)
   el('resumeKey').textContent = padActive ? 'Start' : 'Esc'
-  el('restartKey').textContent = padActive ? 'Y' : display(keys.restart)
+  el('restartKey').textContent = padActive ? 'Y' : display(keys.restart, keys)
   el('coursesKey').textContent = padActive ? 'Back' : 'L'
   el('skipKey').textContent = jumpKey
   el('courseTutorial').querySelector('kbd')!.textContent = padActive ? 'LB' : 'T'
@@ -103,9 +108,9 @@ function controls() {
       ]
     : [
         ['WASD', 'Move'],
-        [display(keys.jump), 'Jump'],
-        [display(keys.gather), 'Toggle Gather'],
-        [display(keys.restart), 'Restart'],
+        [display(keys.jump, keys), 'Jump'],
+        [display(keys.gather, keys), 'Toggle Gather'],
+        [display(keys.restart, keys), 'Restart'],
         ['L', 'Courses'],
       ]
   el('controls').replaceChildren()
@@ -124,7 +129,6 @@ function courseLabel() {
 }
 function refresh() {
   courseLabel()
-  el('tracker').hidden = !!tutorial
   document.querySelector<HTMLElement>('.record')!.hidden = !!tutorial
   const pb = grid.reserve ? storage.trio : storage.grids[game.level]
   el('gridBest').textContent = pb ? 'BEST  ' + seconds(pb.ticks) : grid.reserve ? '3 BLOCKS' : '2 BLOCKS'
@@ -140,7 +144,7 @@ function refresh() {
     .querySelector('use')!
     .setAttribute('href', settings.muted ? '#silent' : '#sound')
   el('mute').setAttribute('aria-label', settings.muted ? 'Unmute' : 'Mute')
-  for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const)
+  for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'dialogue', 'ghost'] as const)
     (el(k) as HTMLInputElement).checked = settings[k]
   audio.mute(settings.muted)
   syncMusic()
@@ -209,8 +213,12 @@ function restart(course?: Level, guided = !course && !!tutorial) {
   document.body.classList.toggle('guided', !!tutorial)
   storage.level = level
   demo = new Demonstration()
+  companion = new Companion(!course)
+  speech.hidden = true
+  view.actors.speakingAt = -Infinity
   student = new Student(level, tutorial ? undefined : storage.plan, student)
-  clear()
+  if (tutorial) student.watching = true
+  clear(!course)
   if (menu.open) menu.close()
   if (result.open) result.close()
   gatherOn = false
@@ -381,20 +389,21 @@ result.oncancel = (e) => {
   if (!el('runDetails').hidden) details(false)
   else restart()
 }
-function clear() {
-  held.clear()
+// Keyup still runs in menus. Keep held movement on manual pause and quick retry.
+function clear(keepHeld = false) {
+  if (!keepHeld) held.clear()
   touch.clear()
   pending = {}
   clock.fraction = 0
 }
 function pause() {
   if (title.open || selector.open || menu.open || result.open || !ready) return
-  clear()
+  clear(true)
   audio.pause()
   paused.open(game)
 }
 function resume() {
-  clear()
+  clear(true)
   menu.close()
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   audio.unlock()
@@ -408,7 +417,7 @@ function mute() {
 el('menu').onclick = pause
 el('resume').onclick = resume
 el('mute').onclick = mute
-for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'ghost'] as const) {
+for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'dialogue', 'ghost'] as const) {
   const toggle = el(k) as HTMLInputElement
   toggle.onchange = () => {
     settings[k] = toggle.checked
@@ -491,9 +500,13 @@ window.addEventListener('pointerdown', (e) => {
   if (!title.open && !menu.open && !selector.open && !result.open && ready) audio.unlock()
 })
 window.addEventListener('keyup', (e) => held.delete(e.code))
-window.addEventListener('blur', pause)
+function loseFocus() {
+  held.clear()
+  pause()
+}
+window.addEventListener('blur', loseFocus)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
+  if (document.hidden) loseFocus()
 })
 function resize() {
   view?.resize(settings.low)
@@ -571,9 +584,11 @@ function poll(dt: number) {
   const down = (a: string, b: string) => Number(held.has(a) || held.has(b))
   const x = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft')
   const z = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')
+  // Take both axes from one device so drift cannot bypass the stick dead zone.
+  const move = x || z ? { x, z } : touch.input.x || touch.input.z ? touch.input : undefined
   return {
-    x: x || touch.input.x || pad?.axes[0] || 0,
-    z: z || touch.input.z || -(pad?.axes[1] ?? 0),
+    x: move?.x ?? pad?.axes[0] ?? 0,
+    z: move?.z ?? -(pad?.axes[1] ?? 0),
     gather: gatherOn,
     brake: held.has(keys.brake) || !!b[6] || touch.input.brake,
     yaw: game.boss.active ? 0 : view.yaw,
@@ -632,13 +647,13 @@ function hud() {
   if (tutorial) {
     const [n, key, action, tip] = tutorial.prompt(device !== 'keyboard', jumpKey, gatherKey, gatherOn)
     if (el('guideAction').textContent !== action || el('guideKey').textContent !== key) {
-      el('guideProgress').textContent = 'Tutorial · ' + n + ' / 7'
+      el('guideProgress').textContent = '08 · Tutorial · ' + n + ' / 7'
       el('guideKey').textContent = key
       el('guideAction').textContent = action
       el('guideTip').textContent = tip
     }
   }
-  el('tracker').hidden = !!tutorial || (!!game.tick && !student.racing && !grid.reserve)
+  el('tracker').hidden = !!tutorial || (!student.racing && !grid.reserve)
   el('gain').hidden = game.tick >= gainUntil || (device === 'touch' && !!game.encounters.effect)
   el('chain').hidden = !chain.count
   el('split').hidden =
@@ -728,24 +743,27 @@ function hud() {
         game.glide ? flight : flight.replace('Gather + Jump', launch),
       ]
     else if (lesson) tip = lesson
-    else if (game.breakers.hint) tip = ['Breaker', game.breakers.hint.replace('Gather', gatherKey)]
+    else if (game.breakers.hint)
+      tip = ['Breaker', game.breakers.hint.replace('Gather', gatherOn ? 'Stay gathered' : gatherKey)]
     else if (floor && game.tick && !game.matrixHits.has(game.ground) && game.p.z < floor.deck.z + 1)
       tip = ['Matrix', 'Hit a gold +4 for shared memory']
     else if (game.canShuffle && !game.shuffles && !game.hopper && game.lanes >= 3)
       tip = ['← / → + ' + jumpKey, 'Warp Shuffle']
   }
-  const prompt = el('coach')
-  prompt.hidden = !tip
-  prompt.classList.toggle('opening', tip?.[1] === 'Hold through the rings')
-  if (
-    tip &&
-    (prompt.firstElementChild!.textContent !== tip[0] || prompt.lastElementChild!.textContent !== tip[1])
-  ) {
-    prompt.firstElementChild!.textContent = tip[0]
-    prompt.lastElementChild!.textContent = tip[1]
+  el('coach').hidden = !tip
+  if (tip) {
+    hudText('cueKey', tip[0])
+    hudText('cueLine', tip[1])
   }
   el('controls').hidden =
-    !!tutorial || !settings.hints || !!tip || !!run || boss.active || fork || game.tick > HZ * 2
+    !!tutorial ||
+    !settings.hints ||
+    !!tip ||
+    !!run ||
+    boss.active ||
+    fork ||
+    game.tick > HZ * 2 ||
+    (settings.dialogue && !!game.tick)
   el('rush').classList.toggle('bash', !!relay)
   el('rush').classList.toggle('gold', relay?.next?.mask === 1)
   el('rush').classList.toggle('ready', bashReady)
@@ -860,6 +878,7 @@ function hud() {
   el('toast').hidden = !!tutorial || game.finished || game.tick >= toastUntil
 }
 function message(type: string, value: number) {
+  const dropped = game.loose.some((q) => q.tick === game.tick)
   switch (type) {
     case 'parry':
       return game.boss.reversal === game.boss.age ? 'Sweep reversed!' : 'Parry! · Guard ready'
@@ -900,7 +919,7 @@ function message(type: string, value: number) {
     case 'shield':
       return 'Impact blocked'
     case 'crash':
-      return value ? 'Impact −' + threads(value) + (game.loose.length ? ' · Grab them!' : '') : 'Impact'
+      return value ? 'Impact −' + threads(value) + (dropped ? ' · Grab them!' : '') : 'Impact'
     case 'exit':
       return 'Transfer complete · ' + value + ' / ' + game.course.tunnel!.walls.length
     case 'rail':
@@ -949,9 +968,9 @@ function message(type: string, value: number) {
     case 'loss':
       return game.coherence.remaining === 0
         ? 'Decoupled −1 · Spread out!'
-        : '−' + threads(value) + ' · Grab them!'
+        : '−' + threads(value) + (dropped ? ' · Grab them!' : '')
     case 'recover':
-      return value ? 'Fell −' + value + ' · Grab them back!' : 'Back in play'
+      return value ? 'Fell −' + value + (dropped ? ' · Grab them back!' : '') : 'Back in play'
     case 'regroup':
       return 'Regrouped +' + threads(value)
     case 'checkpoint':
@@ -987,6 +1006,7 @@ function step(input: Input) {
     label.classList.toggle('behind', delta > 0)
     splitUntil = game.tick + 2 * HZ
   }
+  view.trail.record(game.p.x)
   game.step(action)
   if (tutorial) {
     if (tutorial.stage === 'dome') view.signal('recover', game.tick / HZ, game.p.z)
@@ -997,6 +1017,7 @@ function step(input: Input) {
     demo.record(action)
     if (game.tick === 1) game.emit('kernel')
     grid.follow()
+    companion.update(game)
     if (game.anchor.id !== anchor || game.finished) demo.checkpoint = demo.ticks
   }
   if (chain.update(game)) {
@@ -1074,6 +1095,44 @@ function step(input: Input) {
     }
   }
 }
+// Only anchor the greeting to the robot while the camera is steady. During
+// play, keep the line still, even if 08 takes another route or leaves the shot.
+function dialogue() {
+  const line =
+    settings.dialogue && !intro && !tutorial && !game.finished && companion.message(game, student.racing)
+  if (!line) {
+    speech.hidden = true
+    return
+  }
+  if (speech.hidden || el('remark').textContent !== line) {
+    hudText('remark', line)
+    speech.hidden = false
+    audio.chirp()
+    view.actors.speakingAt = game.tick
+    if (!settings.reduced)
+      speech.firstElementChild!.animate(
+        [
+          { opacity: 0.4, transform: 'scale(.86)' },
+          { transform: 'scale(1.035)', offset: 0.65 },
+          { transform: 'none' },
+        ],
+        { duration: 190, easing: 'ease-out' },
+      )
+  }
+  if (game.tick) {
+    speech.classList.remove('nearby')
+    return
+  }
+  const point = view.actors.pupil.position.clone()
+  point.y += 1.65
+  point.project(view.camera)
+  const nearby = Math.abs(point.x) < 0.8 && Math.abs(point.y) < 0.45 && point.z < 1
+  speech.classList.toggle('nearby', nearby)
+  if (nearby) {
+    speech.style.setProperty('--speaker-x', (1 + point.x) * 50 + 'vw')
+    speech.style.setProperty('--speaker-y', (1 - point.y) * 50 + '%')
+  }
+}
 let time = 0
 function frame(now: number) {
   const dt = Math.min(0.1, (now - time) / 1000)
@@ -1092,16 +1151,8 @@ function frame(now: number) {
     }
     const alpha = intro ? 1 : clock.advance(dt, () => step(input))
     hud()
-    view.render(
-      game,
-      settings,
-      dt,
-      alpha,
-      tutorial ? undefined : storage.best,
-      tutorial ? undefined : student,
-      grid.reserve,
-      intro,
-    )
+    view.render(game, settings, dt, alpha, tutorial ? undefined : storage.best, student, grid.reserve, intro)
+    dialogue()
     audio.drive(game, settings.reduced)
     const age = game.tick - (gainUntil - 100)
     contact.hidden = age >= 46 || settings.reduced || !!intro

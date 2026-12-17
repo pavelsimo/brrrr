@@ -12,6 +12,7 @@ export function battleCamera(
   snap: boolean,
   still: boolean,
   dt: number,
+  touch = false,
 ) {
   const b = g.boss
   const { x, y, z } = b.center
@@ -117,6 +118,12 @@ export function battleCamera(
   if (opening) aim.lerp(new Vector3(x, y + 4, -z - 7), opening)
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
+  // Keep the pilot between the two thumb controls when flanking a boss.
+  if (touch && camera.aspect > 1 && !opening) {
+    const bearing = Math.atan2(camera.position.x - p.x, camera.position.z - p.z)
+    const limit = Math.atan(0.3 * camera.aspect * Math.tan(MathUtils.degToRad(camera.fov / 2)))
+    camera.rotation.y = MathUtils.clamp(camera.rotation.y, bearing - limit, bearing + limit)
+  }
   const feet = Math.atan2(camera.position.y - y, camera.position.z - p.z)
   const safe = Math.atan(0.59 * Math.tan(MathUtils.degToRad(camera.fov / 2)))
   if (!opening) camera.rotation.x = Math.min(camera.rotation.x, safe - feet)

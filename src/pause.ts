@@ -3,7 +3,12 @@ import type { Game } from './sim.ts'
 
 const el = (id: string) => document.getElementById(id)!
 type Action = keyof Settings['keys']
-export const display = (code: string) => code.replace(/^Key|^Digit|Left$|Right$/g, '')
+export function display(code: string, keys: Settings['keys']) {
+  if (code === 'ShiftRight') return 'Right Shift'
+  if (code === 'ShiftLeft')
+    return keys.gather === code && !Object.values(keys).includes('ShiftRight') ? 'Shift' : 'Left Shift'
+  return code.replace(/^Key|^Digit/, '')
+}
 
 function gameTips(game: Game) {
   const { course } = game
@@ -88,7 +93,7 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
   function bindings() {
     for (const key of actions) {
       const button = el('bind-' + key)
-      button.textContent = rebinding === key ? 'Press a key…' : display(keys[key])
+      button.textContent = rebinding === key ? 'Press a key…' : display(keys[key], keys)
     }
   }
   for (const key of actions) {
