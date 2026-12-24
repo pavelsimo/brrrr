@@ -26,6 +26,7 @@ import {
 } from './motion-camera.ts'
 import { pose, follower, ThreadTrail } from './motion.ts'
 import { ThreadReactions } from './thread-motion.ts'
+import { ThreadFlight } from './thread-flight.ts'
 import { threadCasing } from './thread-geometry.ts'
 import { center } from './tunnel.ts'
 import type { Flythrough } from './flythrough.ts'
@@ -99,15 +100,17 @@ function companions() {
     p.setY(i, p.getY(i) * (1 - 0.37 * (p.getX(i) / 0.07) ** 4))
   }
   const led = bright(mint)
+  const arms: T.Mesh[] = []
+  const glove = new T.SphereGeometry(0.152, 6, 3)
+  const porcelain = metal(0xfff1d8)
   for (const s of [-1, 1]) {
     add(body, new T.Mesh(eyes, display), s * 0.148, 0, -0.438).rotation.y = Math.PI
     add(body, new T.Mesh(new T.PlaneGeometry(0.1, 0.219), led), s * 0.14, 0, 0.4)
     add(body, new T.Mesh(new T.PlaneGeometry(0.18, 0.18), led), s * 0.502, 0, 0).rotation.y =
       (s * Math.PI) / 2
     add(body, new T.Mesh(new T.PlaneGeometry(0.054, 0.32), trim), s * 0.169, 0.344).rotation.x = -Math.PI / 2
-    box(body, steel, 0.11, 0.14, 0.08, s * 0.433, -0.05, -0.16)
-    add(body, new T.Mesh(new T.PlaneGeometry(0.062, 0.085), led), s * 0.433, -0.05, -0.204).rotation.y =
-      Math.PI
+    arms.push(box(body, steel, 0.15, 0.36, 0.15, s * 0.435, -0.215, -0.18))
+    arms.push(add(body, new T.Mesh(glove, porcelain), s * 0.435, -0.405, -0.18))
   }
   for (let j = -1; j <= 1; j++) {
     add(body, new T.Mesh(new T.PlaneGeometry(0.033, 0.133), steel), j * 0.074, 0.344, -0.082).rotation.x =
@@ -124,6 +127,7 @@ function companions() {
     const { r, g, b } = part.material.color
     const light = new Float32Array(attr.count)
     if (part.material instanceof T.MeshBasicMaterial) light.fill(part.material === display ? 2 : 1)
+    if (arms.includes(part)) light.fill(-1)
     geo.setAttribute('lamp', new T.BufferAttribute(light, 1))
     for (let j = 0; j < attr.count; j++) attr.setXYZ(j, r, g, b)
     return geo.setAttribute('color', attr)
@@ -134,12 +138,32 @@ function companions() {
   mat.onBeforeCompile = (shader, renderer) => {
     localLights(shader, renderer)
     shader.vertexShader =
-      'attribute float lamp; attribute vec4 expression; varying float lit;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
+      'attribute float lamp; attribute vec3 drive; attribute vec4 expression; varying float lit;\n' +
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `
+        #include <beginnormal_vertex>
+        // Hinge both mitts at the ear sockets, with independent angles.
+        mat2 swing;
+        if (lamp < 0.) {
+          float side = sign(position.x);
+          float a = side * clamp(drive.y + side * drive.z, -.21, 2.85);
+          float c = cos(a), s = sin(a);
+          swing = mat2(c, s, -s, c);
+          objectNormal.xy = swing * objectNormal.xy;
+        }
+      `,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `
         #include <begin_vertex>
-        lit = lamp;
+        lit = max(0., lamp);
+        if (lamp < 0.) {
+          vec2 hub = vec2(sign(position.x) * .435, -.055);
+          transformed.xy = hub + swing * (position.xy - hub);
+        }
         if (lamp > 1.5) {
           float dx = (abs(position.x) - .148) / .07;
           float joy = max(0., expression.z);
@@ -153,8 +177,13 @@ function companions() {
           transformed.x += stem * expression.w * .69;
           transformed.y -= stem * abs(expression.w) * .26;
         }
+        // Stretch the existing mint nozzle into a tapered braking jet.
+        if (lamp > 0. && position.y < -.44) {
+          transformed.xz *= 1. - .82 * drive.x;
+          transformed.y -= drive.x * .71;
+        }
       `,
-      )
+        )
     shader.fragmentShader =
       'varying float lit;\n' +
       shader.fragmentShader.replace(
@@ -172,10 +201,13 @@ function companions() {
   lanes.instanceColor!.setUsage(T.DynamicDrawUsage)
   const expression = new T.InstancedBufferAttribute(new Float32Array(62 * 4), 4).setUsage(T.DynamicDrawUsage)
   lanes.geometry.setAttribute('expression', expression)
+  const drive = new T.InstancedBufferAttribute(new Float32Array(62 * 3), 3).setUsage(T.DynamicDrawUsage)
+  lanes.geometry.setAttribute('drive', drive)
   // Repaint just the stripes and number panel when changing kits. Keep the
   // neutral shell so the red and mint status tints always read clearly.
   return Object.assign(lanes, {
     expression,
+    drive,
     repaint(accent: number) {
       const colors = lanes.geometry.getAttribute('color')
       const { r, g, b } = new T.Color(accent)
@@ -275,6 +307,7 @@ export class View {
   shuffle = new ShuffleView()
   trail = new ThreadTrail()
   reactions = new ThreadReactions()
+  flight = new ThreadFlight()
   blockEnd = -99
   exhaust = new Exhaust()
   sparks = new Sparks()
@@ -641,6 +674,7 @@ export class View {
     if (type === 'coalesce' || (type === 'launchRamp' && value === 4)) this.perfectTime = t
     if (['coalesce', 'wake', 'dock', 'kernel', 'dodge', 'strip'].includes(type)) this.power.surge(z)
     if (type === 'recover' || type === 'tunnel' || type === 'exit') {
+      if (type === 'recover') this.flight.recover(t)
       this.blockEnd = -99
       this.actors.cheerAt = this.actors.startledAt = -99
       this.trail.clear()
@@ -782,7 +816,18 @@ export class View {
     const release = settings.reduced ? 1 : T.MathUtils.smoothstep(t - this.blockEnd, 0, 0.36)
     const merged = g.mega ? activation : 1 - release
     const vote = settings.hints && !intro && g.landingVote
-    this.actors.update(g, student, settings.reduced, reserve, !!intro, merged, vote ? vote.risk : 0)
+    const support = g.below
+    this.flight.sample(g, !settings.reduced && !intro, !!support, t - this.springTime, t - this.landTime)
+    this.actors.update(
+      g,
+      student,
+      settings.reduced,
+      reserve,
+      !!intro,
+      merged,
+      vote ? vote.risk : 0,
+      this.flight.worry,
+    )
     this.breakers.update(g, settings.reduced)
     this.threats.update(
       g,
@@ -982,7 +1027,6 @@ export class View {
     this.glow.position.y += 0.35
     this.glow.color.setHex(g.tight > 0.55 ? mint : amber)
     this.glow.intensity = 2 + (moving ? 15 * m.takeoff + 11 * m.land + 4 * m.running + 7 * m.fold : 0)
-    const support = g.below
     const shadow =
       pipe && !pipe.flight ? pipe.floor(distance, pipe.offset) : g.ascending ? g.p.y : (support?.y ?? -15)
     this.shadow.position.set(p.x, shadow + 0.074, p.z)
@@ -1101,6 +1145,12 @@ export class View {
         shadows.setMatrixAt(index, mat)
       }
       const stretch = flight?.stretch ?? 0
+      this.lanes.drive.setXYZ(
+        index,
+        settings.low ? 0 : (flight?.jet ?? 0),
+        flight?.arms ?? 0,
+        flight?.swing ?? 0,
+      )
       this.lanes.expression.setXYZW(
         index,
         T.MathUtils.clamp(flight?.gaze ?? 0, -1, 1),
@@ -1215,6 +1265,7 @@ export class View {
         d.x -= (p.x - b.center.x) * tuck * 0.19
         d.z += (p.z + b.center.z) * tuck * 0.19
       }
+      if (pipe && f) this.flight.animate(n, d, f, 0, 0, 0.53)
       const bob = f?.y ?? 0
       d.z -= trail * (0.18 + Math.abs(d.x) * 0.2 + g.tight * 1.18)
       if (g.split) {
@@ -1240,11 +1291,11 @@ export class View {
         addLane(
           p.x + pack.x,
           p.y + 0.43 + pack.y + bob,
-          p.z - pack.z,
+          p.z - pack.z + (pipe.flight ? 0.44 * (f?.back ?? 0) : 0),
           0.53,
           surge > 0.4 ? 0xffcd66 : 0xbb99ff,
           f?.pitch,
-          0,
+          (f?.yaw ?? 0) * 0.48,
           slope * 0.68 + (f?.roll ?? 0),
           f,
         )
@@ -1316,12 +1367,15 @@ export class View {
           f.cheer = -brace
           f.open = 1 + 0.17 * brace
           f.flick = lean * wobble * brace
+          f.arms = T.MathUtils.lerp(f.arms, 1.18 + 0.54 * wobble, brace)
+          f.swing -= lean * 0.84 * brace
           f.y += brace * (0.16 + 0.16 * wobble)
         }
         // Keep the landing ballot on the actual slots. Give the inside
         // wing room to pass behind 07 as the formation bends.
         const lag = f && !b.active ? this.trail.offset(-d.z, g.tight, p.x, alpha) : 0
         const back = Math.min(0.7, Math.abs(lag)) * (1 - 0.6 * g.tight)
+        if (f) this.flight.animate(n, d, f, lag, back, size)
         addLane(
           p.x + d.x + lag + (f?.x ?? 0),
           (slide ? section(slide, g.p.z + d.z).y : p.y) + size * 0.58 + d.y + (f?.y ?? 0),
@@ -1352,6 +1406,7 @@ export class View {
       else if (drop.size > 0.01 && index < 62) {
         addLane(drop.x, drop.y, drop.z, drop.size, 0xff4840, drop.pitch, drop.yaw - this.face, drop.roll)
         this.lanes.expression.setXYZW(index - 1, 0, 0.26 + drop.reach, -1, 1.2 * Math.sin(age * 37))
+        this.lanes.drive.setXYZ(index - 1, 0, 0.46 + 1.26 * drop.reach, 0.83 * Math.sin(age * 25 + index))
       }
     }
     this.beacons.forEach((beacon, i) => {
@@ -1407,6 +1462,7 @@ export class View {
     this.lanes.count = index
     this.lanes.instanceMatrix.needsUpdate = true
     this.lanes.expression.needsUpdate = true
+    this.lanes.drive.needsUpdate = true
     if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
     if (moving && !settings.low && !below && this.hero.visible && !g.boss.active && !g.glide) {
       const thrust = Math.min(

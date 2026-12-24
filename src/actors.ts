@@ -5,6 +5,7 @@ import { spark, WeaponView } from './weapon-view.ts'
 import { impact } from './boss-effects.ts'
 import { throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
+import { center, radius } from './tunnel.ts'
 import { slot } from './sim.ts'
 import { courses, type Power } from './levels.ts'
 import * as T from 'three'
@@ -436,6 +437,7 @@ export class Actors {
     touring = false,
     merged = 0,
     risk = 0,
+    miss = 0,
   ) {
     const t = game.tick / HZ,
       enc = game.encounters
@@ -459,13 +461,19 @@ export class Actors {
       const age = t - this.startledAt
       const shock = observing ? Math.sin(Math.PI * smooth(age, 0, 0.29)) : 0
       const worry = observing
-        ? Math.max(Math.abs(this.concern), smooth(age, 0.055, 0.17) * (1 - smooth(age, 0.36, 0.68)))
+        ? Math.max(miss, Math.abs(this.concern), smooth(age, 0.055, 0.17) * (1 - smooth(age, 0.36, 0.68)))
         : 0
       const cheer = this.cheerAt > this.startledAt ? t - this.cheerAt : Infinity
       const joy = observing ? smooth(cheer, 0.025, 0.16) * (1 - smooth(cheer, 0.31, 0.54)) * (1 - worry) : 0
       const skip = observing ? Math.sin(Math.PI * smooth(cheer, 0, 0.41)) * (1 - worry) : 0
       const falling = game.fallen.at(-1)
-      const look = age < 0.68 ? (falling?.lane && falling.lane % 2 === 0 ? -1 : 1) : Math.sign(this.concern)
+      const look = miss
+        ? 1
+        : age < 0.68
+          ? falling?.lane && falling.lane % 2 === 0
+            ? -1
+            : 1
+          : Math.sign(this.concern)
       const blink = reduced ? 0 : 1 - smooth(Math.abs((t % 3.27) - 2.71), 0.016, 0.107)
       this.portrait = worry > 0.45 ? 'worry' : joy > 0.45 ? 'joy' : blink > 0.65 ? 'blink' : ''
       this.pupil.emote(blink - shock * 0.31, joy, worry, worry * look)
@@ -504,9 +512,59 @@ export class Actors {
           this.pupil.rotation.z -= 0.23 * turn
           this.pupil.rotation.y -= 0.21 * turn
         }
+        // Try to hold altitude as the crew slips underneath, then dive
+        // after the last few. Keep the cyan ring clear of the lead pair.
+        if (miss) {
+          const reach = smooth(-game.v.y, 10, 25) * miss
+          this.pupil.position.y += 2.29 * miss - 0.41 * reach
+          this.pupil.position.x -= 0.79 * miss - 0.35 * reach
+          this.pupil.position.z += 0.32 * reach
+          this.pupil.rotation.y -= 0.32 * miss
+          this.pupil.rotation.x += 0.22 * miss - 0.34 * reach
+          this.pupil.rotation.z += 0.19 * miss + 0.48 * reach
+        }
         const stretch = 0.18 * shock - 0.13 * worry + 0.1 * skip
         this.pupil.scale.x *= 1 - 0.55 * stretch
         this.pupil.scale.y *= 1 + stretch
+      }
+      // Ride above the outer wall as the halfpipe banks, blending back
+      // into the escort position by the lip. Racing opponents keep their line.
+      const pipe = game.overclock
+      const tube = watching && game.course.tunnel
+      if (watching && pipe && !pipe.flight) {
+        const d = game.p.z - pipe.start
+        const ride = smooth(d, 0, 8) * (1 - smooth(d, pipe.lip - 8, pipe.lip))
+        const bank = pipe.bank(d, pipe.offset)
+        const since = game.tick - pipe.boostTick
+        const boost = observing ? smooth(since, 0, 11) * (1 - smooth(since, 11, 43)) : 0
+        const back = 1.35 + ride * (0.63 + 0.86 * boost)
+        const reach = 2.95 - ride * (0.62 - 0.35 * bank)
+        const offset = T.MathUtils.clamp(game.p.x - reach - pipe.center(d - back), -5.4, 5.4)
+        const floor = pipe.floor(d - back, offset)
+        this.pupil.position.x += (game.p.x - reach - this.pupil.position.x) * ride
+        this.pupil.position.z = -game.p.z + back
+        this.pupil.position.y += ride * Math.max(floor + 1.2 - this.pupil.position.y, 0.32 * boost)
+        if (observing) {
+          this.pupil.rotation.z += 0.57 * bank * ride
+          this.pupil.rotation.x -= ride * (0.23 + 0.31 * boost)
+          this.pupil.rotation.y -= ride * 0.37
+        }
+      } else if (tube && game.p.z > tube.entry.z - 7 && game.p.z < tube.end) {
+        // Slip in above the left file before the first wall, leaving the
+        // middle of the opening and the gold socket clear for steering.
+        const tuck = smooth(game.p.z - tube.entry.z, -7, 0) * smooth(tube.end - game.p.z, 0, 14)
+        this.pupil.scale.multiplyScalar(1 - 0.41 * tuck)
+        this.pupil.position.z -= 0.85 * tuck
+        const axis = center(tube, -this.pupil.position.z)
+        // Duck below 07's shoulder in the upper left corner. Follow the
+        // octagonal cross-section of the ribs on the way in.
+        const duck = smooth(axis.x - game.p.x, 1, 3) * smooth(game.p.y - axis.y, 0, 2.3)
+        const y = Math.max(axis.y - 3.1, game.p.y + 1.27 - 1.7 * duck)
+        const wall = Math.min(radius, radius * Math.SQRT2 - Math.abs(y + 0.33 - axis.y)) - 0.88
+        const x = Math.max(axis.x - wall, game.p.x - 1.66)
+        this.pupil.position.x += (x - this.pupil.position.x) * tuck
+        this.pupil.position.y += (y - this.pupil.position.y) * tuck
+        this.pupil.rotation.y -= 0.37 * tuck
       }
     }
     this.pupil.visible =
@@ -515,8 +573,7 @@ export class Actors {
       // 08 fights its own copy of the boss. Its moves would point at the
       // wrong moth, or give the right one away.
       !(game.boss.active && game.level === 'turing') &&
-      !(game.overclock && !game.overclock.flight && learner.watching) &&
-      (!game.tunnel || (!learner.watching && learner.game.p.z > game.p.z + 4)) &&
+      (!game.tunnel || learner.watching || learner.game.p.z > game.p.z + 4) &&
       // A missed jump by a racing teammate should not look like a lost
       // follower tumbling down the center of the player's landing sight.
       (learner.watching || learner.game.p.y > game.p.y - 3 || Math.abs(learner.game.p.x - game.p.x) > 2.5)
