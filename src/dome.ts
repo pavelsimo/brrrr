@@ -25,9 +25,9 @@ export function circuit(root: T.Group, game: Game) {
     if (s.z <= start.z || s.id.startsWith('mask') || s.id === 'dome' || s.id === 'elevator' || s.mech)
       continue
     if (game.hopper) {
-      slab(g, s, neon)
+      const supported = slab(g, s, neon, game.level)
       guide(g, s, c.terrain, s.z + 1, neon)
-      box(g, black, s.w! - 0.7, 28, s.d! - 0.7, s.x, s.y - 15, -s.z)
+      if (!supported) box(g, black, s.w! - 0.7, 28, s.d! - 0.7, s.x, s.y - 15, -s.z)
     }
     if (s.id.startsWith('uniform')) {
       const light = cyan

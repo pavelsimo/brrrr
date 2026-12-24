@@ -155,7 +155,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
     if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
     if (s.w) {
-      slab(g, s, s.id === 'port' ? gold : neon)
+      const supported = slab(g, s, s.id === 'port' ? gold : neon, level)
       if (
         !course.pulses?.[s.id] &&
         s.d! >= 11 &&
@@ -163,7 +163,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
         !course.rails.some((link) => link.from === s)
       )
         guide(g, s, course.terrain, z + 1, neon, flights.find((path) => path.from === s)?.pad.z)
-      if (s.w >= 10) {
+      if (s.w >= 10 && !supported) {
         const h = y + 16
         housing(g, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
         for (let i = 0; i < 6; i++)

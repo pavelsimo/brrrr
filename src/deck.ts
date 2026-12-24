@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { grating, machineLight } from './grating.ts'
 import { shaftLights } from './turbines.ts'
 import { box, metal, localLights } from './geometry.ts'
 import type { Threats } from './threats.ts'
@@ -183,6 +184,7 @@ enamel.onBeforeCompile = (shader, renderer) => {
       float band(float d, float width, float aa){
         return 1. - smoothstep(max(0.,width-aa), width+aa, abs(d));
       }
+      ${grating}
     ` +
     shader.fragmentShader
       .replace(
@@ -190,7 +192,8 @@ enamel.onBeforeCompile = (shader, renderer) => {
         `
       vec2 p = vPlate.xy;
       vec2 halfSize = abs(vPlate.zw);
-      float serial = vTrim.x;
+      float grate = floor((vTrim.x+.25)*.5);
+      float serial = vTrim.x-grate*2.;
       bool disc = vPlate.z < 0.;
       float aa = clamp(.54*max(fwidth(p.x),fwidth(p.y)),.002,.16);
       float fine = 1.-smoothstep(.018,.075,aa);
@@ -211,6 +214,8 @@ enamel.onBeforeCompile = (shader, renderer) => {
       // the blanks and the direction of their finish between production runs.
       vec2 span = 2.*max(vec2(.8),halfSize-vec2(inset,.60));
       vec2 cells = max(vec2(1.),round(span/vec2(3.35+serial*1.35,4.8-serial)));
+      // Stamp a single structural collar around each inspection cover.
+      if(grate>.5) cells=vec2(1.,max(1.,round(span.y/8.5)));
       vec2 pitch = span/cells;
       vec2 panelUV = p/pitch+.5*cells;
       vec2 tile = floor(panelUV);
@@ -245,7 +250,7 @@ enamel.onBeforeCompile = (shader, renderer) => {
       float print = 0.;
       float data = 0.;
       vec3 plating = mix(vec3(1.,.51,.19),vInk,.38);
-      if (!disc) {
+      if (!disc && grate<.5) {
         body *= 1.-.94*bolt;
         body += vec3(.12,.18,.24)*band(hole,.043,aa)*fine*middle;
         float lane = abs(q.y + (fract(tile.y*.382)-.5)*.4);
@@ -268,6 +273,14 @@ enamel.onBeforeCompile = (shader, renderer) => {
         body += vec3(.043,.061,.084)*band(face-.18,.028,aa);
       }
 
+      vec3 eye = cameraPosition-vDeck;
+      vec2 slope = eye.xz/max(eye.y,.5);
+      vec4 well=vec4(0.);
+      float grateMask=0.;
+      if (grate>.5 && vTrim.y>.99 && face>0.) {
+        grating(p,halfSize,grate,slope,aa,polish+.32*patina,body,joint,
+                chamfer,bevelDir,satin,well,grateMask);
+      }
       // Sand-cast shoulder, bright-cut outer radius and sunken ventilation
       // slots. A continuous landing light wraps the near lip, with shorter
       // repeaters along the flanks so it reads even at a shallow angle.
@@ -336,8 +349,6 @@ enamel.onBeforeCompile = (shader, renderer) => {
 
       // Reflect the broken strip lights above each rail and project local
       // emissive objects back onto their own deck using the mirrored eye.
-      vec3 eye = cameraPosition-vDeck;
-      vec2 slope = eye.xz/max(eye.y,.5);
       vec2 rack = p-1.82*slope;
       float margin = abs(rack.x)-halfSize.x-.15+polish*.32;
       float bars = .3+.7*band(fract(rack.y*.22)-.5,.29,.12);
@@ -371,6 +382,19 @@ enamel.onBeforeCompile = (shader, renderer) => {
       bump.y -= sign(p.y)*sign(nose-.29)*band(abs(nose-.29)-.18,.047,aa)*.39;
       normal = normalize(normal + mat3(viewMatrix)*vec3(bump.x,0.,bump.y)*contour);
     `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+      if(grateMask>0.){
+        // Roll off sun glare on the tiny punched lands. Cast shadows
+        // still read across the sheet even over the warmest motor poles.
+        float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+        outgoingLight /= 1.+.57*peak*grateMask;
+        outgoingLight = mix(outgoingLight,well.rgb*(1.-occlusion*.62),well.a);
+      }
+      #include <opaque_fragment>
+      `,
       )
       .replace(
         '#include <aomap_fragment>',
@@ -462,6 +486,7 @@ export function deckFace(
   z: number,
   id = 'runway',
   disc = false,
+  grate = 0,
 ) {
   const geo = deckBlank(w, d, 'lid', disc)
   const surface = new T.Mesh(geo, enamel)
@@ -470,7 +495,8 @@ export function deckFace(
   // Local coordinates and a stable finish travel with each moving platform.
   let serial = 0
   for (const c of id) serial = (serial * 31 + c.charCodeAt(0) * 137) % 509
-  finishPlate(geo, disc ? -w : w, d, rim.color, serial / 509)
+  // Reserve two units per grate so interpolating the finish can never select another layout.
+  finishPlate(geo, disc ? -w : w, d, rim.color, 2 * grate + serial / 509)
 }
 
 // The sign of the width distinguishes circles from rectangles on a batched lid.
@@ -615,6 +641,7 @@ cartridge.onBeforeCompile = (shader, renderer) => {
     shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nsocket=plate;')
   shader.fragmentShader =
     'varying vec4 socket; uniform float flow;\n' +
+    machineLight +
     shader.fragmentShader.replace(
       '#include <map_fragment>',
       `
@@ -632,6 +659,25 @@ cartridge.onBeforeCompile = (shader, renderer) => {
       diffuseColor.rgb *= 1.-.85*grill*vents*inset*detail;
       diffuseColor.rgb += stripe*grill*(1.-smoothstep(1.6,2.,side))*brass*detail;
       totalEmissiveRadiance += vec3(.21,.35,.72)*.23*exp(-16.*abs(uv.y-.18));
+      if(h<0.){
+        // Negative height marks the recessed edge of a grated deck.
+        // Match the visible coils to the light through the walking surface.
+        vec3 lamp = machineLight(machineType(-h));
+        vec2 mesh = uv*vec2(4.,4.62);
+        mesh.x += .5*mod(floor(mesh.y),2.);
+        float d = length(fract(mesh)-.5);
+        float open = 1.-smoothstep(.332-aa*2.2,.36+aa*2.2,d);
+        open = mix(.38,open,detail);
+        float slot = 1.-smoothstep(.36,.44+aa,abs(uv.y-.64));
+        float wire = abs(fract(uv.x*.47+.5)-.5);
+        float heat = 1.-smoothstep(.14,.41,wire);
+        float flowLight = .5+.5*cos(uv.x*1.12+flow*.18);
+        float light = .078+.33*heat+.13*flowLight;
+        float contact = exp(-12.*abs(uv.y-.93));
+        diffuseColor.rgb = mix(vec3(.096,.14,.21),vec3(.029,.05,.077),slot);
+        diffuseColor.rgb *= (1.-.91*open*slot)*smoothstep(.0,.54,uv.y);
+        totalEmissiveRadiance = lamp*light*(.06+.90*slot*open+.17*contact);
+      }
       // Tall supports carry banks of cache chips between the heat fins.
       if(h>2.){
         vec2 pitch=vec2(2.56,1.6);
@@ -663,6 +709,7 @@ export function housing(
   y: number,
   z: number,
   r = 0,
+  grate = 0,
 ) {
   const mesh = box(group, cartridge, w, h, d, x, y, z, r)
   const geo = mesh.geometry
@@ -670,7 +717,7 @@ export function housing(
   const local = new T.BufferAttribute(new Float32Array(p.count * 4), 4)
   for (let i = 0; i < p.count; i++) {
     const front = Math.abs(geo.attributes.normal.getZ(i)) > 0.5
-    local.setXYZW(i, front ? p.getX(i) : p.getZ(i), h * 0.5 - p.getY(i), front ? w : d, h)
+    local.setXYZW(i, front ? p.getX(i) : p.getZ(i), h * 0.5 - p.getY(i), front ? w : d, grate ? -grate : h)
   }
   geo.setAttribute('plate', local)
 }

@@ -413,7 +413,7 @@ function intakeMaterial(level: Level, time: { value: number }, low: { value: boo
       sky: { value: sky },
       paint: { value: paint },
       // The climb repeatedly puts the landing right against the fan.
-      exposure: { value: level === 'pascal' ? 0.8 : 1 },
+      exposure: { value: level === 'pascal' ? 0.65 : 1 },
       shaftType: { value: style(level) },
       time,
       low,
@@ -654,9 +654,12 @@ function intakeMaterial(level: Level, time: { value: number }, low: { value: boo
         // the deepest shadows, especially when the duct fills the view.
         float luma=dot(color,vec3(.2126,.7152,.0722));
         float peak=max(color.r,max(color.g,color.b));
-        color=mix(vec3(luma),color,.72-.18*coverage);
-        color*=exposure*(.77-.18*coverage)*(1.-.48*grated)/(1.+.82*mix(peak,luma,.24));
-        color=mix(color,vec3(.059,.064,.083),.084+.09*coverage);
+        float shade=(1.-exposure)*coverage;
+        color=mix(vec3(luma),color,.70-.20*coverage-.24*shade);
+        color*=exposure*(.75-.22*coverage)*(1.-.48*grated)/(1.+(.82+shade)*mix(peak,luma,.24));
+        color=mix(color,vec3(.048,.057,.082),.084+.11*coverage+.18*shade);
+        // The neighbouring heat shield on the climb reflects neutral fill.
+        color=mix(color,vec3(dot(color,vec3(.2126,.7152,.0722))),shade*.95);
         float fog=smoothstep(25.,136.,range);
         vec3 mist=vec3(.054,.066,.102)+vec3(.083,.015,.061)*fog;
         gl_FragColor=vec4(mix(color,mist,fog),1.);

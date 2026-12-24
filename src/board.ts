@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { deckFace, housing, inlay } from './deck.ts'
+import { roofGrate } from './grating.ts'
+import type { Level } from './levels.ts'
 import { intakeAt } from './turbines.ts'
 import { sunrise } from './frame.ts'
 import { highway, gates, shuttleAt, exitX, roofs, runway, type Surface } from './course.ts'
@@ -96,21 +98,90 @@ const contact = new T.ExtrudeGeometry(
   .rotateY(Math.PI / 2)
   .translate(-0.161, 0, 0)
 
-export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial) {
+// A vent set back from the rolled lip. Deep steel clamps bridge the
+// gap to the lower sill. Spacing follows the length of each side.
+function plenum(group: T.Group, s: Surface, grate: number) {
   const w = s.w!,
     d = s.d!,
     x = s.x,
     y = s.y,
     z = -s.z
-  housing(group, w - 0.2, 1.1, d - 0.2, x, y - 0.8, z, 0.24)
-  deckFace(group, rim, w, d, x, y, z, s.id)
+  housing(group, w - 0.74, 1.31, d - 0.74, x, y - 0.96, z, 0.13, grate)
+  box(group, steel, w - 0.46, 0.18, d - 0.46, x, y - 1.53, z)
+  box(group, black, w - 0.67, 0.13, d - 0.67, x, y - 1.68, z)
   for (const side of [-1, 1]) {
-    box(group, steel, w * 0.94, 0.3, 0.11, x, y - 0.8, z + side * (d / 2 - 0.075))
+    for (const front of [true, false]) {
+      const len = (front ? w : d) - 1.28
+      const bays = Math.max(2, Math.round(len / 4.4))
+      const offset = side * ((front ? d : w) * 0.5 - 0.27)
+      for (let i = front ? 0 : 1; i <= (front ? bays : bays - 1); i++) {
+        const pos = (i / bays - 0.5) * len
+        const dx = x + (front ? pos : offset)
+        const dz = z + (front ? offset : pos)
+        const clamp = box(group, steel, front ? 0.39 : 0.36, 1.3, front ? 0.36 : 0.39, dx, y - 0.94, dz)
+        const lean = Math.sign(pos) * 0.19
+        if (front) clamp.rotation.z = lean
+        else clamp.rotation.x = -lean
+        box(group, copper, front ? 0.47 : 0.41, 0.18, front ? 0.41 : 0.47, dx, y - 0.94, dz)
+      }
+    }
+  }
+}
+
+// Cantilever the wider service decks over a narrower core. The diagonal
+// braces leave daylight under the sill and an uninterrupted view down
+// either side of the shaft. All members join existing metal batches.
+function trestle(group: T.Group, s: Surface) {
+  const x = s.x,
+    y = s.y,
+    z = -s.z,
+    w = s.w!,
+    d = s.d!
+  const depth = d - 2.2
+  const core = w * 0.54
+  const h = Math.max(9, y + 13)
+  housing(group, core, h, depth, x, y - 3.65 - h * 0.5, z)
+  box(group, black, core + 0.37, 2.1, depth - 0.53, x, y - 2.7, z)
+  box(group, steel, core + 0.6, 0.37, depth + 0.2, x, y - 3.68, z)
+  for (const sign of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const reach = w * 0.2
+      const leg = box(
+        group,
+        steel,
+        0.49,
+        Math.hypot(reach, 2.1),
+        0.59,
+        x + sign * (core * 0.5 + reach * 0.45),
+        y - 2.69,
+        z + end * (depth * 0.5 - 0.48),
+      )
+      leg.rotation.z = -sign * Math.atan2(reach, 2.1)
+    }
+    box(group, copper, 0.21, 1.64, 0.25, x + sign * (core * 0.5 - 0.25), y - 2.61, z + depth * 0.5 - 0.18)
+  }
+  for (let n = 0; n < 4; n++) box(group, steel, core + 0.39, 0.21, depth + 0.4, x, y - 4.45 - 1.6 * n, z)
+}
+
+export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level?: Level) {
+  const w = s.w!,
+    d = s.d!,
+    x = s.x,
+    y = s.y,
+    z = -s.z
+  const grate = level ? roofGrate(level, s) : 0
+  deckFace(group, rim, w, d, x, y, z, s.id, false, grate)
+  if (grate) plenum(group, s, grate)
+  else {
+    housing(group, w - 0.2, 1.1, d - 0.2, x, y - 0.8, z, 0.24)
+    for (const side of [-1, 1]) {
+      box(group, steel, w * 0.94, 0.3, 0.11, x, y - 0.8, z + side * (d / 2 - 0.075))
+    }
   }
   // The face seen across the gap is a GPU edge connector. Frame its
   // contact banks with two locking tabs and short landing beacons.
   const front = z + d / 2 - 0.072
-  const pins = Math.floor((w - 2) / 0.59)
+  const pins = grate ? 0 : Math.floor((w - 2) / 0.59)
   for (let k = 0; k < pins; k++) {
     const tx = x + (k - (pins - 1) / 2) * 0.59
     if ((k + 3) % 7 === 0) box(group, black, 0.31, 0.29, 0.13, tx, y - 0.87, front + 0.03)
@@ -122,9 +193,13 @@ export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial) {
     box(group, black, 0.57, 0.56, 0.08, tx, y - 0.82, front + 0.07)
     box(group, rim, 0.38, 0.12, 0.09, tx, y - 0.7, front + 0.08)
     box(group, copper, 0.38, 0.12, 0.09, tx, y - 0.95, front + 0.08)
+    if (grate) continue
     box(group, steel, 0.13, 0.46, d * 0.89, x + sign * (w / 2 - 0.07), y - 0.79, z)
     box(group, copper, 0.16, 0.09, d * 0.89, x + sign * (w / 2 - 0.07), y - 0.7, z)
   }
+  const supported = !!grate && w >= 10
+  if (supported) trestle(group, s)
+  return supported
 }
 export function board(scene: T.Group, finish: number) {
   const g = new T.Group(),
@@ -142,9 +217,9 @@ export function board(scene: T.Group, finish: number) {
         : s.id === 'port'
           ? orange
           : cyan
-    slab(g, s, rim)
+    const supported = slab(g, s, rim, 'hopper')
     if (['sync', 'merge', 'sprint', 'port'].includes(s.id)) guide(g, s, highway, s.z + 3, rim)
-    if (s.id === 'merge') {
+    if (s.id === 'merge' && !supported) {
       for (const sign of [-1, 1])
         for (let n = 0; n < 6; n++) {
           const tx = s.x + sign * (s.w! / 2 - 1.6 - 0.28 * n)
@@ -152,7 +227,7 @@ export function board(scene: T.Group, finish: number) {
           box(g, n % 2 ? steel : trace, 0.16, 0.02, 0.22, tx, s.y + 0.012, -s.z + s.d! * 0.085)
         }
     }
-    if (s.w! > 7) {
+    if (!supported && s.w! > 7) {
       housing(g, s.w! - 0.65, 23, s.d! - 0.75, s.x, s.y - 12.5, -s.z, 0.24)
       for (let j = 0; j < 8; j++) box(g, steel, s.w! - 0.5, 0.2, s.d! - 0.58, s.x, s.y - 2 - j * 2, -s.z)
     }

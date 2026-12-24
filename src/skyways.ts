@@ -87,6 +87,21 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       const bottom = pistonBase(i)
       for (const sign of [-1, 1]) {
         const edge = x + sign * (lift.w! / 2 + 0.42)
+        // The narrow ledge piers expose the feet of the guide rails.
+        // Tie them back to the fixed column, below the piston stroke.
+        const arm = Math.abs(edge - x) - 1.35
+        const brace = box(
+          g,
+          steel,
+          Math.hypot(arm, 1.7),
+          0.38,
+          0.56,
+          edge - (sign * arm) / 2,
+          bottom - 4.4,
+          -z,
+        )
+        brace.rotation.z = sign * Math.atan2(1.7, arm)
+        box(g, copper, 0.57, 0.39, 0.79, edge, bottom - 3.61, -z)
         box(g, steel, 0.49, 9, 0.71, edge, bottom + 0.7, -z)
         box(g, accent, 0.18, stroke, 0.1, edge, bottom + stroke / 2, -z + 0.39)
         for (let j = 0; j <= 4; j++)
