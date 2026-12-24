@@ -6,6 +6,7 @@ import { impact } from './boss-effects.ts'
 import { throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
 import { center, radius } from './tunnel.ts'
+import { blockerX, blockerY } from './hazards.ts'
 import { slot } from './sim.ts'
 import { courses, type Power } from './levels.ts'
 import * as T from 'three'
@@ -565,6 +566,22 @@ export class Actors {
         this.pupil.position.x += (x - this.pupil.position.x) * tuck
         this.pupil.position.y += (y - this.pupil.position.y) * tuck
         this.pupil.rotation.y -= 0.37 * tuck
+      } else if (watching && !game.link && game.course.blockers) {
+        // Clear the moving block with the whole hover ring, then peek
+        // down as it slips behind 07. Ease out even if the block breaks.
+        const p = this.pupil.position
+        let rise = 0
+        for (const q of game.course.blockers) {
+          const dz = Math.abs(q.z + p.z)
+          if (dz >= 6) continue
+          const dx = Math.abs(blockerX(q, game.tick) - p.x)
+          const gap = blockerY(q, game) + 3.64 - p.y
+          if (gap <= 0 || gap >= 6) continue
+          const cross = (1 - smooth(dx, 1.9, 3.8)) * (1 - smooth(dz, 1.65, 6))
+          rise = Math.max(rise, gap * cross * (1 - smooth(gap, 4, 6)))
+        }
+        p.y += rise
+        if (observing) this.pupil.rotation.x += 0.14 * rise
       }
     }
     this.pupil.visible =

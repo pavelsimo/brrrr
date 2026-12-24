@@ -95,6 +95,7 @@ class Tumble {
 
 export class ThreadReactions {
   private nearby: Point[] = []
+  private jolts = Array.from({ length: 32 }, () => ({ tick: -Infinity, range: 0, side: 0 }))
   private lastBundles = new Map<Game['loose'][number], number>()
   private returning = new Map<number, { start: Vector3; tick: number }>()
   private latest?: Fallen
@@ -143,11 +144,19 @@ export class ThreadReactions {
   observe(g: Game, matrices: ArrayLike<number>, dodge: boolean) {
     this.regroup(g, matrices)
     this.nearby.length = 0
-    if (dodge && !g.armored && !g.tunnel && !g.glide && !g.split && !g.overclock && g.rail < 0) {
+    const scan = dodge && !g.tunnel && !g.glide && !g.split && !g.overclock && g.rail < 0
+    const cut = g.tick < this.lastTick || g.tick - this.lastTick > 10
+    if (!scan || cut) for (const j of this.jolts) j.tick = -Infinity
+    if (scan) {
       const { bots, foes } = g.encounters
-      for (const bot of bots) if (!bot.dead && Math.abs(bot.p.z - g.p.z) < 9) this.nearby.push(bot.p)
+      const armored = g.armored
+      for (const bot of bots) {
+        if (!cut && bot.burstAt > this.lastTick) this.burst(bot.p, bot.burstAt, matrices)
+        if (!armored && !bot.dead && Math.abs(bot.p.z - g.p.z) < 9) this.nearby.push(bot.p)
+      }
       for (const f of foes.list) {
-        if (f.dead || f.seen < 0 || f.kind === 'miss' || f.state === 'stun') continue
+        if (!cut && f.burstAt > this.lastTick) this.burst(f.p, f.burstAt, matrices)
+        if (armored || f.dead || f.seen < 0 || f.kind === 'miss' || f.state === 'stun') continue
         if (Math.abs(f.p.z - g.p.z) < 9) this.nearby.push(f.p)
       }
     }
@@ -184,6 +193,52 @@ export class ThreadReactions {
     if (!latest) this.tick = -Infinity
     this.lastTick = g.tick
     this.count = g.lanes
+  }
+
+  // Sample the position each pilot actually occupied at impact, before
+  // a moving target or a warp can drag the reaction across the pack.
+  private burst(p: Point, tick: number, matrices: ArrayLike<number>) {
+    for (let n = 1; n < this.count; n++) {
+      const offset = (n - 1) * 16 + 12
+      const dx = p.x - matrices[offset]
+      const range = Math.hypot(dx, p.y + 0.6 - matrices[offset + 1], (p.z + matrices[offset + 2]) * 0.72)
+      if (range > 9) continue
+      const j = this.jolts[n]
+      // Simultaneous hits on opposite sides have different witnesses.
+      // Let a pilot finish its roll through a rapid series of strikes.
+      if (tick === j.tick ? range >= j.range : tick - j.tick < 41 && j.range < 3.6) continue
+      j.tick = tick
+      j.range = range
+      j.side = Math.sign(dx) || -sideOf(n)
+    }
+  }
+
+  impact(n: number, g: Game, f: Flight) {
+    const { tick, range, side } = this.jolts[n]
+    const elapsed = (g.tick - tick) / HZ
+    if (elapsed < 0 || elapsed > 0.78) return
+    const pace = ((n * 7) % 17) / 17
+    const t = elapsed - Math.max(0, range - 1) * 0.031 - pace * 0.044
+    if (t <= 0 || t >= 0.44) return
+    const force = 1 - smoothstep(range, 1.15, 4.65)
+    const look = smoothstep(t, 0, 0.086) * (1 - smoothstep(t, 0.18, 0.42)) * (1 - smoothstep(range, 6, 9))
+    const flinch = force * Math.sin(Math.PI * smoothstep(t, 0, 0.16 + pace * 0.068))
+    const catchUp = force * Math.sin(Math.PI * smoothstep(t, 0.13, 0.39 + 0.05 * pace))
+    const reach = 1 - g.tight * 0.66
+    f.x -= side * reach * (0.46 * flinch - 0.17 * catchUp)
+    f.back += reach * (0.65 * flinch - 0.28 * catchUp)
+    f.y += reach * (flinch * (0.45 + 0.58 * pace) + 0.35 * catchUp)
+    f.roll += side * (0.97 * flinch - 0.62 * catchUp)
+    if (range < 2.45 && n % 3 === 1) f.roll -= side * Math.PI * 2 * smoothstep(t, 0.03, 0.31 + 0.08 * pace)
+    f.pitch -= 0.58 * flinch - 0.18 * catchUp
+    f.yaw += side * (0.76 * look - 0.98 * flinch)
+    f.gaze = lerp(f.gaze, side, look)
+    f.cheer = lerp(f.cheer, -0.46 - 0.54 * force, look)
+    f.open = lerp(f.open, 1.34 - 1.17 * flinch, look)
+    f.flick += side * (1.24 * flinch - 0.78 * catchUp)
+    f.jet = Math.max(f.jet, catchUp)
+    f.arms += reach * (1.48 * flinch + 0.48 * look)
+    f.swing -= side * reach * (0.87 * flinch - 0.96 * catchUp)
   }
 
   // Only the threads passing close to a patrol bank away. Leave the slot

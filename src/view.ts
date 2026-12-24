@@ -27,6 +27,7 @@ import {
 import { pose, follower, ThreadTrail } from './motion.ts'
 import { ThreadReactions } from './thread-motion.ts'
 import { ThreadFlight } from './thread-flight.ts'
+import { stack, ThreadLandings } from './thread-landing.ts'
 import { threadCasing } from './thread-geometry.ts'
 import { center } from './tunnel.ts'
 import type { Flythrough } from './flythrough.ts'
@@ -311,6 +312,7 @@ export class View {
   trail = new ThreadTrail()
   reactions = new ThreadReactions()
   flight = new ThreadFlight()
+  landings = new ThreadLandings()
   blockEnd = -99
   exhaust = new Exhaust()
   sparks = new Sparks()
@@ -958,7 +960,7 @@ export class View {
       this.hull.rotation.z = moving ? g.glide.spin - g.glide.bank * 0.076 : 0
     }
     this.antenna.rotation.set(
-      moving ? 0.59 * m.running + 0.13 * Math.sin(clock * 15) - m.land : 0,
+      moving ? 0.59 * m.running + 0.13 * Math.sin(clock * 15) - m.land - 0.56 * m.flex : 0,
       0,
       moving ? -m.bank * 0.75 + m.fold * 0.44 : 0,
     )
@@ -1105,8 +1107,11 @@ export class View {
       }
     })
     const shadows = this.laneShadows
-    shadows.visible = g.boss.active && this.lanes.visible && !settings.low
-    shadows.material.opacity = 0.88 / (1 + Math.max(0, p.y - shadow) * 0.64)
+    const landings = this.landings
+    landings.sample(g, this.landTime, this.impact, moving && !intro, this.springTime)
+    const shadeCrew = this.lanes.visible && !settings.low && (g.boss.active || (landings.active && !slide))
+    shadows.material.opacity = g.boss.active ? 0.88 / (1 + Math.max(0, p.y - shadow) * 0.64) : 0.56
+    let shadowCount = 0
     let index = 0
     this.reactions.observe(g, this.lanes.instanceMatrix.array, moving && !settings.low)
     const mat = new T.Matrix4(),
@@ -1145,17 +1150,29 @@ export class View {
         roll += (index % 2 ? 1 : -1) * arc * 1.27
         size *= Math.max(0.001, spread + 0.19 * arc)
       }
-      // Each rank rides its own section of the moving boss deck.
-      const deck = g.boss.active
-        ? g.boss.center.y + g.boss.elevation(x - g.boss.center.x, -z - g.boss.center.z)
-        : shadow
-      if (g.boss.active && index < g.lanes - 1) {
-        // The rescue's starting height is already in world space.
-        y = Math.max(deck + size * 0.55, y + (deck - shadow) * (rescue?.u ?? 1))
-      }
-      if (shadows.visible && index < shadows.instanceMatrix.count) {
-        mat.makeScale(size, 1, size).setPosition(x + 0.09, deck + 0.071, z)
-        shadows.setMatrixAt(index, mat)
+      if (index < g.lanes - 1 && landings.active) {
+        const deck = g.boss.active
+          ? g.boss.center.y + g.boss.elevation(x - g.boss.center.x, -z - g.boss.center.z)
+          : landings.at(x, -z)
+        if (g.boss.active) y += (deck - shadow) * (rescue?.u ?? 1)
+        if (flight && !rescue && !merged) {
+          y = landings.arrive(index + 1, flight, y, deck, size, g.tight)
+          pitch = flight.pitch
+          yaw = flight.yaw
+          roll = flight.roll
+        }
+        if (deck !== -Infinity) {
+          // Keep the tilted visor clear, including while braking near a lip.
+          const height = 0.53 + 0.16 * Math.min(1, Math.abs(pitch) + Math.abs(Math.sin(roll)))
+          y = Math.max(y, deck + size * (height + 0.26 * (flight?.stretch ?? 0)))
+          if (shadeCrew) {
+            const radius = size * (1 - T.MathUtils.smoothstep(y - deck, 0.49, 2.45))
+            if (radius > 0) {
+              mat.makeScale(radius, 1, radius).setPosition(x, deck + 0.071, z)
+              shadows.setMatrixAt(shadowCount++, mat)
+            }
+          }
+        }
       }
       const stretch = flight?.stretch ?? 0
       this.lanes.drive.setXYZ(
@@ -1235,13 +1252,14 @@ export class View {
             clock,
             fold,
             m,
-            t - this.landTime,
+            landings.active ? Infinity : t - this.landTime,
             n >= g.lanes - this.wakeCount ? t - this.wakeTime : 99,
           )
         : undefined
       if (f && !g.split && !pipe && !g.glide && !g.tunnel && !rail) {
         this.reactions.dodge(g, d, f)
         this.reactions.recoil(n, g, d, f)
+        this.reactions.impact(n, g, f)
         if (b.active && b.defeated && b.contactAge >= 0) {
           const cheer = Math.sin(
             Math.PI * T.MathUtils.smoothstep(b.collapse - ((n * 7) % 19) * 0.012, 0, 0.77),
@@ -1280,7 +1298,7 @@ export class View {
       }
       if (pipe && f) this.flight.animate(n, d, f, 0, 0, 0.53)
       const bob = f?.y ?? 0
-      d.z -= trail * (0.18 + Math.abs(d.x) * 0.2 + g.tight * 1.18)
+      d.z -= trail * (0.18 + Math.abs(d.x) * 0.2 + g.tight * (landings.active ? 0.56 : 1.18))
       if (g.split) {
         const odd = n % 2 === 1
         const pack = g.split.follower(n, d)
@@ -1386,13 +1404,18 @@ export class View {
         }
         // Keep the landing ballot on the actual slots. Give the inside
         // wing room to pass behind 07 as the formation bends.
+        if (fold && landings.active) stack(n, d, fold)
         const lag = f && !b.active ? this.trail.offset(-d.z, g.tight, p.x, alpha) : 0
         const back = Math.min(0.7, Math.abs(lag)) * (1 - 0.6 * g.tight)
-        if (f) this.flight.animate(n, d, f, lag, back, size)
+        if (f) {
+          this.flight.animate(n, d, f, lag, back, size)
+          landings.pursue(n, f, g.tight)
+        }
+        const z = p.z - d.z + (f?.back ?? 0) + back
         addLane(
           p.x + d.x + lag + (f?.x ?? 0),
-          (slide ? section(slide, g.p.z + d.z).y : p.y) + size * 0.58 + d.y + (f?.y ?? 0),
-          p.z - d.z + (f?.back ?? 0) + back,
+          (slide ? section(slide, -z).y : p.y) + size * 0.58 + d.y + (f?.y ?? 0),
+          z,
           size * (f?.scale ?? 1),
           moving && t - this.perfectTime < 0.38
             ? 0xffe681
@@ -1469,7 +1492,8 @@ export class View {
         if (moving) this.lanes.expression.setXYZW(index - 1, face, 0.87 + hop * 0.29, -0.83, lean)
       }
     })
-    shadows.count = Math.min(index, shadows.instanceMatrix.count)
+    shadows.count = shadowCount
+    shadows.visible = shadowCount > 0
     if (shadows.visible) shadows.instanceMatrix.needsUpdate = true
     this.wardrobe.hats.count = index
     this.lanes.count = index

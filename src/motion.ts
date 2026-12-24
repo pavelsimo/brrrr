@@ -19,8 +19,10 @@ export function pose(
   const running = smoothstep(speed, 0, 12)
   const lift = clamp(rise / 15, -1, 1)
   const takeoff = 1 - smoothstep(launchAge, 0.03, 0.24)
-  const land = impact * (1 - smoothstep(landAge, 0.025, 0.145)) * (1 - takeoff)
-  const rebound = impact * Math.sin(Math.PI * smoothstep(landAge, 0.065, 0.29)) * (1 - takeoff)
+  // Hold a heavy landing low for a beat. Jump input can still break the
+  // hold on the very next tick, including on an automatic spring.
+  const land = impact * (1 - smoothstep(landAge, 0.04 + 0.04 * impact, 0.169)) * (1 - takeoff)
+  const rebound = impact * Math.sin(Math.PI * smoothstep(landAge, 0.116, 0.31)) * (1 - takeoff)
   const fold = Math.sin(gathered * Math.PI)
   const kick = Math.sin(32 * hurtAge) * (1 - smoothstep(hurtAge, 0, 0.35))
   const stretch = 0.17 * takeoff - 0.28 * land + 0.078 * rebound - 0.09 * fold
@@ -28,13 +30,18 @@ export function pose(
   const roll = smoothstep(boostAge, 0.085, 0.62)
   const bank = clamp(turn, -1, 1) * 0.48 + 0.26 * kick
   return {
-    hover: 0.074 + 0.064 * Math.sin(t * 5.7) + 0.105 * rebound + 0.08 * running,
+    hover: 0.074 + 0.064 * Math.sin(t * 5.7) + 0.149 * rebound + 0.08 * running,
     pitch: -0.29 * running + 0.42 * lift + 0.16 * takeoff - 0.11 * land,
     roll: bank + (roll < 1 ? Math.PI * 2 * roll : 0),
     bank,
     stretch,
     takeoff,
     land,
+    // The stalk is still pitching forward as the casing starts to rise.
+    flex:
+      landAge < 0.42
+        ? impact * Math.sin(37 * landAge) * (1 - smoothstep(landAge, 0.09, 0.42)) * (1 - takeoff)
+        : 0,
     running,
     fold,
     lift,

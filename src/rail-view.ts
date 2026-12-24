@@ -135,7 +135,11 @@ export function railArt(g: T.Group, rail: Rail) {
   const first = Math.sign(points[Math.round(points.length * 0.3)].x - points[0].x)
   if (openSpan(rail)) {
     transformer(g, points, first, 0.304, rail.from.id === 'runway')
-    transformer(g, points, -first, 0.696)
+    // On Ada the low route runs right under the outside of the second
+    // bend. Support the rail from its own side so a jump down to the
+    // rooftops keeps the landing and the trailing pilots in view.
+    const fork = rail.to.id === 'sky' || rail.to.id === 'flare'
+    transformer(g, points, fork ? first : -first, 0.696, fork)
   }
   // Space the pipes along the horizontal normal even on the steepest slopes.
   const normals = points.map((p, i) => {
