@@ -1,20 +1,7 @@
 import * as T from 'three'
+import { inlay } from './deck.ts'
 import { facade, prismPaint } from './city.ts'
-import {
-  add,
-  batch,
-  black,
-  box,
-  bright,
-  copper,
-  drum,
-  gold,
-  halo,
-  hoop,
-  metal,
-  mint,
-  steel,
-} from './geometry.ts'
+import { add, batch, black, box, bright, copper, drum, gold, hoop, metal, mint, steel } from './geometry.ts'
 import { planPulse, rideSample } from './pulse.ts'
 import { docks } from './grid.ts'
 import type { Game } from './sim.ts'
@@ -204,17 +191,8 @@ export function pulseArt(
       const color = gather ? mint : gold
       const side = gather ? -1 : 1
       const x = s.x + (dual ? side * s.w! * 0.24 : 0)
-      const stripes = add(root, new T.Group(), x, s.y + 0.16, -s.z - (dock ? 3.7 : 0))
-      const mat = bright(color)
       const w = Math.min(dual ? 5 : 7, s.w! - 1.25)
-      box(stripes, black, w, 0.06, 5)
-      for (let i = 0; i < 3; i++)
-        for (const sign of [-1, 1]) {
-          const stripe = box(stripes, mat, w * 0.48, 0.05, 0.38, sign * w * 0.214, 0.055, 1.34 * (i - 1))
-          stripe.rotation.y = -sign * 0.45
-        }
-      batch(stripes)
-      const flare = halo(root, color, w, 0.42, x, s.y + 0.32, -s.z)
+      const mat = inlay(root, x, s.y, s.z + (dock ? 3.7 : 0), 0, new T.Color(), 'pulse', w, 5)
       const text = dual ? (gather ? '← GATHER' : 'SPREAD →') : gather ? 'GATHER + JUMP' : 'SPREAD + JUMP'
       // Frame the two launch arcs from the low starting camera. Keep
       // both rooftop edges visible beneath the signs.
@@ -233,7 +211,6 @@ export function pulseArt(
         // Adjacent docks can share a destination. Only label the one under 07.
         sign.visible = !g.ride && (dock ? g.ground === id && dz > -3 : dz < 34 && dz > 0)
         const ready = g.gathering === gather
-        flare.visible = ready && Math.abs(dz) < 30
         mat.color.setHex(color).multiplyScalar(ready ? 1.65 : 0.6)
       })
     }

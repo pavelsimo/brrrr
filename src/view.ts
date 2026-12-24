@@ -662,7 +662,7 @@ export class View {
     this.hopperRoot.visible = g.hopper
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
-      art = stage(g.level)
+      art = stage(g.level, g.paths)
       this.power.wire(art.scenery)
       this.worlds.set(g.level, art)
       lightSurfaces(art.root)

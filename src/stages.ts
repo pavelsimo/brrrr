@@ -1,11 +1,12 @@
-import { housing } from './deck.ts'
+import { deckFace, housing, inlay } from './deck.ts'
 import { coolantStations } from './turbines.ts'
 import { pulseCity } from './pulse-view.ts'
 import { railArt, skyline } from './rail-view.ts'
 import { skyway } from './skyways.ts'
 import * as T from 'three'
-import { arrows, barrierArt, guide, slab } from './board.ts'
+import { barrierArt, guide, slab } from './board.ts'
 import { courses, type Level } from './levels.ts'
+import type { FlightPath } from './glide.ts'
 import {
   add,
   box,
@@ -22,7 +23,7 @@ import {
   tau,
 } from './geometry.ts'
 
-export function stage(level: Level) {
+export function stage(level: Level, flights: readonly FlightPath[]) {
   const course = courses[level],
     root = new T.Group(),
     g = add(root, new T.Group())
@@ -47,7 +48,7 @@ export function stage(level: Level) {
         !course.matrices.has(s.id) &&
         !course.rails.some((link) => link.from === s)
       )
-        guide(g, s, course.terrain, z + 1, neon)
+        guide(g, s, course.terrain, z + 1, neon, flights.find((path) => path.from === s)?.pad.z)
       if (s.w >= 10) {
         const h = y + 16
         housing(g, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
@@ -59,16 +60,15 @@ export function stage(level: Level) {
     } else {
       const boost = course.pads.includes(s.id),
         rim = boost ? gold : neon
-      drum(g, black, s.r, 1.25, 0).position.set(x, y - 0.68, -z)
-      drum(g, paint, s.r - 0.14, 0.13, 0).position.set(x, y - 0.07, -z)
-      for (let j = 0; j < 3; j++)
-        hoop(g, j === 1 ? copper : rim, s.r - 0.11 - j * 0.34, 0.066).position.set(x, y, -z)
+      drum(g, black, s.r - 0.12, 1.03, 0, 40).position.set(x, y - 0.79, -z)
+      deckFace(g, rim, 2 * s.r, 2 * s.r, x, y, -z, s.id, true)
+      drum(g, copper, s.r - 0.09, 0.09, 0, 40).position.set(x, y - 0.42, -z)
       drum(g, steel, 1.3, 25, 0, 24).position.set(x, y - 13.5, -z)
       for (let j = 0; j < 6; j++)
         drum(g, j % 2 ? copper : rim, 1.77, 0.21, 0, 24).position.set(x, y - 1.4 - j * 0.51, -z)
       if (boost) {
-        arrows(g, x, y, z + 0.7, 0, gold)
-        halo(g, amber, 6, 0.45, x, y + 0.27, -z)
+        const diameter = Math.min(3.83, s.r * 1.25)
+        inlay(g, x, y, z, 0, gold.color, 'spring', diameter, diameter)
       }
     }
   }
@@ -80,18 +80,26 @@ export function stage(level: Level) {
       drum(mesh, steel, 1.25, 8, 0, 24).position.y = -5
       for (let n = 0; n < 6; n++)
         drum(mesh, n % 2 ? neon : copper, 1.4, 0.26, 0, 24).position.y = -1.42 - 0.58 * n
-      arrows(mesh, 0, 0, 0, 0, neon)
+      inlay(mesh, 0, 0, 0, 0, neon.color, 'forward', 3.64, 3.58)
     } else if (level === 'turing') {
-      for (const sign of [-1, 1]) arrows(mesh, sign * 1.52, 0, 0, (sign * Math.PI) / 2, neon)
-    } else
+      inlay(mesh, 0, 0, 0, 0, neon.color, 'pinch', s.w! * 0.62, s.d! * 0.35)
+    } else {
+      inlay(mesh, 0, 0, 0, 0, gold.color, 'slide', Math.min(4.7, s.w! * 0.62), 3.2)
       for (const sign of [-1, 1]) {
-        arrows(mesh, sign * 1.1, 0, 0, (-sign * Math.PI) / 2, gold)
         // Stop the tracks short of Blackwell's walkable west stairway.
         const left = s.id.startsWith('shift') ? -4 : -19
         const center = (left + 19) / 2
         box(g, copper, 19 - left, 0.22, 0.33, center, s.y - 1.8, -s.z + sign * 2.7)
         box(g, low, 19 - left, 0.07, 0.07, center, s.y - 1.66, -s.z + sign * 2.7)
+        // The jaws travel with the deck, around the fixed guide rails.
+        for (const end of [-1, 1]) {
+          const x = end * (s.w! / 2 - 0.86)
+          box(mesh, steel, 1.23, 0.79, 0.79, x, -1.65, sign * 2.7)
+          box(mesh, black, 0.97, 0.44, 0.85, x, -1.72, sign * 2.7)
+          box(mesh, copper, 0.76, 0.23, 0.87, x, -1.72, sign * 2.7)
+        }
       }
+    }
     batch(mesh)
     return mesh
   })

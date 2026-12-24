@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { deckFace, housing } from './deck.ts'
+import { deckFace, housing, inlay } from './deck.ts'
 import { sunrise } from './frame.ts'
 import { highway, gates, shuttleAt, exitX, roofs, runway, type Surface } from './course.ts'
 import {
@@ -8,7 +8,6 @@ import {
   black,
   steel,
   copper,
-  cream,
   metal,
   bright,
   ice,
@@ -46,48 +45,75 @@ export function arrows(group: T.Group, x: number, y: number, z: number, angle: n
 }
 // Point at the next deck. Where the road forks, mark each lane instead of
 // leading straight into the gap between them.
-export function guide(group: T.Group, s: Surface, terrain: readonly Surface[], z: number, mat: T.Material) {
+export function guide(
+  group: T.Group,
+  s: Surface,
+  terrain: readonly Surface[],
+  z: number,
+  mat: T.MeshBasicMaterial,
+  launchZ?: number,
+) {
   const edge = s.z + s.d! / 2
+  // Leave the wing launcher a clear circle. On shorter decks put the
+  // direction marks on its approach instead of underneath its insignia.
+  const tip = launchZ !== undefined && edge - launchZ < 6.4 ? launchZ - 3.55 : edge - 1.6
   const ahead = terrain.filter((q) => {
     const front = q.z - (q.w ? q.d! / 2 : q.r)
     return q !== s && q.id !== 'dome' && front > edge - 1 && front < edge + 6
   })
   const clear = ahead.some((q) => Math.abs(q.x - s.x) < (q.w ? q.w / 2 : q.r) - 0.3)
-  if (clear || ahead.length < 2) return arrows(group, s.x, s.y, z, 0, mat)
+  const tint = mat.color
+  if (clear || ahead.length < 2) {
+    const mark = launchZ === undefined ? z : tip
+    inlay(group, s.x, s.y, mark - 0.63, 0, tint, 'forward', Math.min(3.12, s.w! - 0.72))
+    return
+  }
   // Place the choice near takeoff, clear of the starting pack. A pair
   // of landings on the same side only needs one set of chevrons.
-  const tip = edge - 1.6
   const reach = Math.max(0, Math.min(s.w! * 0.2, s.w! / 2 - 1.6))
   for (const side of [-1, 1]) {
     const target = ahead.find((q) => Math.sign(q.x - s.x) === side)
     if (!target) continue
     const x = s.x + side * Math.min(reach, Math.abs(target.x - s.x))
-    arrows(group, x, s.y, tip, Math.atan2(x - target.x, target.z - tip), mat)
+    const angle = Math.atan2(x - target.x, target.z - tip)
+    inlay(group, x + 0.63 * Math.sin(angle), s.y, tip - 0.63 * Math.cos(angle), angle, tint)
   }
 }
-export function slab(group: T.Group, s: Surface, rim: T.Material) {
+// A folded strip catches a highlight on its shoulder, then curls back
+// under the socket. Share the profile across every connector in the course.
+const contact = new T.ExtrudeGeometry(
+  new T.Shape([
+    new T.Vector2(0.055, 0.23),
+    new T.Vector2(-0.056, 0.23),
+    new T.Vector2(-0.132, 0.145),
+    new T.Vector2(-0.132, -0.14),
+    new T.Vector2(-0.083, -0.226),
+    new T.Vector2(0.055, -0.226),
+  ]),
+  { depth: 0.322, bevelEnabled: false },
+)
+  .rotateY(Math.PI / 2)
+  .translate(-0.161, 0, 0)
+
+export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial) {
   const w = s.w!,
     d = s.d!,
     x = s.x,
     y = s.y,
     z = -s.z
-  housing(group, w, 1.3, d, x, y - 0.7, z, 0.14)
-  deckFace(group, rim, w - 0.12, d - 0.1, x, y, z)
+  housing(group, w - 0.2, 1.1, d - 0.2, x, y - 0.8, z, 0.24)
+  deckFace(group, rim, w, d, x, y, z, s.id)
   for (const side of [-1, 1]) {
-    box(group, steel, w * 0.94, 0.3, 0.11, x, y - 0.8, z + (side * d) / 2)
-    box(group, rim, w - 0.26, 0.04, 0.12, x, y, z + side * (d / 2 - 0.14))
-    box(group, rim, 0.11, 0.05, d - 0.1, x + side * (w / 2 - 0.14), y, z)
-    box(group, copper, 0.21, 0.08, d - 0.12, x + side * (w / 2 - 0.41), y - 0.03, z)
+    box(group, steel, w * 0.94, 0.3, 0.11, x, y - 0.8, z + side * (d / 2 - 0.075))
   }
   // The face seen across the gap is a GPU edge connector. Frame its
   // contact banks with two locking tabs and short landing beacons.
-  const front = z + d / 2
+  const front = z + d / 2 - 0.072
   const pins = Math.floor((w - 2) / 0.59)
   for (let k = 0; k < pins; k++) {
     const tx = x + (k - (pins - 1) / 2) * 0.59
-    const notch = k % 7 === 0
-    box(group, notch ? black : copper, 0.31, notch ? 0.29 : 0.44, 0.13, tx, y - 0.87, front + 0.03)
-    if (!notch) box(group, cream, 0.215, 0.058, 0.015, tx, y - 0.718, front + 0.1)
+    if ((k + 3) % 7 === 0) box(group, black, 0.31, 0.29, 0.13, tx, y - 0.87, front + 0.03)
+    else add(group, new T.Mesh(contact, copper), tx, y - 0.87, front)
   }
   for (const sign of [-1, 1]) {
     const tx = x + sign * (w / 2 - 0.52)
@@ -95,8 +121,8 @@ export function slab(group: T.Group, s: Surface, rim: T.Material) {
     box(group, black, 0.57, 0.56, 0.08, tx, y - 0.82, front + 0.07)
     box(group, rim, 0.38, 0.12, 0.09, tx, y - 0.7, front + 0.08)
     box(group, copper, 0.38, 0.12, 0.09, tx, y - 0.95, front + 0.08)
-    box(group, steel, 0.13, 0.46, d * 0.89, x + (sign * w) / 2, y - 0.79, z)
-    box(group, copper, 0.16, 0.09, d * 0.89, x + (sign * w) / 2, y - 0.7, z)
+    box(group, steel, 0.13, 0.46, d * 0.89, x + sign * (w / 2 - 0.07), y - 0.79, z)
+    box(group, copper, 0.16, 0.09, d * 0.89, x + sign * (w / 2 - 0.07), y - 0.7, z)
   }
 }
 export function board(scene: T.Group, finish: number) {
@@ -131,10 +157,14 @@ export function board(scene: T.Group, finish: number) {
     }
   }
   for (const i of [2, 4]) slab(g, roofs[i], cyan)
-  for (const i of [1, 2, 4, 5]) arrows(g, roofs[i].x, roofs[i].y, roofs[i].z, i < 3 ? -1.57 : 1.57, cyan)
-  arrows(g, x, roofs[3].y, 37, 0, orange)
-  arrows(g, -3.6, 1.88, 14.4, 1.28, green)
-  arrows(g, 4.6, 1.88, 14.65, -1.62, pink)
+  for (const i of [1, 2, 4, 5]) {
+    const roof = roofs[i]
+    const side = i < 3 ? -1 : 1
+    inlay(g, roof.x + side * 0.63, roof.y, roof.z, (side * Math.PI) / 2, cyan.color)
+  }
+  inlay(g, x, roofs[3].y, 36.37, 0, orange.color)
+  inlay(g, -3, 1.88, 14.22, 1.28, green.color)
+  inlay(g, 3.97, 1.88, 14.68, -1.62, pink.color)
   const barriers = barrierArt(scene, gates)
   // Banks and copper vias line the second half of the die.
   box(g, black, 98, 1, finish, x, -6, -36 - finish / 2)
