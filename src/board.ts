@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { deckFace, housing, inlay } from './deck.ts'
+import { intakeAt } from './turbines.ts'
 import { sunrise } from './frame.ts'
 import { highway, gates, shuttleAt, exitX, roofs, runway, type Surface } from './course.ts'
 import {
@@ -177,6 +178,7 @@ export function board(scene: T.Group, finish: number) {
       const z = -45 - i * 5.2,
         dx = x + side * (23 + 2 * Math.cos(i * 13))
       const h = 21 + 5 * Math.sin(i * 3.86 + side) + i * 0.24
+      if (intakeAt('hopper', side, -z, 2.6)) continue
       box(g, black, 6, h + 7, 4.88, dx, h / 2 - 3.5, z, 0.17)
       for (let r = 0; r < 12; r++) {
         const y = h - 2 * r

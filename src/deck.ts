@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shaftLights } from './turbines.ts'
 import { box, metal, localLights } from './geometry.ts'
 import type { Threats } from './threats.ts'
 import type { Actors } from './actors.ts'
@@ -92,6 +93,7 @@ const reflectedSky = `
 // Use the same bounded set of local highlights and contact shadows on
 // solid decks and working mechanisms. This runs in the surface pass.
 export function deckReflections(shader: T.WebGLProgramParametersWithUniforms) {
+  shaftLights(shader)
   shader.uniforms.deckGrain = { value: grain }
   shader.uniforms.deckLights = { value: sources }
   shader.uniforms.deckColors = { value: colors }
@@ -606,6 +608,7 @@ export function inlay(
 export const cartridge = metal(0x1b2c4a, 0.53, 0.37)
 cartridge.onBeforeCompile = (shader, renderer) => {
   localLights(shader, renderer)
+  shaftLights(shader)
   shader.uniforms.flow = clock
   shader.vertexShader =
     'attribute vec4 plate; varying vec4 socket;\n' +

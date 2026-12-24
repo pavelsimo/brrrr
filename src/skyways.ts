@@ -1,3 +1,4 @@
+import { grateHeight, intakeAt } from './turbines.ts'
 import { pistonBase, stroke } from './expansion.ts'
 import { center } from './tunnel.ts'
 import * as T from 'three'
@@ -90,7 +91,8 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
         for (let j = 0; j <= 4; j++)
           box(g, j === 4 ? gold : light, 0.68, 0.11, 0.21, edge, bottom + (stroke * j) / 4, -z + 0.45)
       }
-      drum(g, black, 1.58, bottom + 13, 0, 20).position.set(x, (bottom - 17) / 2, -z)
+      const foot = grateHeight(level, x, z) ?? -15
+      drum(g, black, 1.58, bottom - 2 - foot, 0, 20).position.set(x, (bottom - 2 + foot) / 2, -z)
       drum(g, copper, 2, 0.81, 0, 20).position.set(x, bottom - 1.99, -z)
     } else if (!forge) {
       for (const sign of [-1, 1]) {
@@ -106,6 +108,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       const z = 7 * j,
         x = sign * (26 + 3 * Math.sin(j * 3.4)),
         h = base(z) + 10 + 9 * Math.sin(j * 5.13 + sign)
+      if (intakeAt(level, sign, z, 3.8)) continue
       if (ice) {
         const crystal = add(
           g,
@@ -154,6 +157,8 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
     // Keep crossbeams out of the halfpipe and its launch arc.
     if (z > end.z + 15 && z < end.z + 105) continue
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
+    if (j % 2 === 0 && z < end.z) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
+    if (intakeAt(level, 1, z) || intakeAt(level, -1, z)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4
       for (let i = 0; i < count; i++) {
@@ -178,6 +183,5 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       for (let i = -16; i < 17; i++)
         box(g, i % 2 ? accent : steel, 0.53, 1.6, 0.15, i, y + 14, -z + 0.82).rotation.z = 0.34
     }
-    if (j % 2 === 0 && z < end.z) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
   }
 }

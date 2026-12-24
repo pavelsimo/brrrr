@@ -1,4 +1,3 @@
-import { turbines } from './turbines.ts'
 import * as T from 'three'
 import { add, batch, box, metal, localLights } from './geometry.ts'
 import type { Course } from './levels.ts'
@@ -163,7 +162,6 @@ export function district(root: T.Group, course: Course, clock: { value: number }
   const length = course.finish + 23
   const blocks = add(root, new T.Group())
   const shell = facade(course.color, clock)
-  if (course.name === 'Tesla' || course.name === 'Ampere') turbines(root, clock, blocks, shell, course.name)
   const dispatch = course.terrain.find((s) => s.id === 'dispatch')!
   let seed = course.color
   function random() {

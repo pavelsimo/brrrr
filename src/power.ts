@@ -2,6 +2,7 @@ import * as T from 'three'
 import { add, batch, black, box, copper, drum, steel } from './geometry.ts'
 import { vent } from './course.ts'
 import { center, radius } from './tunnel.ts'
+import { coolingWorks, intakeAt, updateShaftLights } from './turbines.ts'
 import type { Game } from './sim.ts'
 
 // Use course space so a single wave travels through separate pieces of scenery.
@@ -89,6 +90,7 @@ void main(){
 }`
 
 export class Circuitry {
+  private low = { value: false }
   private uniforms = {
     time: { value: 0 },
     flow: { value: 0 },
@@ -100,7 +102,8 @@ export class Circuitry {
   surge(z: number) {
     this.uniforms.surge.value = z
   }
-  update(g: Game, dt: number, reduced: boolean) {
+  update(g: Game, dt: number, reduced: boolean, low: boolean) {
+    this.low.value = low
     const u = this.uniforms
     if (reduced || !g.tick) u.surge.value = -100
     if (!reduced) {
@@ -109,6 +112,7 @@ export class Circuitry {
       u.flow.value += dt * (g.tick ? 17 + 9 * u.load.value : 9)
       if (u.surge.value >= -30) u.surge.value += dt * 35
     }
+    if (!low) updateShaftLights(g.level, g.p.z, u.time.value)
     return u.flow.value
   }
   material(tint: T.Color, meter = false) {
@@ -133,6 +137,7 @@ export class Circuitry {
   install(game: Game, root: T.Group) {
     const g = add(root, new T.Group())
     const { course: c } = game
+    coolingWorks(root, game.level, this.uniforms.time, this.low)
     const color = new T.Color(c.color).lerp(new T.Color(0x1acaff), 0.78)
     const meters = this.material(color, true)
     const trim = this.material(color)
@@ -221,6 +226,9 @@ export class Circuitry {
       // Stagger the pairs so the discharges never frame the road like a
       // gate. Keep the start and the approach to the arena unobstructed.
       for (let z = (game.hopper ? 53 : 36) + (side > 0 ? 23 : 0); z < c.arena.z - 29; z += 46) {
+        // An intake replaces a bank of discharge pylons. Leave the opposite
+        // side open as well when the two would overlap in the chase camera.
+        if (intakeAt(game.level, side, z, 17) || intakeAt(game.level, -side, z, 6)) continue
         const start = game.hopper ? 48 : game.level === 'pascal' ? 25 : 0
         const height = T.MathUtils.lerp(
           game.hopper ? 14 : c.terrain[0].y,

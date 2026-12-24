@@ -714,7 +714,7 @@ export class View {
   ) {
     const g = intro?.preview ?? game
     this.renderer.info.reset()
-    const flow = this.power.update(g, dt, settings.reduced)
+    const flow = this.power.update(g, dt, settings.reduced, settings.low)
     this.hopperRoot.visible = g.hopper
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {

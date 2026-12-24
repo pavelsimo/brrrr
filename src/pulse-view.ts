@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { intakeAt } from './turbines.ts'
 import { inlay } from './deck.ts'
 import { facade, prismPaint } from './city.ts'
 import { add, batch, black, box, bright, copper, drum, gold, hoop, metal, mint, steel } from './geometry.ts'
@@ -71,6 +72,7 @@ export function pulseCity(root: T.Group, level: Level, length: number, neon: T.M
     for (let i = 0; i < length / 9; i++) {
       const x = s * (24 + 2 * Math.cos(i * 3)),
         z = 5 - i * 9
+      if (intakeAt(level, s, -z, 4.5)) continue
       const valley = s < 0 && i > 5 && i < 17 ? 0.48 : 1
       const y = valley * (6 + Math.min(i * 0.74, 16) + 5 * Math.sin(i * 1.38 + s * 0.72))
       const h = y + 16

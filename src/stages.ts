@@ -1,5 +1,5 @@
 import { deckFace, housing, inlay } from './deck.ts'
-import { coolantStations } from './turbines.ts'
+import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
 import { pulseCity } from './pulse-view.ts'
 import { railArt, skyline } from './rail-view.ts'
 import { skyway } from './skyways.ts'
@@ -14,6 +14,7 @@ import {
   steel,
   copper,
   metal,
+  localLights,
   bright,
   amber,
   halo,
@@ -22,6 +23,105 @@ import {
   hoop,
   tau,
 } from './geometry.ts'
+
+// Fixed circular landings sit on a flared radiator. Carry the punch pattern
+// through from the shafts, leaving the bright playable rim above the vents.
+const radiator = metal(0x38536b, 0.64, 0.34)
+radiator.onBeforeCompile = (shader, renderer) => {
+  localLights(shader, renderer)
+  shaftLights(shader)
+  const vars = 'varying vec4 fin; varying vec3 lightColor;\n'
+  shader.vertexShader =
+    vars +
+    'attribute vec4 plate; attribute vec3 ink;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nfin=plate; lightColor=ink;',
+    )
+  shader.fragmentShader =
+    vars +
+    shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+    float h=fin.y;
+    float arc=fin.x;
+    float aa=clamp(.53*max(fwidth(h),fwidth(arc)*fin.z*6.28),.002,.14);
+    float band=1.-smoothstep(.31,.37,abs(h-.80));
+    float seams=abs(fract(arc*12.)-.5);
+    float cut=smoothstep(.372,.41,seams);
+    if(h<1.38){
+      // A warm internal baffle behind a stamped, staggered metal grille.
+      vec2 uv=vec2(arc*fin.w,(h-.8)*5.+.5);
+      uv.x+=.5*mod(floor(uv.y),2.);
+      float hole=length(fract(uv)-.5);
+      float open=1.-smoothstep(.265-aa*4.,.344+aa*4.,hole);
+      open=mix(open,.3,smoothstep(.032,.086,aa));
+      float rib=1.-smoothstep(.04,.06,seams);
+      float vent=band*(1.-cut);
+      float led=1.-smoothstep(.035,.045+aa,abs(h-.436));
+      float bolt=1.-smoothstep(.041,.062+aa,length(vec2((seams-.5)*1.3,h-.78)));
+      diffuseColor.rgb=mix(vec3(.16,.27,.39),vec3(.025,.056,.104),vent);
+      diffuseColor.rgb*=1.-.86*max(bolt,open*vent);
+      diffuseColor.rgb+=vec3(.41,.14,.037)*smoothstep(.965,1.3,h);
+      totalEmissiveRadiance+=lightColor*(.39*led+.17*vent*open);
+      totalEmissiveRadiance+=vec3(.078,.032,.013)*vent*open;
+      totalEmissiveRadiance+=vec3(.09,.112,.14)*rib*band*.25;
+    }else{
+      float sleeve=1.-smoothstep(.88,.9,abs(h-2.52));
+      float turn=fract((h-1.6)*2.65);
+      float ring=smoothstep(.57,.61,turn);
+      float groove=smoothstep(.85,.89,turn);
+      float pipe=1.-smoothstep(.063,.099,seams);
+      diffuseColor.rgb*=.71-.59*pipe;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.174,.035),sleeve*ring);
+      diffuseColor.rgb*=1.-.73*sleeve*groove;
+      totalEmissiveRadiance+=lightColor*sleeve*(.03+.42*(1.-ring))*(1.-cut);
+      totalEmissiveRadiance+=vec3(.012,.036,.083)*pipe;
+    }
+  `,
+    )
+}
+function pedestal(g: T.Group, level: Level, x: number, y: number, z: number, r: number, color: T.Color) {
+  const base = grateHeight(level, x, z)
+  const height = y - (base ?? y - 26)
+  // Turn a single profile including the undercut behind the top plate.
+  const profile = [
+    [1.32, height],
+    [1.32, 3.8],
+    [1.64, 3.62],
+    [1.64, 3.46],
+    [1.52, 3.36],
+    [1.52, 1.7],
+    [1.8, 1.55],
+    [1.8, 1.37],
+    [1.55, 1.3],
+    [r - 0.38, 1.3],
+    [r - 0.12, 1.12],
+    [r - 0.12, 0.51],
+    [r - 0.05, 0.42],
+    [r - 0.05, 0.24],
+  ]
+  const sides = 40
+  const geo = new T.LatheGeometry(
+    profile.map(([radius, h]) => new T.Vector2(radius, -h)),
+    sides,
+  )
+  const pos = geo.attributes.position
+  const plate = new T.BufferAttribute(new Float32Array(pos.count * 4), 4)
+  const ink = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  for (let i = 0; i < pos.count; i++) {
+    plate.setXYZW(i, Math.floor(i / profile.length) / sides, -pos.getY(i), r, Math.round(r * 2.7) * 12)
+    ink.setXYZ(i, color.r, color.g, color.b)
+  }
+  geo.setAttribute('plate', plate)
+  geo.setAttribute('ink', ink)
+  add(g, new T.Mesh(geo, radiator), x, y, -z)
+  if (base !== undefined) {
+    drum(g, black, 2.1, 0.55, 0, 24).position.set(x, base + 0.14, -z)
+    drum(g, copper, 1.87, 0.15, 0, 24).position.set(x, base + 0.48, -z)
+    drum(g, steel, 1.66, 0.35, 0, 24).position.set(x, base + 0.68, -z)
+  }
+}
 
 export function stage(level: Level, flights: readonly FlightPath[]) {
   const course = courses[level],
@@ -37,6 +137,19 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
   const paint = metal(volta ? 0x106758 : ampere ? 0x17507d : 0x492472, 0.35, 0.42)
   const lit = bright(course.color, 0.65)
   const towers = metal(level === 'rubin' ? 0x123353 : volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
+  // Build each well into the trench. The fixed guard shares the static
+  // metal batches so the moving parts never need a cutout shader.
+  for (const [z, y, r, x] of floorIntakes(level)) {
+    const h = y - 0.61 * r + 16
+    housing(g, 2.4 * r, h, 2.4 * r, x, h / 2 - 16, -z)
+    box(g, steel, 2.5 * r, 0.27, 2.5 * r, x, y - r * 0.63, -z)
+    for (let i = 0; i < 6; i++) {
+      const radius = r * (0.26 + 0.14 * i)
+      const ring = new T.RingGeometry(radius - 0.07, radius + 0.07, 32 + i * 4)
+      add(g, new T.Mesh(ring, steel), x, y + 0.032 * r, -z).rotation.x = -Math.PI / 2
+      box(g, black, r * 2.15, 0.18, 0.21, x, y + 0.035 * r, -z).rotation.y = (i * tau) / 12
+    }
+  }
   for (const s of course.terrain) {
     if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
@@ -60,12 +173,8 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
     } else {
       const boost = course.pads.includes(s.id),
         rim = boost ? gold : neon
-      drum(g, black, s.r - 0.12, 1.03, 0, 40).position.set(x, y - 0.79, -z)
       deckFace(g, rim, 2 * s.r, 2 * s.r, x, y, -z, s.id, true)
-      drum(g, copper, s.r - 0.09, 0.09, 0, 40).position.set(x, y - 0.42, -z)
-      drum(g, steel, 1.3, 25, 0, 24).position.set(x, y - 13.5, -z)
-      for (let j = 0; j < 6; j++)
-        drum(g, j % 2 ? copper : rim, 1.77, 0.21, 0, 24).position.set(x, y - 1.4 - j * 0.51, -z)
+      pedestal(g, level, x, y, z, s.r, rim.color)
       if (boost) {
         const diameter = Math.min(3.83, s.r * 1.25)
         inlay(g, x, y, z, 0, gold.color, 'spring', diameter, diameter)
@@ -87,10 +196,20 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
       inlay(mesh, 0, 0, 0, 0, gold.color, 'slide', Math.min(4.7, s.w! * 0.62), 3.2)
       for (const sign of [-1, 1]) {
         // Stop the tracks short of Blackwell's walkable west stairway.
-        const left = s.id.startsWith('shift') ? -4 : -19
-        const center = (left + 19) / 2
-        box(g, copper, 19 - left, 0.22, 0.33, center, s.y - 1.8, -s.z + sign * 2.7)
-        box(g, low, 19 - left, 0.07, 0.07, center, s.y - 1.66, -s.z + sign * 2.7)
+        const left = s.id.startsWith('shift') ? -4 : intakeAt(level, -1, s.z, 3) ? -15.6 : -19
+        const right = intakeAt(level, 1, s.z, 3) ? 15.6 : 19
+        const center = (left + right) / 2
+        const z = -s.z + sign * 2.7
+        box(g, copper, right - left, 0.22, 0.33, center, s.y - 1.8, z)
+        box(g, low, right - left, 0.07, 0.07, center, s.y - 1.66, z)
+        // The rails terminate on independent bearings clear of the rotor.
+        for (const x of [left, right]) {
+          if (Math.abs(x) !== 15.6) continue
+          box(g, steel, 0.74, s.y + 14, 0.72, x, (s.y - 18) / 2, z)
+          box(g, black, 1.22, 1.14, 1.14, x, s.y - 1.91, z)
+          box(g, copper, 1.27, 0.23, 1.25, x, s.y - 1.47, z)
+          box(g, lit, 0.68, 0.11, 0.08, x, s.y - 1.83, z + 0.57)
+        }
         // The jaws travel with the deck, around the fixed guide rails.
         for (const end of [-1, 1]) {
           const x = end * (s.w! / 2 - 0.86)
@@ -119,10 +238,9 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
   }
   for (const sign of [-1, 1]) {
     for (let i = 0; i < length / 6; i++) {
-      // Recess the radiator stack behind each paired cooling turbine.
-      const z = i * 6 - 7,
-        recess = ampere && coolantStations.includes(z),
-        x = sign * (recess ? 27 : 24 + 2 * Math.sin(i * 7)),
+      const z = i * 6 - 7
+      if (intakeAt(level, sign, z, 3)) continue
+      const x = sign * (24 + 2 * Math.sin(i * 7)),
         top =
           (volta ? 4 : ampere ? 12 : 19) +
           z * (volta ? 0.095 : ampere ? 0.055 : 0.16) +
@@ -177,7 +295,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
   for (let i = 0; i < 5; i++) {
     const z = 24 + i * 38,
       y = z * (volta ? 0.095 : ampere ? 0.05 : 0.16)
-    if (!ampere) {
+    if (!ampere && !intakeAt(level, 1, z) && !intakeAt(level, -1, z)) {
       const radius = volta ? 22 : 18
       for (let j = 0; j < 5; j++) {
         const ring = hoop(
