@@ -2,6 +2,7 @@ import { gemstone, pickup } from './collectible.ts'
 import { Sparks } from './sparks.ts'
 import { Threats } from './threats.ts'
 import { livery } from './livery.ts'
+import { PilotArms } from './gestures.ts'
 import { deckTime, updateDeckLights } from './deck.ts'
 import { wardrobe } from './wardrobe.ts'
 import { crystalTier, gems } from './crystals.ts'
@@ -247,6 +248,7 @@ export class View {
   hero = new T.Group()
   hull = new T.Group()
   antenna = new T.Group()
+  hands = new PilotArms()
   fins = new T.Group()
   idle = 0
   steering = 0
@@ -516,6 +518,13 @@ export class View {
       box(this.hull, this.lamps[n], 0.19, 0.073, 0.085, side * 0.135, 0.536 - this.pivot, 0.622, 0.025)
     }
     livery(model, this.fins)
+    // Merge the fixed bearing housings before adding the articulated parts.
+    const bearings = new T.Group()
+    for (const part of [...model.children]) {
+      if (part instanceof T.Mesh && part.material.name === 'Graphite') bearings.add(part)
+    }
+    batch(bearings)
+    model.add(bearings, this.hands.mesh)
     this.wardrobe = wardrobe(
       shop.scene,
       model,
@@ -663,6 +672,7 @@ export class View {
     this.renderer.setSize(innerWidth, innerHeight, false)
   }
   signal(type: string, t: number, z: number, value = 12) {
+    this.hands.signal(type, t)
     this.sparks.fire(type, value, t, this.last)
     if (type === 'coalesce' || (type === 'launchRamp' && value === 4)) this.perfectTime = t
     if (['coalesce', 'wake', 'dock', 'kernel', 'dodge', 'strip'].includes(type)) this.power.surge(z)
@@ -1065,6 +1075,21 @@ export class View {
     this.glow.intensity = 2 + (moving ? 15 * m.takeoff + 11 * m.land + 4 * m.running + 7 * m.fold : 0)
     const shadow =
       pipe && !pipe.flight ? pipe.floor(distance, pipe.offset) : g.ascending ? g.p.y : (support?.y ?? -15)
+    if (moving) {
+      const clearance = Math.max(0, p.y - shadow) / this.hero.scale.y
+      this.hands.fly(
+        g,
+        this.hull,
+        m,
+        clock,
+        t - this.springTime,
+        t - this.landTime,
+        t - this.hurtTime,
+        this.flight.worry,
+        slope,
+        clearance,
+      )
+    } else this.hands.rest()
     this.shadow.position.set(p.x, shadow + 0.074, p.z)
     ;(art?.barriers ?? this.board.barriers).forEach(
       (b, i) => (b.visible = g.p.z < g.course.gates[i].z || Math.cos(this.yaw) < 0),

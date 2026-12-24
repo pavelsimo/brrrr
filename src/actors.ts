@@ -7,6 +7,7 @@ import { throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
 import { center, radius } from './tunnel.ts'
 import { blockerX, blockerY } from './hazards.ts'
+import { EscortArms } from './gestures.ts'
 import { slot } from './sim.ts'
 import { courses, type Power } from './levels.ts'
 import * as T from 'three'
@@ -297,6 +298,7 @@ export class Actors {
   private lastLook = -Infinity
   private concern = 0
   pupil = student()
+  private hands = new EscortArms()
   extra = student(true)
   bots = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.enemies.length)) }, () => [
     dropout(),
@@ -421,6 +423,7 @@ export class Actors {
   private impacts: { root: T.Group; play: ReturnType<typeof impact> }[] = []
   private weapons: WeaponView
   constructor(scene: T.Scene) {
+    this.pupil.add(this.hands.mesh)
     this.weapons = new WeaponView(scene)
     this.shards.frustumCulled = this.echoes.frustumCulled = false
     this.burst.frustumCulled = false
@@ -495,6 +498,11 @@ export class Actors {
       this.pupil.rotation.z = reduced || !escort ? 0 : -0.08 + 0.06 * Math.sin(t * 5)
       // A quick double nod from the companion. Never move a racing opponent.
       const speech = (game.tick - this.speakingAt) / (HZ * 0.55)
+      if (reduced) this.hands.rest()
+      else {
+        const turn = T.MathUtils.clamp((watching ? game : other).v.x / 12, -1, 1)
+        this.hands.respond(t, watching ? speech : Infinity, turn, look, shock, worry, joy, skip)
+      }
       this.pupil.rotation.x =
         !reduced && watching && speech >= 0 && speech < 1
           ? 0.24 * Math.sin(tau * 2 * speech) * Math.sin(Math.PI * speech)
