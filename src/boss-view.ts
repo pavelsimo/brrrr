@@ -107,11 +107,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const visible = !b.defeated && !b.switching
           const ready = visible && !b.resting
           light.color.setHex(color).multiplyScalar(ready ? 1.5 : 0.25)
-          floor.visible = visible
-          floor.position.set(x, 0.17, -z)
+          floor.visible = visible && b.lift < 0.13
+          floor.position.set(x, 0.17 + b.elevation(x, z), -z)
           floor.rotation.y = reduced ? 0 : time * 0.65
           const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / 300
-          mark(ready, x, -z, time, fill, false, 0.16, color)
+          mark(ready && b.lift < 0.13, x, -z, time, fill, false, 0.16 + b.elevation(x, z), color)
           prism.visible = glow.visible = ready && level === 'ada'
           prism.position.set(x, high ? 2.45 : 0.68, -z)
           prism.scale.setScalar(high ? 1 : 0.54)
@@ -228,7 +228,12 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             return
           }
           const t = b.phase
-          const returning = 1 - smooth((b.age - b.lastHit) / 40)
+          // Only a visor strike comes back from the deck. A core broken
+          // during the stampede must never drag the head to that core.
+          const returning =
+            b.act !== 2 && b.lastHit >= b.actAt && b.lastHit !== b.wheelHit
+              ? 1 - smooth((b.age - b.lastHit) / 40)
+              : 0
           const sweep = b.hits === 1
           const heavy = b.hits === 2
           const flight = clamp((t - 42) / (b.slamTick - 42))
@@ -258,7 +263,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             time * 1.72,
             clamp(t / b.slamTick),
             imminent && !clear,
-            0.145,
+            0.145 + b.lift,
             tint,
             clear && inside ? 0.27 : 1,
           )
@@ -277,7 +282,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           )
           track.visible = sweep && settle < 0 && b.contactAge >= 22
           track.scale.x = (x - b.sweepX) / 14
-          track.position.set((x + b.sweepX) / 2, 0.15, -b.slam.z)
+          track.position.set((x + b.sweepX) / 2, 0.15 + b.lift, -b.slam.z)
           scrape.visible = b.sweeping && !reduced
           if (scrape.visible) {
             for (let i = 0; i < scrape.count; i++) {
@@ -308,7 +313,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const side = sweep && settle < 0 && t > 0
           const soar = heavy && settle < 0 && t > 0
           const start = smooth(t / 58)
-          const bank = side ? smooth(t / 33) * (1 - smooth((t - 92) / 29)) : 0
+          const bank = sweep ? smooth(t / 33) * (1 - smooth((t - 81) / 11)) : 0
           const lift = soar ? smooth(t / 54) * (1 - clamp(1 + settle / 30) ** 3) : 0
           // Wind the last dive back so the airborne player stays in
           // front of the visor until the instant the eye faces upward.
@@ -326,10 +331,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               base + (side ? 3.48 * arc + 1.12 * bank : 5.92 * lift),
               T.MathUtils.lerp(pz, -z, a) - (side ? 4.1 : 3.2) * arc - 3.2 * windup,
             )
+            const roll = retreat ? 1 : smooth(t / 32)
             core.rotation.set(
-              -Math.PI / 2 + bank * 0.83 + lift * 1.04,
-              dir * bank * 0.46,
-              reduced ? 0 : dir * (bank * 0.34 + lift * 0.19),
+              T.MathUtils.lerp(core.rotation.x, -Math.PI / 2 + bank * 0.83 + lift * 1.04, roll),
+              T.MathUtils.lerp(core.rotation.y, dir * bank * 0.46, roll),
+              reduced ? 0 : T.MathUtils.lerp(core.rotation.z, dir * (bank * 0.34 + lift * 0.19), roll),
             )
           }
           // A returned wheel hits the visor midair. Retain the airborne
@@ -388,7 +394,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             -time * 2.6,
             clamp((324 - t) / (324 - b.slamTick)),
             false,
-            preview ? 0.23 : 1.86,
+            preview ? 0.23 + b.lift : 1.86,
             0x22f8ff,
           )
           lens.visible = exposed
@@ -539,9 +545,10 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         return (g, time, back, reduced) => {
           const b = g.boss
           pickup.visible = !g.mega && !b.switching && !b.defeated
-          pickup.position.set(reactor.x, 1.4 + 0.22 * Math.sin(time * 5), -reactor.z)
+          const height = b.elevation(reactor.x, reactor.z)
+          pickup.position.set(reactor.x, 1.4 + height + 0.22 * Math.sin(time * 5), -reactor.z)
           pickup.rotation.y = 0.33 * Math.sin(time * 3)
-          power(pickup.visible, reactor.x, -reactor.z, time * 2)
+          power(pickup.visible, reactor.x, -reactor.z, time * 2, 0, false, 0.145 + height)
           const age = b.age - b.lastHit
           const scan = Math.atan2(g.p.x - b.center.x, 13)
           const side = Math.sign(b.impact.x)
@@ -680,7 +687,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               time * 1.5,
               g.mega ? clamp(1 - imminent / 8) : 0,
               !g.mega,
-              0.14,
+              0.14 + b.lift,
               g.mega ? mint : 0xff4353,
             )
           })
@@ -814,7 +821,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             // The camera passes just above the middle socket on the way in.
             // Raise its crystal with the crane shot as the fight opens.
             const reveal = b.charging && !reduced && q.z < 0 ? T.MathUtils.smoothstep(b.charge, 0.7, 0.97) : 1
-            tower.position.y = -1.93 * sink - (1 - reveal) * 4.2
+            tower.position.y = b.elevation(q.x, q.z) - 1.93 * sink - (1 - reveal) * 4.2
             glow.position.y = 2.62 + 2.92 * sink
             lamps.color.setHex(focus && locked ? 0xff5235 : gold).multiplyScalar(focus ? 1.32 : 0.93)
             gem.material = focus && locked ? charged : crystal
@@ -825,7 +832,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             glow.material.color.setHex(focus ? tint : gold)
           })
           const q = aim >= 0 ? towers[aim] : b.lock
-          armed(aim >= 0 && !locked, q.x, -q.z, time * 2, 1, false, 0.15, locked ? 0xff2342 : mint)
+          armed(aim >= 0 && !locked, q.x, -q.z, time * 2, 1, false, 0.15 + b.lift, locked ? 0xff2342 : mint)
           const show = live && b.phase > 0 && age > 17
           track(
             show,
@@ -834,7 +841,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             locked ? 0 : -time * 2,
             locked ? 1 - power : b.phase / lockTick,
             locked,
-            0.16,
+            0.16 + b.lift,
             tint,
           )
           beam.visible = flare.visible = show
@@ -921,11 +928,13 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           // Keep the orbit readable while the shield is up, but retract
           // both colors until skating through them counts again.
           const rise = b.resting ? (reduced ? 0 : smooth(1 - (b.restUntil - b.age) / 32)) : 1
+          track.visible = b.lift < 0.055
+          ice.material.opacity = 0.23 * (1 - smooth(b.lift / 0.35))
           shards.forEach((s, i) => {
             const q = b.crystal(i)
             s.visible = !b.switching && !b.broken.has(i)
             s.scale.y = 0.1 + rise * 0.9
-            s.position.set(q.x, 0, -q.z)
+            s.position.set(q.x, b.elevation(q.x, q.z), -q.z)
             if (!(i % 2)) s.rotation.y = time * 2
           })
         }
@@ -985,10 +994,18 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             const lift =
               b.launched && !reduced ? smooth(b.launchAge / 7) * (1 - smooth((b.launchAge - 7) / 31)) : 0
             piston.visible = !b.switching && b.contactAge >= 24
-            piston.position.set(pad.x, 0, -pad.z)
+            piston.position.set(pad.x, b.elevation(pad.x, pad.z), -pad.z)
             crown.position.y = 0.12 + lift * 1.52
             const ready = piston.visible && !b.resting
-            landing(ready, pad.x, -pad.z, time, exposed ? 0 : 1, false, 0.435 + lift * 1.52)
+            landing(
+              ready,
+              pad.x,
+              -pad.z,
+              time,
+              exposed ? 0 : 1,
+              false,
+              0.435 + lift * 1.52 + piston.position.y,
+            )
             jet(pad.x, 0.54, -pad.z, b.launched && !reduced ? b.launchAge / 44 : 1, 3.8)
             // Keep the eye clear through launch. The first contact frame
             // knocks the head back and throws the two guards apart.
@@ -1146,6 +1163,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
                 0.17 * beat +
                 0.91 * lift +
                 2.52 * high +
+                b.elevation(x, z) +
                 0.53 * display +
                 recoil * 1.24 +
                 panic * 1.76,

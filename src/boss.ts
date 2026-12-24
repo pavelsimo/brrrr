@@ -1,4 +1,5 @@
 import { arenaPoint, arenaRadius } from './arena.ts'
+import { bevel, contour, travel, type Trail } from './arena-relief.ts'
 import { Flywheel, wheelParryTicks } from './flywheel.ts'
 import { counterNames, hazard, parryTicks, plan, whiffTicks, type Volley } from './counterplay.ts'
 import { HZ, type Surface } from './course.ts'
@@ -159,6 +160,26 @@ export class Boss {
   panic?: Panic
   // Recent footsteps, for the guardian that generates its own frames.
   echo: { x: number; z: number }[] = []
+  // Keep the cut and the last frozen set of footsteps after the heat dies.
+  plates = { at: -1000, cycle: 0, stroke: 0, echo: [] as Trail }
+  get lift() {
+    const age = this.age - this.plates.at
+    if (age >= 224) return 0
+    // Let go of the deck before the exit opens and the fight clock stops.
+    const release = this.defeated ? clamp((this.age - this.lastHit) / 32) : 0
+    return this.plates.stroke * travel(age) * (1 - release)
+  }
+  elevation(x: number, z: number) {
+    const lift = this.lift
+    if (!lift) return 0
+    const { cycle, echo } = this.plates
+    return lift * bevel(contour(this.level, cycle, x, z, echo))
+  }
+  support(p: { x: number; z: number }) {
+    const c = this.center
+    const { x, z } = arenaPoint(p.x - c.x, p.z - c.z)
+    return { ...c, y: c.y + this.elevation(x, z) }
+  }
   private burned = -1
   // After every hit the guardian raises its shield and answers with the
   // floor. Survive the reply to earn the next opening.
@@ -229,7 +250,18 @@ export class Boss {
       this.echo.push({ x, z })
       if (this.echo.length > 9) this.echo.shift()
     }
-    if (!f?.live || y > 0.5 || !hot(this.level, f.cycle, x, z, this.echo)) return
+    if (f && !f.warn) {
+      // The shield reply owns the full stroke. Keep the mechanism shallow
+      // while other attacks need the floor for sightlines.
+      this.plates = {
+        at: this.age,
+        cycle: f.cycle,
+        stroke: this.resting ? 1.55 : this.act === 2 ? 0.38 : 0.06,
+        echo: this.echo.slice(),
+      }
+      this.burned = -1
+    }
+    if (!f?.live || y > this.elevation(x, z) + 0.5 || !hot(this.level, f.cycle, x, z, this.echo)) return
     if (this.burned === f.cycle) return
     this.burned = f.cycle
     this.hurt(g)
@@ -561,7 +593,9 @@ export class Boss {
       this.introAge++
       return
     }
+    const carried = this.lift && g.ground === 'dome'
     this.age++
+    if (carried || (this.lift && g.ground === 'dome')) g.p.y = this.support(g.p).y
     if (this.replyTicks && this.contactAge === 0) g.emit('strike', this.hits)
     if (this.defeated) {
       if (this.clear) g.emit('clear')

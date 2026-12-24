@@ -1,3 +1,4 @@
+import { contour } from './arena-relief.ts'
 import { arenaPoint, arenaRadius } from './arena.ts'
 import { restTicks, type Boss } from './boss.ts'
 import { HZ } from './course.ts'
@@ -284,8 +285,8 @@ export class Panic {
   }
 }
 
-// Floor kernels. The dome runs one small program per guardian across a grid
-// of cells: a long telegraph, a short burst, then a rest.
+// Floor kernels. The dome runs one small program per guardian on its deck.
+// Each has a long telegraph, a short burst, then a rest.
 export const warnTicks = 100
 export const liveTicks = 36
 export const cell = 1.25
@@ -316,7 +317,6 @@ export function floorState(b: Boss): FloorState | undefined {
   return burst(cycle, u)
 }
 
-const mod = (n: number, m: number) => ((n % m) + m) % m
 // Whether a point of the floor is part of this cycle's burst. Every pattern
 // leaves a safe pocket within a couple of steps of anywhere on the deck.
 export function hot(
@@ -326,57 +326,5 @@ export function hot(
   z: number,
   echo: readonly { x: number; z: number }[],
 ) {
-  // Test whole cells, so the lit grid and the damage always agree.
-  x = snap(x)
-  z = snap(z)
-  const r = Math.hypot(x, z)
-  const angle = Math.atan2(x, z)
-  switch (level) {
-    // Alternating banks.
-    case 'tesla':
-      return mod(Math.floor((x + 20) / 5) + k, 2) === 0
-    // Rings of a deadlock closing on each other.
-    case 'hopper':
-      return mod(Math.floor(r / 4) + k, 2) === 0
-    // Forked lightning, turned a little each time.
-    case 'volta':
-      return r > 1 && Math.abs(Math.sin(2.5 * (angle + k * 0.42))) * r < 2.6
-    // Memory channels, two on and one off.
-    case 'ampere':
-      return mod(Math.floor((z + 20) / 4) + k, 3) !== 0
-    // The ice gives way at the rim, then in the middle.
-    case 'kepler':
-      return k % 2 ? r < 8 : r > 8
-    // Two blades of a rotor.
-    case 'rubin':
-      return mod(angle / Math.PI + r / 14 + k * 0.27, 1) < 0.5
-    // Three keys of a chord on an eight-key floor.
-    case 'fermi': {
-      const key = Math.floor((x + 16) / 4)
-      return [0, 2, 4, 5, 7].some((n) => mod(n + k * 3, 8) === key)
-    }
-    // Heat spreads through a checkerboard.
-    case 'maxwell':
-      return mod(Math.floor((x + 20) / 5) + Math.floor((z + 20) / 5) + k, 2) === 0
-    // Memory stacks come down in a ring, and one in the middle every other time.
-    case 'pascal': {
-      if (k % 2 && Math.hypot(x, z + 4) < 4.4) return true
-      return [0, 1, 2, 3].some((n) => {
-        const a = k * 0.8 + (n * Math.PI) / 2
-        return Math.hypot(x - 9 * Math.sin(a), z + 4 - 9 * Math.cos(a)) < 4.4
-      })
-    }
-    // Two rays crossing at a new angle.
-    case 'turing':
-      return [0, Math.PI / 2.4].some(
-        (n) => Math.abs(x * Math.cos(k * 0.7 + n) + (z + 5) * Math.sin(k * 0.7 + n)) < 2.5,
-      )
-    // Two dies. One of them is always overloaded, but the link between stays cool.
-    case 'blackwell':
-      if (Math.abs(z + 5) < 2) return false
-      return k % 3 === 2 ? Math.abs(x) < 5 : k % 3 ? x > -1 : x < 1
-    // Frame generation. The floor replays where 07 has just been.
-    case 'ada':
-      return echo.some((q) => Math.hypot(x - q.x, z - q.z) < 2.6)
-  }
+  return contour(level, k, x, z, echo) > 0
 }

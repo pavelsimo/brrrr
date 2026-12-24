@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pipeKey } from './arena-relief.ts'
 import { add, batch, box, bright, gold, halo, hoop, mint, shade } from './geometry.ts'
 import type { Game } from './sim.ts'
 
@@ -24,7 +25,7 @@ export function contactShadow(parent: T.Group, width: number, depth: number) {
 
 // One shared shader clock for the visor, impact flash and breakup, including
 // the three clones. The meshes were batched and made non-indexed in dome().
-function armor(core: T.Object3D) {
+function armor(core: T.Object3D, valves: Float32Array) {
   const state = { value: new T.Vector4() }
   const gaze = { value: new T.Vector3() }
   core.traverse((mesh) => {
@@ -49,16 +50,43 @@ function armor(core: T.Object3D) {
     mesh.geometry.setAttribute('piece', new T.BufferAttribute(pieces, 4))
     const compile = mat.onBeforeCompile
     const key = mat.customProgramCacheKey()
+    const flue = mesh.parent?.name === 'fermiLeft' || mesh.parent?.name === 'fermiRight'
     const eye = {
       value:
         mat.name === 'Hot pixel' || mat.name === 'Visor' || mat.name.includes('glow') || mat.name === 'Lens'
           ? 1
           : 0,
     }
-    mat.customProgramCacheKey = () => key + '-armor'
+    mat.customProgramCacheKey = () => key + (flue ? '-pipes' : '-armor')
     mat.onBeforeCompile = (shader, renderer) => {
       compile.call(mat, shader, renderer)
       Object.assign(shader.uniforms, { state, gaze, eye })
+      if (flue) {
+        shader.uniforms.valves = { value: valves }
+        // The GLB has four pipes per shoulder on a .857 pitch. Telescope
+        // the resonators above the boots, keeping the rail and feet rigid.
+        shader.vertexShader =
+          `uniform float valves[8]; varying float sounder;\n` +
+          shader.vertexShader.replace(
+            'vRest = position + rest;',
+            `
+            vRest = position + rest;
+            float slot = clamp(floor((abs(vRest.x)-2.335)/.857),0.,3.);
+            float pressure = valves[int(vRest.x<0. ? 3.-slot : 4.+slot)];
+            float tube = max(0.,vRest.y+1.-slot*.245);
+            transformed.y -= tube*.61*pressure;
+            sounder = max(0.,pressure) * smoothstep(.02,.42,tube);
+          `,
+          )
+        shader.fragmentShader =
+          'varying float sounder;\n' +
+          shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            `
+            outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.,.15,.036)+vec3(1.38,.038,.009),sounder);
+            #include <opaque_fragment>`,
+          )
+      }
       shader.vertexShader =
         `
         uniform vec4 state;
@@ -171,7 +199,8 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
   const { level } = game
   const head = core.getObjectByName(level + 'Head')!
   const home = core.children.map((o) => o.position.clone())
-  const paint = armor(core)
+  const valves = new Float32Array(8)
+  const paint = armor(core, valves)
   // The disabled display stays attached to the face during recoil. Build
   // after armor() so its pixels don't disintegrate with the metal shell.
   const display = add(head, new T.Group())
@@ -308,6 +337,57 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
           o.rotation.z += (i ? 1 : -1) * kick * 0.64
           o.position.z += kick * 0.67
         })
+    }
+    // The response starts in the shoulders, travels down the deck, then
+    // kicks the chassis back as the loaded plates bottom out.
+    const age = b.age - b.plates.at
+    const drive = ease(age / 39) * (1 - ease((age - 133) / 57))
+    const stroke = ease((age - 65) / 27) * (1 - ease((age - 92) / 19))
+    const recoil = ease((age - 94) / 11) * (1 - ease((age - 106) / 36))
+    if (level === 'fermi') {
+      for (let i = 0; i < 8; i++) {
+        const pressed = pipeKey(i, b.plates.cycle)
+        const offset = (b.plates.cycle % 2 ? i : 7 - i) * 2.4
+        const bellows = ease((age - offset) / 24) * (1 - ease((age - 127 - offset) / 32))
+        valves[i] = still
+          ? 0
+          : pressed
+            ? bellows * (0.84 + 0.16 * stroke - 0.29 * recoil)
+            : -0.29 * bellows - 0.07 * Math.sin(clock * 5 + i * 1.65)
+      }
+    }
+    if (!disabled && !still && drive && (b.resting || b.act === 2)) {
+      const direction = b.plates.cycle % 2 ? -1 : 1
+      const load = drive * (b.act === 2 ? 0.56 : 1)
+      const push = (0.55 * drive + 0.45 * stroke - 0.58 * recoil) * load
+      if (level === 'ampere') {
+        head.position.y += 0.76 * load - 0.62 * push
+        head.rotation.x += 0.34 * push
+        head.scale.multiplyScalar(1 + 0.21 * load)
+      } else if (level !== 'turing') {
+        const spin = level === 'rubin' || level === 'volta'
+        const dive = level === 'kepler' || level === 'ada'
+        const organ = level === 'fermi'
+        const pound = level === 'pascal' || level === 'maxwell'
+        core.scale.multiplyScalar(1 + (organ ? 0.28 : 0.23) * load)
+        core.position.y += (dive ? 1.73 : 0.81) * load - (dive ? 1.68 : 1.06) * push
+        // Make room at the net for a jumping player and the spread formation.
+        const near = ease((g.p.z - b.center.z + 3) / 7)
+        core.position.z += (dive ? 2.45 : 0.85) * push - load * (0.96 + near * 2.93)
+        core.position.y += load * near * 0.56
+        core.rotation.x += 0.28 * push - 0.17 * load
+        core.rotation.y *= 1 - 0.88 * load
+        core.rotation.z += direction * ((spin ? 0.82 : 0.21) * push - 0.19 * load)
+        wings.forEach((wing, i) => {
+          const s = i ? 1 : -1
+          const lead = direction === s ? 1 : 0.53
+          wing.rotation.z += s * ((organ ? 0.32 : 0.71) * load - (spin ? 1.88 : 1.16) * push)
+          wing.rotation.y += s * (dive ? 0.68 : -0.25) * push
+          wing.position.x += s * (organ ? 0.56 : 0.41) * load
+          wing.position.y += (pound ? lead * 2.2 : 0.88) * load - (pound ? lead * 3.83 : 1.15) * push
+          wing.position.z += (pound ? 2.15 : 1.38) * push
+        })
+      }
     }
     const explosion = still ? 0 : ease((u - 0.52) / 0.42)
     const squint = level === 'ampere' ? 0.92 * ease(hurt / 6) * (1 - ease((hurt - 18) / 28)) : 0

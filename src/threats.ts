@@ -250,6 +250,7 @@ export class Threats {
     const { root, parts, body } = model
     root.visible = true
     root.position.copy(world(f.p))
+    if (g.boss.lift) root.position.y += g.boss.elevation(f.p.x - g.boss.center.x, f.p.z - g.boss.center.z)
     root.rotation.y = Math.atan2(f.dir.x, -f.dir.z)
     const age = g.tick - f.since
     // Pop in from the floor when a wave is summoned.
@@ -313,7 +314,7 @@ export class Threats {
     root.scale.setScalar(size)
   }
 
-  update(g: Game, t: number, reduced: boolean, air: T.Color) {
+  update(g: Game, t: number, reduced: boolean, air: T.Color, low = false) {
     if (!this.wall) return
     updateSignals(t, reduced)
     const used = new Map<FoeKind, number>()
@@ -377,7 +378,7 @@ export class Threats {
         const aim = this.aims[aims++]
         const u = Math.min(1, (g.tick - f.since) / windup)
         aim.position.copy(world(f.p))
-        aim.position.y += 0.09
+        aim.position.y += 0.09 + g.boss.lift
         aim.rotation.y = Math.atan2(f.dir.x, -f.dir.z)
         aim.scale.set(1.9 * f.size, 1, 22 * ease(u, 0, 0.8))
       }
@@ -426,7 +427,7 @@ export class Threats {
     if (decks?.root.visible) decks.update(g, reduced ? 0 : t, air)
 
     this.chase(g, t, reduced)
-    this.fight(g, t, reduced)
+    this.fight(g, t, reduced, low)
   }
 
   private gate() {
@@ -460,11 +461,11 @@ export class Threats {
       this.wall.root.visible = this.scanners.visible && camera.position.z < this.wall.root.position.z - 1.25
   }
 
-  private fight(g: Game, t: number, reduced: boolean) {
+  private fight(g: Game, t: number, reduced: boolean, low: boolean) {
     const b = g.boss
     this.arena.visible = b.active
     this.arena.position.copy(world(b.center))
-    this.floor(g, t, reduced)
+    this.floor(g, t, reduced || low)
     const p = b.act === 2 && !b.defeated ? b.panic : undefined
     const staged = p?.style === 'stampede' || p?.style === 'breakpoints'
     const age = b.age - Math.max(b.actAt, p?.scored ?? 0)
@@ -476,7 +477,7 @@ export class Threats {
       core.ring.visible = live
       core.light.color.setHex(p!.style === 'stampede' || p!.open(b) ? mint : amber).multiplyScalar(1.6)
       const rise = reduced ? 1 : ease(b.age - b.actAt, 10 + i * 12, 50 + i * 12)
-      core.root.position.y = -3 * (1 - rise)
+      core.root.position.y = b.elevation(cores[i].x, cores[i].z) - 3 * (1 - rise)
       const open = broken
         ? 1.5
         : p!.style === 'breakpoints' && live
@@ -496,7 +497,7 @@ export class Threats {
     const near = !!ball && p!.returnNow(b, g)
     this.returnRing.visible = near
     if (near) {
-      this.returnRing.position.set(g.p.x - b.center.x, 0.2, b.center.z - g.p.z)
+      this.returnRing.position.set(g.p.x - b.center.x, 0.2 + b.lift, b.center.z - g.p.z)
       this.returnLight.color.setHex(b.deflecting ? mint : amber).multiplyScalar(1.7)
     }
     if (ball) {

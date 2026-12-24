@@ -1,4 +1,6 @@
 import { arenaRadius } from './arena.ts'
+import { pipeKey } from './arena-relief.ts'
+import type { Boss } from './boss.ts'
 import * as T from 'three'
 import {
   add,
@@ -59,7 +61,7 @@ function scrim(arena: T.Group, color: number) {
   veil.renderOrder = 1
 }
 
-type Motor = (time: number, kick: number, power: number) => void
+type Motor = (time: number, kick: number, power: number, boss: Boss, reduced: boolean) => void
 
 // All silhouettes sit behind the playable circle, facing inward.
 export function scenery(arena: T.Group, game: Game) {
@@ -292,9 +294,88 @@ export function scenery(arena: T.Group, game: Game) {
         })
         break
       }
-      case 'tesla':
-      case 'fermi':
+      case 'fermi': {
+        // A second rank of organ pipes behind the action. Each sleeve
+        // moves on its own key, even when the guardian's back is turned.
+        const brass = metal(0xf6a428, 0.76, 0.26)
+        const tubes = add(motor, new T.InstancedMesh(new T.CylinderGeometry(0.78, 0.78, 11, 16), brass, 4))
+        const collars = add(
+          motor,
+          new T.InstancedMesh(new T.CylinderGeometry(0.92, 0.92, 0.25, 16), brass, 12),
+        )
+        const lamps = add(
+          motor,
+          new T.InstancedMesh(new T.BoxGeometry(1.05, 0.23, 0.09), bright(0xffffff), 4),
+        )
+        const reeds = add(motor, new T.InstancedMesh(new T.BoxGeometry(1.17, 0.77, 0.26), black, 4))
+        for (const mesh of [tubes, collars, lamps, reeds]) mesh.frustumCulled = false
+        const matrix = new T.Matrix4(),
+          tint = new T.Color()
+        for (let i = 0; i < 4; i++) {
+          const x = s * (i - 1.5) * 2.02
+          drum(base, paint, 0.97, 9, -5, 18).position.x = x
+          drum(base, brass, 1, 0.22, -0.95, 18).position.x = x
+          box(base, lead, 0.21, 2.4, 0.09, x, -2.61, 1)
+        }
+        box(base, copper, 8.52, 0.38, 0.53, 0, -3.49, 1.16)
+        motors.push((t, k, _, b, reduced) => {
+          for (let i = 0; i < 4; i++) {
+            const key = s > 0 ? 4 + i : 3 - i
+            const down = pipeKey(key, b.plates.cycle)
+            const x = s * (i - 1.5) * 2.02
+            const press = down ? b.lift : 0
+            const y = 5.1 - i * 0.99 + (reduced ? 0 : 0.32 * Math.sin(t * 3 + i) - 1.96 * press + 1.22 * k)
+            tubes.setMatrixAt(i, matrix.makeTranslation(x, y - 5.5, 0))
+            for (let j = 0; j < 3; j++)
+              collars.setMatrixAt(3 * i + j, matrix.makeTranslation(x, y - 0.07 - [0, 0.44, 1.87][j], 0))
+            reeds.setMatrixAt(i, matrix.makeTranslation(x, y - 1.16, 0.65))
+            lamps.setMatrixAt(i, matrix.makeTranslation(x, y - 1.31, 0.8))
+            lamps.setColorAt(i, tint.setHex(press > 0.05 ? 0xff4116 : 0x9cff69).multiplyScalar(1 + press))
+          }
+          lamps.instanceColor!.needsUpdate = true
+          for (const mesh of [tubes, collars, lamps, reeds]) mesh.instanceMatrix.needsUpdate = true
+        })
+        break
+      }
       case 'ada': {
+        // The facets of the two prisms separate as Mirage extrudes a
+        // recording of the player's footsteps out of the tiled surface.
+        const glass = metal(0xbd1966, 0.63, 0.18)
+        const cut = metal(0x672b97, 0.46, 0.24)
+        for (const direction of [-1, 1]) {
+          for (let j = 0; j < 3; j++) {
+            const angle = direction * (j + 0.55) * 0.76
+            const shard = add(
+              motor,
+              new T.Mesh(new T.OctahedronGeometry(1), j === 1 ? glass : cut),
+              Math.sin(angle) * 3.2,
+              Math.cos(angle) * 3.2,
+              0.02,
+            )
+            shard.scale.set(0.97, 2.23, 1.38)
+            shard.rotation.z = -angle
+            const glow = add(
+              motor,
+              new T.Mesh(new T.OctahedronGeometry(1), j === 1 ? lead : secondary),
+              Math.sin(angle) * 2.88,
+              Math.cos(angle) * 2.88,
+              0.97,
+            )
+            glow.scale.set(0.23, 1.01, 0.71)
+            glow.rotation.z = -angle
+          }
+        }
+        const heart = add(base, new T.Mesh(new T.OctahedronGeometry(1.31), glass), 0, 0.28, 0.32)
+        heart.scale.y = 1.56
+        motors.push((t, k, _, b, reduced) => {
+          const rise = reduced ? 0 : b.lift
+          motor.rotation.z = s * (0.25 * rise + 0.16 * Math.sin(0.63 * t))
+          motor.scale.set(1 + 0.12 * rise, 1 + 0.31 * rise - 0.16 * k, 1)
+          motor.position.y = 0.12 + rise * 0.66
+        })
+        break
+      }
+      case 'tesla': {
         const n = game.boss.spec.sides
         rim(base, copper, 4.2, 0.22)
         hub(base, black, 4, 0.64, -0.5, n)
@@ -370,9 +451,9 @@ export function scenery(arena: T.Group, game: Game) {
     batch(motor)
     halo(assembly, color, 12, 0.3, 0, 0, 0.68)
   }
-  return (t: number, u: number, hit: number, warning: boolean) => {
+  return (t: number, u: number, hit: number, warning: boolean, b: Boss, reduced: boolean) => {
     const kick = 1 - T.MathUtils.smoothstep(hit, 0, 1)
-    for (const move of motors) move(t, kick, Number(warning))
+    for (const move of motors) move(reduced ? 0 : t, kick, Number(warning), b, reduced)
     lead.color
       .setHex(color)
       .lerp(clear, u)

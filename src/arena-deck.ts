@@ -1,7 +1,8 @@
 import { arenaRadius, deckRadius, liftTicks } from './arena.ts'
+import { machineDeck, machining } from './arena-floor.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, copper, drum, hoop, metal, mint, steel, tau } from './geometry.ts'
-import { blastTick, lockTick, towers } from './boss.ts'
+import { blastTick, lockTick, socketRadius, towers } from './boss.ts'
 import { arrows } from './board.ts'
 import type { Game } from './sim.ts'
 
@@ -9,6 +10,9 @@ import type { Game } from './sim.ts'
 // around the lip so targeting rings stay distinct anywhere on the playfield.
 const enamel = `
   varying vec2 p;
+  varying vec3 profile;
+  uniform vec4 press;
+  uniform vec4 socket;
   varying vec2 reflection;
   uniform vec3 tint, fill;
   uniform vec2 impact;
@@ -135,6 +139,18 @@ const enamel = `
       col*=1.-scorch.z*.89*(1.-smoothstep(1.17,2.28,melted));
       col+=scorch.w*vec3(.78,.106,.017)*exp(-abs(melted-1.6)*6.);
     #endif
+    // PLATE_INLAYS
+    // The preview is etched directly into the key. Even with one edge
+    // climbing, the entire footprint stays visible.
+    if(socket.w>0.){
+      vec2 q=p-socket.xy;
+      float d=length(q)-${socketRadius.toFixed(2)};
+      float lip=line(d,.17);
+      float recess=1.-smoothstep(-.1,.04,d);
+      vec3 signal=mix(vec3(1.,.51,.028),vec3(.09,.84,.59),socket.z);
+      col*=1.-socket.w*(.76*lip+.42*recess*(1.-lip));
+      col+=socket.w*signal*(.94*line(d,.052)+.21*line(d+.32,.034));
+    }
     col+=tint*(.1+.05*cos(a*25.13+seconds*1.2))*exp(-abs(r-12.)*2.7);
     float burst=length(p-impact);
     float echo=1.-smoothstep(0.,1.5,abs(burst-22.*strike));
@@ -186,7 +202,10 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
   }
   batch(floor)
   floor.scale.set(deckRadius / 14, 1, deckRadius / 14)
+  const plates = machineDeck(game.level)
   const uniforms = {
+    press: plates.press,
+    socket: { value: new T.Vector4(0, 0, 0, 0) },
     guardian: { value: guardian },
     tint: { value: new T.Color(color) },
     towers: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
@@ -201,23 +220,29 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
     victory: { value: 0 },
   }
   const face = new T.Mesh(
-    new T.CircleGeometry(arenaRadius, 128),
+    plates.geometry,
     new T.ShaderMaterial({
       uniforms,
       defines: game.level === 'blackwell' ? { GRAVITY_WELL: 1 } : {},
       vertexShader: `
       varying vec2 p;
+      varying vec3 profile;
+      attribute vec2 machining;
+      uniform vec4 press;
       varying vec2 reflection, reflectionOffset;
       uniform vec3 guardian;
       void main(){
         p=position.xy;
+        profile=vec3(machining,position.z);
+        vec3 surface=position;
+        surface.z+=press.x*machining.y*step(-.01,position.z);
         // Intersect the reflected sightline with the overhead light rack.
-        vec3 eye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
+        vec3 eye=cameraPosition-(modelMatrix*vec4(surface,1.)).xyz;
         reflection=p-vec2(eye.x,-eye.z)*4./max(eye.y,3.);
         reflectionOffset=p-vec2(eye.x,-eye.z)*max(guardian.y,.15)/max(eye.y,.5)-vec2(guardian.x,-guardian.z);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(surface,1.);
       }`,
-      fragmentShader: enamel,
+      fragmentShader: enamel.replace('// PLATE_INLAYS', machining(game.level)),
     }),
   )
   add(arena, face, 0, 0.045).rotation.x = -Math.PI / 2
@@ -248,6 +273,12 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
   })
   return (g: Game, t: number, victory: number, reduced: boolean, hit: number) => {
     const b = g.boss
+    plates.update(b, reduced)
+    if (g.level === 'fermi' || g.level === 'tesla' || g.level === 'ada') {
+      const q = b.socket
+      const visible = b.active && b.act !== 2 && !b.charging && !b.switching && !b.defeated
+      uniforms.socket.value.set(q.x, q.z, Number(q.gather), visible ? (b.resting ? 0.54 : 1) : 0)
+    }
     // The annular deck rises from under the car and meets it at the top.
     const dock = b.entered ? 1 : T.MathUtils.smoothstep(g.liftAge, liftTicks - 96, liftTicks - 18)
     floor.position.y = (g.ascending ? g.p.y - b.center.y : 0) - (1 - dock) * 7

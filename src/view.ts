@@ -714,7 +714,13 @@ export class View {
     deckTime(flow)
     this.actors.update(g, student, settings.reduced, reserve, !!intro)
     this.breakers.update(g, settings.reduced)
-    this.threats.update(g, g.tick / HZ + g.boss.introAge / HZ, settings.reduced, this.scene.fog!.color)
+    this.threats.update(
+      g,
+      g.tick / HZ + g.boss.introAge / HZ,
+      settings.reduced,
+      this.scene.fog!.color,
+      settings.low,
+    )
     this.mirrored = !!g.chase.active && !intro && !settings.low
     if (this.mirrored) {
       // Stabilize against jumps. As the gap closes, widen the lens and
@@ -979,8 +985,13 @@ export class View {
       roll = 0,
     ) => {
       if (index >= 62) return
+      // Each rank rides its own section of the moving boss deck.
+      const deck = g.boss.active
+        ? g.boss.center.y + g.boss.elevation(x - g.boss.center.x, -z - g.boss.center.z)
+        : shadow
+      if (g.boss.active && index < g.lanes - 1) y = Math.max(deck + size * 0.55, y + deck - shadow)
       if (shadows.visible) {
-        mat.makeScale(size, 1, size).setPosition(x + 0.09, shadow + 0.071, z)
+        mat.makeScale(size, 1, size).setPosition(x + 0.09, deck + 0.071, z)
         shadows.setMatrixAt(index, mat)
       }
       mat

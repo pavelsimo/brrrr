@@ -93,7 +93,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     lift(g, t, reduced)
     surface(g, t, collapse, reduced, hit)
     debris(g, reduced)
-    machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup)
+    machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup, b, reduced)
     core.visible = back.visible = b.active
     charge(b, reduced)
     const progress = b.active ? appear(b.introAge + b.age, reduced) : 0

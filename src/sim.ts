@@ -346,6 +346,7 @@ export class Game {
     return [...this.course.terrain.filter((s) => this.solid(s)), ...this.moving, ...this.lifts]
   }
   get below() {
+    if (this.boss.lift) return this.boss.support(this.p)
     const chute = under(this.course.slides, this.p.z)
     let support: Surface | undefined
     if (chute) {
@@ -884,6 +885,10 @@ export class Game {
     }
     if (!this.armored) this.checkGates(prevZ, p, v, false)
     let hit = contact(p, v, before, this.tops, this.lifts, old, lift, !!this.ground, this.level === 'pascal')
+    if (this.boss.lift && v.y <= 0) {
+      const plate = this.boss.support(p)
+      if (this.ground === 'dome' || p.y <= plate.y) hit = plate
+    }
     const chute = under(this.course.slides, p.z)
     if (chute && v.y <= 0) {
       const floor = section(chute, p.z)

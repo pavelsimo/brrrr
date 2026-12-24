@@ -58,6 +58,11 @@ export function battleCamera(
   const shoulder = -sweep * 3.25 - flip * 2.45
   const highDive =
     dive && b.hits === 2 ? MathUtils.smoothstep(b.phase, 8, 41) * (1 - MathUtils.smoothstep(slam, -39, 1)) : 0
+  // Show the side wall as the deck rises. Start the truck before the
+  // stroke, then settle back on axis in time for the next wind-up.
+  const press =
+    !still && b.resting ? MathUtils.smoothstep(hit, 7, 86) * (1 - MathUtils.smoothstep(hit, 150, 216)) : 0
+  const across = (b.damage % 2 ? -1 : 1) * (g.level === 'fermi' ? 5.3 : 3.25)
   const contact = still || hit < 0 ? 0 : 1 - MathUtils.smoothstep(hit, 0, 46)
   const close = Math.max(
     contact,
@@ -85,9 +90,9 @@ export function battleCamera(
     push * 2.68 +
     highDive * 1.9
   const position = new Vector3(
-    x + shift + shoulder - 3.75 * wind,
-    y + height - 1.24 * flip - 3.7 * wind,
-    -z + reach - lock * 3.2 - wind * 2.45,
+    x + shift + shoulder - 3.75 * wind + press * across,
+    y + height - 1.24 * flip - 3.7 * wind + press * 1.45,
+    -z + reach - lock * 3.2 - wind * 2.45 + press * 1.3,
   )
   // Follow the power into the visor, then give the player the full
   // arena back before targeting begins. The moths perch farther forward.

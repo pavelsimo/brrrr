@@ -161,7 +161,7 @@ export function counterplayArt(parent: T.Group, level: Level) {
         ((level === 'blackwell' && b.targetedTower >= 0) || (level === 'ampere' && g.mega)) &&
         Math.hypot(playerX - x, playerZ - z) < radius
       const tint = ready || parried || protectedSpot ? mint : imminent ? 0xff9a18 : red
-      area.position.set(x, 0, -z)
+      area.position.set(x, b.lift, -z)
       area.scale.set(radius, 1, radius)
       const reveal =
         level === 'hopper'
