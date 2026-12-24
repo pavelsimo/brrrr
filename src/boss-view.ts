@@ -138,6 +138,19 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           box(ring, light, 0.26, 0.38, 0.095, 1.99 * Math.sin(a), 1.99 * Math.cos(a), 0.25).rotation.z = -a
         }
         batch(ring)
+        // Draw the hoop through the rotors and jaw when they pass in front of
+        // it. The player has to read it before deciding to jump or gather.
+        const through = new T.MeshBasicMaterial({
+          color: gold,
+          transparent: true,
+          opacity: 0.94,
+          depthFunc: T.GreaterDepth,
+          depthWrite: false,
+          fog: false,
+        })
+        const trace = hoop(ring, through, 1.92, 0.17, 0, false)
+        trace.castShadow = trace.receiveShadow = false
+        trace.renderOrder = 6
         const guide = lane(parts, gold, 1.8)
         const footprint = target(parts, 1.8, gold)
         const burst = impact(parts, mint)
@@ -161,6 +174,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           guide(ring.visible, x, -z, time, ready, tint)
           footprint(ring.visible, x, -z, time, clamp(b.phase / 90), false, 0.15, tint)
           light.color.setHex(tint).multiplyScalar(1.62)
+          through.color.copy(light.color)
           ring.position.set(x, high ? 2.95 : 0.96, -z)
           ring.rotation.z = time * (high ? 1 : -1) * 1.57
           ring.scale.setScalar(reduced ? 1 : 0.76 + 0.24 * cast)
