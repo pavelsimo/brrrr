@@ -1,6 +1,75 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
-import { railAt, type Rail } from './course.ts'
+import { railAt, type Rail, type Surface } from './course.ts'
 import { center, type Tunnel } from './tunnel.ts'
+
+// On the way down the motors coast. The carriage bottoms out first, then
+// the jets light and the chase arm follows through. Sample on the race
+// clock so hitstop holds the load instead of advancing the rebound.
+export function landingMotion(age: number, impact: number, fallSpeed: number) {
+  const { smoothstep } = MathUtils
+  const brace = smoothstep(fallSpeed, 3, 12)
+  const coast = smoothstep(fallSpeed, 0, 9)
+  const planted = age >= 0 && age < 0.4
+  const compression = planted ? 1 - smoothstep(age, 0.034, 0.106) : 0
+  const kick = planted ? smoothstep(age, 0.04, 0.12) * (1 - smoothstep(age, 0.12, 0.32)) : 0
+  const follow = planted ? smoothstep(age, 0, 0.081) * (1 - smoothstep(age, 0.1, 0.4)) : 0
+  return {
+    brace,
+    // Let the formation catch up after the pilot has taken the load.
+    trail: Math.max(brace, planted ? smoothstep(impact * 16, 3, 12) * (1 - smoothstep(age, 0.1, 0.37)) : 0),
+    power: (1 - coast) * (1 - compression * Math.min(1, impact * 1.5) + kick * impact),
+    follow: follow * impact,
+  }
+}
+
+// Once a landing is missed, a deck can sweep between the lens and 07.
+// Trim only the foreground of the shot, leaving the next ledge in view.
+export function fallClearance(
+  p: Vector3,
+  eye: Vector3,
+  forward: Vector3,
+  decks: readonly Surface[],
+  lanes = 32,
+) {
+  const rise = eye.y - p.y
+  if (rise < 1) return 0
+  let clearance = 0
+  const depth = p.dot(forward) - eye.dot(forward)
+  for (const deck of decks) {
+    const gap = deck.y - p.y
+    if (gap <= 0.45) continue
+    // The shafts under moving machinery can extend well below the top.
+    if (gap > rise && deck.id.startsWith('piston')) {
+      const shaft = (-p.z - deck.z) / (eye.z - p.z)
+      if (shaft > 0 && shaft < 1) {
+        const side = Math.abs(MathUtils.lerp(p.x, eye.x, shaft) - deck.x)
+        const cover = 1 - MathUtils.smoothstep(side, 2.2, 3.6)
+        clearance = Math.max(clearance, (depth * (1 - shaft) + 2.5) * cover)
+      }
+    }
+    if (gap > rise + 4) continue
+    const u = Math.min(1, (gap - 0.45) / rise)
+    const dz = Math.abs(MathUtils.lerp(p.z, eye.z, u) + deck.z)
+    const half = deck.d ? deck.d / 2 : deck.r
+    if (dz > half + 2.4) continue
+    const dx = Math.abs(MathUtils.lerp(p.x, eye.x, u) - deck.x)
+    const edge = deck.w ? Math.max(dx - deck.w / 2, dz - half) : Math.hypot(dx, dz) - deck.r
+    const cover = (1 - MathUtils.smoothstep(edge, 1, 2.4)) * MathUtils.smoothstep(gap, 0.45, 1.65)
+    if (!cover) continue
+    // Project the far edge onto the viewing axis so the lens just clears
+    // the apron, without cutting the next spring or the trailing ranks.
+    const far =
+      (deck.x - eye.x) * forward.x +
+      (deck.y - 1.5 - eye.y) * forward.y -
+      (deck.z + eye.z) * forward.z +
+      Math.abs(forward.x) * (deck.w ? deck.w / 2 : deck.r) +
+      Math.abs(forward.z) * half
+    clearance = Math.max(clearance, far * cover)
+  }
+  // Four rows can stretch just over five metres behind 07 in a dive.
+  const pack = 4.25 + 1.15 * MathUtils.smoothstep(lanes, 15, 28)
+  return Math.max(0, Math.min(depth - pack, clearance))
+}
 
 // Sight along a chord, not the instantaneous tangent. The camera cuts inside
 // tight bends, leaving the rider enough room to cross the frame.

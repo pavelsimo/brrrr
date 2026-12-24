@@ -13,9 +13,9 @@ import { BreakerView } from './breaker-view.ts'
 import { routeFrame } from './route-camera.ts'
 import { arenaRadius, liftTicks } from './arena.ts'
 import { battleCamera } from './battle-camera.ts'
-import { Exhaust, Touchdown, Slipstream, bossLocator } from './motion-fx.ts'
+import { Exhaust, Touchdown, Slipstream, bossLocator, locatorIcon } from './motion-fx.ts'
 import { accelerators } from './rail-view.ts'
-import { railShot, railTransfer, tunnelCamera } from './motion-camera.ts'
+import { fallClearance, landingMotion, railShot, railTransfer, tunnelCamera } from './motion-camera.ts'
 import { pose, follower, ThreadTrail } from './motion.ts'
 import { center } from './tunnel.ts'
 import type { Flythrough } from './flythrough.ts'
@@ -227,6 +227,8 @@ export class View {
   slipstream = new Slipstream()
   touchdown = new Touchdown()
   locator = bossLocator()
+  private numberIcon = this.locator.material.map
+  private dropIcon = locatorIcon(false)
   marker = new T.Group()
   aimColor = bright(mint, 1.5)
   landingAim = new T.Group()
@@ -431,11 +433,12 @@ export class View {
     lightSurfaces(this.actors.extra, true)
     for (const pair of this.actors.bots) for (const bot of pair) lightSurfaces(bot.g, true)
     for (const powers of this.actors.items) for (const item of powers) lightSurfaces(item, true)
-    // Keep every nested hero mesh out of the depth buffer until after
-    // the occlusion-only locator has tested the arena geometry.
-    this.hero.traverse((part) => {
-      if (part instanceof T.Mesh) part.renderOrder = this.locator.renderOrder + 1
-    })
+    // A gathered wing rises past 07 during a dive. Neither the wing nor
+    // its hats should count as scenery for the through-wall locator.
+    for (const group of [this.hero, this.lanes])
+      group.traverse((part) => {
+        if (part instanceof T.Mesh) part.renderOrder = this.locator.renderOrder + 1
+      })
     halo(this.hero, amber, 0.75, 0.66, 0, 0.12)
     hoop(this.pulse, bright(0xffe2a2), 1, 0.038)
     const guide = bright(0xffda73, 1.6)
@@ -595,7 +598,7 @@ export class View {
     }
     if (type === 'land') {
       this.landTime = t
-      this.impact = T.MathUtils.clamp(value / 16, 0.4, 1.15)
+      this.impact = T.MathUtils.clamp(value / 16, 0.2, 1.15) + 0.45 * T.MathUtils.smoothstep(value, 19, 50)
     }
     if (['spring', 'catapult', 'slipstream', 'pulse'].includes(type)) this.boostTime = t
     if (type === 'jump' || this.boostTime === t) this.springTime = t
@@ -780,6 +783,12 @@ export class View {
     }
     this.previousRail = g.link
     const transfer = moving ? railTransfer(t - this.transferTime) : 0
+    const falling = !g.ground && !rail && !g.tunnel && !g.glide && !g.boss.active
+    const landing = landingMotion(
+      t - this.landTime,
+      this.impact,
+      falling ? -g.v.y * (pipe?.flight ? 0.38 : 1) : 0,
+    )
     const m = pose(
       clock,
       travel,
@@ -789,14 +798,15 @@ export class View {
       t - this.springTime,
       t - this.boostTime,
       t - this.landTime,
-      this.impact,
+      Math.min(1.15, this.impact),
       t - this.hurtTime,
     )
     this.hero.position.copy(p)
     this.hero.rotation.y = this.face
-    this.hull.position.y = this.pivot + (moving ? m.hover : 0) - transfer * 0.26
+    this.hull.position.y =
+      this.pivot + (moving ? m.hover + 0.1 * landing.brace - 0.11 * m.land : 0) - transfer * 0.26
     this.hull.rotation.set(
-      moving ? m.pitch - 0.12 * transfer : 0,
+      moving ? m.pitch + 0.52 * landing.brace - 0.12 * transfer : 0,
       moving ? (1 - m.running) * Math.sin(clock * 2.8) * 0.17 : 0,
       moving ? m.roll : 0,
       'YXZ',
@@ -825,11 +835,14 @@ export class View {
       0,
       moving ? -m.bank * 0.75 + m.fold * 0.44 : 0,
     )
-    this.fins.rotation.x = moving ? -0.62 * m.takeoff + 0.54 * m.land - 0.42 * m.running : 0
+    this.fins.rotation.x = moving
+      ? -0.62 * m.takeoff + 0.54 * m.land - 0.42 * m.running - 0.5 * landing.brace
+      : 0
     this.fins.scale.z = moving ? 1 + 0.46 * m.running + 0.56 * m.takeoff : 1
     const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
     this.locator.visible =
       (g.boss.active && !g.boss.defeated) || (!g.ground && g.v.y < -3 && !g.tunnel && !g.glide && !rail)
+    this.locator.material.map = g.boss.active ? this.numberIcon : this.dropIcon
     this.locator.position.copy(p)
     this.locator.position.y += g.mega ? 1.95 : this.hull.position.y
     this.lanes.visible = !g.armored
@@ -915,7 +928,8 @@ export class View {
       this.aimColor.color.setHex(vote.risk ? 0xffb631 : mint).multiplyScalar(1.7)
       const target = vote.miss ? this.short : this.landingAim
       target.position.set(vote.x, vote.y + 0.15, -vote.z)
-      target.scale.setScalar(1 + Math.min(0.32, Math.abs(p.z + vote.z) * 0.043))
+      const lock = moving && !vote.miss && !vote.risk ? 1 - T.MathUtils.smoothstep(vote.ticks, 0, 17) : 0
+      target.scale.setScalar(1 + Math.min(0.32, Math.abs(p.z + vote.z) * 0.043) - 0.34 * lock)
     }
     this.marker.visible =
       !pipe && !vote && !!support && !g.tunnel && !g.glide && !rail && !g.ground && p.y - shadow > 0.14
@@ -925,7 +939,7 @@ export class View {
     this.shadow.material.opacity = settings.low ? 0.85 : 0.62
     this.shadow.rotation.order = 'ZXY'
     this.shadow.rotation.z = slope
-    this.shadow.visible = pipe ? !pipe.flight : !!support && !g.tunnel
+    this.shadow.visible = pipe ? !pipe.flight || support === pipe.exit : !!support && !g.tunnel
     this.shadow.scale.setScalar(Math.max(0.45, 1 - (p.y - shadow) * 0.055))
     this.pulse.visible =
       !settings.reduced &&
@@ -1039,6 +1053,13 @@ export class View {
       ? T.MathUtils.smoothstep(Math.hypot(p.x - b.center.x, p.z + b.center.z), arenaRadius - 5, arenaRadius)
       : 0
     const strain = g.drainingCoherence ? g.coherence.strain : 0
+    // Let the formation level out under the pilot as the ramp crests.
+    // Keep every lateral slot in line with its landing forecast.
+    const level = moving && pipe?.flight ? T.MathUtils.smoothstep(-g.v.y, 0, 15) : 0
+    const trail =
+      moving && !b.active && (!pipe || pipe.flight) && !g.split && !rail && !g.tunnel && !g.glide
+        ? Math.max(level, landing.trail)
+        : 0
     for (let n = 1; n < g.lanes; n++) {
       const d = slot(n, g.tight)
       // Outward spring pop when releasing Gather in the sweet spot!
@@ -1079,6 +1100,7 @@ export class View {
         d.z += (p.z + b.center.z) * tuck * 0.19
       }
       const bob = f?.y ?? 0
+      d.z -= trail * (0.18 + Math.abs(d.x) * 0.2 + g.tight * 1.18)
       if (g.split) {
         const odd = n % 2 === 1
         const pack = g.split.follower(n, d)
@@ -1094,6 +1116,10 @@ export class View {
         )
       } else if (pipe) {
         const pack = carve(g, d)
+        if (level) {
+          pack.y = T.MathUtils.lerp(pack.y, d.y, level)
+          pack.z = T.MathUtils.lerp(pack.z, d.z, level)
+        }
         addLane(
           p.x + pack.x,
           p.y + 0.43 + pack.y + bob,
@@ -1248,7 +1274,7 @@ export class View {
         this.fins,
         this.camera,
         t,
-        thrust,
+        Math.min(1.5, thrust * (this.springTime >= this.landTime && m.takeoff ? 1 : landing.power)),
         pipe && !pipe.flight && surge < 0.35
           ? 0xc36aff
           : g.tunnel?.armed || g.tunnel?.boost || pipe
@@ -1261,20 +1287,13 @@ export class View {
       )
     } else this.exhaust.clear()
     if (moving && !g.tunnel && t - this.landTime < 0.48) {
-      const hit = g.touchdown
-      const floor = hit
-        ? (g.lifts.find((s) => s.id === hit.surface.id) ??
-          g.moving.find((s) => s.id === hit.surface.id) ??
-          hit.surface)
-        : undefined
       this.touchdown.update(
-        floor && hit ? new T.Vector3(floor.x + hit.x, floor.y, -floor.z - hit.z) : p,
+        g,
         this.landTime,
         t - this.landTime,
         this.impact,
-        g.tight > 0.55,
         this.perfectTime === this.landTime,
-        floor,
+        settings.low,
       )
     } else this.touchdown.clear()
 
@@ -1336,13 +1355,27 @@ export class View {
       const behind = pipe.flight ? p.x : pipe.center(Math.max(0, distance - 8))
       this.aim.set(T.MathUtils.lerp(p.x, behind, 0.6), p.y + 7.8 + dive * 3, p.z + 10.6)
       const cam = this.camera.position.lerp(this.aim, this.resetCamera ? 1 : mix(14))
+      // The chase arm can lag a steep dive by six metres. Close the gap
+      // before touchdown so the deck camera doesn't cut forward in one frame.
+      const flare = pipe.flight
+        ? 1 - T.MathUtils.smoothstep((pipe.flight.start + pipe.flight.duration - g.tick) / HZ, 0, 0.3)
+        : 0
+      if (flare) {
+        const lag = Math.max(0, -g.v.y) / 14
+        cam.y = Math.min(cam.y, p.y + 8.7 + (2.1 + lag) * (1 - flare))
+      }
       this.camera.rotation.order = 'YXZ'
       const weight = this.resetCamera ? 1 : mix(9)
       const heading = Math.atan2(cam.x - p.x, cam.z - p.z)
       const pitch = Math.atan2(p.y - cam.y, Math.hypot(cam.x - p.x, cam.z - p.z))
-      this.camera.rotation.y = T.MathUtils.lerp(this.camera.rotation.y, heading * 0.86 - look * 0.42, weight)
+      this.camera.rotation.y =
+        T.MathUtils.lerp(this.camera.rotation.y, heading * 0.86 - look * 0.42, weight) * (1 - flare)
       this.camera.rotation.x = T.MathUtils.clamp(
-        T.MathUtils.lerp(this.camera.rotation.x, -0.44 + climb * 0.32 - dive * 0.33, weight),
+        T.MathUtils.lerp(
+          T.MathUtils.lerp(this.camera.rotation.x, -0.44 + climb * 0.32 - dive * 0.33, weight),
+          pitch + 0.17,
+          flare,
+        ),
         pitch - 0.04,
         pitch + 0.27,
       )
@@ -1449,6 +1482,14 @@ export class View {
       lift = T.MathUtils.lerp(lift, 5.4, soaring)
       offset = T.MathUtils.lerp(offset, -0.29 + Math.min(0.24, Math.max(-0.13, g.v.y * 0.021)), soaring)
     }
+    // Let the chase arm carry through contact. The lens levels out with
+    // the chassis, keeping the next lip above the pack on the way out.
+    if (moving && !below && this.landTime !== this.transferTime) {
+      const dip = landing.follow * (1 - start) * (1 - crossing) * (1 - this.room)
+      arm -= 1.42 * dip
+      lift -= 1.63 * dip
+      offset += 0.048 * dip
+    }
     const pos = this.focus
       .clone()
       .add(new T.Vector3(-Math.sin(this.yaw) * arm, lift, Math.cos(this.yaw) * arm))
@@ -1518,6 +1559,17 @@ export class View {
       angle - 0.12,
       angle + (below ? 0.15 : 0.345),
     )
+    if (falling && !below && !support && !g.ride && !g.split && g.v.y < -4) {
+      const eye = this.camera.position
+      const forward = this.camera.getWorldDirection(ray.direction)
+      this.camera.near = Math.max(
+        this.camera.near,
+        fallClearance(p, eye, forward, g.course.terrain, g.lanes),
+        fallClearance(p, eye, forward, g.lifts, g.lanes),
+        fallClearance(p, eye, forward, g.moving, g.lanes),
+      )
+      if (this.camera.near > 0.08) this.camera.updateProjectionMatrix()
+    }
     this.draw(intro?.cameraFor(this.camera))
   }
   // A rear-view strip under the header while the Memory Wall is on.

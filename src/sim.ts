@@ -209,7 +209,13 @@ export class Game {
   splitRoute?: ReturnType<typeof splitRoute>
   split?: WarpSplit
   splitUsed = false
-  touchdown?: { surface: Surface; x: number; z: number }
+  touchdown?: { surface: Surface; x: number; z: number; vx: number; vz: number; tight: number }
+  // Capture the incoming momentum before a pad launches us or a ride hands
+  // steering back. The next rendered frame may be several ticks later.
+  private markTouchdown(surface: Surface) {
+    const { p, v, tight } = this
+    this.touchdown = { surface, x: p.x - surface.x, z: p.z - surface.z, vx: v.x, vz: v.z, tight }
+  }
   matrixHits = new Map<string, { row: number; col: number; tick: number }>()
   perfectGathers = 0
   shuffles = 0
@@ -726,6 +732,9 @@ export class Game {
       this.wideJump = undefined
       const before = this.p
       this.overclock.step(this, dir.x, !!i.jump)
+      // Bank landings happen inside the carve, before it updates p and v.
+      if (this.overclock && this.events.some((e) => e.type === 'land'))
+        this.markTouchdown(this.halfpipe.entry)
       this.after(before)
       return
     }
@@ -805,7 +814,7 @@ export class Game {
           v.x = 0
           v.z = speed
           this.land(link.to)
-          this.touchdown = { surface: link.to, x: p.x - link.to.x, z: p.z - link.to.z }
+          this.markTouchdown(link.to)
         } else {
           // The last pipe slopes onto 02. Give a short nudge over its lip.
           this.railExit = true
@@ -980,7 +989,7 @@ export class Game {
     this.railExit = false
     const impact = !this.ground && v.y < -4.5
     if (impact) {
-      this.touchdown = { surface: s, x: p.x - s.x, z: p.z - s.z }
+      this.markTouchdown(s)
       if (!this.boss.active) this.flow = Math.min(1, this.flow + 0.14)
       this.emit('land', -v.y)
     }
