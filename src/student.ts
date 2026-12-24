@@ -1,3 +1,4 @@
+import { bankAge, beat } from './machinery.ts'
 import { beamPhase, blockerX } from './hazards.ts'
 import { HZ } from './course.ts'
 import { Game, type Input } from './sim.ts'
@@ -20,11 +21,11 @@ export type Lesson = {
 }
 // Bump when course geometry, physics or the policy changes. The lesson's
 // version counts training generations and survives a layout migration.
-const lessonLayout = 14
+const lessonLayout = 21
 export function currentLesson(lesson: Lesson) {
   return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
-const limit = HZ * 240
+const limit = HZ * 420
 export class Demonstration {
   chunks: Chunk[] = []
   ticks = 0
@@ -34,7 +35,7 @@ export class Demonstration {
     const x = i.x ?? 0,
       z = i.z ?? 0,
       yaw = i.yaw ?? 0,
-      b = Number(!!i.jump) + 2 * Number(!!i.gather) + 4 * Number(!!i.brake)
+      b = Number(!!i.jump) + 2 * Number(!!i.gather) + 4 * Number(!!i.brake) + 8 * Number(i.jumpHeld === false)
     const prev = this.chunks.at(-1)
     if (prev && prev[1] === x && prev[2] === z && prev[3] === yaw && prev[4] === b) prev[0]++
     else this.chunks.push([1, x, z, yaw, b])
@@ -94,19 +95,19 @@ function observe(g: Game) {
     g.rail * 0.26,
     g.flight * 0.04,
     g.coyote * 0.04,
-    g.boss.active ? g.boss.age / HZ : 0,
-    g.boss.hits,
+    g.boss.entered ? g.boss.age / HZ : 0,
+    g.boss.damage,
     g.boss.phase / HZ,
     Number(!!g.boss.caught),
     Number(g.mega),
-    Number(g.cube),
+    Number(g.encounters.effect === 'salvo'),
     Number(g.clone),
     g.hold * 0.03,
     Number(!!g.ride),
     Number(g.canShuffle),
     Number(g.tunnel?.loaded ?? false),
     Number(g.tunnel?.armed ?? false),
-    Number(g.encounters.effect === 'clock'),
+    Number(g.encounters.effect === 'cache'),
   ]
 
   for (const q of g.lifts) {
@@ -117,10 +118,29 @@ function observe(g: Game) {
     }
   }
   for (const b of g.encounters.bots)
-    features.push(Math.abs(p.z - b.p.z) < 12 ? b.p.x * 0.4 : 0, b.caught * 0.25)
+    features.push(!b.dead && Math.abs(p.z - b.p.z) < 12 ? b.p.x * 0.4 : 0, b.caught * 0.25)
   for (const q of g.course.beams ?? []) features.push(Math.abs(p.z - q.z) < 12 ? beamPhase(q, g.tick) : 0)
   for (const q of g.course.blockers ?? [])
     if (q.range) features.push(Math.abs(p.z - q.z) < 12 ? blockerX(q, g.tick) * 0.4 : 0)
+  // How long an ambush has lasted, where its nearest bots are, how the banks
+  // underfoot stand, and how close the Memory Wall is.
+  const { armed, opened, list } = g.encounters.foes
+  let waiting = 0
+  for (const [id, tick] of armed) if (!opened.has(id)) waiting = (g.tick - tick) / HZ
+  features.push(waiting, g.chase.active ? g.chase.gap(g) * 0.1 : 0)
+  let first = Infinity,
+    second = Infinity
+  for (const f of list) {
+    if (f.dead) continue
+    const d = Math.abs(f.p.x - p.x) + Math.abs(f.p.z - p.z)
+    if (d < first) [first, second] = [d, first]
+    else if (d < second) second = d
+  }
+  features.push(Math.min(first, 14) * 0.2, Math.min(second, 14) * 0.1)
+  let banks = 0
+  for (const s of g.course.mechs.values())
+    if (s.mech!.kind === 'bank' && Math.abs(s.z - p.z) < 14) banks = bankAge(0, g.tick) / beat
+  features.push(banks)
   return features
 }
 // The airborne observation for a jump and a glider can share a position
@@ -138,7 +158,7 @@ export class Policy {
     if (!chunks.length) return
     const demo = new Game(level)
     for (const [count, x, z, yaw, b] of chunks) {
-      const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2), brake: !!(b & 4) }
+      const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2), brake: !!(b & 4), jumpHeld: !(b & 8) }
       for (let j = 0; j < count && !demo.finished; j++) {
         const key = support(demo)
         const bucket = this.examples.get(key) ?? []
@@ -223,11 +243,13 @@ export class Student {
     const g = this.game
     if (this.out || g.finished) return
     g.step(this.policy.act(g))
+    // A long fight isn't a stall. Start over once the dome opens.
+    if (g.events.some((e) => e.type === 'clear')) this.stalled = 0
     if (g.p.z > this.farthest + 0.01) {
       this.farthest = g.p.z
       this.stalled = 0
     } else this.stalled++
-    if (this.stalled > HZ * (g.boss.active ? 90 : 12) || g.tick >= limit) this.out = true
+    if (this.stalled > HZ * (g.boss.active ? 150 : 20) || g.tick >= limit) this.out = true
   }
 }
 // Validate in the same physics as a live race. Keep the student that gets

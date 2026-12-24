@@ -1,35 +1,63 @@
 import { HZ } from './course.ts'
 
-// Count in simulation ticks so a replay loses the same thread on the same frame.
-export const capacity = 7 * HZ
-const warning = 4 * HZ
+// Thermal Overclock / Coherence meter (120 Hz fixed-step).
+// Gathering builds thermal pressure; releasing in the sweet spot fires a
+// Warp Pop speed burst instead of punishing the player with silent thread loss.
+export const capacity = 5 * HZ
+const sweetSpotTicks = Math.round(0.75 * HZ)
+const warning = Math.round(1.6 * HZ)
+export const overheatCooldown = Math.round(0.65 * HZ)
 
 export class Coherence {
   remaining = capacity
-  private nextLoss = 0
+  overheat = 0
 
-  get stage() {
-    if (this.remaining === 0) return 'empty'
-    if (this.remaining <= 2 * HZ) return 'critical'
+  /** 0 = cool, 1 = redline */
+  get pressure() {
+    return 1 - this.remaining / capacity
+  }
+
+  /** True when releasing Gather will trigger a Warp Pop boost. */
+  get popReady() {
+    return this.overheat === 0 && capacity - this.remaining >= sweetSpotTicks && this.remaining > 0
+  }
+
+  get stage(): 'stable' | 'hot' | 'unstable' | 'critical' | 'overheat' {
+    if (this.overheat > 0) return 'overheat'
+    if (this.remaining <= Math.round(0.7 * HZ)) return 'critical'
     if (this.remaining <= warning) return 'unstable'
+    if (capacity - this.remaining >= sweetSpotTicks) return 'hot'
     return 'stable'
   }
 
   get strain() {
+    if (this.overheat > 0) return 1
     return Math.max(0, 1 - this.remaining / warning)
   }
 
-  // Return true on the tick a follower should detach.
-  step(gather: boolean) {
+  /**
+   * Advances one tick. Returns 'overheat' on the tick thermal pressure hits redline,
+   * 'pop' when releasing Gather in the sweet spot, or false otherwise.
+   */
+  step(gather: boolean, released = false): false | 'pop' | 'overheat' {
+    if (this.overheat > 0) {
+      this.overheat--
+      this.remaining = Math.min(capacity, this.remaining + 4)
+      return false
+    }
+    if (released && this.popReady) {
+      this.remaining = capacity
+      return 'pop'
+    }
     if (!gather) {
-      this.remaining = Math.min(capacity, this.remaining + 2)
-      this.nextLoss = 0
+      this.remaining = Math.min(capacity, this.remaining + 3)
       return false
     }
     if (this.remaining > 0) this.remaining--
-    else this.nextLoss--
-    if (this.remaining > 0 || this.nextLoss > 0) return false
-    this.nextLoss = HZ
-    return true
+    if (this.remaining === 0) {
+      this.overheat = overheatCooldown
+      return 'overheat'
+    }
+    return false
   }
 }

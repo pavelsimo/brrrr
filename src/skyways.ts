@@ -1,6 +1,8 @@
+import { grateHeight, intakeAt } from './turbines.ts'
 import { pistonBase, stroke } from './expansion.ts'
 import { center } from './tunnel.ts'
 import * as T from 'three'
+import { prismPaint } from './city.ts'
 import { add, box, black, steel, copper, metal, bright, halo, drum, hoop, tau } from './geometry.ts'
 import { runout, section, type Slide } from './slides.ts'
 import { type Level, courses } from './levels.ts'
@@ -69,8 +71,13 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
     forge = level === 'maxwell',
     climb = level === 'pascal'
   const paint = metal(ice ? 0x146ba5 : forge ? 0x7d2827 : climb ? 0x355346 : 0x9b2365, 0.36, 0.33)
+  const iceGlass = ice ? prismPaint(0x146ba5) : paint
   const towers = metal(ice ? 0x21406d : forge ? 0x452a39 : climb ? 0x234a52 : 0x422055)
-  const dim = bright(c.color, 0.43),
+  // The climb looks down on the roofs. Diffuse the sun there so the
+  // unplayable tower tops never shine like the next brushed landing.
+  if (climb) towers.roughness = 0.78
+  // Only the piston gauges and playable rails need full-strength strips.
+  const dim = climb ? bright(0xa6c094, 0.22) : forge ? bright(0xd2815d, 0.24) : bright(c.color, 0.43),
     accent = bright(ice ? 0xada6ff : forge ? 0xf9ca60 : climb ? 0x43f8e6 : 0x9d8aff, 1.38)
   const end = c.terrain.find((s) => s.id === 'dispatch')!
   const base = (z: number) =>
@@ -83,12 +90,28 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       const bottom = pistonBase(i)
       for (const sign of [-1, 1]) {
         const edge = x + sign * (lift.w! / 2 + 0.42)
+        // The narrow ledge piers expose the feet of the guide rails.
+        // Tie them back to the fixed column, below the piston stroke.
+        const arm = Math.abs(edge - x) - 1.35
+        const brace = box(
+          g,
+          steel,
+          Math.hypot(arm, 1.7),
+          0.38,
+          0.56,
+          edge - (sign * arm) / 2,
+          bottom - 4.4,
+          -z,
+        )
+        brace.rotation.z = sign * Math.atan2(1.7, arm)
+        box(g, copper, 0.57, 0.39, 0.79, edge, bottom - 3.61, -z)
         box(g, steel, 0.49, 9, 0.71, edge, bottom + 0.7, -z)
         box(g, accent, 0.18, stroke, 0.1, edge, bottom + stroke / 2, -z + 0.39)
         for (let j = 0; j <= 4; j++)
           box(g, j === 4 ? gold : light, 0.68, 0.11, 0.21, edge, bottom + (stroke * j) / 4, -z + 0.45)
       }
-      drum(g, black, 1.58, bottom + 13, 0, 20).position.set(x, (bottom - 17) / 2, -z)
+      const foot = grateHeight(level, x, z) ?? -15
+      drum(g, black, 1.58, bottom - 2 - foot, 0, 20).position.set(x, (bottom - 2 + foot) / 2, -z)
       drum(g, copper, 2, 0.81, 0, 20).position.set(x, bottom - 1.99, -z)
     } else if (!forge) {
       for (const sign of [-1, 1]) {
@@ -104,10 +127,11 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       const z = 7 * j,
         x = sign * (26 + 3 * Math.sin(j * 3.4)),
         h = base(z) + 10 + 9 * Math.sin(j * 5.13 + sign)
+      if (intakeAt(level, sign, z, 3.8)) continue
       if (ice) {
         const crystal = add(
           g,
-          new T.Mesh(new T.CylinderGeometry(0.1, 5, 21, 5), j % 3 ? paint : steel),
+          new T.Mesh(new T.CylinderGeometry(0.1, 5, 21, 5), j % 3 ? iceGlass : steel),
           x,
           h - 7,
           -z,
@@ -119,21 +143,17 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       } else if (forge) {
         drum(g, paint, 3, h + 16, 0, 18).position.set(x, (h - 16) / 2, -z)
         for (let k = 0; k < 6; k++)
-          drum(g, k === 0 ? light : k % 2 ? steel : copper, 3.3, 0.55, 0, 18).position.set(
-            x,
-            h - k * 1.32,
-            -z,
-          )
-        halo(g, 0xff622b, 10, 0.56, x, h + 1, -z)
+          drum(g, k === 0 ? dim : k % 2 ? steel : copper, 3.3, 0.55, 0, 18).position.set(x, h - k * 1.32, -z)
+        halo(g, 0xf38658, 10, 0.29, x, h + 1, -z)
         for (const side of [-1, 1])
-          box(g, accent, 0.19, h + 16, 0.14, x - sign * 3, (h - 16) / 2, -z + side * 0.77)
+          box(g, dim, 0.19, h + 16, 0.14, x - sign * 3, (h - 16) / 2, -z + side * 0.77)
       } else {
         box(g, towers, 7, h + 16, 6.6, x, (h - 16) / 2, -z)
         for (let k = 0; k < 7; k++) {
           const a = x - sign * 3.55
           if (climb) {
             box(g, k % 3 ? steel : dim, 0.44, h + 16, 0.21, a, (h - 16) / 2, -z + k - 0.5 * 6)
-            box(g, k === 0 ? light : paint, 0.7, 0.25, 6.55, a, h - k * 1.5, -z)
+            box(g, k === 0 ? dim : paint, 0.7, 0.25, 6.55, a, h - k * 1.5, -z)
           } else {
             box(g, k % 2 ? paint : steel, 0.74, 1.55, 5.9, a, h - k * 2.35, -z)
             box(g, k % 2 ? dim : accent, 0.12, 0.17, 3.9, a - sign * 0.42, h - k * 2.35, -z)
@@ -149,7 +169,11 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       // Keep the gantry clear of the conduit even at the top of a turn.
       axis = c.tunnel && z >= c.tunnel.entry.z && z <= c.tunnel.end ? center(c.tunnel, z) : undefined,
       y = axis ? axis.y : base(z) + (launch ? 9 : climb ? 8 : 0)
+    // Keep crossbeams out of the halfpipe and its launch arc.
+    if (z > end.z + 15 && z < end.z + 105) continue
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
+    if (j % 2 === 0 && z < end.z) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
+    if (intakeAt(level, 1, z) || intakeAt(level, -1, z)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4
       for (let i = 0; i < count; i++) {
@@ -167,13 +191,12 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
         box(g, steel, 1.4, y + 29, 1.5, x, (y - 3) / 2, -z)
         for (let k = 0; k < 10; k++) {
           box(g, k % 2 ? paint : copper, 1.8, 1, 1.8, x, y + 11 - 2.2 * k, -z)
-          box(g, light, 1.8, 0.14, 1.9, x, y + 11.5 - 2.2 * k, -z)
+          box(g, dim, 1.8, 0.14, 1.9, x, y + 11.5 - 2.2 * k, -z)
         }
       }
       box(g, black, 36, 2, 1.5, 0, y + 14, -z)
       for (let i = -16; i < 17; i++)
-        box(g, i % 2 ? accent : steel, 0.53, 1.6, 0.15, i, y + 14, -z + 0.82).rotation.z = 0.34
+        box(g, i % 2 ? dim : steel, 0.53, 1.6, 0.15, i, y + 14, -z + 0.82).rotation.z = 0.34
     }
-    if (j % 2 === 0 && z < end.z) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
   }
 }

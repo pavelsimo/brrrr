@@ -1,5 +1,5 @@
 /* Keep the last frame in view, including when a course tour is paused. */
-body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #session, #intro, #rush) {
+body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #session, #intro, #rush) {
   visibility: hidden;
 }
 #pauseMenu {
@@ -7,13 +7,23 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
   --column: clamp(260px, 24vw, 390px);
   background:
     linear-gradient(
-      90deg,
+      104deg,
       #040b1cf7,
       #040c1ee8 var(--inset),
-      #060e20cd calc(var(--inset) + var(--column)),
-      transparent 72%
+      #070e29e5 calc(var(--inset) + var(--column)),
+      #060e208a 49%,
+      transparent 76%
     ),
-    linear-gradient(0deg, #040919fa, transparent 26%), #04091a26;
+    linear-gradient(0deg, #040919fa, transparent 26%),
+    linear-gradient(
+      104deg,
+      transparent 46%,
+      #ffb84e1a 46% 46.3%,
+      transparent 46.3% 47%,
+      #ffb84e10 47% 47.15%,
+      transparent 47.15%
+    ),
+    #04091a26;
 }
 #pauseMenu::backdrop {
   background: transparent;
@@ -53,6 +63,18 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
   border-left: 1px solid #fff6;
   padding-left: 10px;
 }
+.courseLabel::before,
+.eyebrow::before {
+  content: '';
+  width: 1.8em;
+  height: 1em;
+  background: var(--checks) left center / 0.6em 0.5em;
+  transform: skew(-12deg);
+  flex-shrink: 0;
+}
+.eyebrow svg {
+  display: none;
+}
 #pauseTitle {
   font-size: clamp(68px, min(8vw, 13vh), 138px);
   margin: 0 0 0.22em -0.02em;
@@ -62,13 +84,24 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
   padding: 8px 20px;
   gap: 15px;
   min-height: clamp(45px, 6.5vh, 68px);
-  font-size: clamp(17px, 1.45vw, 23px);
+  font: 700 clamp(19px, 1.55vw, 26px)/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transform: skew(-7deg);
   border: 0;
-  background: transparent;
+  background: var(--glass);
+  box-shadow:
+    inset 3px 0 #91cfff70,
+    inset 0 1px #8cd9ff37;
+}
+.pauseActions button:not(.launch):is(:hover, :focus-visible) {
+  transform: translateX(0.35em) skew(-7deg);
+  box-shadow: inset 4px 0 var(--mint);
 }
 .pauseActions button:not(.launch):is(:hover, :focus-visible),
 #preferences button:hover {
-  background: #bad6ff20;
+  background: #253e5d;
+  border-color: var(--mint);
 }
 #resume {
   margin-bottom: 6px;
@@ -76,7 +109,7 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
   font-size: clamp(24px, 2.2vw, 36px);
 }
 .pauseActions svg {
-  color: #c4d2ec;
+  color: var(--mint);
   width: 1.16em;
   height: 1.16em;
 }
@@ -110,7 +143,14 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
 }
 #tips {
   margin-top: clamp(20px, 5vh, 64px);
-  max-width: 42em;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: 4px;
+  padding: 14px 20px;
+  box-shadow:
+    inset 3px 0 var(--gold),
+    0 10px 24px #020d2366;
+  max-width: 34em;
   font-size: clamp(15px, 1.2vw, 20px);
 }
 .tipBar {
@@ -129,7 +169,7 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
   height: 16px;
 }
 #prevTip {
-  margin-left: 9px;
+  margin-left: auto;
 }
 #prevTip svg,
 #settingsBack svg {
@@ -145,6 +185,10 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
 /* Settings replace the actions in the same modal. */
 #pauseMenu:has(#pauseHome[hidden]) {
   --column: 460px;
+  background:
+    linear-gradient(105deg, #030919f5, #061021de 70%, #081526ce),
+    radial-gradient(#8ed3ff55 0.9px, transparent 1px) 0 0/14px 14px;
+  backdrop-filter: blur(9px);
 }
 #preferences {
   max-width: calc(var(--column) + 2 * var(--inset));
@@ -183,22 +227,29 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
   appearance: none;
   cursor: pointer;
   margin: 0;
+  flex: none;
   width: 42px;
   height: 24px;
   padding: 3px;
-  background: #465672;
-  border-radius: 14px;
+  background: #405673;
+  box-shadow:
+    inset 0 1px 3px #0006,
+    0 0 0 1px #ffffff18;
+  border-radius: 4px;
+  transform: skew(-9deg);
 }
 .checks input::before {
   content: '';
   display: block;
   background: white;
-  border-radius: 50%;
+  box-shadow: 0 2px 4px #0004;
+  transition: transform 0.18s ease-out;
+  border-radius: 2px;
   width: 18px;
   height: 18px;
 }
 .checks input:checked {
-  background: var(--orange);
+  background: linear-gradient(115deg, #fff79c, var(--orange));
 }
 .checks input:checked::before {
   transform: translateX(18px);
@@ -214,28 +265,36 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
 }
 #bindings button {
   padding: 6px 10px;
-  background: #22324b;
+  background: var(--glass);
   font-size: 14px;
-  border-radius: 7px;
+  border-radius: 2px;
   min-width: 44px;
 }
 #preferences p {
   margin: 12px 0 0;
-  color: #bccce4;
+  color: #c9daef;
   font-size: 14px;
   line-height: 1.5;
 }
-@media (min-width: 740px) and (max-height: 680px) {
-  #pauseMenu:has(#pauseHome[hidden]) {
-    background: #060e20e8;
-  }
+#preferences b {
+  color: var(--mint);
+}
+#preferences h2 {
+  color: var(--gold);
+}
+.checks label:last-child {
+  border: 0;
+}
+@media (min-width: 740px) {
   #preferences {
-    max-width: 1050px;
+    max-width: 1360px;
     display: grid;
-    grid-template-columns: 1fr 1.15fr;
-    column-gap: 6vw;
+    grid-template-columns: 1fr 1.18fr;
+    column-gap: 5vw;
     align-content: center;
-    padding-block: 14px;
+    align-items: start;
+    margin-inline: auto;
+    padding-block: 18px;
   }
   #settingsBack,
   #settingsTitle {
@@ -243,13 +302,49 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
     justify-self: start;
   }
   #settingsTitle {
-    margin: 0 0 12px;
+    margin: 0 0 0.4em;
   }
   #preferences h2 {
     margin-top: 0;
   }
+  .keySettings,
+  #touchHelp {
+    padding: clamp(16px, 2vw, 32px);
+    border-radius: 4px;
+    background: var(--glass);
+    border: 1px solid var(--rim);
+    box-shadow:
+      inset 0 3px var(--mint),
+      0 8px 20px #0002;
+  }
   #bindings {
     column-gap: 16px;
+  }
+  #preferences p {
+    font-size: clamp(14px, 1.08vw, 17px);
+  }
+}
+@media (min-width: 740px) and (max-height: 560px) {
+  #preferences {
+    padding: 10px 4vw;
+  }
+  #settingsBack {
+    grid-row: 1;
+    justify-self: end;
+  }
+  #settingsTitle {
+    grid-row: 1;
+    font-size: 40px;
+  }
+  #preferences label {
+    min-height: 38px;
+  }
+  #preferences p {
+    margin-top: 8px;
+    line-height: 1.35;
+  }
+  .keySettings {
+    padding: 14px;
   }
 }
 @media (max-width: 680px) {
@@ -257,9 +352,7 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
     background:
       linear-gradient(90deg, #040b1eea, #040b1e50), linear-gradient(0deg, #040b1ef5, transparent 45%);
   }
-  #pauseMenu:has(#pauseHome[hidden]) {
-    background: #060e20eb;
-  }
+
   #bindings {
     column-gap: 16px;
   }
@@ -267,18 +360,23 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
     min-height: 6em;
   }
   .pauseActions {
+    width: 100%;
+    max-width: 340px;
     margin-top: 3vh;
   }
   #tips {
     margin-top: auto;
   }
 }
-@media (max-height: 550px) {
+@media (max-height: 620px) {
   #pauseHome {
     padding-block: 16px;
   }
   .pauseActions {
     gap: 3px;
+  }
+  #tip {
+    min-height: 4.5em;
   }
   #pauseTitle {
     font-size: 52px;
@@ -289,6 +387,7 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
     padding-block: 5px;
   }
   #tips {
+    padding: 8px 14px;
     margin-top: 12px;
     font-size: 14px;
   }
@@ -300,8 +399,16 @@ body:has(#pauseMenu[open]) > :is(header, footer, #tracker, #effect, #toast, #ses
     align-items: end;
     gap: 5vw;
   }
+  #tip {
+    min-height: 0;
+    line-height: 1.35;
+  }
+  .pauseActions {
+    width: var(--column);
+    margin-block: auto;
+  }
   #tips {
-    width: 40%;
+    width: 49%;
   }
   #pauseMenu {
     --column: 220px;

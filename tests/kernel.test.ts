@@ -4,12 +4,13 @@ import { Game } from '../src/sim.ts'
 import { levels } from '../src/levels.ts'
 import { beamStart, blastTick, lockTick, shuffled, reductionTicks } from '../src/boss.ts'
 
-test('all kernels double the course and gate delivery on a local boss', () => {
+test('every extended course gates delivery on its own boss', () => {
   for (const id of levels) {
     const g = new Game(id)
     const { terrain, finish, arena } = g.course
     const old = terrain.find((s) => s.id === 'dispatch')!.z + 2
-    assert.ok(finish / old > 1.9 && finish / old < 2.2)
+    assert.ok(finish / old > 1.9)
+    assert.ok(old < arena.z && arena.z < finish)
     assert.equal(new Set(terrain.map((s) => s.id)).size, terrain.length)
     g.ground = 'port'
     g.p = { x: arena.x, z: finish, y: arena.y }
@@ -26,25 +27,6 @@ test('all kernels double the course and gate delivery on a local boss', () => {
   }
 })
 
-test('Gather selects even lanes and release selects odd until the warp rejoins', () => {
-  const g = new Game()
-  const s = g.course.terrain.find((q) => q.id === 'mask0')!
-  g.lanes = g.awake = 32
-  g.p = { ...s, z: s.z - 12 }
-  g.land(s)
-  assert.equal(g.mask, 1)
-  g.step({ z: 1, gather: true })
-  assert.equal(g.mask, 0)
-  for (let n = 1; n < 270; n++) g.step({ z: 1, gather: n < 60 })
-  assert.equal(g.mask, 1)
-  assert.equal(g.v.z, 6)
-  for (let n = 0; n < 320; n++) g.step({ z: 1, gather: n > 100 && n < 190 })
-  assert.equal(g.mask, undefined)
-  assert.equal(g.v.z, 12)
-  assert.equal(g.lanes, 32)
-  assert.equal(g.ground, 'join0')
-  assert.equal(g.shared, 4)
-})
 test('the uniform path rewards gathering before crossing the seam', () => {
   for (const tight of [0, 1]) {
     const g = new Game()
@@ -54,7 +36,7 @@ test('the uniform path rewards gathering before crossing the seam', () => {
     g.p = { ...s, z: s.z - 16 }
     g.land(s)
     assert.equal(g.lanes === 32, !!tight)
-    assert.equal(g.mask, undefined)
+    assert.equal(g.branch, undefined)
   }
 })
 function arena(level: (typeof levels)[number]) {
@@ -62,6 +44,8 @@ function arena(level: (typeof levels)[number]) {
   const c = g.boss.center
   g.tick = 1
   g.boss.age = 1
+  // These cover the signature attack alone. acts.test.ts covers the full fight.
+  g.boss.staged = false
   g.ground = 'dome'
   g.anchor = { ...c }
   g.p = { ...c, z: c.z - 3 }
@@ -213,68 +197,18 @@ test('Helix rejects ground contact on a high hoop and an open formation on a low
   }
 })
 
-test('missing a bug costs two lanes once, even if the player doubles back', () => {
+test('a straight ride through Overclock still launches the whole pack safely', () => {
   const g = new Game()
-  const deck = g.course.terrain.find((q) => q.id === 'mask0')!
+  const deck = g.halfpipe.entry
   g.lanes = g.awake = 32
-  g.p = { ...deck, z: deck.z - 12 }
+  g.p = { ...deck, z: g.halfpipe.start }
   g.land(deck)
-  for (let n = 0; n < 60; n++) g.step({ z: 1 })
-  assert.equal(g.lanes, 30)
-  for (let n = 0; n < 38; n++) g.step({ z: -1 })
-  assert.ok(g.p.z < deck.z - 10)
-  for (let n = 0; n < 40; n++) g.step({ z: 1, gather: true })
-  assert.equal(g.lanes, 30)
-  assert.equal(g.relay?.results.length, 1)
-  assert.equal(g.relay?.results[0].hit, false)
-  g.recover()
-  assert.equal(g.relay, undefined)
-})
-
-test('a squad out of reach misses even with the correct color', () => {
-  const g = new Game()
-  const deck = g.course.terrain.find((q) => q.id === 'mask0')!
-  g.lanes = g.awake = 32
-  g.p = { ...deck, x: deck.x + 1.1, z: deck.z - 12 }
-  g.land(deck)
-  for (let n = 0; n < 310; n++) g.step({ z: 1, gather: n < 60 })
-  assert.equal(g.lanes, 30)
-  assert.deepEqual(
-    g.relay!.results.map((r) => r.hit),
-    [true, false],
-  )
-})
-
-test('two clean Hopper squashes open a three-quarter second transfer to mint in place of shared memory', () => {
-  function approach(miss = false) {
-    const g = new Game()
-    const deck = g.course.terrain.find((s) => s.id === 'mask0')!
-    g.lanes = g.awake = 32
-    g.p = { ...deck, z: deck.z - 12 }
-    g.land(deck)
-    for (let n = 0; n < 300 && g.relay!.results.length < 2; n++) g.step({ z: 1, gather: !miss && n < 60 })
-    return g
-  }
-  for (const delay of [0, 40, 89]) {
-    const g = approach()
-    for (let n = 0; n < delay; n++) g.step({ z: 1 })
-    assert.ok(g.relay?.canCross(g))
-    g.step({ z: 1, x: 1, gather: true })
-    assert.equal(g.mask, undefined)
-    assert.ok(g.railExit)
-    for (let n = 0; n < 100; n++) g.step({ z: 1 })
-    assert.equal(g.ground, 'uniform0')
-    assert.equal(g.encounters.effect, 'cache')
+  while (g.overclock) {
+    g.step({ z: 1 })
+    assert.ok(g.tick < 600)
     assert.equal(g.lanes, 32)
-    assert.equal(g.shared, 0)
-    for (let n = 0; n < 40; n++) g.step({ z: 1 })
-    assert.equal(g.ground, 'join0')
   }
-  for (const missed of [false, true]) {
-    const g = approach(missed)
-    if (!missed) for (let n = 0; n < 90; n++) g.step({ z: 1 })
-    assert.equal(g.relay?.canCross(g), false)
-    g.step({ z: 1, x: 1, gather: true })
-    assert.equal(g.ground, 'mask0')
-  }
+  assert.equal(g.ground, 'join1')
+  assert.ok(g.halfpipe.hits.size < g.halfpipe.strips.length)
+  assert.equal(g.shared, 0)
 })

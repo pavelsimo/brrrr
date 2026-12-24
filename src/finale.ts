@@ -21,7 +21,7 @@ type Layout = ReturnType<typeof finale> &
   Pick<Course, 'terrain' | 'powers'> &
   Required<Pick<Course, 'beams' | 'railLinks'>>
 
-export function build(name: FinaleSection, c: Layout, origin: Point) {
+export function build(name: FinaleSection | (string & {}), c: Layout, origin: Point) {
   const point = (x: number, z: number, y = 0) => ({ x: origin.x + x, z: origin.z + z, y: origin.y + y })
   function road(id: string, x: number, start: number, end: number, width: number, y = 0) {
     c.terrain.push(rect(id, origin.x + x, origin.z + (start + end) / 2, origin.y + y, width, end - start))
@@ -91,7 +91,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       drum('bellA', -2, 15, 4.5, 1)
       drum('bellB', 2, 26, 4, 2)
       drum('bellC', -1, 36, 3.5, 3)
-      item('clock', -2, 15, 1)
       road('bass', 10, 10, 23, 6, 1.5)
       road('bassOut', 9, 26, 39, 7, 3)
       block(10, 19, 1.5, 1.5)
@@ -101,7 +100,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       piston('keyA', 14, 0, 60, -3)
       piston('keyB', 25, 2, 135, 3)
       road('crescendo', 0, 32, 40, 12, 5)
-      item('tensor', 0, 36, 5)
       return 5
     case 'spectrum':
       road('red', 0, 8, 17, 15)
@@ -115,7 +113,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'refraction':
       road('jade', -5, 22, 36, 7, 4)
       road('honey', 5, 22, 36, 10, 1)
-      item('clock', -5, 31, 4)
       item('mega', 5, 30, 1)
       bot(5, 34, 3, 1, 'collector')
       return 2
@@ -142,7 +139,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       lock(0, 28)
       road('flyover', -7, 10, 26, 7, 1.6)
       road('offramp', -8, 29, 39, 7, 1)
-      item('clock', -7, 14, 1.6)
       beam(-7, 22, 6, 40, 1.6)
       break
     // Spend Clone on the left landing, then hook right onto the exit coil.
@@ -169,13 +165,12 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'transformer':
       road('transformer', 0, 10, 21, 9, 1.5)
       road('relay', 0, 26, 39, 10, 3)
-      item('tensor', 0, 16, 1.5)
+      item('mega', 0, 16, 1.5)
       block(0, 19, 3, 1.5)
       bot(0, 30, 1, 3, 'collector')
       lock(0, 36, 3)
       drum('coilE', 8, 12, 3, 0, true)
       road('highWire', 8.5, 18, 37, 6, 5)
-      item('clock', 8, 16, 6.8)
       return 3
     case 'overload':
       road('shortCircuit', -4.5, 8, 40, 8)
@@ -191,7 +186,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'discharge':
       drum('socket', 0, 16, 5.2, -1.5)
       road('earth', 0, 25, 39, 11, -3)
-      item('tensor', 0, 16, -1.5)
+      item('mega', 0, 16, -1.5)
       c.heat.push(point(0, 29, -3))
       bot(0, 34, 1.6, -3)
       return -3
@@ -210,7 +205,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'bandwidth':
       road('ram', 0, 8, 40, 16)
       item('cache', 0, 9)
-      item('clock', 5, 9)
       beam(-2.5, 18, 11, 245)
       block(5, 23, 2)
       beam(2.5, 34, 11, 70)
@@ -221,7 +215,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'gravity':
       drum('gravityA', 0, 15, 5, 1.65)
       drum('gravityB', 0, 31, 5.6, 3.55)
-      item('tensor', 0, 16, 1.65)
+      item('mega', 0, 13, 1.65)
       bot(0, 18, 2, 1.65, 'collector')
       lock(0, 32, 3.55)
       drum('orbitA', -8, 11, 3.2, 0, true)
@@ -238,7 +232,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       block(-1.5, 34, 3, 3)
       drum('orbitC', -6, 12, 3, 0, true)
       road('eclipse', -10.6, 18, 37, 6, 4.5)
-      item('clock', -8, 16, 6.8)
       item('cache', -10, 25, 4.5)
       return 3
     case 'iceBreak':
@@ -332,7 +325,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       lock(-1.5, 28)
       bot(-2, 36, 1)
       drum('launcher', -6.5, 12, 3, 0, true)
-      item('tensor', -6.5, 20, 6.2)
+      item('mega', -6.5, 20, 6.2)
       break
     case 'firewall':
       road('firewall', 0, 8, 40, 16)
@@ -374,7 +367,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       piston('jackA', 15, 1.3, 210, 5, 6.5)
       road('anvil', 0, 23, 38, 8, 7)
       lock(0, 26, 7)
-      item('tensor', 5, 16, 3.2)
+      item('mega', 5, 16, 3.2)
       drum('winch', -8, 12, 3, 0, true)
       drum('winch2', -8, 23.5, 3.5, 5, true)
       item('cache', -8, 16, 6.8)
@@ -393,7 +386,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'penthouse':
       piston('jackC', 15, 1.35, 230)
       piston('jackD', 31, 5.5, 140)
-      item('tensor', 0, 16, 2.7)
+      item('mega', 0, 16, 2.7)
       drum('hoist', 8, 12, 3, 0, true)
       drum('hoist2', 9, 23.5, 3.5, 5, true)
       item('cache', 8, 16, 6.8)
@@ -413,7 +406,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       item('mega', 4.5, 16)
       block(4.5, 32, 2.5)
       road('switch', -6, 8, 40, 6)
-      item('clock', -6, 10)
       block(-7, 17)
       block(-5, 27)
       block(-7, 36)
@@ -421,7 +413,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'toggle':
       drum('switchA', 0, 15, 4.9, 1.6)
       pulse('switchB', 0, 31, 3, 1)
-      item('tensor', 0, 16, 1.6)
+      item('mega', 0, 16, 1.6)
       lock(0, 31, 3)
       drum('jumpA', 8, 12, 3, 0, true)
       drum('jumpB', 10.5, 25, 3.6, 3, true)
@@ -456,7 +448,7 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
     case 'cascade': {
       drum('bit', 0, 16, 5.4, -1.5)
       pulse('byte', 0, 32, -3, 1)
-      item('tensor', 0, 16, -1.5)
+      item('mega', 0, 16, -1.5)
       block(0, 32, 2.4, -3)
       // The outside line stays grounded. Carry a wide turn through
       // the bend then cut inside the second blocker on the runout.
@@ -488,7 +480,6 @@ export function build(name: FinaleSection, c: Layout, origin: Point) {
       pulse('photoFinish', -9, 24, 0, 0)
       drum('overtake', -7, 11, 3, 0, true)
       road('pass', -7, 33, 40, 7)
-      item('clone', -7, 19, 6.5)
       break
   }
   return 0

@@ -93,13 +93,13 @@ test('the final long gap is equally reachable with Gather on and off', () => {
   }
 })
 test('a close jump onto Volta catches the lip even a couple of ticks after crossing its height', () => {
-  for (const runup of [81, 82, 83, 84]) {
+  for (const runup of [71, 72, 73, 74]) {
     const { g, events } = replay(runup + ' w,102 wj', new Game('volta'))
     assert.equal(g.ground, 'bus', 'runup ' + runup)
     assert.equal(g.p.y, 1)
     assert.equal(events.filter((e) => e === 'land').length, 1)
   }
-  assert.equal(replay('75 w,102 wj', new Game('volta')).g.ground, '')
+  assert.equal(replay('70 w,102 wj', new Game('volta')).g.ground, '')
 })
 test('right then forward clears the HBM Stack with early, late and gathered jumps', () => {
   // The middle approach jumps during the short drop from the spindle onto the deck.

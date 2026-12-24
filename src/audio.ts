@@ -150,6 +150,11 @@ export class Audio {
   play({ type, value }: Signal) {
     if (!this.ctx || this.muted) return
     const t = this.ctx.currentTime
+    if (type === 'crystal') {
+      const note = [880, 1109, 1319, 1760][value]
+      this.tone(note, 0.12, 0.065, 'sine', t)
+      this.tone(note * 1.5, 0.19, 0.04, 'sine', t + 0.055)
+    }
     if (type === 'spring' || type === 'jump')
       this.tone(105, type === 'jump' ? 0.18 : 0.4, 0.17, 'triangle', t, type === 'jump' ? 280 : 600)
     if (type === 'land') {
@@ -164,6 +169,17 @@ export class Audio {
         this.tone(156 + i * 20, 0.084, 0.085, 'sawtooth', t + i * 0.038, 62)
       }
       this.tone(1568, 0.36, 0.05, 'sine', t + 0.155)
+    }
+    if (type === 'warpPop') {
+      // Punchy sub-thump + crisp harmonic snap as the 32 threads burst outward!
+      this.tone(150, 0.16, 0.22, 'sine', t, 48)
+      this.tone(392, 0.2, 0.14, 'triangle', t, 784)
+      this.tone(587, 0.24, 0.11, 'sine', t + 0.03, 1175)
+      this.tone(1568, 0.28, 0.06, 'sine', t + 0.06)
+    }
+    if (type === 'overheat') {
+      this.tone(520, 0.24, 0.14, 'sawtooth', t, 140)
+      this.tone(190, 0.32, 0.12, 'triangle', t + 0.04, 72)
     }
     if (type === 'warpSplit') for (const end of [330, 988]) this.tone(494, 0.43, 0.12, 'triangle', t, end)
     if (type === 'splitMiss') this.tone(247, 0.27, 0.115, 'triangle', t, 98)
@@ -192,6 +208,7 @@ export class Audio {
       for (const [i, hz] of [523, 784, 1047, 1568].entries())
         this.tone(hz, 0.26, 0.095, 'triangle', t + i * 0.049)
     }
+    if (type === 'bump') this.tone(185, 0.16, 0.16, 'triangle', t, 55)
     if (type === 'breaker') {
       const pitch = [523, 659, 784, 988][(value - 1) % 4]
       this.tone(178, 0.17, 0.18, 'triangle', t, 52)
@@ -238,19 +255,18 @@ export class Audio {
       this.tone(92, 0.43, 0.13, 'triangle', t, note)
       this.tone(note, 0.34, 0.075, 'sine', t + 0.082, note * 2)
     }
-    if (type === 'debugged')
-      [784, 988, 1175, 1568].forEach((note, i) =>
-        this.tone(note, 0.28, 0.095, 'triangle', t + 0.12 + i * 0.05),
-      )
-    if (type === 'pounce') this.tone(140, 0.16, 0.13, 'triangle', t, 790)
-    if (type === 'squash' || type === 'bash') {
-      const note = [392, 494, 587, 784, 988][value - 1]
-      this.tone(240, 0.13, 0.19, 'triangle', t, 46)
-      this.tone(note, 0.19, 0.14, 'sine', t + 0.02, note * 1.5)
-      if (type === 'bash') {
-        this.tone(118, 0.25, 0.1, 'sawtooth', t, 35)
-        this.tone(note * 2, 0.25, 0.1, 'triangle', t + 0.09)
-      }
+    if (type === 'overclock') this.tone(80, 0.42, 0.16, 'triangle', t, 520)
+    if (type === 'strip') {
+      const note = 330 * 2 ** (value / 4)
+      this.tone(105, 0.26, 0.18, 'triangle', t, 35)
+      this.tone(note, 0.31, 0.11, 'sine', t, note * 2)
+    }
+    if (type === 'launchRamp') {
+      this.tone(175, 0.45, 0.12, 'triangle', t, 875)
+      if (value === 4)
+        [784, 988, 1175, 1568].forEach((note, i) =>
+          this.tone(note, 0.28, 0.09, 'triangle', t + 0.1 + i * 0.05),
+        )
     }
     if (type === 'dodge') this.tone(330 * 2 ** (value / 6), 0.23, 0.13, 'sine', t, 1280)
     if (type === 'crash') this.tone(185, 0.32, 0.21, 'sawtooth', t, 34)
@@ -268,17 +284,69 @@ export class Audio {
     }
     if (type === 'checkpoint') this.tone(410, 0.34, 0.15, 'sine', t, 610)
     if (type === 'loss' || type === 'recover') this.tone(210, 0.32, 0.13, 'triangle', t, 55)
+    if (type === 'salvo') {
+      const root = 587
+      this.tone(root, 0.18, 0.1, 'triangle', t, root * 1.5)
+      this.tone(root * 2, 0.24, 0.09, 'sine', t + 0.08)
+    }
+    if (type === 'packet') {
+      this.tone(980, 0.12, 0.075, 'square', t, 420)
+      this.tone(320, 0.24, 0.1, 'triangle', t + 0.03, 640)
+    }
+    if (type === 'sidestep') {
+      this.tone(620, 0.16, 0.09, 'sine', t, 1480)
+      this.tone(1240, 0.2, 0.05, 'sine', t + 0.06, 1860)
+    }
+    if (type === 'summon') {
+      this.tone(98, 0.5, 0.14, 'sawtooth', t, 392)
+      this.tone(784, 0.18, 0.06, 'square', t + 0.34, 392)
+    }
+    if (type === 'ambush') {
+      // Two stern alarm calls as the barrier rises.
+      for (const beat of [0, 0.26]) {
+        this.tone(330, 0.2, 0.12, 'square', t + beat, 247)
+        this.tone(82, 0.24, 0.16, 'triangle', t + beat, 60)
+      }
+    }
+    if (type === 'sync') {
+      ;[392, 587, 784, 1175].forEach((hz, i) => this.tone(hz, 0.42, 0.11, 'triangle', t + i * 0.055))
+      this.tone(70, 0.5, 0.18, 'sine', t, 210)
+    }
+    if (type === 'chase') {
+      this.tone(41, 1.5, 0.24, 'sawtooth', t, 82)
+      this.tone(62, 1.3, 0.14, 'square', t + 0.1, 44)
+      this.tone(520, 0.7, 0.1, 'sawtooth', t + 0.15, 130)
+    }
+    if (type === 'outrun') {
+      ;[523, 659, 784, 1046, 1318].forEach((hz, i) => this.tone(hz, 0.5, 0.11, 'triangle', t + i * 0.06))
+      this.tone(120, 0.7, 0.16, 'sawtooth', t, 30)
+    }
+    if (type === 'panic' || type === 'overdrive') {
+      const low = type === 'panic' ? 55 : 73
+      this.tone(low, 1.1, 0.24, 'sawtooth', t, low * 2)
+      for (const beat of [0, 0.18, 0.36]) this.tone(low * 8, 0.14, 0.11, 'square', t + beat, low * 6)
+      this.tone(1760, 0.6, 0.06, 'sawtooth', t + 0.5, 220)
+    }
+    if (type === 'fireball') {
+      this.tone(330, 0.3, 0.095, 'sawtooth', t, 45)
+      this.tone(140, 0.34, 0.16, 'triangle', t, 58)
+    }
+    if (type === 'zap') {
+      this.tone(1250, 0.15, 0.07, 'sawtooth', t, 140)
+      this.tone(1660, 0.12, 0.055, 'square', t + 0.045, 360)
+    }
     if (type === 'smash' || type === 'shield') this.tone(80, 0.29, 0.26, 'triangle', t, 720)
     if (type === 'snatch' || type === 'hit')
       this.tone(type === 'hit' ? 180 : 560, 0.36, 0.15, 'sawtooth', t, 45)
-    if (type === 'clock' || type === 'mega') {
-      const f = type === 'clock' ? 420 : 120
+    if (type === 'hit') this.tone(135, 0.21, 0.26, 'sine', t, 38)
+    if (type === 'mega') {
+      const f = 120
       for (let j = 0; j < 3; j++)
         this.tone(f * (1 + j), 0.4, 0.15, 'triangle', t + 0.076 * j, f * (1 + j) * 2)
     }
     if (['cache', 'catapult', 'slipstream', 'pulse'].includes(type))
       this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
-    if (['unlock', 'tensor', 'clone', 'dock'].includes(type))
+    if (['unlock', 'clone', 'dock'].includes(type))
       [196, 294, 392].forEach((hz, i) => this.tone(hz, 0.45, 0.18, 'triangle', t + 0.055 * i, hz * 2))
     if (['heat', 'busy'].includes(type)) this.tone(175, 0.35, 0.15, 'triangle', t, 62)
     if (type === 'kernel') this.tone(60, 0.34, 0.1, 'sine', t, 255)

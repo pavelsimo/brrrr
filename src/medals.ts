@@ -1,33 +1,65 @@
 import { HZ } from './course.ts'
 import type { Level } from './levels.ts'
 
-// Seconds to beat, then the clean chain target. Every target can be cleared
-// in the same run with the course's recorded keyboard route.
-const targets: Record<Level, [number, number]> = {
-  hopper: [50, 15],
-  volta: [60, 20],
-  ampere: [40, 15],
-  blackwell: [50, 15],
-  kepler: [55, 15],
-  maxwell: [80, 25],
-  pascal: [70, 20],
-  turing: [105, 30],
-  tesla: [32, 12],
-  fermi: [36, 15],
-  ada: [38, 15],
-  rubin: [50, 10],
+// Gold medal time target (seconds) and Clean Chain target per course.
+// Runs last 65–120 seconds: long set pieces, then a three-act guardian.
+export const targets: Record<Level, [number, number]> = {
+  tesla: [80, 18],
+  hopper: [76, 20],
+  volta: [84, 20],
+  ampere: [92, 20],
+  kepler: [78, 20],
+  rubin: [88, 18],
+  fermi: [80, 20],
+  maxwell: [94, 24],
+  pascal: [120, 22],
+  turing: [112, 26],
+  blackwell: [106, 26],
+  ada: [90, 24],
 }
 
-export function medals(level: Level, ticks = Infinity, lanes = 0, chain = 0) {
+export function paceTarget(level: Level) {
+  return targets[level][0]
+}
+
+export type Tier = 'BRRRR' | 'Gold' | 'Silver' | 'Bronze' | 'Clear'
+
+export function tier(level: Level, ticks: number, lanes: number): Tier {
+  const gold = targets[level][0] * HZ
+  if (lanes === 32 && ticks <= gold * 0.86) return 'BRRRR'
+  if (lanes === 32 && ticks <= gold) return 'Gold'
+  if (lanes >= 24 && ticks <= gold * 1.2) return 'Silver'
+  if (lanes >= 12 && ticks <= gold * 1.45) return 'Bronze'
+  return 'Clear'
+}
+
+/**
+ * Arcade TFLOPS score replacing dry "threads/s" telemetry.
+ * Combines full-warp delivery, speed pace, clean chain mastery, and Warp Pops.
+ */
+export function tflops(level: Level, ticks: number, lanes: number, chain = 0, warpPops = 0) {
+  if (!Number.isFinite(ticks) || ticks <= 0) return 0
+  const pace = targets[level][0] * HZ
+  const warpRatio = Math.max(0.05, lanes / 32)
+  const speedRatio = Math.min(1.65, pace / ticks)
+  const base = 1800 + Math.round(3800 * warpRatio ** 1.35)
+  const speedBonus = Math.round(3400 * speedRatio * warpRatio)
+  const chainBonus = chain * 160
+  const styleBonus = warpPops * 260
+  return base + speedBonus + chainBonus + styleBonus
+}
+
+type Medal = { icon: 'Warp' | 'Chain' | 'Time'; label: string; target: number; earned: boolean }
+
+export function medals(level: Level, ticks = Infinity, lanes = 0, chain = 0): Medal[] {
   const [pace, combo] = targets[level]
   return [
-    { label: 'Full Warp', earned: lanes === 32 },
-    { label: combo + ' chain', earned: chain >= combo },
-    { label: 'Under ' + pace + 's', earned: ticks < pace * HZ },
+    { icon: 'Warp', label: '32 threads', target: 32, earned: lanes === 32 },
+    { icon: 'Chain', label: combo + ' chain', target: combo, earned: chain >= combo },
+    { icon: 'Time', label: 'Under ' + pace + 's', target: pace, earned: ticks < pace * HZ },
   ]
 }
 
-// One letter for the whole run: threads delivered, scaled by the pace goal.
 const ranks: [string, number][] = [
   ['S', 1],
   ['A', 0.8],
@@ -45,7 +77,6 @@ export function grade(level: Level, ticks: number, lanes: number) {
   const [next, least] = ranks[i - 1]
   const need = Math.ceil((least * 32) / speed - 1e-9) - lanes
   const more = (n: number) => n + ' more ' + (n === 1 ? 'thread' : 'threads')
-  // Threads come first. Once the pack is full, the rest is speed.
   const goal =
     lanes + need <= 32
       ? more(need)
@@ -57,17 +88,42 @@ export function grade(level: Level, ticks: number, lanes: number) {
 
 export function showMedals(
   row: Element,
-  goals: ReturnType<typeof medals>,
-  previous?: ReturnType<typeof medals>,
+  goals: Medal[],
+  finish?: { previous: Medal[]; lanes: number; chain: number; ticks: number; grid: boolean },
 ) {
-  const badges = goals.map(({ label, earned }, index) => {
+  const badges = goals.map(({ icon, label, target, earned }, index) => {
     const badge = document.createElement('span')
-    const fresh = earned && previous && !previous[index].earned
-    badge.classList.toggle('earned', earned)
-    badge.classList.toggle('fresh', !!fresh)
-    badge.setAttribute('aria-label', label + (fresh ? ', new medal' : earned ? ', earned' : ', not earned'))
-    badge.innerHTML = '<svg aria-hidden="true"><use href="#medal" /></svg>'
-    badge.append(label)
+    const fresh = earned && finish && !finish.previous[index].earned
+    badge.className = 'goal' + icon
+    if (earned) badge.classList.add('earned')
+    if (fresh) badge.classList.add('fresh')
+    badge.innerHTML = `
+      <svg class="pin" viewBox="0 0 88 64" aria-hidden="true">
+        <use href="#pinWings" /><use href="#pinFace" />
+        <use href="#pin${icon}" class="pinIcon" />
+        <use href="#pinCheck" class="pinCheck" />
+        <use href="#pinShine" class="pinShine" />
+      </svg>
+      <b>${label}</b>`
+    let status = earned ? 'Collected' : 'Not earned'
+    if (finish) {
+      // Medals belong to 07, even on a grid clear where the totals include teammates.
+      if (fresh) status = 'New medal'
+      else if (finish.grid && icon === 'Warp') status = 'You · ' + finish.lanes + ' / 32'
+      else if (finish.grid && icon === 'Time') status = 'You · ' + (finish.ticks / HZ).toFixed(2) + 's'
+      else if (!earned) {
+        // The time goal is strict. A tie still needs one tick off the clock.
+        status =
+          icon === 'Time'
+            ? 'Cut ' + ((finish.ticks - target * HZ + 1) / HZ).toFixed(2) + 's'
+            : target - (icon === 'Warp' ? finish.lanes : finish.chain) + ' short'
+      }
+      const note = document.createElement('small')
+      note.textContent = status
+      badge.append(note)
+    }
+    badge.setAttribute('role', 'img')
+    badge.setAttribute('aria-label', label + ', ' + status)
     return badge
   })
   row.replaceChildren(...badges)

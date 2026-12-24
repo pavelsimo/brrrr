@@ -5,7 +5,7 @@ export function touchControls(jump: () => void, toggleGather: () => void) {
   const knob = stick.querySelector('i')!
   const gather = document.getElementById('gather')!
   const leap = document.getElementById('jump')!
-  const input = { x: 0, z: 0, brake: false }
+  const input = { x: 0, z: 0, brake: false, gatherHeld: false, jumpHeld: false }
   let owner: number | undefined
   let originX = 0,
     originY = 0,
@@ -68,7 +68,10 @@ export function touchControls(jump: () => void, toggleGather: () => void) {
     showJump()
   }
   function showJump() {
-    leap.classList.toggle('pressed', Array.from(contacts.values()).includes(leap))
+    const active = Array.from(contacts.values())
+    input.jumpHeld = active.includes(leap)
+    input.gatherHeld = active.includes(gather)
+    leap.classList.toggle('pressed', input.jumpHeld)
   }
   for (const button of [gather, leap]) {
     button.onpointerdown = (e) => {

@@ -1,0 +1,548 @@
+#titleShop,
+#wallet,
+.funds {
+  font: italic 900 23px/1 var(--display);
+  color: #e0f6ff;
+  background: linear-gradient(120deg, #02c5ff30, transparent), var(--glass);
+  border: 1px solid #61cfff80;
+  gap: 5px;
+  padding: 6px 13px 6px 8px;
+}
+#titleShop {
+  position: absolute;
+  right: var(--pad);
+  top: var(--pad);
+  z-index: 2;
+  transform: skew(-6deg);
+  min-height: 44px;
+  box-shadow:
+    inset 0 -2px #2695cd,
+    0 4px 12px #02061e66;
+}
+#titleShop img,
+#wallet img,
+.funds img {
+  filter: drop-shadow(0 0 6px #00aaff75);
+}
+#titleShop kbd {
+  margin-left: 7px;
+}
+:is(#titleShop, #wallet, #pauseShop, #resultShop, .funds, #shop button) img {
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+}
+#wallet {
+  position: relative;
+}
+#payout {
+  position: absolute;
+  left: 3px;
+  bottom: -0.5em;
+  min-width: 1.72em;
+  padding: 0.08em 0.24em;
+  background: #041129;
+  color: color-mix(in srgb, var(--gem) 72%, white);
+  box-shadow:
+    inset 0 -2px var(--gem),
+    0 2px #040923;
+  font: italic 900 clamp(15px, 1.6vw, 22px)/1.1 var(--display);
+  border-radius: 2px;
+  pointer-events: none;
+}
+#shop {
+  background: #041129;
+  --scene: url('/previews/ampere.webp');
+}
+#shop::before {
+  opacity: 0.57;
+}
+#shop::after {
+  background:
+    radial-gradient(ellipse at 30% 42%, #0574bc47, transparent 58%),
+    linear-gradient(90deg, #03082185, #070c22e8 56%),
+    repeating-linear-gradient(105deg, #acceff12 0 3px, transparent 3px 56px);
+}
+.shopBody {
+  max-width: 1100px;
+  min-height: 100%;
+  width: 92%;
+  margin: auto;
+  padding-block: clamp(16px, 5vh, 60px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.shopBar,
+.funds,
+.outfitAction,
+#gemKey,
+#gemKey span,
+#upgrades > div {
+  display: flex;
+  align-items: center;
+}
+.shopBar {
+  gap: 16px;
+  padding-bottom: clamp(16px, 3vh, 32px);
+  border-bottom: 1px solid var(--rim);
+  margin-bottom: clamp(18px, 4vh, 40px);
+}
+#shopTitle {
+  font-size: clamp(38px, 6.4vw, 86px);
+}
+#shopTitle em {
+  color: transparent;
+  background: linear-gradient(176deg, #cefcff, #63ebff 50%, #1bcaff 51%, #95faff);
+  background-clip: text;
+}
+.funds {
+  margin-left: auto;
+  font-size: clamp(22px, 2.4vw, 34px);
+  border-radius: 4px;
+  transform: skew(-7deg);
+  padding: 9px 16px 9px 10px;
+}
+#closeShop {
+  padding: 10px;
+  border-radius: 4px;
+  background: #132c49;
+}
+.shopGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 5%;
+}
+.showroom {
+  align-self: center;
+  text-align: center;
+}
+.showcase {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at center, #11c9fc5c, transparent 74%),
+    radial-gradient(closest-side, #06163600 72%, #5aeaff44 73%, transparent 74%);
+}
+.scanner {
+  position: absolute;
+  inset: -5% 0 -1%;
+  z-index: -1;
+  color: #83faff;
+  background: repeating-conic-gradient(currentColor 0 0.65deg, transparent 0.8deg 5deg);
+  mask: radial-gradient(ellipse closest-side, transparent 79%, black 79.5% 82%, transparent 82.5%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+body:not(:has(#reduced:checked)) #shop .scanner {
+  animation: scan-ring 2.4s ease-in-out infinite alternate;
+}
+@keyframes scan-ring {
+  to {
+    scale: 1.08;
+    opacity: 0.25;
+  }
+}
+.showcase::before,
+.showcase::after {
+  position: absolute;
+  content: '';
+  width: 86%;
+  height: 21%;
+  bottom: 5%;
+  left: 7%;
+  border-radius: 50%;
+  box-shadow:
+    0 4px 0 #025f8e,
+    0 8px 0 #082449,
+    0 10px 24px #00bbff44,
+    inset 0 0 34px #2ea2ec77;
+  background: radial-gradient(ellipse, #33c6ff77, #0b2b50 52%, #2675a8 53%, #061936 56%);
+  border: 2px solid #60eaff;
+  z-index: -1;
+}
+.showcase::after {
+  border: 1px dashed #7ec6fa80;
+  background: none;
+  box-shadow: none;
+  transform: scale(1.11, 1.3);
+}
+#crew {
+  width: 100%;
+  display: block;
+  transform: scaleY(-1);
+  filter: drop-shadow(0 -10px 11px #020f2c99);
+}
+#gemKey {
+  justify-content: center;
+  gap: clamp(10px, 2vw, 30px);
+  margin-top: 25px;
+  font: italic 900 clamp(21px, 2vw, 30px)/1 var(--display);
+}
+#gemKey img {
+  width: 1.55em;
+}
+#shop p,
+#shop small {
+  color: #c1d6ee;
+  font-size: clamp(13px, 1.18vw, 16px);
+}
+#shop small {
+  display: block;
+  margin-top: 3px;
+}
+#crewTabs,
+#looks {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+#crewTabs button,
+#shop h2 {
+  font: italic 900 clamp(22px, 2.15vw, 30px)/1 var(--display);
+  text-transform: uppercase;
+}
+#crewTabs button {
+  background: var(--glass);
+  color: #aec5e3;
+  transform: skew(-6deg);
+  min-height: 46px;
+}
+#crewTabs button[aria-pressed='true'] {
+  color: #05132b;
+  background: linear-gradient(170deg, #bcfaff, #59d6ff 81%);
+  box-shadow: 0 3px #1786bc;
+}
+#looks {
+  grid-template-columns: repeat(5, 1fr);
+  margin-block: 20px 14px;
+}
+#looks button {
+  gap: 0;
+  padding: 2px 4px 8px;
+  flex-direction: column;
+  background: var(--glass);
+  transform: skew(-5deg);
+  border-bottom-width: 3px;
+  color: #bcd3ec;
+  font-size: 14px;
+}
+#looks button img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  transform: skew(5deg);
+  transition: scale 0.2s ease-out;
+}
+#looks button:is([aria-pressed='true'], :hover) img {
+  scale: 1.1;
+  filter: drop-shadow(0 6px 6px #0006);
+}
+#looks button[aria-pressed='true'] {
+  color: white;
+  border-color: var(--mint);
+  background: radial-gradient(ellipse at top, #13969a85, transparent), var(--glass);
+  box-shadow:
+    inset 0 0 0 1px var(--mint),
+    inset 0 0 24px #13f8ea36;
+}
+#looks button:hover,
+#shop button:not(:disabled):hover {
+  border-color: var(--mint);
+}
+#shop strong {
+  font: 700 clamp(20px, 2vw, 26px)/1 var(--display);
+}
+.outfitAction {
+  justify-content: space-between;
+  gap: 10px;
+}
+#shop #equip {
+  min-height: 46px;
+  font-size: clamp(20px, 1.8vw, 24px);
+  gap: 4px;
+  padding: 8px 18px;
+}
+#shop button:disabled {
+  transform: none;
+  box-shadow: none;
+  filter: none;
+  background: #203453;
+  color: #aabed8;
+  cursor: default;
+}
+#shop h2 {
+  margin: 25px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--gold);
+}
+#shop h2::after {
+  content: '';
+  height: 7px;
+  flex: 1;
+  background: linear-gradient(90deg, #ffbe5fb3, transparent);
+  mask: repeating-linear-gradient(120deg, black 0 5px, transparent 5px 8px);
+}
+#upgrades > div {
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rim);
+}
+#upgrades svg {
+  flex: none;
+  color: var(--mint);
+  width: 29px;
+  height: 29px;
+}
+#upgrades b {
+  font: 600 14px 'Space Grotesk';
+  color: var(--mint);
+  margin-left: 7px;
+  white-space: nowrap;
+}
+#upgrades button {
+  margin-left: auto;
+  min-width: 85px;
+  min-height: 44px;
+  font: italic 900 22px/1 var(--display);
+  background: #1b567b;
+  gap: 4px;
+  padding: 8px;
+}
+#shop #shopNotice {
+  margin: 10px 0 0;
+  color: var(--mint);
+  min-height: 1.5em;
+}
+@media (max-width: 850px) {
+  .shopGrid {
+    gap: 3%;
+    grid-template-columns: 0.83fr 1fr;
+  }
+  #looks {
+    gap: 6px;
+  }
+  #upgrades > div {
+    gap: 9px;
+  }
+}
+@media (max-width: 700px) {
+  .shopBody {
+    max-width: 470px;
+    padding-block: 14px;
+  }
+  .shopBar {
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+  }
+  #shopTitle {
+    font-size: clamp(27px, 8.5vw, 47px);
+  }
+  .funds {
+    padding: 6px 9px 6px 5px;
+    gap: 2px;
+  }
+  .shopGrid {
+    display: block;
+  }
+  .showcase {
+    width: min(70%, 33vh);
+    margin: auto;
+  }
+  #gemKey {
+    margin-top: 8px;
+  }
+  #shop .showroom p {
+    margin: 4px 0 12px;
+  }
+  #looks {
+    margin: 14px 0 8px;
+  }
+  #looks button img {
+    max-width: 58px;
+  }
+  #shop h2 {
+    margin-top: 18px;
+  }
+  #upgrades > div {
+    padding-block: 9px;
+  }
+  #shop #equip {
+    padding: 7px 12px;
+  }
+  #upgrades button {
+    min-width: 72px;
+  }
+  #shopNotice {
+    margin-top: 4px;
+  }
+  #wallet {
+    padding: 4px 8px 4px 4px;
+    gap: 2px;
+    font-size: 19px;
+  }
+  .more #resultShop {
+    gap: 3px;
+  }
+}
+@media (max-width: 430px) {
+  header .logo,
+  .clock svg {
+    display: none;
+  }
+  .actions {
+    margin-left: auto;
+  }
+  #titleShop kbd {
+    display: none;
+  }
+  #titleShop {
+    font-size: 19px;
+    top: 10px;
+  }
+  #upgrades svg {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .shopBody {
+    padding-block: 8px;
+    max-width: 98vw;
+    width: 94%;
+  }
+  .shopGrid {
+    display: grid;
+    grid-template-columns: 0.8fr 1fr;
+    gap: 4%;
+  }
+  .shopBar {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+  #shopTitle {
+    font-size: 36px;
+  }
+  #crewTabs button {
+    min-height: 36px;
+    padding: 4px;
+    font-size: 19px;
+  }
+  #looks {
+    margin: 7px 0 5px;
+  }
+  #looks button img {
+    max-width: min(46px, 11vh);
+  }
+  #shop small {
+    margin-top: 1px;
+  }
+  #shop #equip,
+  #upgrades button {
+    min-height: 38px;
+    padding: 4px 8px;
+  }
+  #shop #shopNotice {
+    min-height: 0;
+    margin-top: 2px;
+  }
+  #shop h2 {
+    margin: 10px 0 0;
+    font-size: 19px;
+  }
+  #upgrades svg {
+    display: none;
+  }
+  .showcase {
+    width: min(90%, 54vh);
+  }
+  #gemKey {
+    margin-top: 12px;
+    gap: 8px;
+    font-size: 18px;
+  }
+}
+@media (max-height: 710px) and (orientation: portrait) {
+  .showcase {
+    width: min(60%, 29vh);
+  }
+  #gemKey {
+    margin-top: 5px;
+  }
+  #looks {
+    margin-block: 12px 6px;
+  }
+  #looks button img {
+    max-width: 48px;
+  }
+  #shop h2 {
+    margin-top: 12px;
+  }
+  #upgrades > div {
+    padding-block: 6px;
+  }
+}
+@media (max-width: 360px) {
+  #wallet {
+    padding-inline: 3px;
+  }
+}
+@container (max-width:390px) {
+  .more {
+    gap: 0;
+  }
+  .more button {
+    gap: 5px;
+    padding-inline: 6px;
+  }
+}
+
+@media (max-height: 680px) and (orientation: portrait) {
+  .shopBody {
+    padding-block: 8px;
+  }
+  .shopBar {
+    margin-bottom: 4px;
+    padding-bottom: 5px;
+  }
+  .showcase {
+    width: min(60%, 24vh);
+  }
+  #looks {
+    margin-block: 8px;
+  }
+  #crewTabs button,
+  #shop #equip {
+    min-height: 38px;
+    font-size: 18px;
+    padding: 4px 8px;
+  }
+  #gemKey {
+    font-size: 17px;
+  }
+  #shop h2 {
+    margin-top: 6px;
+    font-size: 18px;
+  }
+  #shop #shopNotice:empty {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape), (max-height: 680px) and (orientation: portrait) {
+  #looks button {
+    padding: 0 2px 3px;
+    font-size: 12px;
+  }
+  #shop strong {
+    font-size: 17px;
+  }
+  #shop small {
+    font-size: 12px;
+  }
+  #upgrades > div {
+    padding: 4px 0;
+  }
+}

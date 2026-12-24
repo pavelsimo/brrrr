@@ -46,7 +46,7 @@ export function aftershock(arena: T.Group, game: Game) {
     const a = (tau * (i + 0.24 * Math.sin(i * 2.7))) / vapor.count
     return { x: Math.sin(a), z: Math.cos(a), scale: 0.57 + 0.42 * Math.cos(i * 13.9) }
   })
-  return (g: Game, reduced: boolean) => {
+  return (g: Game, reduced: boolean, lens?: T.Vector3) => {
     const b = g.boss
     const dive = g.hopper && !b.defeated && b.phase >= b.slamTick
     const blast = g.level === 'blackwell' && b.age - b.lastBlast < 80
@@ -56,12 +56,12 @@ export function aftershock(arena: T.Group, game: Game) {
     shards.visible = shatter
     vapor.visible = shatter && ground && age < 49
     if (!shatter) return
-    const source = dive ? b.slam : blast ? b.blast : b.impact
+    const source = dive ? b.slam : blast ? b.blast : (lens ?? b.impact)
     const remote = b.replyTicks && !blast
     const x = remote ? 0 : source.x
     const z = remote ? -7 : -source.z
-    const height = ground ? 0 : remote ? 4.4 : b.impact.y
-    const radius = ground ? 3.1 : 0.85
+    const height = ground ? 0 : remote ? 4.4 : (lens?.y ?? b.impact.y)
+    const radius = ground ? 3.1 : lens ? 1.93 : 0.85
     const force = b.defeated || (dive && b.hits === 2) ? 1.35 : 1
     shards.position.set(x, 0, z)
     pieces.forEach(({ x, z, h, width }, i) => {

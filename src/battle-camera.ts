@@ -20,7 +20,14 @@ export function battleCamera(
   // Leave room for the formation at the lip and for a launched player above it.
   const rear = Math.max(0, p.z + z - 3)
   const wide = g.level === 'turing' || g.level === 'kepler' || g.level === 'blackwell'
-  const high = g.level === 'pascal' || wide
+  const machines = g.level === 'tesla' || g.level === 'maxwell' || g.level === 'rubin'
+  const giant = machines || g.hopper || g.level === 'kepler' || g.level === 'pascal'
+  const bull = g.level === 'maxwell'
+  const charger = bull && b.act === 2 ? b.panic?.foes[0] : undefined
+  // The bull's back can extend six units past the charge point.
+  // Leave room for the turn as the horns approach the near rim.
+  const skirt = charger ? MathUtils.smoothstep(z - charger.p.z, 4, 13) : 0
+  const high = machines || g.level === 'pascal' || wide
   const end = still ? 0 : b.collapse
   const finish = MathUtils.smoothstep(end, 0.02, 0.54) * (1 - MathUtils.smoothstep(end, 0.64, 1))
   const hit = b.contactAge
@@ -58,6 +65,11 @@ export function battleCamera(
   const shoulder = -sweep * 3.25 - flip * 2.45
   const highDive =
     dive && b.hits === 2 ? MathUtils.smoothstep(b.phase, 8, 41) * (1 - MathUtils.smoothstep(slam, -39, 1)) : 0
+  // Show the side wall as the deck rises. Start the truck before the
+  // stroke, then settle back on axis in time for the next wind-up.
+  const press =
+    !still && b.resting ? MathUtils.smoothstep(hit, 7, 86) * (1 - MathUtils.smoothstep(hit, 150, 216)) : 0
+  const across = (b.damage % 2 ? -1 : 1) * (g.level === 'fermi' ? 5.3 : 3.25)
   const contact = still || hit < 0 ? 0 : 1 - MathUtils.smoothstep(hit, 0, 46)
   const close = Math.max(
     contact,
@@ -82,12 +94,23 @@ export function battleCamera(
     duel * 1.52 -
     vault * 2.3 -
     hunt * 3.7 -
-    push * 2.68 +
+    push * (giant ? 0.94 : 2.68) +
     highDive * 1.9
+  // Track the hammer's lateral stance, opening the frame before the
+  // backswing. On the high dive bias the framing toward the landing.
+  const pad =
+    g.level === 'pascal' && b.act !== 2
+      ? MathUtils.lerp(b.impact.x, b.piston.x, MathUtils.smoothstep(hit, 18, 70))
+      : 0
+  const spread = giant
+    ? still
+      ? 1
+      : (machines ? 1.31 : 0.49) + 0.92 * press + 1.2 * close + 0.67 * highDive + 2.6 * sweep
+    : 0
   const position = new Vector3(
-    x + shift + shoulder - 3.75 * wind,
-    y + height - 1.24 * flip - 3.7 * wind,
-    -z + reach - lock * 3.2 - wind * 2.45,
+    x + shift + shoulder + 0.29 * pad - 3.75 * wind + press * across,
+    y + height - 1.24 * flip - 3.7 * wind + press * 1.45,
+    -z + reach + spread - lock * 3.2 - wind * 2.45 + press * 1.3,
   )
   // Follow the power into the visor, then give the player the full
   // arena back before targeting begins. The moths perch farther forward.
@@ -99,13 +122,38 @@ export function battleCamera(
       opening,
     )
   }
+  // The rear core and flanking enemies need to stay above the HUD even
+  // when the player is right up against the guardian.
+  const overview =
+    b.act === 2 && b.panic?.style !== 'rally'
+      ? still
+        ? 1
+        : MathUtils.smoothstep(b.age - b.actAt, 0, 40) *
+          (b.switching ? 1 - MathUtils.smoothstep(hit, 36, 110) : 1)
+      : 0
+  if (overview)
+    position.lerp(
+      new Vector3(
+        x + shift * 0.5,
+        y + 18 + rear * 0.25 + 2.4 * skirt,
+        -z + (giant ? 26 : 23) + rear * 0.55 + 7 * skirt,
+      ),
+      overview,
+    )
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
+  // The prompt covers the top sixth of the view. Pan up with the
+  // recoil, keeping the feet limit below as the final constraint.
+  const reaction = still
+    ? 0
+    : MathUtils.smoothstep(hit, -b.replyTicks, 14) * (1 - MathUtils.smoothstep(hit, 48, 105))
+  const room = (machines ? 3.46 : giant ? 2.93 : siege ? 1.24 : 0.55) + reaction * 1.14 + press * 0.56
   const aim = new Vector3(
-    x + shift * (0.6 + 0.28 * flank),
+    x + shift * (0.6 + 0.28 * flank) + 0.36 * pad,
     y +
       3.32 +
+      room +
       finish * 0.8 -
       duel * 0.05 +
       vault * 2.28 +
@@ -116,6 +164,19 @@ export function battleCamera(
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   if (opening) aim.lerp(new Vector3(x, y + 4, -z - 7), opening)
+  if (overview) {
+    // Follow the shoulder down as the bull drops into the ring. At
+    // the near edge bias the view toward the tail through the pivot.
+    const arrival = bull ? 2.36 * (1 - MathUtils.smoothstep(b.age - b.actAt, 40, 82)) : 0
+    aim.lerp(
+      new Vector3(
+        x + shift * 0.35,
+        y + (giant ? 3.86 : 2.67) + arrival - 3.23 * skirt,
+        -z + 4 + rear * 0.2 + 1.93 * skirt,
+      ),
+      overview,
+    )
+  }
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   // Keep the pilot between the two thumb controls when flanking a boss.

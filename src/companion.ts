@@ -1,6 +1,7 @@
 import { HZ } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
+import { styles, type Style } from './panic.ts'
 
 const greetings: Record<Level, string> = {
   hopper: 'Hey, 07! Let’s wake the crew!',
@@ -11,7 +12,7 @@ const greetings: Record<Level, string> = {
   maxwell: 'We’re hopping freight trains!',
   pascal: 'Those pistons go all the way up!',
   turing: 'The pads grow. Watch their edges!',
-  tesla: 'Gather on mint. Let’s jump the row!',
+  tesla: 'Rings wake four of us!',
   fermi: 'Spread on gold. All keys at once!',
   ada: 'Gather goes left. Spread goes right!',
   rubin: 'Spot the gold rail on the left?',
@@ -28,7 +29,7 @@ const bosses: Record<Level, [string, string, string]> = {
   volta: ['That orb is coming right at us!', 'I bet we can catch it.', 'Gather to catch. Spread to fire!'],
   ampere: [
     'We’re going to need bigger feet.',
-    'The pink Megacore comes back!',
+    'The pink Thread Block comes back!',
     'Grab pink. Sprint into a fist!',
   ],
   blackwell: [
@@ -64,18 +65,29 @@ function tactic(g: Game, direct: boolean) {
   return bosses[g.level][direct ? 2 : 1]
 }
 
+// The second act swaps the rules, so 08 names the new game once.
+const panics: Record<Style, string> = {
+  wave: 'It called for backup! Clear them out!',
+  stampede: 'Let that bull hit the cores for us!',
+  rally: 'Gather on amber. Spread after each hit!',
+  breakpoints: 'Stomp the core when it turns mint!',
+}
+
 const reactions: Record<string, string> = {
+  chase: 'The Memory Wall! Run, run, run!',
+  outrun: 'Ha! Compute wins this time!',
+  ambush: 'A barrier! Nobody leaves till we’re done.',
+  sync: 'Everyone’s arrived. Barrier’s down!',
+  sidestep: 'Smooth! It never touched you.',
+  warpPop: 'WARP POP! Feel that surge!',
+  overheat: 'Whoa, too hot! Spread before redline!',
   recover: 'I’m still with you, 07.',
   regroup: 'There you are! I counted twice.',
   exit: 'NVLink! Usually only data rides that.',
   coalesce: 'All 32 on that tiny deck?!',
   shuffle: 'Nice swap! That’s a warp shuffle.',
-  snatch: 'It took our friends! Stomp it!',
-  hit: 'Try landing on its head!',
-  mega: 'Whoa. You’re HUGE.',
-  tensor: 'Tensor Core! Eight per ring!',
-  clone: 'That shield can smash a lock!',
-  cache: 'Cache hit! Saved us a trip.',
+  snatch: 'Stomp Collectors to save our friends!',
+  hit: 'Try bouncing off the next one!',
   shared: 'Shared memory caught us!',
   breaker: 'Remember that move for the boss!',
   slipstream: 'We’re surfing a CUDA stream!',
@@ -111,6 +123,17 @@ export class Companion {
       return
     }
     if (b.active) {
+      for (const { type } of g.events) {
+        if (type === 'panic') this.say(g, type, panics[styles[g.level]])
+        if (type === 'overdrive') {
+          this.hits = b.hits
+          this.attempts = b.attempts
+          this.misses = 0
+          this.lastProgress = b.age
+          this.say(g, type, 'It’s overclocking! Finish it, 07!')
+        }
+      }
+      if (b.act === 2) return
       if (b.charging || this.hits !== b.hits) {
         this.hits = b.hits
         this.misses = 0
@@ -127,7 +150,7 @@ export class Companion {
       }
       return
     }
-    if (g.ascending || g.tunnel || g.relay || g.split || g.glide) {
+    if (g.ascending || g.tunnel || g.overclock || g.split || g.glide) {
       this.until = 0
       return
     }
@@ -137,6 +160,8 @@ export class Companion {
     for (const { type } of g.events) {
       if (this.seen.has(type)) continue
       let line = reactions[type]
+      if (type === 'exit' && g.course.tunnel?.name === 'InfiniBand')
+        line = 'InfiniBand! Beat you to the switch!'
       if (type === 'wake' && g.lanes === 32) line = 'All 32! Now that’s a warp.'
       if (type === 'dock' && g.shared) line = 'Shared memory! Four saves in the bank.'
       if (line) {
@@ -144,7 +169,14 @@ export class Companion {
         return
       }
     }
-    if (!this.seen.has('rings') && g.tick < 4 * HZ && g.awake > 4 && g.awake < 32 && !this.retry)
+    if (
+      g.level !== 'tesla' &&
+      !this.seen.has('rings') &&
+      g.tick < 4 * HZ &&
+      g.awake > 4 &&
+      g.awake < 32 &&
+      !this.retry
+    )
       this.say(g, 'rings', 'Each ring wakes four more of us!')
     else if (!this.seen.has('charge') && g.ground && g.drainingCoherence && g.coherence.stage === 'critical')
       this.say(g, 'charge', 'Spread when it’s safe to recharge!')
@@ -154,14 +186,21 @@ export class Companion {
         'fork',
         g.splitRoute && !g.splitUsed && g.lanes > 1
           ? 'Twin arrows on the left! Let’s split!'
-          : 'Psst! Purple leads to Bug Bash.',
+          : 'Purple halfpipe! Ride the gold strips!',
       )
   }
 
   message(g: Game, racing: boolean) {
     if (g.boss.charging) return bosses[g.level][0]
     if (g.tick < this.until) return this.line
-    if (!g.boss.entered && !g.tunnel && !g.glide && g.tick < HZ * 2)
+    if (
+      !g.boss.entered &&
+      !g.tunnel &&
+      !g.glide &&
+      !g.overclock &&
+      g.tick < HZ * 2 &&
+      (g.level !== 'tesla' || g.p.z < 5)
+    )
       return racing
         ? 'I know the way! Race you, 07!'
         : this.retry

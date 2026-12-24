@@ -101,7 +101,7 @@ try {
     performance.getEntriesByType('resource').reduce((n, r) => n + r.transferSize, 0),
   )
   assert.ok(size < 10000000)
-  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.warp.best.hopper.dome2')))
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.warp.best.hopper.acts1')))
   const advance = (n) => page.evaluate((n) => window.advance(n), n)
   const checkRaceUI = async () => {
     assert.doesNotMatch(
@@ -123,7 +123,7 @@ try {
     await advance(60)
     await page.keyboard.up(key)
     assert.ok(await page.locator('#courses:modal').isVisible())
-    assert.equal(await selected(), 'Hopper')
+    assert.equal(await selected(), 'Tesla')
     assert.equal(await page.locator('#warning').isVisible(), false)
     await page.keyboard.press('Escape')
     assert.equal(await page.locator('#courses').isVisible(), false)
@@ -150,7 +150,9 @@ try {
   assert.equal(await page.locator('#courses').isVisible(), false)
   await holdPad(0)
   assert.ok(await page.locator('#courses').isVisible())
-  await holdPad(-1)
+  // Tesla opens the picker. Move right to exercise Hopper's spring and rail.
+  await holdPad(15)
+  assert.equal(await selected(), 'Hopper')
   await holdPad(0)
   await page.evaluate(() => delete navigator.getGamepads)
   assert.equal(await page.locator('#title').isVisible(), false)
@@ -239,7 +241,7 @@ try {
   const hopperTheme = await fingerprint()
   if (long) {
     const themes = new Set([hopperTheme])
-    for (const key of '234567890-=') {
+    for (const key of '134567890-=') {
       await page.evaluate(() => (window.track = undefined))
       await page.keyboard.press(key)
       await checkMusic()
@@ -252,7 +254,7 @@ try {
     await advance(1800)
     assert.ok(await intro.isHidden())
     assert.equal(await timer(), '00.00')
-    await page.keyboard.press('1')
+    await page.keyboard.press('2')
     await advance(8)
     await page.locator('#skip').evaluate((e) => e.click())
     assert.ok(await intro.isHidden())
@@ -276,7 +278,7 @@ try {
       await click('resume')
     }
     await toggleMotion()
-    await page.keyboard.press('1')
+    await page.keyboard.press('2')
     assert.ok(await intro.isHidden())
     assert.deepEqual(await bank(), await bank())
     await toggleMotion()
@@ -464,7 +466,7 @@ try {
   assert.equal(await page.locator('#list button').count(), 12)
   assert.equal(await selected(), 'Hopper')
   await page.keyboard.press('ArrowLeft')
-  assert.equal(await selected(), 'Ada Lovelace')
+  assert.equal(await selected(), 'Tesla')
   await page.locator('#nextCourse').evaluate((e) => e.click())
   assert.equal(await selected(), 'Hopper')
   if (long) {
@@ -493,7 +495,7 @@ try {
   await page.keyboard.press('Escape')
   assert.ok(!(await page.locator('#courses').isVisible()))
   const lesson = (level) =>
-    page.evaluate((id) => JSON.parse(localStorage.getItem('brrrr.student.' + id + '.dome2')), level)
+    page.evaluate((id) => JSON.parse(localStorage.getItem('brrrr.student.' + id + '.acts1')), level)
   if (long) {
     for (const [name, script] of Object.entries({ rail, pads, tunnel })) {
       await play(script, name)
@@ -549,7 +551,7 @@ try {
     await play('37 wa,' + rest, 'rejoin')
     assert.match(await page.locator('#stats').textContent(), /perfect gathers/)
     assert.match(await page.locator('#math').textContent(), /32 threads delivered/)
-    await page.keyboard.press('2')
+    await page.keyboard.press('3')
     for (const [name, script] of Object.entries({ volta, ampere, blackwell })) {
       if (name === 'volta') {
         const [approach, flight] = script.split('220 a,')
@@ -571,7 +573,8 @@ try {
       assert.match(await page.locator('#math').innerText(), /32 threads delivered/)
       assert.equal(await page.locator('#verdict').textContent(), 'Course clear!')
       await checkRaceUI()
-      if (name !== 'blackwell') await page.locator('#next').evaluate((e) => e.click())
+      if (name === 'ampere') await page.keyboard.press('-')
+      else if (name === 'volta') await page.locator('#next').evaluate((e) => e.click())
     }
     await page.keyboard.press('r')
     await play(right, 'right')
@@ -580,7 +583,7 @@ try {
     await page.reload()
     await loaded()
     await page.keyboard.press('Enter')
-    await page.keyboard.press('4')
+    await page.keyboard.press('-')
     await page.keyboard.press('Space')
     await advance(1)
     assert.ok(await page.locator('#reserve').isVisible())
@@ -590,7 +593,7 @@ try {
     assert.equal(await page.locator('#blocks .on').count(), 96)
     assert.match(await page.locator('#gridResult').textContent(), /96 .*45.48s/)
     assert.equal(
-      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.blackwell.dome2.trio')).lanes),
+      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.blackwell.acts1.trio')).lanes),
       96,
     )
     await page.reload()
@@ -598,7 +601,7 @@ try {
     await page.keyboard.press('Enter')
     await page
       .locator('#list button')
-      .nth(1)
+      .nth(2)
       .evaluate((e) => e.click())
     assert.equal(await selected(), 'Volta')
     assert.ok(await page.locator('#courses').isVisible())
@@ -611,18 +614,18 @@ try {
     assert.equal((await lesson('volta')).version, 1)
     assert.match(await page.locator('#gridNote').textContent(), /recharging/)
     assert.equal(
-      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.volta.dome2')).ticks),
+      await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.volta.acts1')).ticks),
       (await lesson('volta')).ticks + 180, // Tied at the same dock, plus one full recharge.
     )
     await page.keyboard.press('5')
     for (const [name, script] of Object.entries({
       kepler,
+      rubin,
+      fermi,
       maxwell,
       pascal,
       turing,
-      rubin,
       tesla,
-      fermi,
       ada,
     })) {
       await play(script, name)
@@ -633,7 +636,9 @@ try {
       assert.match(await page.locator('#math').innerText(), /32 threads delivered/)
       assert.equal(await page.locator('#verdict').textContent(), 'Course clear!')
       await checkRaceUI()
-      if (name !== 'ada') await page.locator('#next').evaluate((e) => e.click())
+      if (name === 'turing') await page.keyboard.press('1')
+      else if (name === 'tesla') await page.keyboard.press('=')
+      else if (name !== 'ada') await page.locator('#next').evaluate((e) => e.click())
     }
     await page.reload()
     await loaded()
@@ -645,7 +650,7 @@ try {
     assert.equal(await page.locator('#status').textContent(), 'Race ready')
     await page.evaluate(() => (window.track = undefined))
   }
-  await page.keyboard.press('1')
+  await page.keyboard.press('2')
   await advance(1)
   await page.keyboard.press('m')
   await checkMusic()
@@ -658,7 +663,7 @@ try {
   assert.ok(await page.locator('#play:focus').isVisible())
   await page.keyboard.press('Escape')
   const saved = () => page.evaluate(() => JSON.stringify(localStorage))
-  await page.keyboard.press('2')
+  await page.keyboard.press('3')
   await advance(2)
   assert.ok(await page.locator('#boss').isHidden())
   assert.equal(await page.locator('#lanes').textContent(), '4')
@@ -668,16 +673,16 @@ try {
   await advance(139)
   await page.keyboard.press('Space')
   await page.keyboard.press('Shift')
-  await advance(81)
-  assert.match(await page.locator('#coach').textContent(), /Stay gathered to catch the blue spark/)
-  await advance(43)
+  await advance(41)
+  assert.match(await page.locator('#coach').textContent(), /Gather to catch the blue spark/)
+  await advance(83)
   assert.match(await page.locator('#coach').textContent(), /Spread to fire/)
   await page.keyboard.press('Shift')
   await advance(26)
   await page.keyboard.up('w')
   assert.equal(await page.locator('#lanes').textContent(), '20')
   if (long) {
-    await page.keyboard.press('1')
+    await page.keyboard.press('2')
     await page.keyboard.press('Space')
     await advance(4)
     const [launch] = wings.split(',145 wa')
@@ -749,10 +754,13 @@ try {
     await ticks(16)
     await send('touchCancel')
     const time = () => mobile.locator('#time').textContent()
-    const stopped = await time()
-    assert.notEqual(stopped, '00.00')
-    await ticks(16)
-    assert.equal(await time(), stopped)
+    const releasedAt = await time()
+    assert.notEqual(releasedAt, '00.00')
+    // Cancelling the stick stops movement. The real-time tutorial clock keeps running.
+    await ticks(24)
+    assert.ok(Number(await time()) > Number(releasedAt))
+    assert.equal(await mobile.locator('#speed').textContent(), '0')
+    assert.ok(await mobile.locator('#stick.pressed').count() === 0)
 
     await mobile.setViewportSize({ width: 667, height: 375 })
     await tap('#choose')

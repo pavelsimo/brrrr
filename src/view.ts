@@ -1,15 +1,40 @@
+import { gemstone, pickup } from './collectible.ts'
+import { Sparks } from './sparks.ts'
+import { Threats } from './threats.ts'
+import { livery } from './livery.ts'
+import { PilotArms } from './gestures.ts'
+import { deckTime, updateDeckLights } from './deck.ts'
+import { wardrobe } from './wardrobe.ts'
+import { crystalTier, gems } from './crystals.ts'
 import { pulseGuardian } from './pulse-view.ts'
-import { squad } from './relay-view.ts'
+import { carve } from './overclock-view.ts'
 import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
 import { BreakerView } from './breaker-view.ts'
 import { routeFrame } from './route-camera.ts'
-import { arenaRadius, liftTicks } from './arena.ts'
+import { arenaRadius } from './arena.ts'
 import { battleCamera } from './battle-camera.ts'
-import { Exhaust, Touchdown, Slipstream, bossLocator } from './motion-fx.ts'
+import { Exhaust, Touchdown, Slipstream, bossLocator, fallWindow, landingGuide } from './motion-fx.ts'
 import { accelerators } from './rail-view.ts'
-import { railShot, railTransfer, tunnelCamera } from './motion-camera.ts'
+import {
+  CameraHandoff,
+  ChaseLine,
+  deckPitch,
+  diveHeight,
+  fallClearance,
+  landingMotion,
+  liftShot,
+  railApproach,
+  railJump,
+  railShot,
+  railTransfer,
+  tunnelCamera,
+} from './motion-camera.ts'
 import { pose, follower, ThreadTrail } from './motion.ts'
+import { ThreadReactions } from './thread-motion.ts'
+import { ThreadFlight } from './thread-flight.ts'
+import { stack, ThreadLandings } from './thread-landing.ts'
+import { threadCasing } from './thread-geometry.ts'
 import { center } from './tunnel.ts'
 import type { Flythrough } from './flythrough.ts'
 import { Circuitry } from './power.ts'
@@ -17,14 +42,15 @@ import { section } from './slides.ts'
 import { helix } from './boss-view.ts'
 import { Hardware } from './hardware.ts'
 import { stage } from './stages.ts'
-import { Actors } from './actors.ts'
+import { Actors, pickupScale } from './actors.ts'
 import type { Level } from './levels.ts'
 import type { Student } from './student.ts'
 import { Bloom } from './bloom.ts'
+import { skies, farPlane } from './atmosphere.ts'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { RaceLighting, lightSurfaces } from './lighting.ts'
 import { bake, roundedBox } from './batch.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { courses } from './levels.ts'
@@ -56,63 +82,173 @@ import {
   halo,
   batch,
 } from './geometry.ts'
-function pickup() {
-  const g = new T.Group()
-  hoop(g, copper, 0.56, 0.117, 0, false)
-  hoop(g, bright(gold, 1.8), 0.56, 0.066, 0, false).position.z = 0.082
-  const pixels = bright(0xffe684, 1.4)
-  for (const x of [-0.12, 0.12])
-    for (const y of [-0.12, 0.12]) box(g, pixels, 0.185, 0.185, 0.105, x, y, 0.045, 0.02)
-  halo(g, amber, 3, 0.44)
-  batch(g)
-  return g
-}
 const ringModel = pickup()
 function companions() {
   const body = new T.Group()
-  box(body, cream, 0.86, 0.68, 0.69, 0, 0, 0, 0.15)
-  box(body, black, 0.7, 0.52, 0.2, 0, 0, 0.295, 0.09)
-  for (const side of [-1, 1]) {
-    box(body, bright(mint), 0.059, 0.198, 0.03, side * 0.14, 0, 0.4)
-    box(body, steel, 0.14, 0.32, 0.32, side * 0.43)
-    box(body, bright(mint), 0.022, 0.18, 0.18, side * 0.511)
+  // Keep the silhouette contiguous in the index buffer. The shadow map
+  // needs the shell, earpieces, thruster and aerial, but no surface detail.
+  body.add(new T.Mesh(threadCasing(0.86, 0.68, 0.69, 0.187), metal(0xf6e6d0)))
+  for (const s of [-1, 1]) box(body, steel, 0.14, 0.32, 0.32, s * 0.43)
+  box(body, steel, 0.46, 0.115, 0.45, 0, -0.35, 0)
+  box(body, bright(mint), 0.32, 0.055, 0.28, 0, -0.423, 0)
+  box(body, steel, 0.041, 0.27, 0.041, 0, 0.46)
+  add(body, new T.Mesh(new T.IcosahedronGeometry(0.089), bright(mint, 2)), 0, 0.61)
+  const outline = body.children.length
+  const trim = metal(0xff640d)
+  add(body, new T.Mesh(threadCasing(0.7, 0.52, 0.2, 0.09, true), black), 0, 0, 0.295)
+  add(body, new T.Mesh(threadCasing(0.78, 0.555, 0.21, 0.105, true), trim), 0, 0, -0.293).rotation.y = Math.PI
+  add(body, new T.Mesh(threadCasing(0.718, 0.469, 0.19, 0.095, true), black), 0, 0, -0.338).rotation.y =
+    Math.PI
+  // The rear status screen repeats their expressions for the chase camera.
+  // A segmented ribbon can bend into an arc or close to a slit in one draw.
+  const display = bright(0xffc64a, 2.65)
+  const eyes = new T.PlaneGeometry(0.14, 0.255, 8, 1)
+  for (let i = 0; i < eyes.attributes.position.count; i++) {
+    const p = eyes.attributes.position
+    p.setY(i, p.getY(i) * (1 - 0.37 * (p.getX(i) / 0.07) ** 4))
   }
-  box(body, steel, 0.6, 0.44, 0.12, 0, 0, -0.335, 0.06)
-  box(body, bright(0xff9a42), 0.46, 0.28, 0.05, 0, 0, -0.4, 0.04)
-  box(body, black, 0.19, 0.09, 0.04, 0, 0, -0.43)
-  box(body, steel, 0.38, 0.085, 0.45, 0, -0.35, 0)
-  box(body, bright(mint), 0.24, 0.05, 0.22, 0, -0.41, 0)
-  box(body, steel, 0.04, 0.21, 0.04, 0, 0.4)
-  box(body, bright(mint), 0.08, 0.08, 0.08, 0, 0.52)
+  const led = bright(mint)
+  const arms: T.Mesh[] = []
+  const glove = new T.SphereGeometry(0.152, 6, 3)
+  const porcelain = metal(0xfff1d8)
+  for (const s of [-1, 1]) {
+    add(body, new T.Mesh(eyes, display), s * 0.148, 0, -0.438).rotation.y = Math.PI
+    add(body, new T.Mesh(new T.PlaneGeometry(0.1, 0.219), led), s * 0.14, 0, 0.4)
+    add(body, new T.Mesh(new T.PlaneGeometry(0.18, 0.18), led), s * 0.502, 0, 0).rotation.y =
+      (s * Math.PI) / 2
+    add(body, new T.Mesh(new T.PlaneGeometry(0.054, 0.32), trim), s * 0.169, 0.344).rotation.x = -Math.PI / 2
+    arms.push(box(body, steel, 0.15, 0.36, 0.15, s * 0.435, -0.215, -0.18))
+    arms.push(add(body, new T.Mesh(glove, porcelain), s * 0.435, -0.405, -0.18))
+  }
+  for (let j = -1; j <= 1; j++) {
+    add(body, new T.Mesh(new T.PlaneGeometry(0.033, 0.133), steel), j * 0.074, 0.344, -0.082).rotation.x =
+      -Math.PI / 2
+  }
+  const paint: [number, number][] = []
+  let offset = 0
   const geos = body.children.map((m) => {
     const part = m as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
     const geo = bake(part)
     const attr = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3)
+    if (part.material === trim) paint.push([offset, offset + attr.count])
+    offset += attr.count
     const { r, g, b } = part.material.color
+    const light = new Float32Array(attr.count)
+    if (part.material instanceof T.MeshBasicMaterial) light.fill(part.material === display ? 2 : 1)
+    if (arms.includes(part)) light.fill(-1)
+    geo.setAttribute('lamp', new T.BufferAttribute(light, 1))
     for (let j = 0; j < attr.count; j++) attr.setXYZ(j, r, g, b)
     return geo.setAttribute('color', attr)
   })
-  const mat = new T.MeshStandardMaterial({ vertexColors: true })
-  mat.onBeforeCompile = localLights
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.235, roughness: 0.245 })
+  // Preserve the luminous details through instancing, including the tint
+  // used to signal a risky landing or a change in formation.
+  mat.onBeforeCompile = (shader, renderer) => {
+    localLights(shader, renderer)
+    shader.vertexShader =
+      'attribute float lamp; attribute vec3 drive; attribute vec4 expression; varying float lit;\n' +
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `
+        #include <beginnormal_vertex>
+        // Hinge both mitts at the ear sockets, with independent angles.
+        mat2 swing;
+        if (lamp < 0.) {
+          float side = sign(position.x);
+          float a = side * clamp(drive.y + side * drive.z, -.21, 2.85);
+          float c = cos(a), s = sin(a);
+          swing = mat2(c, s, -s, c);
+          objectNormal.xy = swing * objectNormal.xy;
+        }
+      `,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        lit = max(0., lamp);
+        if (lamp < 0.) {
+          vec2 hub = vec2(sign(position.x) * .435, -.055);
+          transformed.xy = hub + swing * (position.xy - hub);
+        }
+        if (lamp > 1.5) {
+          float dx = (abs(position.x) - .148) / .07;
+          float joy = max(0., expression.z);
+          float worry = max(0., -expression.z);
+          transformed.x += -.048 * expression.x + sign(position.x) * dx * .028 * joy;
+          transformed.y *= expression.y * (1. - .68 * joy - .26 * worry);
+          transformed.y += (.058 - .109 * dx * dx) * joy - .062 * dx * worry;
+        }
+        if (position.y > .35) {
+          float stem = position.y - .35;
+          transformed.x += stem * expression.w * .69;
+          transformed.y -= stem * abs(expression.w) * .26;
+        }
+        // Stretch the existing mint nozzle into a tapered braking jet.
+        if (lamp > 0. && position.y < -.44) {
+          transformed.xz *= 1. - .82 * drive.x;
+          transformed.y -= drive.x * .71;
+        }
+      `,
+        )
+    shader.fragmentShader =
+      'varying float lit;\n' +
+      shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance += lit > 1.5 ? vec3(2.4,1.42,.25) : lit * diffuseColor.rgb;',
+      )
+  }
   // A full pack behind 07 and, after a hit, another scattered on the deck.
-  return new T.InstancedMesh(mergeGeometries(geos), mat, 62)
+  const lanes = new T.InstancedMesh(mergeGeometries(geos), mat, 62)
+  const shadowIndices = geos.slice(0, outline).reduce((sum, geo) => sum + geo.index!.count, 0)
+  lanes.onBeforeShadow = () => lanes.geometry.setDrawRange(0, shadowIndices)
+  lanes.onAfterShadow = () => lanes.geometry.setDrawRange(0, Infinity)
+  lanes.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  lanes.setColorAt(0, new T.Color())
+  lanes.instanceColor!.setUsage(T.DynamicDrawUsage)
+  const expression = new T.InstancedBufferAttribute(new Float32Array(62 * 4), 4).setUsage(T.DynamicDrawUsage)
+  lanes.geometry.setAttribute('expression', expression)
+  const drive = new T.InstancedBufferAttribute(new Float32Array(62 * 3), 3).setUsage(T.DynamicDrawUsage)
+  lanes.geometry.setAttribute('drive', drive)
+  // Repaint just the stripes and number panel when changing kits. Keep the
+  // neutral shell so the red and mint status tints always read clearly.
+  return Object.assign(lanes, {
+    expression,
+    drive,
+    repaint(accent: number) {
+      const colors = lanes.geometry.getAttribute('color')
+      const { r, g, b } = new T.Color(accent)
+      for (const [first, end] of paint) for (let i = first; i < end; i++) colors.setXYZ(i, r, g, b)
+      colors.needsUpdate = true
+    },
+  })
 }
 export class View {
   scene = new T.Scene()
   bloom = new Bloom()
   tower04 = bright(0xffad48)
-  camera = new T.PerspectiveCamera(49, 1, 0.08, 160)
+  camera = new T.PerspectiveCamera(49, 1, 0.08, farPlane)
   baseFov = 49
   chase = 0
   bank = 0
+  private handoff = new CameraHandoff()
+  private releaseTime = -99
+  private inPipe = false
+  private releaseDuration = 0.35
+  private line = new ChaseLine()
   motors?: ReturnType<typeof accelerators>
   previousRail?: Game['link']
+  private jumpRail?: Game['link']
+  runout?: Game['link']
   transferTime = -99
   perfectTime = -99
+  lighting: RaceLighting
   renderer: T.WebGLRenderer
   hero = new T.Group()
   hull = new T.Group()
   antenna = new T.Group()
+  hands = new PilotArms()
   fins = new T.Group()
   idle = 0
   steering = 0
@@ -131,6 +267,12 @@ export class View {
     g.visible = false
     return g
   })
+  threats = new Threats(this.scene)
+  private mirror = new T.PerspectiveCamera(62, 3.2, 0.5, 90)
+  private mirrorBloom = new Bloom()
+  private mirrored = false
+  private room = 0
+  private inletZ = -100
   breakers = new BreakerView()
   glide = new GlideView()
   guardians!: T.Group
@@ -146,6 +288,8 @@ export class View {
   coins = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.rings.length)) }, () =>
     ringModel.clone(),
   )
+  wardrobe!: ReturnType<typeof wardrobe>
+  jewels: T.Mesh[] = []
   eye?: T.Object3D
   nozzle?: T.Object3D
   shadow = new T.Mesh(
@@ -173,16 +317,23 @@ export class View {
   wakeCount = 4
   hurtTime = -99
   flash = -99
+  shakeTime = -99
+  shakePower = 0
+  popTime = -99
   shuffle = new ShuffleView()
   trail = new ThreadTrail()
+  reactions = new ThreadReactions()
+  flight = new ThreadFlight()
+  landings = new ThreadLandings()
+  blockEnd = -99
   exhaust = new Exhaust()
+  sparks = new Sparks()
   slipstream = new Slipstream()
   touchdown = new Touchdown()
   locator = bossLocator()
+  private fallWindow = fallWindow()
   marker = new T.Group()
-  aimColor = bright(mint, 1.5)
-  landingAim = new T.Group()
-  short = new T.Group()
+  private landingAim = landingGuide()
   pulse = new T.Group()
   guide = new T.Group()
   touch = false
@@ -201,13 +352,10 @@ export class View {
     })
     this.scene.matrixWorldAutoUpdate = false
     this.scene.background = new T.Color(0x20385d)
-    this.scene.fog = new T.FogExp2(0x253e59, 0.016)
-    const pmrem = new T.PMREMGenerator(this.renderer),
-      room = new RoomEnvironment()
-    this.scene.environment = pmrem.fromScene(room, 0.05).texture
-    this.scene.environmentIntensity = 0.42
-    pmrem.dispose()
-    room.dispose()
+    this.scene.fog = new T.FogExp2(0x253e59, 0.009)
+    this.lighting = new RaceLighting(this.scene, this.renderer)
+    this.bloom.configure(this.renderer)
+    this.mirrorBloom.configure(this.renderer)
     this.hopperRoot.add(this.record, this.stage, this.rails, this.guide)
     this.scene.add(
       this.hopperRoot,
@@ -222,20 +370,18 @@ export class View {
       ...this.coins,
       this.shuffle.root,
       this.exhaust.mesh,
+      this.sparks.mesh,
       this.slipstream.mesh,
       this.touchdown.root,
       this.locator,
+      this.fallWindow,
       this.marker,
       this.landingAim,
-      this.short,
       this.pulse,
     )
     this.renderer.info.autoReset = false
-    this.scene.add(new T.HemisphereLight(0xfff1de, 0x6799ef, 0.56))
-    add(this.scene, new T.DirectionalLight(0xffe6c6, 1.45), -6, 12, 4)
-    add(this.scene, new T.DirectionalLight(0x81d8ff, 1.54), 6, 7, -9)
-    add(this.scene, new T.PointLight(0x62aaff, 325, 48), -4, 9, -23)
-    add(this.scene, new T.PointLight(0xff9858, 110, 24), 6, 8, -3)
+    add(this.scene, new T.PointLight(0x489aff, 220, 48), -4, 9, -23)
+    add(this.scene, new T.PointLight(0xff8858, 88, 24), 6, 8, -3)
     add(this.scene, new T.PointLight(0x4eaaff, 220, 22), 0, -6, -10)
     this.shadow.rotation.x = -Math.PI / 2
     this.rim = add(this.record, new T.InstancedMesh(roundedBox(1.05, 0.145, 1.46, 0.045), cream, 32))
@@ -257,10 +403,23 @@ export class View {
   }
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const [study, lane, bosses] = await Promise.all(
-      ['hopper', 'lane', 'guardians'].map((n) => loader.loadAsync(import.meta.env.BASE_URL + n + '.glb')),
+    const assets = ['hopper', 'lane', 'guardians', 'shop', 'enemies'].map((n) =>
+      loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'),
     )
+    // Course signs are baked into textures when the first course is built.
+    const display = document.fonts.load('italic 900 102px "Barlow Condensed"').catch(() => undefined)
+    const [[study, lane, bosses, shop, malware]] = await Promise.all([Promise.all(assets), display])
     this.guardians = bosses.scene
+    this.threats.load(malware.scene)
+    const facets = gemstone()
+    this.jewels = this.coins.map((_, i) => {
+      const gem = gems[crystalTier(i)]
+      const model = shop.scene.getObjectByName(gem.name) as T.Mesh
+      const jewel = new T.Mesh(model.geometry, facets)
+      halo(jewel, gem.color, 2.8, 0.34)
+      this.scene.add(jewel)
+      return jewel
+    })
     const palette: Record<string, T.Material> = {
       Nickel: metal(0x596378),
       Steel: steel,
@@ -307,14 +466,10 @@ export class View {
       if (!(o instanceof T.Mesh)) return
       const mat = o.material as T.MeshStandardMaterial
       mat.onBeforeCompile = localLights
-      if (mat.name === 'Porcelain') {
-        mat.color.setHex(0xeddcc4)
-        mat.metalness = 0.22
-        mat.roughness = 0.36
-      }
       if (mat.name === 'Signal orange') {
-        mat.color.setHex(0xff640d)
-        mat.metalness = 0.25
+        mat.color.setHex(0xff6a12)
+        mat.metalness = 0.235
+        mat.roughness = 0.28
       }
       if (mat.name === 'Lane 07') {
         mat.emissive.setHex(0xff9446)
@@ -362,11 +517,37 @@ export class View {
     for (const [n, side] of [-1, 1].entries()) {
       box(this.hull, this.lamps[n], 0.19, 0.073, 0.085, side * 0.135, 0.536 - this.pivot, 0.622, 0.025)
     }
-    // Keep every nested hero mesh out of the depth buffer until after
-    // the occlusion-only locator has tested the arena geometry.
-    this.hero.traverse((part) => {
-      if (part instanceof T.Mesh) part.renderOrder = this.locator.renderOrder + 1
-    })
+    livery(model, this.fins)
+    // Merge the fixed bearing housings before adding the articulated parts.
+    const bearings = new T.Group()
+    for (const part of [...model.children]) {
+      if (part instanceof T.Mesh && part.material.name === 'Graphite') bearings.add(part)
+    }
+    batch(bearings)
+    model.add(bearings, this.hands.mesh)
+    this.wardrobe = wardrobe(
+      shop.scene,
+      model,
+      this.actors.pupil,
+      this.actors.extra,
+      this.lanes,
+      this.renderer,
+      this.scene.environment,
+    )
+    lightSurfaces(this.hopperRoot)
+    lightSurfaces(this.hero, true)
+    lightSurfaces(this.lanes, true)
+    lightSurfaces(this.actors.pupil, true)
+    lightSurfaces(this.actors.extra, true)
+    for (const pair of this.actors.bots) for (const bot of pair) lightSurfaces(bot.g, true)
+    for (const powers of this.actors.items) for (const item of powers) lightSurfaces(item, true)
+    // Keep the deck solid for the crew. Only 07 draws after the small
+    // cutaway that lets us follow the pilot below a missed platform.
+    for (const group of [this.hero, this.lanes])
+      group.traverse((part) => {
+        if (part instanceof T.Mesh)
+          part.renderOrder = (group === this.hero ? this.fallWindow : this.locator).renderOrder + 1
+      })
     halo(this.hero, amber, 0.75, 0.66, 0, 0.12)
     hoop(this.pulse, bright(0xffe2a2), 1, 0.038)
     const guide = bright(0xffda73, 1.6)
@@ -377,27 +558,6 @@ export class View {
     }
     drum(this.marker, guide, 0.112, 0.02, 0, 16)
     batch(this.marker)
-    // Keep the true shadow below 07. The segmented target shows the landing
-    // with the current controls held. An X marks a missed edge.
-    const backing = bright(0x09213a)
-    for (let j = 0; j < 4; j++) {
-      const start = (tau * j) / 4 + 0.17
-      for (const [ink, width, height] of [
-        [backing, 0.14, 0],
-        [this.aimColor, 0.073, 0.018],
-      ] as const) {
-        const arc = new T.RingGeometry(0.86 - width, 0.86 + width, 12, 1, start, Math.PI / 2 - 0.34)
-        add(this.landingAim, new T.Mesh(arc, ink), 0, height).rotation.x = -Math.PI / 2
-      }
-    }
-    drum(this.landingAim, this.aimColor, 0.135, 0.06, 0.02, 16)
-    batch(this.landingAim)
-    const coral = bright(0xff4435, 1.8)
-    for (const side of [-1, 1]) {
-      box(this.short, backing, 1.9, 0.08, 0.42).rotation.y = (side * Math.PI) / 4
-      box(this.short, coral, 1.74, 0.08, 0.23, 0, 0.06).rotation.y = (side * Math.PI) / 4
-    }
-    batch(this.short)
   }
   build() {
     const g = this.stage
@@ -496,11 +656,15 @@ export class View {
     )
   }
   resize(low: boolean) {
-    if (low && !this.low) {
+    if (low !== this.low) {
       this.bloom.sceneTarget.dispose()
+      this.bloom.configure(this.renderer, low)
       this.bloom.light.dispose()
+      this.mirrorBloom.sceneTarget.dispose()
+      this.mirrorBloom.light.dispose()
     }
     this.low = low
+    this.renderer.shadowMap.enabled = !low
     this.camera.aspect = innerWidth / innerHeight
     this.camera.fov = this.baseFov = Math.max(49, (2 * Math.atan(0.76 / this.camera.aspect) * 180) / Math.PI)
     this.camera.updateProjectionMatrix()
@@ -508,36 +672,81 @@ export class View {
     this.renderer.setSize(innerWidth, innerHeight, false)
   }
   signal(type: string, t: number, z: number, value = 12) {
-    if (type === 'coalesce' || type === 'debugged') this.perfectTime = t
-    if (['coalesce', 'wake', 'dock', 'kernel', 'dodge'].includes(type)) this.power.surge(z)
+    this.hands.signal(type, t)
+    this.sparks.fire(type, value, t, this.last)
+    if (type === 'coalesce' || (type === 'launchRamp' && value === 4)) this.perfectTime = t
+    if (['coalesce', 'wake', 'dock', 'kernel', 'dodge', 'strip'].includes(type)) this.power.surge(z)
+    if (type === 'tunnel' || type === 'elevator' || type === 'exit') {
+      this.handoff.capture(this.camera, this.hero.position, type === 'elevator' ? undefined : this.lanes)
+      this.releaseTime = type === 'elevator' ? -99 : t
+      this.releaseDuration = type === 'tunnel' ? 0.21 : 0.35
+    }
     if (type === 'recover' || type === 'tunnel' || type === 'exit') {
+      if (type === 'recover') this.flight.recover(t)
+      this.blockEnd = -99
+      this.actors.cheerAt = this.actors.startledAt = -99
       this.trail.clear()
-      this.exhaust.clear()
+      if (type !== 'exit') this.exhaust.clear()
       this.touchdown.clear()
-      this.previousRail = undefined
+      this.previousRail = this.runout = this.jumpRail = undefined
       this.transferTime = this.perfectTime = -99
-      this.resetCamera = true
+      this.inletZ = type === 'tunnel' ? z : -100
+      if (type === 'exit') this.focus.copy(this.last)
+      if (type === 'recover') {
+        this.releaseTime = -99
+        this.resetCamera = true
+      }
       this.chase = this.bank = this.steering = this.idle = this.face = this.yaw = this.pitch = 0
       this.springTime = this.boostTime = this.landTime = this.wakeTime = this.hurtTime = this.flash = -99
     }
     if (type === 'land') {
       this.landTime = t
-      this.impact = T.MathUtils.clamp(value / 16, 0.4, 1.15)
+      this.impact = T.MathUtils.clamp(value / 16, 0.2, 1.15) + 0.45 * T.MathUtils.smoothstep(value, 19, 50)
     }
     if (['spring', 'catapult', 'slipstream', 'pulse'].includes(type)) this.boostTime = t
     if (type === 'jump' || this.boostTime === t) this.springTime = t
-    if (['warpSplit', 'peerCopy', 'jet', 'glide', 'pounce', 'debugged'].includes(type)) this.boostTime = t
-    if (type === 'wake') {
+    if (['warpSplit', 'peerCopy', 'jet', 'glide', 'launchRamp'].includes(type)) this.boostTime = t
+    if (type === 'wake' || type === 'regroup') {
       this.wakeTime = t
       this.wakeCount = value
     }
-    if (['loss', 'crash', 'hit', 'snatch'].includes(type)) this.hurtTime = t
+    if (
+      ['wake', 'regroup', 'warpPop', 'coalesce', 'smash', 'sync', 'strike', 'clear', 'outrun'].includes(type)
+    )
+      this.actors.cheerAt = t
+    if (type === 'warpPop') {
+      this.popTime = t
+      this.boostTime = t
+      this.flash = t
+      this.shakeTime = t
+      this.shakePower = 0.24
+    }
+    if (type === 'panic' || type === 'overdrive' || type === 'chase') {
+      this.flash = this.shakeTime = t
+      this.shakePower = 0.62
+    }
+    if (type === 'overheat') {
+      this.hurtTime = t
+      this.shakeTime = t
+      this.shakePower = 0.28
+    }
+    if (['smash', 'unlock', 'strike', 'breaker', 'coalesce', 'parry', 'sync', 'outrun'].includes(type)) {
+      this.shakeTime = t
+      this.shakePower = type === 'strike' ? 0.42 : type === 'coalesce' ? 0.28 : 0.22
+    }
+    if (type === 'heat' || type === 'overheat') this.actors.startledAt = t
+    if (['loss', 'crash', 'hit', 'snatch'].includes(type)) {
+      this.actors.startledAt = t
+      this.hurtTime = t
+      this.shakeTime = t
+      this.shakePower = 0.34
+    }
     if (
       [
         'wake',
         'checkpoint',
         'finish',
-        'clock',
+        'salvo',
         'mega',
         'smash',
         'dock',
@@ -545,7 +754,6 @@ export class View {
         'unlock',
         'clone',
         'cache',
-        'tensor',
       ].includes(type)
     )
       this.flash = t
@@ -562,37 +770,21 @@ export class View {
   ) {
     const g = intro?.preview ?? game
     this.renderer.info.reset()
-    const flow = this.power.update(g, dt, settings.reduced)
+    this.actors.low = settings.low
+    const flow = this.power.update(g, dt, settings.reduced, settings.low)
     this.hopperRoot.visible = g.hopper
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
-      art = stage(g.level)
+      art = stage(g.level, g.paths)
       this.power.wire(art.scenery)
       this.worlds.set(g.level, art)
+      lightSurfaces(art.root)
       this.scene.add(art.root)
     }
     for (const [id, world] of this.worlds) world.root.visible = id === g.level
-    const sky = {
-      hopper: 0x20385d,
-      volta: 0x134751,
-      ampere: 0x173b6a,
-      blackwell: 0x402357,
-      kepler: 0x185397,
-      maxwell: 0x642834,
-      pascal: 0x175357,
-      turing: 0x511c55,
-      tesla: 0x293856,
-      fermi: 0x104548,
-      ada: 0x482561,
-      rubin: 0x1d3858,
-    }[g.level]
-    ;(this.scene.background as T.Color).setHex(sky)
-    this.scene.fog!.color.setHex(g.hopper ? 0x253e59 : sky)
-    for (const fan of art?.fans ?? []) fan.rotation.z = Math.sign(fan.position.x) * flow * 0.085
-    if (art && g.level === 'rubin') {
-      this.motors ??= accelerators(art.root, g.course.rails)
-      this.motors(g, settings.reduced || settings.low || Math.cos(this.yaw) < 0.94)
-    }
+    const sky = skies[g.level]
+    ;(this.scene.background as T.Color).copy(sky.air.value)
+    this.scene.fog!.color.copy(sky.air.value)
     const lifts = art?.lifts ?? [this.board.shuttle]
     lifts.forEach((m, i) => {
       const s = g.lifts[i]
@@ -604,41 +796,99 @@ export class View {
     })
     let hw = this.hardware.get(g.level)
     if (!hw) {
-      hw = new Hardware(
-        g,
-        g.course.pulses
-          ? pulseGuardian(g)
-          : g.level === 'rubin'
-            ? helix()
-            : this.guardians.getObjectByName(g.level)!,
-      )
-      if (hw.tunnelShell) this.power.wire(hw.tunnelShell)
-      this.power.install(g, hw.root)
+      const sculpted = this.guardians.getObjectByName(g.level)
+      hw = new Hardware(g, sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()))
+      this.power.install(g, hw.root, hw.tunnelShell)
       this.hardware.set(g.level, hw)
+      lightSurfaces(hw.root)
       this.scene.add(hw.root)
     }
     for (const instance of this.hardware.values()) instance.root.visible = hw === instance
     hw.update(g, student, settings.reduced, reserve, !!intro)
-    this.actors.update(g, student, settings.reduced, reserve)
+    // Keep the tunnel around the lens until it clears the final rib.
+    // A respawn on the checkpoint starts with an open view of the deck.
+    const tube = g.course.tunnel
+    if (tube && hw.tunnelShell?.parent && g.p.z >= tube.end && g.p.z < tube.end + 18) {
+      hw.tunnelShell.parent.visible = this.releaseTime >= 0 && -this.camera.position.z < tube.end + 0.5
+    }
+    const weather = hw.atmosphere(flow, settings.low)
+    this.bloom.setSky(weather)
+    this.mirrorBloom.setSky(weather)
+    deckTime(flow, sky)
+    const t = g.tick / HZ
+    const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
+    if (g.mega) this.blockEnd = g.encounters.until / HZ
+    // A replacement power can release the crew before the usual expiry.
+    else if (this.blockEnd > t) this.blockEnd = t
+    const release = settings.reduced ? 1 : T.MathUtils.smoothstep(t - this.blockEnd, 0, 0.36)
+    const merged = g.mega ? activation : 1 - release
+    const vote = settings.hints && !intro && g.landingVote
+    const support = g.below
+    this.flight.sample(g, !settings.reduced && !intro, !!support, t - this.springTime, t - this.landTime)
+    this.actors.update(
+      g,
+      student,
+      settings.reduced,
+      reserve,
+      !!intro,
+      merged,
+      vote ? vote.risk : 0,
+      this.flight.worry,
+    )
     this.breakers.update(g, settings.reduced)
+    this.threats.update(
+      g,
+      g.tick / HZ + g.boss.introAge / HZ,
+      settings.reduced,
+      this.scene.fog!.color,
+      settings.low,
+    )
+    this.mirrored = !!g.chase.active && !intro && !settings.low
+    if (this.mirrored) {
+      // Stabilize against jumps. As the gap closes, widen the lens and
+      // let the intake fill the frame without clipping through its jaws.
+      const { active, z } = g.chase
+      const gap = g.chase.gap(g)
+      const distance = Math.max(14, gap + 2)
+      const height = 9.7 + 5.7 * T.MathUtils.smoothstep(gap, 1, 32)
+      // Exclude the jumping player and foreground trails from the lens.
+      this.mirror.near = Math.max(6, distance - 11)
+      this.mirror.fov = T.MathUtils.radToDeg(2 * Math.atan(height / (2 * distance)))
+      this.mirror.updateProjectionMatrix()
+      this.mirror.position.set(T.MathUtils.lerp(active!.x, g.p.x, 0.46), active!.y + 4.75, -z - distance)
+      this.mirror.lookAt(active!.x, active!.y + 4.02, -z)
+    }
     const ghost = settings.ghost && best && g.tick && !g.finished ? ghostAt(best, g.tick) : undefined
     if (ghost) {
       this.ghost.position.copy(world(ghost))
       const next = best && ghostAt(best, g.tick + 4)
       if (next) this.ghost.rotation.y = Math.atan2(ghost.x - next.x, next.z - ghost.z)
+      else this.ghost.rotation.y = Math.PI
     }
     // Keep 07 readable while both runs are on the same line.
-    this.ghost.visible = !!ghost && this.ghost.position.distanceToSquared(world(g.p)) > 1
+    this.ghost.visible = !!ghost && this.ghost.position.distanceToSquared(world(g.p)) > 1.2
 
-    const t = g.tick / HZ,
-      p = world(g.p).lerp(this.last, 1 - alpha)
+    const p = world(g.p).lerp(this.last, 1 - alpha)
     if (this.resetCamera) p.copy(world(g.p))
+    this.actors.echoes.material.uniforms.pilot.value.set(p.x, p.y + 0.88, p.z)
     this.shuffle.update(g, p, settings.reduced)
     this.glide.update(g, p, this.camera, settings.reduced, settings.low)
     const vx = g.boss.charging ? 0 : g.v.x,
       vz = g.boss.charging ? 0 : g.v.z,
       travel = Math.hypot(vx, vz)
-    const below = g.hopper && p.y < -0.65 && g.p.z > 0 && g.p.z < 29 && Math.abs(p.x) < 6.6
+    // Drop under the turntable only on the conveyor route. A dive onto
+    // the vent from above needs an unobstructed view over the far rim.
+    const below =
+      g.hopper &&
+      p.y < -0.65 &&
+      g.p.z > 0 &&
+      g.p.z < 29 &&
+      Math.abs(p.x) < 6.6 &&
+      (g.p.z < 24 || this.camera.position.y < 0)
+    const pipe = g.overclock
+    const distance = pipe ? -p.z - pipe.start : 0
+    const slope = pipe && !pipe.flight ? pipe.bank(distance, pipe.offset) : 0
+    const surge = pipe ? 1 - T.MathUtils.smoothstep(g.tick - pipe.boostTick, 0, 55) : 0
     const slide = g.slide
     const rail = g.rail >= 0
     const mix = (rate: number) => 1 - Math.exp(-dt * rate)
@@ -653,12 +903,51 @@ export class View {
     if (!g.tick) this.idle += Math.min(dt, 0.067)
     const clock = t + this.idle + g.boss.introAge / HZ
     const moving = !settings.reduced
+    this.sparks.update(t, moving && !settings.low)
     if (this.previousRail && g.ground === this.previousRail.to.id) {
       this.transferTime = this.landTime = t
+      this.runout = this.previousRail
       this.impact = 1.15
     }
+    if (g.link && g.link !== this.previousRail) {
+      this.jumpRail = undefined
+      this.exhaust.clear()
+      this.releaseTime = -99
+    }
+    if (moving && this.previousRail && !g.link && !g.ground && this.chase > 0) {
+      const pass = railJump(this.previousRail, g.p)
+      this.jumpRail = pass?.weight === 1 ? this.previousRail : undefined
+      this.handoff.capture(this.camera, this.hero.position, this.lanes)
+      this.releaseTime = t
+      this.releaseDuration = 0.35
+    }
+    if (this.inPipe !== !!pipe && !this.resetCamera) {
+      this.handoff.capture(this.camera, this.hero.position, this.lanes)
+      this.releaseTime = t
+      this.releaseDuration = 0.16
+    }
+    this.inPipe = !!pipe
+    const releaseProgress = (t - this.releaseTime) / this.releaseDuration
+    if (g.link || t - this.transferTime > 0.5) this.runout = undefined
     this.previousRail = g.link
     const transfer = moving ? railTransfer(t - this.transferTime) : 0
+    const falling = !g.ground && !rail && !g.tunnel && !g.glide && !g.boss.active
+    const diving = falling && !below && !g.ride && !g.split && !pipe && g.v.y < 0
+    // A lower deck can already be under 07 when the higher one cuts
+    // across the shot. Use the same live surfaces as the landing test.
+    const overhead = diving ? g.tops.filter((s) => s.y > p.y + 0.4) : undefined
+    const rims = overhead?.filter((s) => {
+      const depth = -p.z - s.z
+      const half = s.d ? s.d / 2 : s.r
+      // The trailing rows can still be above the takeoff deck. Never
+      // steer them down through a surface the pilot has already passed.
+      return s.y < p.y + 6 && depth > -half - 3 && depth < half
+    })
+    const landing = landingMotion(
+      t - this.landTime,
+      this.impact,
+      falling ? -g.v.y * (pipe?.flight ? 0.38 : 1) : 0,
+    )
     const m = pose(
       clock,
       travel,
@@ -668,14 +957,15 @@ export class View {
       t - this.springTime,
       t - this.boostTime,
       t - this.landTime,
-      this.impact,
+      Math.min(1.15, this.impact),
       t - this.hurtTime,
     )
     this.hero.position.copy(p)
     this.hero.rotation.y = this.face
-    this.hull.position.y = this.pivot + (moving ? m.hover : 0) - transfer * 0.26
+    this.hull.position.y =
+      this.pivot + (moving ? m.hover + 0.1 * landing.brace - 0.11 * m.land : 0) - transfer * 0.26
     this.hull.rotation.set(
-      moving ? m.pitch - 0.12 * transfer : 0,
+      moving ? m.pitch + 0.52 * landing.brace - 0.12 * transfer : 0,
       moving ? (1 - m.running) * Math.sin(clock * 2.8) * 0.17 : 0,
       moving ? m.roll : 0,
       'YXZ',
@@ -687,6 +977,10 @@ export class View {
       this.hull.rotation.x -= g.tunnel.boost * 0.24
       this.hull.scale.z = 1 + 0.19 * g.tunnel.boost
     } else this.hull.scale.z = 1
+    if (pipe && !pipe.flight) {
+      this.hull.rotation.z = slope * 0.8 + (moving ? m.bank * 0.44 : 0)
+      this.hull.scale.z = 1 + (moving ? surge * 0.18 : 0)
+    }
     if (moving && g.shuffle) {
       const age = T.MathUtils.clamp((g.tick - g.shuffle.tick) / 27, 0, 1)
       this.hull.rotation.z -= Math.sign(g.shuffle.dx) * tau * T.MathUtils.smootherstep(age, 0, 1)
@@ -696,19 +990,22 @@ export class View {
       this.hull.rotation.z = moving ? g.glide.spin - g.glide.bank * 0.076 : 0
     }
     this.antenna.rotation.set(
-      moving ? 0.59 * m.running + 0.13 * Math.sin(clock * 15) - m.land : 0,
+      moving ? 0.59 * m.running + 0.13 * Math.sin(clock * 15) - m.land - 0.56 * m.flex : 0,
       0,
       moving ? -m.bank * 0.75 + m.fold * 0.44 : 0,
     )
-    this.fins.rotation.x = moving ? -0.62 * m.takeoff + 0.54 * m.land - 0.42 * m.running : 0
+    this.fins.rotation.x = moving
+      ? -0.62 * m.takeoff + 0.54 * m.land - 0.42 * m.running - 0.5 * landing.brace
+      : 0
     this.fins.scale.z = moving ? 1 + 0.46 * m.running + 0.56 * m.takeoff : 1
-    const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
-    this.hero.visible = !g.cube || activation < 0.45
     this.locator.visible = g.boss.active && !g.boss.defeated
+    const cutaway = this.fallWindow.material.uniforms
+    const behindRim = this.fallWindow.visible && cutaway.falling.value && !this.resetCamera
+    this.fallWindow.visible = false
     this.locator.position.copy(p)
     this.locator.position.y += g.mega ? 1.95 : this.hull.position.y
-    this.lanes.visible = !g.armored
-    this.hero.scale.setScalar(g.mega ? 1 + 1.25 * activation + 0.54 * Math.sin(Math.PI * activation) : 1)
+    this.lanes.visible = merged < 1
+    this.hero.scale.setScalar(1 + 1.25 * merged + (g.mega ? 0.54 : -0.14) * Math.sin(Math.PI * merged))
     if (moving) {
       this.hero.scale.y *= 1 + m.stretch
       this.hero.scale.x *= 1 - 0.52 * m.stretch
@@ -718,12 +1015,10 @@ export class View {
       const b = g.boss
       // Stick to the visor for a few frames, then spring off. Input and
       // the landing tick stay live while the shell compresses.
-      if (g.level === 'pascal' && b.contactAge < 32) {
+      if (g.level === 'pascal' && b.act !== 2 && b.contactAge >= 0 && b.contactAge < 32) {
         const push = 1 - T.MathUtils.smoothstep(b.contactAge, 10, 32)
-        this.hero.position.lerp(
-          new T.Vector3(b.center.x + b.impact.x, b.center.y + b.impact.y, -b.center.z - b.impact.z),
-          push,
-        )
+        const lens = hw.root.getObjectByName('pascalHead')
+        if (lens) this.hero.position.lerp(lens.localToWorld(new T.Vector3(0, -0.17, 2.77)), push)
         this.hero.scale.y *= 1 - 0.26 * push
         this.hero.scale.x *= 1 + 0.23 * push
         this.hull.rotation.x -= push * 0.51
@@ -748,7 +1043,19 @@ export class View {
     }
     this.lamps.forEach((m) =>
       m.color
-        .setHex(g.mega ? 0xf66aff : g.encounters.effect ? 0x00eeff : g.tight > 0.5 ? mint : 0xff972b)
+        .setHex(
+          g.mega
+            ? 0xf66aff
+            : g.coherence.overheat > 0
+              ? 0xff4040
+              : g.coherence.popReady && g.gathering
+                ? 0xffe45e
+                : g.encounters.effect
+                  ? 0x00eeff
+                  : g.tight > 0.5
+                    ? mint
+                    : 0xff972b,
+        )
         .multiplyScalar(1.7),
     )
     if (this.eye)
@@ -759,31 +1066,55 @@ export class View {
       const radius = moving ? 1 + 0.2 * Math.sin(clock * 24) + 0.5 * m.takeoff : 1
       this.nozzle.scale.set(radius, 1, radius)
     }
+    this.lighting.update(p, sky, g.tunnel?.tube)
     this.glow.position.copy(p)
     this.glow.position.y += 0.35
     this.glow.color.setHex(g.tight > 0.55 ? mint : amber)
     this.glow.intensity = 2 + (moving ? 15 * m.takeoff + 11 * m.land + 4 * m.running + 7 * m.fold : 0)
-    const support = g.below
-    const shadow = g.ascending ? g.p.y : (support?.y ?? -15)
+    const shadow =
+      pipe && !pipe.flight ? pipe.floor(distance, pipe.offset) : g.ascending ? g.p.y : (support?.y ?? -15)
+    if (moving) {
+      const clearance = Math.max(0, p.y - shadow) / this.hero.scale.y
+      this.hands.fly(
+        g,
+        this.hull,
+        m,
+        clock,
+        t - this.springTime,
+        t - this.landTime,
+        t - this.hurtTime,
+        this.flight.worry,
+        slope,
+        clearance,
+      )
+    } else this.hands.rest()
     this.shadow.position.set(p.x, shadow + 0.074, p.z)
     ;(art?.barriers ?? this.board.barriers).forEach(
       (b, i) => (b.visible = g.p.z < g.course.gates[i].z || Math.cos(this.yaw) < 0),
     )
-    const vote = settings.hints && !intro && g.landingVote
-    this.landingAim.visible = !!vote && !vote.miss
-    this.short.visible = !!vote && vote.miss
+    this.landingAim.visible = !!vote
     if (vote) {
-      this.aimColor.color.setHex(vote.risk ? 0xffb631 : mint).multiplyScalar(1.7)
-      const target = vote.miss ? this.short : this.landingAim
-      target.position.set(vote.x, vote.y + 0.15, -vote.z)
-      target.scale.setScalar(1 + Math.min(0.32, Math.abs(p.z + vote.z) * 0.043))
+      const guide = this.landingAim.material.uniforms
+      guide.ink.value.setHex(vote.miss ? 0xff4435 : vote.risk ? 0xffb631 : mint).multiplyScalar(1.7)
+      guide.miss.value = vote.miss
+      guide.pilot.value.copy(this.locator.position)
+      guide.lock.value =
+        moving && !vote.miss && !vote.risk ? 1 - T.MathUtils.smoothstep(vote.ticks, 0, 12) : 0
+      this.landingAim.position.set(vote.x, vote.y + 0.15, -vote.z)
+      this.landingAim.rotation.x = deckPitch(g.course.slides, vote.z, vote.y)
     }
     this.marker.visible =
-      !vote && !!support && !g.tunnel && !g.glide && !rail && !g.ground && p.y - shadow > 0.14
+      !pipe && !vote && !!support && !g.tunnel && !g.glide && !rail && !g.ground && p.y - shadow > 0.14
     this.marker.position.copy(this.shadow.position)
     this.marker.position.y += 0.037
+    const grade = support ? deckPitch(g.course.slides, g.p.z, shadow) : 0
+    this.marker.rotation.x = grade
     this.marker.scale.setScalar(1 + T.MathUtils.clamp((p.y - shadow) * 0.07, 0, 0.35))
-    this.shadow.visible = !!support && !g.tunnel
+    this.shadow.material.opacity = settings.low ? 0.85 : 0.62
+    this.shadow.rotation.order = 'ZXY'
+    this.shadow.rotation.x = grade - Math.PI / 2
+    this.shadow.rotation.z = slope
+    this.shadow.visible = pipe ? !pipe.flight || support === pipe.exit : !!support && !g.tunnel
     this.shadow.scale.setScalar(Math.max(0.45, 1 - (p.y - shadow) * 0.055))
     this.pulse.visible =
       !settings.reduced &&
@@ -800,16 +1131,38 @@ export class View {
     if (g.hopper) this.freight.forEach((o, i) => o.position.copy(world(g.moving[i])))
     this.coins.forEach((coin, n) => {
       const q = g.course.rings[n]
-      coin.visible = !!q && g.awake < 32 && !g.taken.has(n)
-      if (!coin.visible) return
+      const distance = q ? Math.abs(q.z - g.p.z) : Infinity
+      const scale = intro && q ? 1 : pickupScale(distance)
+      coin.visible = scale > 0 && g.lanes < 32 && !g.taken.has(n)
+      coin.scale.setScalar(scale)
+      const jewel = this.jewels[n]
+      const collected = g.crystals.get(n)
+      const pull = collected === undefined ? 0 : moving && g.magnet ? (g.tick - collected) / (HZ * 0.18) : 1
+      // Show the ring silhouette first. Reveal its gem on the approach.
+      const detail = coin.visible && !intro ? 1 - T.MathUtils.smoothstep(distance, 15, 32) : scale
+      jewel.visible = detail > 0 && pull < 1
+      if (!coin.visible && !jewel.visible) return
       coin.position.copy(world(q))
-      coin.position.y += 0.105 * Math.sin(t * 3 + n)
-      coin.rotation.y = -this.yaw + 0.44 * Math.sin(t * 2.6 + n * 0.52)
+      coin.position.y += moving ? 0.105 * Math.sin(clock * 3 + n) : 0
+      coin.rotation.y = -this.yaw + (moving ? 0.44 * Math.sin(clock * 2.6 + n * 0.52) : 0)
+      if (!jewel.visible) return
+      jewel.position.copy(coin.position)
+      jewel.rotation.y = moving ? clock * 1.9 + n : 0
+      jewel.scale.setScalar((coin.visible ? 0.64 : 1.05) * detail)
+      if (pull > 0) {
+        jewel.position.lerp(p, pull)
+        jewel.position.y += pull + 0.6 * Math.sin(Math.PI * pull)
+        jewel.scale.multiplyScalar(1 - pull * pull)
+      }
     })
     const shadows = this.laneShadows
-    shadows.visible = g.boss.active && !g.armored && !settings.low
-    shadows.material.opacity = 0.88 / (1 + Math.max(0, p.y - shadow) * 0.64)
+    const landings = this.landings
+    landings.sample(g, this.landTime, this.impact, moving && !intro, this.springTime)
+    const shadeCrew = this.lanes.visible && !settings.low && (g.boss.active || (landings.active && !slide))
+    shadows.material.opacity = g.boss.active ? 0.88 / (1 + Math.max(0, p.y - shadow) * 0.64) : 0.56
+    let shadowCount = 0
     let index = 0
+    this.reactions.observe(g, this.lanes.instanceMatrix.array, moving && !settings.low)
     const mat = new T.Matrix4(),
       scale = new T.Vector3(),
       rotation = new T.Euler(0, 0, 0, 'YXZ'),
@@ -823,16 +1176,76 @@ export class View {
       pitch = 0,
       yaw = 0,
       roll = 0,
+      flight?: ReturnType<typeof follower>,
     ) => {
       if (index >= 62) return
-      if (shadows.visible) {
-        mat.makeScale(size, 1, size).setPosition(x + 0.09, shadow + 0.071, z)
-        shadows.setMatrixAt(index, mat)
+      const rescue = flight && this.reactions.rescue(index + 1, g.tick)
+      if (rescue) {
+        const { start, u } = rescue
+        const hop = Math.sin(Math.PI * u)
+        x = T.MathUtils.lerp(start.x, x, u)
+        y = T.MathUtils.lerp(start.y, y, u) + 0.42 * hop
+        z = T.MathUtils.lerp(start.z, z, u) + 0.36 * hop
+        size = T.MathUtils.lerp(0.62, size, u)
+        roll += (index % 2 ? 1 : -1) * hop * 0.65
       }
+      if (merged > 0 && merged < 1 && index < g.lanes - 1) {
+        const delay = ((index * 7) % 13) * 0.018
+        const spread = T.MathUtils.smoothstep(1 - merged, delay, 0.78 + delay)
+        const arc = Math.sin(spread * Math.PI)
+        x = T.MathUtils.lerp(p.x, x, spread + 0.14 * arc)
+        z = T.MathUtils.lerp(p.z, z, spread)
+        y = T.MathUtils.lerp(p.y + 1.2, y, spread) + arc * (0.32 + (index % 4) * 0.21)
+        roll += (index % 2 ? 1 : -1) * arc * 1.27
+        size *= Math.max(0.001, spread + 0.19 * arc)
+      }
+      if (index < g.lanes - 1 && landings.active) {
+        const deck = g.boss.active
+          ? g.boss.center.y + g.boss.elevation(x - g.boss.center.x, -z - g.boss.center.z)
+          : landings.at(x, -z)
+        if (g.boss.active) y += (deck - shadow) * (rescue?.u ?? 1)
+        if (flight && !rescue && !merged) {
+          y = landings.arrive(index + 1, flight, y, deck, size, g.tight)
+          pitch = flight.pitch
+          yaw = flight.yaw
+          roll = flight.roll
+        }
+        // Duck under a missed rim while respecting any floor beneath this row.
+        if (rims?.length) y = diveHeight(rims, x, y, z, size)
+        if (deck !== -Infinity) {
+          // Keep the tilted visor clear, including while braking near a lip.
+          const height = 0.53 + 0.16 * Math.min(1, Math.abs(pitch) + Math.abs(Math.sin(roll)))
+          y = Math.max(y, deck + size * (height + 0.26 * (flight?.stretch ?? 0)))
+          if (shadeCrew) {
+            const radius = size * (1 - T.MathUtils.smoothstep(y - deck, 0.49, 2.45))
+            if (radius > 0) {
+              mat.makeScale(radius, 1, radius).setPosition(x, deck + 0.071, z)
+              shadows.setMatrixAt(shadowCount++, mat)
+            }
+          }
+        }
+      }
+      const stretch = flight?.stretch ?? 0
+      this.lanes.drive.setXYZ(
+        index,
+        settings.low ? 0 : (flight?.jet ?? 0),
+        flight?.arms ?? 0,
+        flight?.swing ?? 0,
+      )
+      this.lanes.expression.setXYZW(
+        index,
+        T.MathUtils.clamp(flight?.gaze ?? 0, -1, 1),
+        flight?.open ?? 1,
+        flight?.cheer ?? 0,
+        flight?.flick ?? 0,
+      )
       mat
         .makeRotationFromEuler(rotation.set(-pitch, Math.PI + this.face + yaw, -roll))
-        .scale(scale.setScalar(size))
+        .scale(scale.set(size * (1 - 0.48 * stretch), size * (1 + stretch), size))
         .setPosition(x, y, z)
+      if (moving && releaseProgress < 1.23 && index < g.lanes - 1) {
+        this.handoff.release(mat, p, index, releaseProgress)
+      }
       this.lanes.setMatrixAt(index, mat)
       this.lanes.setColorAt(index++, tint.setHex(color))
     }
@@ -874,22 +1287,53 @@ export class View {
       ? T.MathUtils.smoothstep(Math.hypot(p.x - b.center.x, p.z + b.center.z), arenaRadius - 5, arenaRadius)
       : 0
     const strain = g.drainingCoherence ? g.coherence.strain : 0
+    // Let the formation level out under the pilot as the ramp crests.
+    // Keep every lateral slot in line with its landing forecast.
+    const level = moving && pipe?.flight ? T.MathUtils.smoothstep(-g.v.y, 0, 15) : 0
+    const trail =
+      moving && !b.active && (!pipe || pipe.flight) && !g.split && !rail && !g.tunnel && !g.glide
+        ? Math.max(level, landing.trail)
+        : 0
     for (let n = 1; n < g.lanes; n++) {
-      const d = slot(n, g.tight)
-      d.y -= pistonLift * Math.min(0.9, 0.43 - 0.13 * d.z)
-      // Split around the sight rather than marching through the laser.
-      d.x += Math.sign(d.x) * evade * (1 - g.tight) * 1.35
-      const size = (0.73 - 0.36 * g.tight) * (g.boss.active ? 0.68 : 1)
+      // Front pairs fold first, the rear rows scramble to catch them.
+      // All of them reach their exact Gather width on the same tick.
+      const fold = moving ? g.tight + m.fold * (0.115 - ((n - 1) >> 3) * 0.06 - (n % 3) * 0.035) : g.tight
+      const d = slot(n, fold)
+      const laneX = fold === g.tight ? d.x : slot(n, g.tight).x
       const f = moving
         ? follower(
             n,
             clock,
-            g.tight,
+            fold,
             m,
-            t - this.landTime,
+            landings.active ? Infinity : t - this.landTime,
             n >= g.lanes - this.wakeCount ? t - this.wakeTime : 99,
           )
         : undefined
+      if (f && !g.split && !pipe && !g.glide && !g.tunnel && !rail) {
+        this.reactions.dodge(g, d, f)
+        this.reactions.recoil(n, g, d, f)
+        this.reactions.impact(n, g, f)
+        if (b.active && b.defeated && b.contactAge >= 0) {
+          const cheer = Math.sin(
+            Math.PI * T.MathUtils.smoothstep(b.collapse - ((n * 7) % 19) * 0.012, 0, 0.77),
+          )
+          f.cheer = Math.max(f.cheer, cheer)
+          f.y += 0.57 * cheer
+          f.roll += Math.sign(d.x) * 0.53 * cheer
+        }
+      }
+      // Outward spring pop when releasing Gather in the sweet spot!
+      const popAge = t - this.popTime
+      if (moving && popAge >= 0 && popAge < 0.38) {
+        const spring = Math.sin((popAge / 0.38) * Math.PI) * (1 - g.tight)
+        d.x *= 1 + 0.34 * spring
+        d.y += 0.36 * spring
+      }
+      d.y -= pistonLift * Math.min(0.9, 0.43 - 0.13 * d.z)
+      // Split around the sight rather than marching through the laser.
+      d.x += Math.sign(d.x) * evade * (1 - g.tight) * 1.35
+      const size = (0.73 - 0.36 * fold) * (g.boss.active ? 0.68 : 1)
       if (part > 0) {
         const side = Math.sign(d.x)
         const row = (n - 1) >> 3
@@ -906,7 +1350,9 @@ export class View {
         d.x -= (p.x - b.center.x) * tuck * 0.19
         d.z += (p.z + b.center.z) * tuck * 0.19
       }
+      if (pipe && f) this.flight.animate(n, d, f, 0, 0, 0.53)
       const bob = f?.y ?? 0
+      d.z -= trail * (0.18 + Math.abs(d.x) * 0.2 + g.tight * (landings.active ? 0.56 : 1.18))
       if (g.split) {
         const odd = n % 2 === 1
         const pack = g.split.follower(n, d)
@@ -919,18 +1365,24 @@ export class View {
           f?.pitch,
           0,
           f?.roll,
+          f,
         )
-      } else if (g.relay && g.mask !== undefined) {
-        const pack = squad(g, n, d, moving)
+      } else if (pipe) {
+        const pack = carve(g, d)
+        if (level) {
+          pack.y = T.MathUtils.lerp(pack.y, d.y, level)
+          pack.z = T.MathUtils.lerp(pack.z, d.z, level)
+        }
         addLane(
           p.x + pack.x,
           p.y + 0.43 + pack.y + bob,
-          p.z - pack.z,
-          pack.active ? 0.69 : 0.52,
-          pack.active ? (n % 2 ? 0xffc345 : 0x54ffdc) : n % 2 ? 0xad7842 : 0x468d88,
+          p.z - pack.z + (pipe.flight ? 0.44 * (f?.back ?? 0) : 0),
+          0.53,
+          surge > 0.4 ? 0xffcd66 : 0xbb99ff,
           f?.pitch,
-          0,
-          f?.roll,
+          (f?.yaw ?? 0) * 0.48,
+          slope * 0.68 + (f?.roll ?? 0),
+          f,
         )
       } else if (g.glide) {
         const roll = moving ? g.glide.spin - g.glide.bank * 0.057 : 0
@@ -947,6 +1399,7 @@ export class View {
           f?.pitch,
           0,
           roll,
+          f,
         )
       } else if (g.tunnel && axis) {
         const side = n % 2 ? 1 : -1
@@ -964,6 +1417,7 @@ export class View {
           this.hull.rotation.x,
           0,
           roll,
+          f,
         )
       } else if (rail) {
         const q = railAt(Math.max(0, g.rail - 1 - (n - 1) * 0.43), g.link?.path)
@@ -972,7 +1426,7 @@ export class View {
           q.z === tangent.z && q.x === tangent.x
             ? 0
             : Math.atan2(q.x - tangent.x, tangent.z - q.z) - this.face
-        addLane(q.x, q.y + 0.32 + bob, -q.z, size, 0x90fff0, f?.pitch, yaw, f?.roll)
+        addLane(q.x, q.y + 0.32 + bob, -q.z, size, 0x90fff0, f?.pitch, yaw, f?.roll, f)
       } else {
         // Warn from the back of the pack forward, without moving collision slots.
         const warning = strain > 0 && n >= g.lanes - Math.ceil(strain * g.lanes)
@@ -987,15 +1441,35 @@ export class View {
           g.v.y < 0 &&
           (vote
             ? vote.risk & (1 << n)
-            : support && !g.ground && p.y - shadow < 3 && !g.fits(support, g.p.x + d.x))
+            : support && !g.ground && p.y - shadow < 3 && !g.fits(support, g.p.x + laneX))
+        if (f && (risk || warning)) {
+          const lean = Math.sign(laneX)
+          const brace = risk ? T.MathUtils.smoothstep(-g.v.y, 0, 8) : strain
+          const wobble = Math.sin(clock * 23 + n * 4.7)
+          f.roll += lean * brace * (0.46 + 0.32 * wobble)
+          f.pitch -= brace * 0.38
+          f.gaze = lean * brace
+          f.cheer = -brace
+          f.open = 1 + 0.17 * brace
+          f.flick = lean * wobble * brace
+          f.arms = T.MathUtils.lerp(f.arms, 1.18 + 0.54 * wobble, brace)
+          f.swing -= lean * 0.84 * brace
+          f.y += brace * (0.16 + 0.16 * wobble)
+        }
         // Keep the landing ballot on the actual slots. Give the inside
         // wing room to pass behind 07 as the formation bends.
+        if (fold && landings.active) stack(n, d, fold)
         const lag = f && !b.active ? this.trail.offset(-d.z, g.tight, p.x, alpha) : 0
         const back = Math.min(0.7, Math.abs(lag)) * (1 - 0.6 * g.tight)
+        if (f) {
+          this.flight.animate(n, d, f, lag, back, size)
+          landings.pursue(n, f, g.tight)
+        }
+        const z = p.z - d.z + (f?.back ?? 0) + back
         addLane(
-          p.x + d.x + lag,
-          (slide ? section(slide, g.p.z + d.z).y : p.y) + size * 0.58 + d.y + bob,
-          p.z - d.z + (f?.back ?? 0) + back,
+          p.x + d.x + lag + (f?.x ?? 0),
+          (slide ? section(slide, -z).y : p.y) + size * 0.58 + d.y + (f?.y ?? 0),
+          z,
           size * (f?.scale ?? 1),
           moving && t - this.perfectTime < 0.38
             ? 0xffe681
@@ -1005,27 +1479,25 @@ export class View {
                 : 0xffb534
               : risk
                 ? 0xff9944
-                : g.tight > 0.55
+                : fold > 0.55
                   ? 0x90fff0
                   : 0xffffff,
           f?.pitch,
           f?.yaw,
           f?.roll,
+          f,
         )
       }
     }
     for (const q of g.fallen) {
       const age = (g.tick - q.tick) / HZ
-      addLane(
-        q.x,
-        q.y + 0.4 + age * (2 - age * 19),
-        -q.z,
-        0.8 - age * 0.7,
-        0xff4840,
-        moving ? age * 7 : 0,
-        0,
-        moving ? age * 12 * Math.sign(q.x - p.x) : 0,
-      )
+      const drop = moving && this.reactions.tumble(q, g.tick)
+      if (!drop) addLane(q.x, q.y + 0.4 + age * (2 - age * 19), -q.z, 0.8 - age * 0.7, 0xff4840)
+      else if (drop.size > 0.01 && index < 62) {
+        addLane(drop.x, drop.y, drop.z, drop.size, 0xff4840, drop.pitch, drop.yaw - this.face, drop.roll)
+        this.lanes.expression.setXYZW(index - 1, 0, 0.26 + drop.reach, -1, 1.2 * Math.sin(age * 37))
+        this.lanes.drive.setXYZ(index - 1, 0, 0.46 + 1.26 * drop.reach, 0.83 * Math.sin(age * 25 + index))
+      }
     }
     this.beacons.forEach((beacon, i) => {
       const q = g.loose[i]
@@ -1037,97 +1509,138 @@ export class View {
       // Blink through the last second and a half.
       const on = left > 1.5 || !moving || Math.floor(left * 7) % 2 === 0
       const wave = moving ? 0.07 * Math.sin(t * 6) : 0
-      beacon.position.set(q.x, q.y + 0.08, -q.z)
+      // Carry loose threads with the plates, too. Leave room for the
+      // full pickup ring where its footprint straddles a moving seam.
+      let base = q.y
+      if (b.lift && q.y === b.center.y) {
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4
+          base = Math.max(
+            base,
+            q.y + b.elevation(q.x - b.center.x + 2 * Math.cos(a), q.z - b.center.z + 2 * Math.sin(a)),
+          )
+        }
+      }
+      beacon.position.set(q.x, base + 0.12, -q.z)
       beacon.scale.setScalar((1 - drop) * (1 + wave))
       beacon.visible = on
       if (!on) return
+      this.reactions.bundle(q, index)
       for (let n = 0; n < q.count; n++) {
-        const a = n * 2.4 + (moving ? t * 1.6 : 0)
+        const a = n * 2.4 + (moving ? t * 0.75 : 0)
         const r = 0.35 + 0.24 * Math.sqrt(n)
+        const hop = moving ? Math.max(0, Math.sin(t * 9.5 - n * 2.67)) ** 2 : 0
+        const lean = moving ? Math.sin(t * 5 + n * 3.8) : 0
+        const face = T.MathUtils.clamp(Math.atan2(g.p.x - q.x, Math.max(1, q.z - g.p.z)), -0.91, 0.91)
+        if (index >= 62) break
         addLane(
           q.x + Math.sin(a) * r,
-          q.y + 0.55 + wave + drop * (3 + (n % 3)),
+          base + 0.45 + 0.46 * hop + wave + drop * (3 + (n % 3)),
           -q.z + Math.cos(a) * r,
           0.62,
           0xffc04d,
-          drop * 5,
-          moving ? t * 2 : 0,
-          drop * 4,
+          drop * 5 - 0.29 * hop,
+          moving ? face - this.face + 0.21 * lean : 0,
+          drop * 4 + 0.32 * lean,
         )
+        if (moving) this.lanes.expression.setXYZW(index - 1, face, 0.87 + hop * 0.29, -0.83, lean)
       }
     })
-    shadows.count = Math.min(index, shadows.instanceMatrix.count)
+    shadows.count = shadowCount
+    shadows.visible = shadowCount > 0
     if (shadows.visible) shadows.instanceMatrix.needsUpdate = true
+    this.wardrobe.hats.count = index
     this.lanes.count = index
     this.lanes.instanceMatrix.needsUpdate = true
+    this.lanes.expression.needsUpdate = true
+    this.lanes.drive.needsUpdate = true
     if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
     if (moving && !settings.low && !below && this.hero.visible && !g.boss.active && !g.glide) {
       const thrust = Math.min(
         1.3,
         0.12 +
           m.running * 0.66 +
-          (rail || slide || g.tunnel ? 0.4 : 0) +
+          (rail || slide || g.tunnel || pipe ? 0.4 : 0) +
           m.takeoff * 0.6 +
           m.fold * 0.3 +
           Math.abs(m.lift) * 0.25,
       )
       this.exhaust.update(
-        this.hull,
+        this.fins,
         this.camera,
         t,
-        thrust,
-        g.tunnel?.armed || g.tunnel?.boost
-          ? gold
-          : g.mega
-            ? 0xf66aff
-            : (g.tight > 0.55 && !rail) || g.boostUntil > g.tick
-              ? mint
-              : amber,
+        Math.min(1.5, thrust * (this.springTime >= this.landTime && m.takeoff ? 1 : landing.power)),
+        pipe && !pipe.flight && surge < 0.35
+          ? 0xc36aff
+          : g.tunnel?.armed || g.tunnel?.boost || pipe
+            ? gold
+            : g.mega
+              ? 0xf66aff
+              : (g.tight > 0.55 && !rail) || g.boostUntil > g.tick
+                ? mint
+                : amber,
+        // A boosted U-turn can put the oldest samples back in front of
+        // the rider. Limit the visible plume to one camera arm.
+        g.link ? Math.min(1, (g.mega ? 14 : 19) / g.railSpeed) : 1,
       )
     } else this.exhaust.clear()
     if (moving && !g.tunnel && t - this.landTime < 0.48) {
-      const hit = g.touchdown
-      const floor = hit
-        ? (g.lifts.find((s) => s.id === hit.surface.id) ??
-          g.moving.find((s) => s.id === hit.surface.id) ??
-          hit.surface)
-        : undefined
       this.touchdown.update(
-        floor && hit ? new T.Vector3(floor.x + hit.x, floor.y, -floor.z - hit.z) : p,
+        g,
         this.landTime,
         t - this.landTime,
         this.impact,
-        g.tight > 0.55,
         this.perfectTime === this.landTime,
-        floor,
+        settings.low,
       )
     } else this.touchdown.clear()
 
-    const runout =
-      moving && g.ground && g.course.rails.find((r) => r.to.id === g.ground && g.p.z < r.path.at(-1)!.z + 10)
-    const shot =
-      moving && g.link
-        ? railShot(g.link.path, g.rail)
-        : runout
-          ? railShot(runout.path, runout.path.at(-1)!.s + g.p.z - runout.path.at(-1)!.z)
-          : undefined
-    if (shot && g.mega) shot.offset.multiplyScalar(1.29)
-    const chase = (shot?.weight ?? 0) * (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.05, 0.9))
+    const pass = this.jumpRail && railJump(this.jumpRail, g.p)
+    if (!pass || t - this.releaseTime > 2) this.jumpRail = undefined
+    const shot = !moving
+      ? undefined
+      : g.link
+        ? railShot(g.link.path, g.rail, g.mega)
+        : this.runout
+          ? railShot(this.runout.path, this.runout.path.at(-1)!.s + (t - this.transferTime) * 20, g.mega)
+          : (pass ?? (falling ? railApproach(g.course.rails, g.p, g.v, g.mega, g.detach / HZ) : undefined))
+    // A ground-level sidestep can still catch a rail halfway along with
+    // no airborne approach. Give the arm time to leave the high overview.
+    const request = (shot?.weight ?? 0) * (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.05, 0.9))
+    const chase = this.resetCamera ? request : Math.min(request, this.chase + 5 * dt)
     const soaring = g.glide
       ? T.MathUtils.smoothstep(g.glide.u, 0, 0.12) * (1 - T.MathUtils.smoothstep(g.glide.u, 0.82, 1))
       : 0
+    const tracking =
+      moving &&
+      !g.tunnel &&
+      !pipe &&
+      !g.ascending &&
+      !g.boss.active &&
+      !rail &&
+      !below &&
+      !g.glide &&
+      !g.split
+    this.line.update(g, dt, this.resetCamera, tracking, vote, support)
     const speedFov =
       moving && !g.boss.active
         ? g.tunnel
           ? (11 + g.tunnel.boost * 13) *
             T.MathUtils.smoothstep(g.tunnel.tube.end - g.p.z, 4, 20) *
             T.MathUtils.smoothstep(g.p.z - g.tunnel.tube.entry.z, 0, 10)
-          : m.running * 2.8 + chase * 25 + soaring * 12 + m.takeoff * 1.5
+          : m.running * 4.8 +
+            g.flow * 5.4 +
+            g.warpPopBoost * 6.2 +
+            chase * 25 +
+            soaring * 12 +
+            (pipe ? 8 + surge * 5 : 0) +
+            m.takeoff * 1.5
         : 0
     const rush = Math.max(
       chase,
       g.tunnel ? 0.62 + 0.38 * g.tunnel.boost : 0,
       slide ? 0.47 * m.running : 0,
+      g.flow * 0.55 + g.warpPopBoost * 0.65,
       T.MathUtils.smoothstep(travel, 13, 19),
       1 - T.MathUtils.smoothstep(t - this.boostTime, 0.17, 0.65),
     )
@@ -1135,26 +1648,76 @@ export class View {
     const nextFov = this.baseFov + speedFov
     // Clip the last overhead gantry when pulling back for a dome entrance.
     this.camera.near = g.boss.active ? (g.boss.charging && moving ? 1.5 : 7) : 0.08
-    this.camera.fov += (nextFov - this.camera.fov) * (this.resetCamera || !moving ? 1 : mix(8))
+    this.camera.fov += (nextFov - this.camera.fov) * ((this.resetCamera && !g.tunnel) || !moving ? 1 : mix(8))
     this.camera.updateProjectionMatrix()
+    const motors =
+      art && g.level === 'rubin' ? (this.motors ??= accelerators(art.root, g.course.rails)) : undefined
+    const hideMotors = settings.reduced || settings.low || Math.cos(this.yaw) < 0.94
+    if (g.ascending || g.boss.active || g.tunnel) motors?.(g, true, this.camera.position, p)
     if (g.tunnel) {
       tunnelCamera(this.camera, p, g.tunnel.tube, settings.reduced)
+      // Carry the last deck shot through the flared inlet in the pilot's frame.
+      this.handoff.apply(this.camera, p, (-p.z - this.inletZ) / 9)
+      this.focus.copy(p)
+      this.resetCamera = false
+      this.draw()
+      return
+    }
+    if (pipe) {
+      // Lead the next turn while keeping the walls and the lip in view.
+      this.yaw = this.pitch = 0
+      const next = Math.min(pipe.lip, distance + 10)
+      const curve = pipe.flight ? 0 : (pipe.center(next) - pipe.center(distance)) / 10
+      const climb = pipe.flight ? 0 : (pipe.floor(next, 0) - pipe.floor(distance, 0)) / 10
+      const look = moving ? curve * 0.37 : 0
+      const dive = pipe.flight ? T.MathUtils.smoothstep(-g.v.y, 0, 25) : 0
+      const behind = pipe.flight ? p.x : pipe.center(Math.max(0, distance - 8))
+      this.aim.set(T.MathUtils.lerp(p.x, behind, 0.6), p.y + 7.8 + dive * 3, p.z + 10.6)
+      const cam = this.camera.position.lerp(this.aim, this.resetCamera ? 1 : mix(14))
+      // The chase arm can lag a steep dive by six metres. Close the gap
+      // before touchdown so the deck camera doesn't cut forward in one frame.
+      const flare = pipe.flight
+        ? 1 - T.MathUtils.smoothstep((pipe.flight.start + pipe.flight.duration - g.tick) / HZ, 0, 0.3)
+        : 0
+      if (flare) {
+        const lag = Math.max(0, -g.v.y) / 14
+        cam.y = Math.min(cam.y, p.y + 8.7 + (2.1 + lag) * (1 - flare))
+      }
+      this.camera.rotation.order = 'YXZ'
+      const weight = this.resetCamera ? 1 : mix(9)
+      const heading = Math.atan2(cam.x - p.x, cam.z - p.z)
+      const pitch = Math.atan2(p.y - cam.y, Math.hypot(cam.x - p.x, cam.z - p.z))
+      this.camera.rotation.y =
+        T.MathUtils.lerp(this.camera.rotation.y, heading * 0.86 - look * 0.42, weight) * (1 - flare)
+      this.camera.rotation.x = T.MathUtils.clamp(
+        T.MathUtils.lerp(
+          T.MathUtils.lerp(this.camera.rotation.x, -0.44 + climb * 0.32 - dive * 0.33, weight),
+          pitch + 0.17,
+          flare,
+        ),
+        pitch - 0.04,
+        pitch + 0.27,
+      )
+      this.camera.rotation.z = T.MathUtils.lerp(
+        this.camera.rotation.z,
+        moving ? slope * 0.135 - look * 0.24 : 0,
+        weight,
+      )
+      // The halfpipe vaults the next switchback. Keep the same line of
+      // gates in view through the fork and the dive onto the lower deck.
+      this.handoff.apply(this.camera, p, releaseProgress)
+      motors?.(g, hideMotors, this.camera.position, p)
+      this.focus.copy(p)
       this.resetCamera = false
       this.draw()
       return
     }
     if (g.ascending) {
       this.yaw = this.pitch = 0
-      const lift = settings.reduced ? 0 : Math.sin((Math.PI * g.liftAge) / liftTicks)
-      const reveal = T.MathUtils.smoothstep(g.liftAge, 84, liftTicks)
-      const center = g.course.arena.x
-      this.aim.set(
-        center + (p.x - center) * 0.7 + 3.2 * lift,
-        p.y + 9.5 - 4.1 * lift - 2.5 * reveal,
-        p.z + 12 - 2 * lift,
-      )
-      this.camera.position.lerp(this.aim, this.resetCamera ? 1 : mix(12))
-      this.camera.lookAt((center + p.x) / 2, p.y + 1.3 + 1.7 * reveal, p.z - 4 - 4 * reveal)
+      const { eye, aim } = liftShot(p, g.boss.center, g.liftAge, settings.reduced)
+      this.camera.position.copy(eye)
+      this.camera.lookAt(aim)
+      this.handoff.apply(this.camera, p, g.liftAge / 30)
       this.focus.copy(p)
       this.resetCamera = false
       this.draw()
@@ -1177,6 +1740,16 @@ export class View {
     if (settings.reduced) aim.set(0, 0, 0)
     aim.add(p)
     const crossing = routeFrame(g.level, g.p.z, this.yaw)
+    const follow =
+      moving && !below
+        ? (1 - start) *
+          (1 - crossing) *
+          (1 - this.room) *
+          (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.02, 0.7))
+        : 0
+    const drive = this.line.drive * follow
+    const air = this.line.air * follow
+    const pan = this.line.pan * follow
     aim.x = T.MathUtils.lerp(aim.x, g.course.arena.x, crossing * 0.64)
     if (g.split) aim.x = (p.x + g.split.right) * 0.5
     if (g.hopper && start) aim.x += 1.55 * start
@@ -1184,20 +1757,55 @@ export class View {
     if (this.resetCamera) this.focus.copy(aim)
     else this.focus.lerp(aim, mix(settings.reduced ? 16 : 9))
     // Follow fast drops soon enough to keep the feet and the projected landing visible.
-    this.focus.y = T.MathUtils.clamp(this.focus.y, p.y - 1.6, p.y + 0.55)
-    let arm = below ? 6.6 : 11.2 - start * 1.65
-    let lift = below ? 2.45 : 10.4 - start * 5.53
+    this.focus.y = T.MathUtils.clamp(this.focus.y, p.y - 1.6 + 0.64 * air, p.y + 0.55)
+    // Stay low enough to read the horizon at speed. Rise with the back
+    // rows as the formation grows so the last thread and ledge stay in shot.
+    const rows = T.MathUtils.smoothstep(g.lanes, 12, 32) * (1 - start)
+    let arm = below ? 6.6 : 11.15 - start * 2.69 + rows * 0.48
+    let lift = below ? 2.45 : 7.65 - start * 2.98 + rows * 0.74
     if (g.split) {
       arm += g.split.spread * 3
       lift += g.split.spread * 2.7
     }
+    // Pull back over an ambush so the whole room fits in the shot.
+    const room = g.course.syncs.find((s) => {
+      const { armed, opened } = g.encounters.foes
+      return armed.has(s.id) && (!opened.has(s.id) || g.tick - opened.get(s.id)! < 30)
+    })
+    this.room += (Number(!!room) - this.room) * (this.resetCamera || settings.reduced ? 1 : mix(3))
+    arm += this.room * 4.4
+    lift += this.room * 2.6
     let offset = below
       ? -0.18
-      : (g.course.slides ? -0.74 : g.level === 'pascal' ? -0.55 : -0.64) * (1 - start) - 0.205 * start
+      : (g.course.slides && !moving ? -0.56 : g.level === 'pascal' ? -0.4 : -0.372 - rows * 0.065) *
+          (1 - start) -
+        0.172 * start
+    arm -= 0.5 * air + 1.05 * drive
+    lift += 3.45 * air - 1.03 * drive
+    // Let 07 rise in the frame but keep the projected landing above the
+    // chassis on descent. Pitch with the boom, never with steering input.
+    offset += 0.02 * drive - 0.206 * air - 0.5 * this.line.grade * follow
+    if (g.hopper && !below && (falling || g.ground === vent.id)) {
+      // Shorten the boom over the far lip of the turntable. Hold that
+      // sightline through the bottom of the dive and unwind on ascent.
+      const { smoothstep } = T.MathUtils
+      const dive =
+        smoothstep(g.p.z, 21, 26) *
+        (1 - smoothstep(g.p.z, 30, 34)) *
+        (1 - smoothstep(Math.abs(p.x - vent.x), 2.8, 6)) *
+        (1 - smoothstep(p.y + Math.min(g.v.y, 0) * 0.13, -2, 8))
+      arm -= 4.7 * dive
+      lift += 3.2 * dive
+      offset -= 0.52 * dive
+    }
     // Reveal the dome's iris before handing the shot to the arena camera.
     if (!g.boss.clear) {
       const distance = g.boss.center.z - g.p.z
-      offset += 0.13 * T.MathUtils.smoothstep(44 - distance, 0, 14) * Math.max(0, Math.cos(this.yaw))
+      offset +=
+        0.13 *
+        T.MathUtils.smoothstep(44 - distance, 0, 14) *
+        T.MathUtils.smoothstep(distance, 5, 25) *
+        Math.max(0, Math.cos(this.yaw))
     }
     // Frame the next bend from the approach and ease back to the chase
     // camera before the player needs to place a jump on the next roof.
@@ -1224,22 +1832,52 @@ export class View {
       lift = T.MathUtils.lerp(lift, 5.4, soaring)
       offset = T.MathUtils.lerp(offset, -0.29 + Math.min(0.24, Math.max(-0.13, g.v.y * 0.021)), soaring)
     }
+    // Let the chase arm carry through contact. The lens levels out with
+    // the chassis, keeping the next lip above the pack on the way out.
+    if (moving && !below && this.landTime !== this.transferTime) {
+      const dip = landing.follow * (1 - start) * (1 - crossing) * (1 - this.room)
+      arm -= 1.42 * dip
+      lift -= 1.63 * dip
+      offset += 0.048 * dip
+    }
     const pos = this.focus
       .clone()
       .add(new T.Vector3(-Math.sin(this.yaw) * arm, lift, Math.cos(this.yaw) * arm))
+    // A three-quarter start separates the first crystals from each
+    // other and from 07. Recenter before the first steering decision.
+    const reveal = g.hopper || settings.reduced ? 0 : start * Math.max(0, 1 - Math.abs(this.yaw) * 2)
+    pos.x += reveal * 1.35 - pan * 0.4
     if (shot) {
       shot.offset.y -= 0.83 * transfer
       pos.lerp(shot.offset.add(p), chase)
     }
-    if (below) pos.y = Math.min(-0.84, pos.y)
+    if (below) pos.y = Math.min(-1.05, pos.y)
+    const releasing = releaseProgress < 1
+    const lastHeight = this.camera.position.y
     if (
       this.resetCamera ||
+      releasing ||
       this.camera.position.lengthSq() === 0 ||
       pos.distanceTo(this.camera.position) > 20
     )
       this.camera.position.copy(pos)
-    else this.camera.position.lerp(pos, mix(below ? 22 : 14 + chase * 9))
-    this.camera.position.y = Math.min(this.camera.position.y, p.y + lift + 1.15)
+    else this.camera.position.lerp(pos, T.MathUtils.lerp(mix(below ? 22 : 14), mix(50), chase))
+    // Glide through the spring on the way to the bypass. Trim the foreground
+    // during the descent so the spring can't eclipse the falling formation.
+    if (below) {
+      this.camera.near = Math.max(
+        0.08,
+        (this.camera.position.distanceTo(p) - 2.4) * (1 - T.MathUtils.smoothstep(g.p.z, 7, 10)),
+      )
+      this.camera.updateProjectionMatrix()
+    } else this.camera.position.y = Math.min(this.camera.position.y, p.y + lift + 1.15)
+    // Tactile micro-camera shake on Warp Pops, stomps, lock breaks, and hits.
+    const shakeAge = t - this.shakeTime
+    if (moving && shakeAge >= 0 && shakeAge < 0.22 && this.shakePower > 0) {
+      const decay = (1 - shakeAge / 0.22) ** 2 * this.shakePower
+      this.camera.position.x += Math.sin(clock * 73) * decay
+      this.camera.position.y += Math.cos(clock * 91) * decay * 0.75
+    }
     const origin = p.clone()
     origin.y += 0.9
     const ray = new T.Ray(origin, this.camera.position.clone().sub(origin).normalize())
@@ -1254,25 +1892,64 @@ export class View {
           this.camera.position.copy(hit).lerp(origin, 0.06)
         }
       }
+    // Stay above the rim through the entire fall, even after 07
+    // emerges on the far side. The depth test clears the window.
+    const blocked =
+      overhead &&
+      ((behindRim && !support) ||
+        fallClearance(p, this.camera.position, ray.direction.negate(), overhead, g.lanes))
+    if (blocked || pass) {
+      this.fallWindow.visible = true
+      this.fallWindow.position.copy(this.locator.position)
+      cutaway.size.value = this.hero.scale.x
+      cutaway.falling.value = !!blocked && !pass
+    }
+    if (!this.resetCamera && !releasing && !shot && !below && !g.ride && !g.glide && !g.split) {
+      const descent = blocked ? 3 : 26
+      this.camera.position.y = Math.max(this.camera.position.y, lastHeight - dt * descent)
+    }
     this.camera.rotation.order = 'YXZ'
-    const snap = this.resetCamera || !moving
-    this.chase += (chase - this.chase) * (snap ? 1 : mix(16))
+    const snap = this.resetCamera || !moving || releasing
+    this.chase += (chase - this.chase) * (snap || chase > this.chase ? 1 : mix(24))
     this.bank +=
       ((shot?.turn ?? 0) * chase + (moving ? (g.glide?.bank ?? 0) * soaring * 0.14 : 0) - this.bank) *
-      (snap ? 1 : mix(8))
+      (snap ? 1 : mix(13))
     const toHero = p.clone().sub(this.camera.position)
     const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))
-    const heading = Math.atan2(toHero.x, -toHero.z) + 0.095 * this.bank
-    this.camera.rotation.y = -T.MathUtils.lerp(this.yaw, heading, this.chase)
+    const heading = Math.atan2(toHero.x, -toHero.z) + 0.14 * this.bank
+    this.camera.rotation.y = -T.MathUtils.lerp(this.yaw - reveal * 0.12 + 0.045 * pan, heading, this.chase)
     this.camera.rotation.z = this.bank * 0.149
     const target = T.MathUtils.lerp(offset, angle + 0.28, this.chase) + this.pitch
     this.camera.rotation.x +=
-      (target - this.camera.rotation.x) * (this.resetCamera ? 1 : mix(12 + this.chase * 10))
+      (target - this.camera.rotation.x) * (this.resetCamera || releasing ? 1 : mix(12 + this.chase * 10))
     this.resetCamera = false
-    this.camera.rotation.x = T.MathUtils.clamp(this.camera.rotation.x, angle - 0.12, angle + 0.345)
+    this.camera.rotation.x = T.MathUtils.clamp(
+      this.camera.rotation.x,
+      angle - 0.12,
+      angle + (below ? 0.15 : 0.345 - 0.071 * air - 0.041 * T.MathUtils.smoothstep(-g.v.y, 13, 23)),
+    )
+    this.handoff.apply(this.camera, p, releaseProgress)
+    motors?.(g, hideMotors, this.camera.position, p)
     this.draw(intro?.cameraFor(this.camera))
   }
+  // A rear-view strip under the header while the Memory Wall is on.
+  private reflect() {
+    const r = this.renderer
+    // Matches #wall in style.css.
+    const short = innerHeight <= 480
+    const w = Math.min(420, innerWidth * (short ? 0.27 : 0.4)),
+      h = w / this.mirror.aspect
+    const x = innerWidth * (short ? 0.4 : 0.5) - w / 2,
+      y = innerHeight - h - (short ? 8 : 74)
+    this.mirror.updateMatrixWorld()
+    this.threats.frameWall(this.mirror)
+    r.setViewport(x, y, w, h)
+    const scale = r.getPixelRatio()
+    this.mirrorBloom.draw(r, this.scene, this.mirror, Math.ceil(w * scale), Math.ceil(h * scale))
+    r.setViewport(0, 0, innerWidth, innerHeight)
+  }
   finish(g: Game, elapsed: number, dt: number) {
+    this.mirrored = false
     const s = g.course.terrain.find((q) => q.id === 'port')!
     this.hardware.get(g.level)!.celebrate(elapsed)
     const mix = 1 - Math.exp(-dt * 9)
@@ -1285,7 +1962,9 @@ export class View {
     // The default scene update also walks every cached course and hidden
     // actor. Update visible branches parent-first, including newly shown ones.
     this.scene.traverseVisible((object) => object.updateWorldMatrix(false, false, true))
-    if (this.low) this.renderer.render(this.scene, camera)
-    else this.bloom.draw(this.renderer, this.scene, camera)
+    this.threats.frameWall(camera)
+    if (!this.low) updateDeckLights(this.hero, this.coins, this.actors, this.threats)
+    this.bloom.draw(this.renderer, this.scene, camera)
+    if (this.mirrored) this.reflect()
   }
 }

@@ -7,6 +7,10 @@ export const openings = {
   right: { x: 1, y: 0 },
   up: { x: 0, y: 1 },
   down: { x: 0, y: -1 },
+  '↙': { x: -1, y: -1 },
+  '↗': { x: 1, y: 1 },
+  '↖': { x: -1, y: 1 },
+  '↘': { x: 1, y: -1 },
 }
 export type Opening = keyof typeof openings
 type Corner = '↖' | '↗' | '↘' | '↙'
@@ -16,12 +20,22 @@ export const edge = 1.15
 export const bank = 3.25
 export const packetRadius = 1.5
 const burstTicks = 72
+export type Gate = {
+  z: number
+  opening: Opening
+  // On InfiniBand the gold target sits in the wall itself.
+  packet: Point & { corner: Corner }
+  portRadius: number
+  express: boolean
+}
 export type Tunnel = {
+  name: 'NVLink' | 'InfiniBand'
+  speed: number
   bend: (u: number) => { x: number; y: number }
   entry: Surface
   exit: Surface
   end: number
-  walls: { z: number; opening: Opening; packet: Point & { corner: Corner } }[]
+  walls: Gate[]
 }
 
 // Keep progress per pilot. The live player, their rival and a saved run
@@ -32,7 +46,7 @@ export type TunnelRun = {
   hits: number
   start: number
   z: number
-  packet: number
+  packet: number // Index of the next pickup, or -1 on a port-only route.
   loaded: boolean
   armed: boolean
   streak: number
@@ -59,15 +73,20 @@ export function withTunnel(
   spacing: number,
   pattern: [Opening, Corner][],
   bend: Tunnel['bend'],
+  kind: 'standard' | 'socket' | 'switch' = 'standard',
 ): Course {
   const entry = c.terrain.find((s) => s.id === id)!
   const walls = pattern.map(([opening, corner], i) => {
     const z = entry.z + 42 + spacing * i
     // Packet coordinates are relative to the conduit axis at the pickup,
     // never to the destination gate, which may be on the far side of a bend.
-    const x = corner === '↖' || corner === '↙' ? -bank : bank
-    const y = corner === '↖' || corner === '↗' ? bank : -bank
-    return { z, opening, packet: { x, y, z: z - (i ? spacing : 42) * 0.48, corner } }
+    const express = kind === 'switch'
+    const { x, y } = openings[corner]
+    const diagonal = openings[opening].x !== 0 && openings[opening].y !== 0
+    const portRadius = diagonal ? 1.65 : kind === 'standard' ? 0 : 2.25
+    const packetZ = express ? z : z - (i ? spacing : 42) * 0.48
+    const packet = { x: x * bank, y: y * bank, z: packetZ, corner }
+    return { z, opening, packet, portRadius, express }
   })
   const end = walls.at(-1)!.z + 24
   const exit = { ...entry, id: 'tunnelExit', z: end + 4 }
@@ -89,7 +108,15 @@ export function withTunnel(
   )
   return {
     ...c,
-    tunnel: { entry, exit, walls, end, bend },
+    tunnel: {
+      entry,
+      exit,
+      walls,
+      end,
+      bend,
+      name: kind === 'switch' ? 'InfiniBand' : 'NVLink',
+      speed: kind === 'switch' ? 30 : tunnelSpeed,
+    },
     terrain: [...c.terrain.map(shift), exit],
     checkpoints: [...c.checkpoints, exit.id],
     finish: c.finish + length,
@@ -121,7 +148,7 @@ export function enterTunnel(g: Game) {
     hits: 0,
     start: g.tick,
     z: g.p.z,
-    packet: 0,
+    packet: tube.name === 'InfiniBand' ? -1 : 0,
     loaded: false,
     armed: false,
     streak: 0,
@@ -137,23 +164,28 @@ export function enterTunnel(g: Game) {
 }
 
 // The HUD and the impact test use the same local coordinates, even on bends.
-export function aligned(p: Point, axis: { x: number; y: number }, opening: Opening) {
-  const dir = openings[opening]
-  return (p.x - axis.x) * dir.x + (p.y - (axis.y - 0.8)) * dir.y >= edge + 0.6
+export function passage(p: Point, axis: { x: number; y: number }, wall: Gate) {
+  const x = p.x - axis.x,
+    y = p.y + 0.8 - axis.y
+  const dir = openings[wall.opening]
+  if (wall.express && Math.hypot(x - wall.packet.x, y - wall.packet.y) <= packetRadius) return 'gold'
+  if (wall.portRadius) {
+    if (Math.hypot(x - dir.x * bank, y - dir.y * bank) <= wall.portRadius) return 'mint'
+  } else if (x * dir.x + y * dir.y >= edge + 0.6) return 'mint'
 }
 
 export function fly(g: Game, input: Input) {
   const run = g.tunnel!
-  const { entry, walls, end, exit } = run.tube
+  const { entry, walls, end, exit, speed: pace } = run.tube
   // Add only the distance earned from peer copies. Unboosted runs retain
   // the exact tick of every gate and the moving platforms after the exit.
   run.boost = Math.max(0, 1 - (g.tick - run.burst) / burstTicks)
   const extra = run.boost * (12 + 2 * Math.min(3, run.streak - 1))
   run.distance += extra / HZ
-  const z = run.z + ((g.tick - run.start) * tunnelSpeed) / HZ + run.distance
+  const z = run.z + ((g.tick - run.start) * pace) / HZ + run.distance
   const wall = walls[run.next]
   // Hold a direction to bank to that side. Release to return to center.
-  // Axes are independent so a diagonal can clear either matching opening.
+  // Independent axes allow diagonal gates and a quick return to one axis.
   const steer = (n = 0) => (wall && Math.abs(n) > 0.28 ? Math.sign(n) * bank : 0)
   const move = (a: number, b: number) => Math.max(-22, Math.min(22, (b - a) * HZ))
   const previous = center(run.tube, g.p.z)
@@ -161,7 +193,7 @@ export function fly(g: Game, input: Input) {
   // Carry the current steering offset around bends, even on a reversal.
   g.v.x = move(g.p.x, previous.x + steer(input.x)) + (axis.x - previous.x) * HZ
   g.v.y = move(g.p.y, wall ? previous.y - 0.8 + steer(input.z) : entry.y) + (axis.y - previous.y) * HZ
-  g.v.z = tunnelSpeed + extra
+  g.v.z = pace + extra
   g.p.x += g.v.x / HZ
   g.p.y += g.v.y / HZ
   g.p.z = z
@@ -177,8 +209,8 @@ export function fly(g: Game, input: Input) {
   if (run.loaded && input.jump) run.armed = true
   if (wall && z >= wall.z) {
     run.next++
-    const clear = aligned(g.p, axis, wall.opening)
-    if (clear && run.armed) {
+    const clear = passage(g.p, axis, wall)
+    if (clear === 'gold' || (clear && run.armed)) {
       run.burst = g.tick
       run.boost = 1
       if (++run.copies === 2) g.shared = Math.max(g.shared, 4)

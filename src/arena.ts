@@ -2,11 +2,11 @@
 export const arenaRadius = 16
 export const deckRadius = arenaRadius + 2
 export const liftHeight = 20
-export const liftTicks = 180
+export const liftTicks = 96
 
 export function liftTravel(age: number) {
-  // Leave time for the clamps to engage and for the deck to settle.
-  const u = Math.max(0, Math.min(1, (age - 12) / (liftTicks - 30)))
+  // Fast, high-energy 0.8s launch tube straight into active combat.
+  const u = Math.max(0, Math.min(1, (age - 6) / (liftTicks - 14)))
   return u * u * (3 - 2 * u)
 }
 

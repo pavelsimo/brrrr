@@ -1,9 +1,12 @@
+import { deckFace, housing, inlay } from './deck.ts'
+import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
 import { pulseCity } from './pulse-view.ts'
 import { railArt, skyline } from './rail-view.ts'
 import { skyway } from './skyways.ts'
 import * as T from 'three'
-import { arrows, barrierArt, guide, slab } from './board.ts'
+import { barrierArt, guide, slab } from './board.ts'
 import { courses, type Level } from './levels.ts'
+import type { FlightPath } from './glide.ts'
 import {
   add,
   box,
@@ -11,6 +14,7 @@ import {
   steel,
   copper,
   metal,
+  localLights,
   bright,
   amber,
   halo,
@@ -20,36 +24,148 @@ import {
   tau,
 } from './geometry.ts'
 
-export function stage(level: Level) {
+// Fixed circular landings sit on a flared radiator. Carry the punch pattern
+// through from the shafts, leaving the bright playable rim above the vents.
+const radiator = metal(0x38536b, 0.64, 0.34)
+radiator.onBeforeCompile = (shader, renderer) => {
+  localLights(shader, renderer)
+  shaftLights(shader)
+  const vars = 'varying vec4 fin; varying vec3 lightColor;\n'
+  shader.vertexShader =
+    vars +
+    'attribute vec4 plate; attribute vec3 ink;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nfin=plate; lightColor=ink;',
+    )
+  shader.fragmentShader =
+    vars +
+    shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+    float h=fin.y;
+    float arc=fin.x;
+    float aa=clamp(.53*max(fwidth(h),fwidth(arc)*fin.z*6.28),.002,.14);
+    float band=1.-smoothstep(.31,.37,abs(h-.80));
+    float seams=abs(fract(arc*12.)-.5);
+    float cut=smoothstep(.372,.41,seams);
+    if(h<1.38){
+      // A warm internal baffle behind a stamped, staggered metal grille.
+      vec2 uv=vec2(arc*fin.w,(h-.8)*5.+.5);
+      uv.x+=.5*mod(floor(uv.y),2.);
+      float hole=length(fract(uv)-.5);
+      float open=1.-smoothstep(.265-aa*4.,.344+aa*4.,hole);
+      open=mix(open,.3,smoothstep(.032,.086,aa));
+      float rib=1.-smoothstep(.04,.06,seams);
+      float vent=band*(1.-cut);
+      float led=1.-smoothstep(.035,.045+aa,abs(h-.436));
+      float bolt=1.-smoothstep(.041,.062+aa,length(vec2((seams-.5)*1.3,h-.78)));
+      diffuseColor.rgb=mix(vec3(.16,.27,.39),vec3(.025,.056,.104),vent);
+      diffuseColor.rgb*=1.-.86*max(bolt,open*vent);
+      diffuseColor.rgb+=vec3(.41,.14,.037)*smoothstep(.965,1.3,h);
+      totalEmissiveRadiance+=lightColor*(.39*led+.17*vent*open);
+      totalEmissiveRadiance+=vec3(.078,.032,.013)*vent*open;
+      totalEmissiveRadiance+=vec3(.09,.112,.14)*rib*band*.25;
+    }else{
+      float sleeve=1.-smoothstep(.88,.9,abs(h-2.52));
+      float turn=fract((h-1.6)*2.65);
+      float ring=smoothstep(.57,.61,turn);
+      float groove=smoothstep(.85,.89,turn);
+      float pipe=1.-smoothstep(.063,.099,seams);
+      diffuseColor.rgb*=.71-.59*pipe;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.174,.035),sleeve*ring);
+      diffuseColor.rgb*=1.-.73*sleeve*groove;
+      totalEmissiveRadiance+=lightColor*sleeve*(.03+.42*(1.-ring))*(1.-cut);
+      totalEmissiveRadiance+=vec3(.012,.036,.083)*pipe;
+    }
+  `,
+    )
+}
+function pedestal(g: T.Group, level: Level, x: number, y: number, z: number, r: number, color: T.Color) {
+  const base = grateHeight(level, x, z)
+  const height = y - (base ?? y - 26)
+  // Turn a single profile including the undercut behind the top plate.
+  const profile = [
+    [1.32, height],
+    [1.32, 3.8],
+    [1.64, 3.62],
+    [1.64, 3.46],
+    [1.52, 3.36],
+    [1.52, 1.7],
+    [1.8, 1.55],
+    [1.8, 1.37],
+    [1.55, 1.3],
+    [r - 0.38, 1.3],
+    [r - 0.12, 1.12],
+    [r - 0.12, 0.51],
+    [r - 0.05, 0.42],
+    [r - 0.05, 0.24],
+  ]
+  const sides = 40
+  const geo = new T.LatheGeometry(
+    profile.map(([radius, h]) => new T.Vector2(radius, -h)),
+    sides,
+  )
+  const pos = geo.attributes.position
+  const plate = new T.BufferAttribute(new Float32Array(pos.count * 4), 4)
+  const ink = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  for (let i = 0; i < pos.count; i++) {
+    plate.setXYZW(i, Math.floor(i / profile.length) / sides, -pos.getY(i), r, Math.round(r * 2.7) * 12)
+    ink.setXYZ(i, color.r, color.g, color.b)
+  }
+  geo.setAttribute('plate', plate)
+  geo.setAttribute('ink', ink)
+  add(g, new T.Mesh(geo, radiator), x, y, -z)
+  if (base !== undefined) {
+    drum(g, black, 2.1, 0.55, 0, 24).position.set(x, base + 0.14, -z)
+    drum(g, copper, 1.87, 0.15, 0, 24).position.set(x, base + 0.48, -z)
+    drum(g, steel, 1.66, 0.35, 0, 24).position.set(x, base + 0.68, -z)
+  }
+}
+
+export function stage(level: Level, flights: readonly FlightPath[]) {
   const course = courses[level],
     root = new T.Group(),
     g = add(root, new T.Group())
   const volta = level === 'volta',
     ampere = level === 'ampere'
-  const fans: T.Group[] = []
   const extra = !!course.slides || level === 'maxwell' || level === 'pascal'
   const neon = bright(course.color, 1.3),
-    low = bright(course.color, 0.28)
-  const accent = bright(volta ? 0xffbe50 : ampere ? 0xff7f36 : 0xff508d, 1.25)
+    low = bright(course.color, 0.19)
+  low.color.lerp(new T.Color(0x415678), 0.26)
+  const accent = bright(volta ? 0xffbe50 : ampere ? 0xff7f36 : 0xff508d, 0.32)
   const gold = bright(amber, 1.45)
   const paint = metal(volta ? 0x106758 : ampere ? 0x17507d : 0x492472, 0.35, 0.42)
   const lit = bright(course.color, 0.65)
   const towers = metal(level === 'rubin' ? 0x123353 : volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
+  // Build each well into the trench. The fixed guard shares the static
+  // metal batches so the moving parts never need a cutout shader.
+  for (const [z, y, r, x] of floorIntakes(level)) {
+    const h = y - 0.61 * r + 16
+    housing(g, 2.4 * r, h, 2.4 * r, x, h / 2 - 16, -z)
+    box(g, steel, 2.5 * r, 0.27, 2.5 * r, x, y - r * 0.63, -z)
+    for (let i = 0; i < 6; i++) {
+      const radius = r * (0.26 + 0.14 * i)
+      const ring = new T.RingGeometry(radius - 0.07, radius + 0.07, 32 + i * 4)
+      add(g, new T.Mesh(ring, steel), x, y + 0.032 * r, -z).rotation.x = -Math.PI / 2
+      box(g, black, r * 2.15, 0.18, 0.21, x, y + 0.035 * r, -z).rotation.y = (i * tau) / 12
+    }
+  }
   for (const s of course.terrain) {
-    if (s.id === 'dome' || s.id === 'elevator') continue
+    if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
     if (s.w) {
-      slab(g, s, s.id === 'port' ? gold : neon)
+      const supported = slab(g, s, s.id === 'port' ? gold : neon, level)
       if (
         !course.pulses?.[s.id] &&
         s.d! >= 11 &&
         !course.matrices.has(s.id) &&
         !course.rails.some((link) => link.from === s)
       )
-        guide(g, s, course.terrain, z + 1, neon)
-      if (s.w >= 10) {
+        guide(g, s, course.terrain, z + 1, neon, flights.find((path) => path.from === s)?.pad.z)
+      if (s.w >= 10 && !supported) {
         const h = y + 16
-        box(g, towers, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
+        housing(g, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
         for (let i = 0; i < 6; i++)
           box(g, i === 1 ? paint : steel, s.w - 0.5, 0.24, s.d! - 0.5, x, y - 2.2 - 1.6 * i, -z)
         for (const sign of [-1, 1])
@@ -58,16 +174,11 @@ export function stage(level: Level) {
     } else {
       const boost = course.pads.includes(s.id),
         rim = boost ? gold : neon
-      drum(g, black, s.r, 1.25, 0).position.set(x, y - 0.68, -z)
-      drum(g, paint, s.r - 0.14, 0.13, 0).position.set(x, y - 0.07, -z)
-      for (let j = 0; j < 3; j++)
-        hoop(g, j === 1 ? copper : rim, s.r - 0.11 - j * 0.34, 0.066).position.set(x, y, -z)
-      drum(g, steel, 1.3, 25, 0, 24).position.set(x, y - 13.5, -z)
-      for (let j = 0; j < 6; j++)
-        drum(g, j % 2 ? copper : rim, 1.77, 0.21, 0, 24).position.set(x, y - 1.4 - j * 0.51, -z)
+      deckFace(g, rim, 2 * s.r, 2 * s.r, x, y, -z, s.id, true)
+      pedestal(g, level, x, y, z, s.r, rim.color)
       if (boost) {
-        arrows(g, x, y, z + 0.7, 0, gold)
-        halo(g, amber, 6, 0.45, x, y + 0.27, -z)
+        const diameter = Math.min(3.83, s.r * 1.25)
+        inlay(g, x, y, z, 0, gold.color, 'spring', diameter, diameter)
       }
     }
   }
@@ -79,18 +190,36 @@ export function stage(level: Level) {
       drum(mesh, steel, 1.25, 8, 0, 24).position.y = -5
       for (let n = 0; n < 6; n++)
         drum(mesh, n % 2 ? neon : copper, 1.4, 0.26, 0, 24).position.y = -1.42 - 0.58 * n
-      arrows(mesh, 0, 0, 0, 0, neon)
+      inlay(mesh, 0, 0, 0, 0, neon.color, 'forward', 3.64, 3.58)
     } else if (level === 'turing') {
-      for (const sign of [-1, 1]) arrows(mesh, sign * 1.52, 0, 0, (sign * Math.PI) / 2, neon)
-    } else
+      inlay(mesh, 0, 0, 0, 0, neon.color, 'pinch', s.w! * 0.62, s.d! * 0.35)
+    } else {
+      inlay(mesh, 0, 0, 0, 0, gold.color, 'slide', Math.min(4.7, s.w! * 0.62), 3.2)
       for (const sign of [-1, 1]) {
-        arrows(mesh, sign * 1.1, 0, 0, (-sign * Math.PI) / 2, gold)
         // Stop the tracks short of Blackwell's walkable west stairway.
-        const left = s.id.startsWith('shift') ? -4 : -19
-        const center = (left + 19) / 2
-        box(g, copper, 19 - left, 0.22, 0.33, center, s.y - 1.8, -s.z + sign * 2.7)
-        box(g, low, 19 - left, 0.07, 0.07, center, s.y - 1.66, -s.z + sign * 2.7)
+        const left = s.id.startsWith('shift') ? -4 : intakeAt(level, -1, s.z, 3) ? -15.6 : -19
+        const right = intakeAt(level, 1, s.z, 3) ? 15.6 : 19
+        const center = (left + right) / 2
+        const z = -s.z + sign * 2.7
+        box(g, copper, right - left, 0.22, 0.33, center, s.y - 1.8, z)
+        box(g, low, right - left, 0.07, 0.07, center, s.y - 1.66, z)
+        // The rails terminate on independent bearings clear of the rotor.
+        for (const x of [left, right]) {
+          if (Math.abs(x) !== 15.6) continue
+          box(g, steel, 0.74, s.y + 14, 0.72, x, (s.y - 18) / 2, z)
+          box(g, black, 1.22, 1.14, 1.14, x, s.y - 1.91, z)
+          box(g, copper, 1.27, 0.23, 1.25, x, s.y - 1.47, z)
+          box(g, lit, 0.68, 0.11, 0.08, x, s.y - 1.83, z + 0.57)
+        }
+        // The jaws travel with the deck, around the fixed guide rails.
+        for (const end of [-1, 1]) {
+          const x = end * (s.w! / 2 - 0.86)
+          box(mesh, steel, 1.23, 0.79, 0.79, x, -1.65, sign * 2.7)
+          box(mesh, black, 0.97, 0.44, 0.85, x, -1.72, sign * 2.7)
+          box(mesh, copper, 0.76, 0.23, 0.87, x, -1.72, sign * 2.7)
+        }
       }
+    }
     batch(mesh)
     return mesh
   })
@@ -106,12 +235,13 @@ export function stage(level: Level) {
     else if (level === 'rubin') skyline(g, length, neon)
     else skyway(level, g, root, neon, gold)
     batch(g, 'course')
-    return { root, barriers, lifts, initial, scenery: g, fans }
+    return { root, barriers, lifts, initial, scenery: g }
   }
   for (const sign of [-1, 1]) {
     for (let i = 0; i < length / 6; i++) {
-      const z = i * 6 - 7,
-        x = sign * (24 + 2 * Math.sin(i * 7)),
+      const z = i * 6 - 7
+      if (intakeAt(level, sign, z, 3)) continue
+      const x = sign * (24 + 2 * Math.sin(i * 7)),
         top =
           (volta ? 4 : ampere ? 12 : 19) +
           z * (volta ? 0.095 : ampere ? 0.055 : 0.16) +
@@ -125,10 +255,22 @@ export function stage(level: Level) {
         // Copper windings sit on a forest of porcelain insulators.
         drum(g, paint, 2.68, top + 17, 0, 24).position.set(x, (top - 17) / 2, -z)
         for (let j = 0; j < 7; j++)
-          drum(g, j % 3 ? copper : neon, 2.84, 0.26, 0, 24).position.set(x, top - 0.7 * j, -z)
+          drum(g, j % 3 ? copper : low, 2.84, 0.26, 0, 24).position.set(x, top - 0.7 * j, -z)
+        // Long porcelain cores are jacketed in staggered broad copper taps.
+        const first = top - 8 - (i % 3) * 1.7
+        for (let band = first; band > -14; band -= 10.8) {
+          drum(g, steel, 2.77, 0.92, 0, 16).position.set(x, band, -z)
+          drum(g, copper, 2.83, 0.24, 0, 16).position.set(x, band + 0.16, -z)
+          drum(g, low, 2.82, 0.096, 0, 16).position.set(x, band - 0.21, -z)
+        }
+        for (const lane of [-1, 1]) {
+          const tx = x - sign * 2.52
+          box(g, steel, 0.31, top + 11, 0.36, tx, (top - 21) / 2, -z + lane * 0.76)
+          box(g, copper, 0.12, top + 11, 0.17, tx - sign * 0.17, (top - 21) / 2, -z + lane * 0.76)
+        }
         drum(g, steel, 1.9, 1, 0, 24).position.set(x, top + 0.5, -z)
         drum(g, accent, 0.54, 1.36, 0, 24).position.set(x, top + 1.6, -z)
-        if (i % 3 === 0) halo(g, course.color, 8, 0.35, x, top + 0.6, -z)
+        if (i % 3 === 0) halo(g, course.color, 8, 0.2, x, top + 0.6, -z)
       } else if (ampere) {
         // Coolant manifolds, fins and the two memory banks.
         box(g, paint, 6, top + 16, 5.1, x, (top - 16) / 2, -z)
@@ -140,7 +282,7 @@ export function stage(level: Level) {
           const pipe = drum(g, copper, 0.75, top + 15, 0, 16)
           pipe.position.set(x - sign * 4.9, (top - 17) / 2, -z)
           for (let n = 0; n < 5; n++)
-            drum(g, neon, 0.84, 0.17, 0, 16).position.set(pipe.position.x, top - 3 - n * 3.5, -z)
+            drum(g, low, 0.84, 0.17, 0, 16).position.set(pipe.position.x, top - 3 - n * 3.5, -z)
         }
       } else {
         box(g, black, 5, top + 20, 5, x, (top - 20) / 2, -z, 0.28)
@@ -154,27 +296,12 @@ export function stage(level: Level) {
   for (let i = 0; i < 5; i++) {
     const z = 24 + i * 38,
       y = z * (volta ? 0.095 : ampere ? 0.05 : 0.16)
-    if (ampere) {
-      for (const sign of [-1, 1]) {
-        const x = sign * 20
-        hoop(g, neon, 5, 0.15, 0, false).position.set(x, y + 3, -z)
-        const fan = add(root, new T.Group(), x, y + 3, -z)
-        fans.push(fan)
-        for (let j = 0; j < 12; j++) {
-          const a = (j * tau) / 12
-          box(fan, copper, 1.1, 2.6, 0.42, 3.1 * Math.sin(a), 3.1 * Math.cos(a), 0).rotation.z = -a + 0.37
-        }
-        batch(fan)
-        const hub = drum(g, steel, 1.75, 1, 0, 24)
-        hub.rotation.x = Math.PI / 2
-        hub.position.set(x, y + 3, -z)
-      }
-    } else {
+    if (!ampere && !intakeAt(level, 1, z) && !intakeAt(level, -1, z)) {
       const radius = volta ? 22 : 18
       for (let j = 0; j < 5; j++) {
         const ring = hoop(
           g,
-          j === 0 ? neon : j === 4 ? accent : volta ? copper : paint,
+          j === 0 ? low : j === 4 ? accent : volta ? copper : paint,
           radius + 0.3 * j,
           0.17,
           0,
@@ -199,5 +326,5 @@ export function stage(level: Level) {
     add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
   }
   batch(g, 'course')
-  return { root, barriers, lifts, initial, scenery: g, fans }
+  return { root, barriers, lifts, initial, scenery: g }
 }

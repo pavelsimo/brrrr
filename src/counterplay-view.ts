@@ -115,7 +115,7 @@ function projectile(level: Level) {
   return shape
 }
 
-export function counterplayArt(parent: T.Group, level: Level) {
+export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[]) {
   const prototype = projectile(level)
   const electric = level === 'volta' || level === 'blackwell'
   const root = add(parent, new T.Group())
@@ -137,17 +137,30 @@ export function counterplayArt(parent: T.Group, level: Level) {
     const slot = add(root, new T.Group())
     const area = add(slot, new T.Group())
     const mark = target(area, 1, red)
-    const shape = add(slot, prototype.clone())
+    const shape = add(root, prototype.clone())
+    const lastScale = new T.Vector3()
+    let caster: Game['boss'] | undefined,
+      released = -1000
     const light = halo(slot, red, 4.6, 0.59)
     const contact = contactShadow(slot, 3.8, 3.8)
     const blast = impact(slot, red)
     const spark = electric ? arc(slot, 0xff463c) : undefined
     const emitter = new T.Vector3()
+    const muzzle = new T.Vector3()
+    let loaded: Game['boss']['volley'][number] | undefined
     return (g: Game, i: number, time: number, still: boolean) => {
       const b = g.boss,
         shot = b.volley[i]
       slot.visible = !!shot && b.phase < shot.land + 41
-      if (!slot.visible) return
+      if (!slot.visible) {
+        // A counterstrike cancels the threat immediately. Let the actual
+        // shell collapse in flight while its warning and shadow go out.
+        const elapsed = b.age - released
+        shape.visible = !still && caster === b && elapsed >= 0 && elapsed < 16
+        if (shape.visible)
+          shape.scale.copy(lastScale).multiplyScalar(1 - T.MathUtils.smoothstep(elapsed, 0, 16))
+        return
+      }
       const { x, z, fromX, fromZ, radius, land, start, parried } = shot
       const age = b.phase - land
       const u = clamp((b.phase - start) / (land - start))
@@ -161,7 +174,7 @@ export function counterplayArt(parent: T.Group, level: Level) {
         ((level === 'blackwell' && b.targetedTower >= 0) || (level === 'ampere' && g.mega)) &&
         Math.hypot(playerX - x, playerZ - z) < radius
       const tint = ready || parried || protectedSpot ? mint : imminent ? 0xff9a18 : red
-      area.position.set(x, 0, -z)
+      area.position.set(x, b.lift, -z)
       area.scale.set(radius, 1, radius)
       const reveal =
         level === 'hopper'
@@ -202,11 +215,57 @@ export function counterplayArt(parent: T.Group, level: Level) {
         const height = startY * (1 - flight) + 0.86 * flight + arcHeight * 4 * flight * (1 - flight)
         const origin = parried && level === 'maxwell' ? 0 : fromX
         shape.position.set(origin + (x - origin) * flight, height, -fromZ + (fromZ - z) * flight)
+        // Hold each round on the moving weapon until release. Freeze
+        // the launch point so follow-through can't drag the shot back.
+        const coil = level === 'tesla',
+          rotor = level === 'rubin'
+        if ((level === 'pascal' || level === 'kepler' || coil || rotor) && !parried && age < 0) {
+          const ram = level === 'pascal'
+          const side =
+            coil || rotor
+              ? b.damage > 0 && b.damage < b.pips - 1
+                ? 1
+                : -1
+              : x < (ram ? b.piston.x : 0)
+                ? -1
+                : 1
+          if (!flight || loaded !== shot) {
+            const wing = wings[side < 0 ? 0 : 1]
+            const body = wing.parent!
+            wing.updateMatrix()
+            body.updateMatrix()
+            if (coil) muzzle.set(side * 1.61, -2.62, 1.66)
+            else if (rotor) muzzle.set(i * 0.98 * side, 0, 1.09 + i * 0.65)
+            else muzzle.set(side * (ram ? 1.8 : 2.4), ram ? -0.08 : 0.1, ram ? 3.1 : 0.86)
+            muzzle.applyMatrix4(wing.matrix).applyMatrix4(body.matrix)
+            loaded = shot
+          }
+          const arc = 4 * flight * (1 - flight)
+          shape.position.set(
+            T.MathUtils.lerp(muzzle.x, x, flight) + side * arc * (ram ? 1.62 : rotor ? 1.6 + i * 0.79 : 0.61),
+            T.MathUtils.lerp(muzzle.y, 0.86, flight) + arc * (ram ? 1.95 : rotor ? 1.1 + i * 0.76 : 2.51),
+            T.MathUtils.lerp(muzzle.z, -z, flight),
+          )
+        }
+        if (level === 'ampere' && fromX && !parried && age < 0) {
+          const wing = wings[fromX < 0 ? 0 : 1]
+          wing.updateMatrix()
+          emitter.set(1.7 * Math.sign(fromX), -0.58, 2.94).applyMatrix4(wing.matrix)
+          const u = clamp(1 + age / 44)
+          shape.position.set(
+            T.MathUtils.lerp(emitter.x, x, u),
+            T.MathUtils.lerp(emitter.y, 0.86, u) + u * (1 - u) * 7.5,
+            T.MathUtils.lerp(emitter.z, -z, u),
+          )
+        }
         shape.scale.setScalar(s)
         shape.rotation.y = time * (level === 'rubin' ? 9 : 3)
         if (level === 'rubin') shape.rotation.x = 0.45
         if (level === 'kepler') shape.rotation.z = time * 3
       }
+      caster = shape.visible ? b : undefined
+      released = b.age
+      lastScale.copy(shape.scale)
       contact(x, -z, fired || rise ? 100 : 10 * (1 - u))
       light.position.copy(shape.position)
       light.material.color.setHex(tint)

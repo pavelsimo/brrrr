@@ -69,6 +69,13 @@ export class Flythrough {
     const t = this.path.getUtoTmapping(distanceFraction(this.progress), 0)
     this.path.getPoint(t, camera.position)
     camera.lookAt(this.direction.getPoint(t).add(camera.position))
+    // Look past overhead struts and bank gently into the moving skyline.
+    // Settle all the way back onto the live lens before the handoff.
+    const wide = 1 - MathUtils.smoothstep(this.progress, 0.76, 1)
+    camera.near = MathUtils.lerp(chase.near, 5.2, wide)
+    camera.rotateX(0.134 * wide)
+    camera.rotateZ(0.044 * wide * Math.sin(this.progress * Math.PI * 3))
+    camera.updateProjectionMatrix()
     return camera
   }
 }

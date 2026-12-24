@@ -1,7 +1,7 @@
 import { HZ, speed, type Point } from './course.ts'
 import type { Game } from './sim.ts'
 
-// A separate route above Hopper's relay. The stick steers the midpoint
+// A separate route above Hopper's fork. The stick steers the midpoint
 // of both packs. Gather changes their separation without changing the aim.
 export function splitRoute(g: Game) {
   const from = g.course.terrain.find((s) => s.id === 'dispatch')!
@@ -80,6 +80,7 @@ export class WarpSplit {
     )
   }
   step(g: Game, x: number) {
+    const before = g.p
     const { to, center, gates } = this.route
     this.steer += Math.max(-8 / HZ, Math.min(8 / HZ, x * 1.6 - this.steer))
     const z = Math.min(to.z, g.p.z + this.speed / HZ)
@@ -111,6 +112,6 @@ export class WarpSplit {
       if (this.hits === gates.length) g.shared = 4
       g.emit('rejoin', this.hits)
     }
-    g.after()
+    g.after(before)
   }
 }

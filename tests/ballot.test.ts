@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, type Input } from '../src/sim.ts'
-import { frames, kepler, rail } from './routes.ts'
+import { frames, rail } from './routes.ts'
 
 function checkTouchdown(g: Game, held: Input) {
   const vote = g.landingVote
@@ -15,10 +15,10 @@ function checkTouchdown(g: Game, held: Input) {
 }
 
 test('the first airborne tick distinguishes a short Volta jump from a close lip catch', () => {
-  for (const runup of [75, 79]) {
+  for (const runup of [70, 71]) {
     const g = new Game('volta')
     for (const i of frames(runup + ' w,1 wj')) g.step(i)
-    if (runup === 75) {
+    if (runup === 70) {
       assert.deepEqual(g.landingVote, { x: 0, y: 1, z: 16, risk: 0, miss: true })
       for (const i of frames('105 w')) g.step(i)
       assert.equal(g.ground, '')
@@ -83,20 +83,27 @@ test('a moving carrier is evaluated at arrival, with camera-relative input and n
 
 test('the preview includes the remaining shuffle motion and stays off during spring flight and rail rides', () => {
   const g = new Game()
-  for (const i of frames(rail).slice(0, 1351)) {
+  for (const i of frames(rail)) {
     g.step(i)
     if (g.flight || g.rail >= 0 || g.ground) assert.equal(g.landingVote, undefined)
+    if (g.ground === 'bus' && g.p.z >= 51) break
   }
+  assert.equal(g.ground, 'bus')
   for (const i of frames('35 awj,1 wdj')) g.step(i)
   assert.ok(g.shuffle)
   g.step({ z: 1 })
   checkTouchdown(g, { z: 1 })
 })
 
-test('a clock pickup during descent changes the predicted braking without consuming the pickup', () => {
-  const g = new Game('kepler')
-  for (const i of frames(kepler).slice(0, 858)) g.step(i)
-  assert.equal(g.encounters.effect, null)
-  checkTouchdown(g, { z: 1, gather: true, brake: true })
-  assert.equal(g.encounters.effect, 'clock')
+test('a pickup on descent replaces an active boost in the forecast without consuming it', () => {
+  const g = new Game('volta')
+  for (const i of frames('95 w,1 wj')) g.step(i)
+  g.encounters.activate(g, 'cache')
+  const used = g.encounters.used
+  assert.ok(g.landingVote)
+  assert.equal(used.size, 0)
+  assert.equal(g.encounters.effect, 'cache')
+  checkTouchdown(g, { z: 1 })
+  assert.equal(g.encounters.effect, 'clone')
+  assert.equal(used.size, 1)
 })

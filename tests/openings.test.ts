@@ -43,11 +43,11 @@ test('Volta runs the gardens and breaks through to the upper coil', () => {
   assert.equal(events.filter((e) => e === 'jump').length, 1)
 })
 
-test('Ampere chains three Cache boosts down the low road and rejoins the bridge', () => {
+test('Ampere chains three Warp Boosts down the low road and rejoins the bridge', () => {
   const { g, events } = branch(
     'ampere',
     0,
-    '64 w,70 wa,40 waj,48 wgb,95 w,40 wa,116 w,26 wd,39 w,29 wd,119 w,28 wdj,40 wg',
+    '64 w,70 wa,40 waj,48 wgb,70 w,15 wa,18 w,20 wa,103 w,26 wd,39 w,29 wd,112 w,28 wdj,40 wg',
   )
   assert.equal(g.dock, '21')
   assert.equal(g.ground, 'bridge2')
@@ -63,10 +63,10 @@ test('Blackwell can gather past the Collector and ram both locks on the stairs',
   assert.equal(events.filter((e) => e === 'jump').length, 1)
 })
 
-test('Kepler can bank left for Tensor and drive through a crossing and a shutter', () => {
-  const { g, events } = branch('kepler', 545, '29 wa,112 wd,19 w,35 wd,60 w')
+test('Kepler can bank left for Thread Block and drive through a crossing and a shutter', () => {
+  const { g, events } = branch('kepler', 518, '32 wa,112 wd,19 w,35 wd,33 w')
   assert.equal(g.ground, 'slide2')
-  assert.ok(events.includes('tensor') && events.includes('smash') && events.includes('shield'))
+  assert.ok(events.includes('mega') && events.includes('smash') && events.includes('shield'))
 })
 
 test('Maxwell can cross aligned ferries without jumping', () => {
@@ -116,11 +116,20 @@ test('Both Rubin rooftops open the lock, but only the west dock keeps armour for
   }
 })
 
-test('Maxwell can leave the fourth ferry early and catch Tensor above the last crossing', () => {
-  const { g, events, contacts } = branch('maxwell', 994, '84 w,140 wa,55 w')
+test('Maxwell can leave the fourth ferry early and catch Thread Block above the last crossing', () => {
+  const { g, events, contacts } = branch(
+    'maxwell',
+    0,
+    '120 w,75 wdj,80 w,72 wajg,56 wg,80 wjdg,40 w,85 wj,188,128 w,19 wd,32 w,93 wa,18 w,58 wag,75 wg',
+  )
   assert.ok(g.tunnel)
-  assert.ok(!contacts.has('ferry4'))
-  assert.ok(events.includes('spring') && events.includes('tensor') && events.includes('smash'))
-  assert.ok(!events.includes('jump'))
+  assert.ok(contacts.has('ferry3') && !contacts.has('ferry4'))
+  // The east dock clears the first two patrols. Ride the fourth ferry
+  // onto the spring, then pick up Thread Block to double the exit ring.
+  assert.deepEqual(
+    events.filter((e) => ['salvo', 'smash', 'zap', 'spring', 'mega'].includes(e)),
+    ['salvo', 'smash', 'smash', 'zap', 'spring', 'mega'],
+  )
+  assert.equal(events.filter((e) => e === 'jump').length, 4)
   assert.equal(g.lanes, 32)
 })

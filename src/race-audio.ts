@@ -1,4 +1,5 @@
 import type { Game } from './sim.ts'
+import { openings } from './tunnel.ts'
 
 // A single, repeatable bed of air. All the movement sounds below share it,
 // with separate resonances for wind, the drive motor and passing carriages.
@@ -66,18 +67,27 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
     const rush = rail >= 0 ? 0.075 : tunnel ? 0.082 : 0.036 * speed * speed + 0.078 * lift
     air(320 + 650 * speed + 520 * lift + 1800 * fold * tight, rush + 0.087 * fold, bank * 0.34)
 
+    if (g.overclock) {
+      const run = g.overclock
+      const kick = Math.max(0, 1 - (g.tick - run.boostTick) / 58)
+      whir(75 + run.pace * 4.5, run.flight ? 0.008 : 0.033, bank * 0.48)
+      coil(480 + run.pace * 17, run.flight ? 0 : 0.075, bank * 0.6)
+      surge(400 + kick * 1510, 0.08 + kick * 0.12, -bank * 0.44)
+      flyby()
+      return
+    }
     if (rail >= 0) {
       // The pitch loads up on bends. Each cross tie gives the contact
       // noise a short pulse, timed in track distance rather than frames.
       const bend = Math.abs(bank)
-      const rate = link?.speed ?? 7.3
+      const rate = g.railSpeed
       const tie = (0.5 + 0.5 * Math.cos(rail * Math.PI)) ** 4
       whir(78 + 3.2 * rate + 49 * bend, 0.017 + tie * 0.008, bank * 0.4)
       coil(860 + rate * 30 + 510 * bend, 0.084 + tie * 0.115, bank * 0.5)
     } else if (tunnel) {
       const wall = tunnel.tube.walls[tunnel.next]
       const near = wall ? Math.max(0, 1 - (wall.z - g.p.z) / 11) ** 2 : 0
-      const side = wall?.opening === 'left' ? -1 : wall?.opening === 'right' ? 1 : 0
+      const side = wall ? openings[wall.opening].x : 0
       // Sweep into the packet on its own side, then pitch the motor up
       // at the gate. The rising interval confirms the boost is armed.
       const packet = wall && tunnel.packet === tunnel.next ? wall.packet : undefined

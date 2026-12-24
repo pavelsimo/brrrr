@@ -1,0 +1,70 @@
+<svg viewBox="-6 -1 532 135" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Broad shoulders, racing cuts and an intentional notch in the R leg. -->
+    <path id="b" fill-rule="evenodd" d="M0 0H63L77 14V42L68 51L78 61V91L63 106H0V81L12 78H0V55L18 52H0V27L27 24H0ZM30 22V42H45L49 38V26L45 22ZM30 63V84H45L49 80V67L45 63Z"/>
+    <path id="r" fill-rule="evenodd" d="M0 0H62L77 15V52L62 66H56L78 106H45L29 69V106H0ZM29 23V46H44L48 42V27L44 23Z"/>
+    <g id="type">
+      <use href="#b" x="76"/>
+      <use href="#r" x="160"/>
+      <use href="#r" x="243"/>
+      <use href="#r" x="326"/>
+      <use href="#r" x="409"/>
+    </g>
+    <path id="boost" d="M21 2H69V30H35L6 28ZM9 39H69V67H0L-6 65ZM21 76H69V104H8L4 102Z"/>
+    <g id="mark">
+      <use href="#type"/>
+      <path d="M21 2H69V104H4L-6 65L9 39H6L6 28Z"/>
+    </g>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#aee2ff"/>
+      <stop offset=".12" stop-color="#fff"/>
+      <stop offset=".39" stop-color="#f6feff"/>
+      <stop offset=".5" stop-color="#d1efff"/>
+      <stop offset=".51" stop-color="#6abafa"/>
+      <stop offset=".64" stop-color="#97dfff"/>
+      <stop offset=".84" stop-color="#edffff"/>
+      <stop offset=".96" stop-color="#fff"/>
+      <stop offset="1" stop-color="#b6e4ff"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".47" stop-color="#96dbff"/>
+      <stop offset=".51" stop-color="#fff"/>
+      <stop offset=".95" stop-color="#5a9ede"/>
+      <stop offset="1" stop-color="#ceffff"/>
+    </linearGradient>
+    <linearGradient id="flame" x2="0" y2="1">
+      <stop stop-color="#fff6ac"/>
+      <stop offset=".24" stop-color="#ffd236"/>
+      <stop offset=".5" stop-color="#ffa128"/>
+      <stop offset=".85" stop-color="#ff6518"/>
+      <stop offset="1" stop-color="#ff391a"/>
+    </linearGradient>
+    <linearGradient id="rail" gradientUnits="userSpaceOnUse" x1="0" x2="487">
+      <stop stop-color="#e86424"/>
+      <stop offset=".14" stop-color="#fece68"/>
+      <stop offset=".33" stop-color="#3278aa"/>
+      <stop offset=".64" stop-color="#1ac9fb"/>
+      <stop offset=".9" stop-color="#5484fd"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(33 7) skewX(-17)" stroke-linejoin="round">
+    <g stroke="url(#rail)" fill="#040c24" stroke-width="14">
+      <use href="#mark" y="13"/>
+      <use href="#mark"/>
+    </g>
+    <g stroke="#040c24" fill="#040c24" stroke-width="11">
+      <use href="#mark" y="12"/>
+      <use href="#mark"/>
+    </g>
+    <use href="#type" fill="#133165" stroke="#16316b" stroke-width="2" y="11"/>
+    <use href="#type" fill="#2a66b5" stroke="#51c5ff" y="8"/>
+    <use href="#type" fill="#6abeef" y="5"/>
+    <use href="#boost" fill="#a32319" y="9"/>
+    <use href="#boost" fill="#ff6112" stroke="#ffac29" y="4"/>
+    <use href="#boost" fill="url(#flame)" stroke="#ffdc67" stroke-width="1.5"/>
+    <use href="#type" fill="url(#ice)" stroke="url(#edge)" stroke-width="3"/>
+    <use href="#type" fill="none" stroke="#ffffff" stroke-width="1"/>
+  </g>
+</svg>

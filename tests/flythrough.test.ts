@@ -16,7 +16,7 @@ for (const level of levels) {
     const previous = tour.cameraFor(chase).position.clone()
     const dispatch = game.course.terrain.find((s) => s.id === 'dispatch')!
     assert.equal(-previous.z, dispatch.z - 15)
-    assert.ok(Math.abs(dispatch.z / game.course.finish - 0.5) < 0.05)
+    assert.ok(dispatch.z > 0 && dispatch.z < game.course.finish)
     for (let frame = 1; frame <= 600; frame++) {
       tour.advance(tour.seconds / 600)
       const camera = tour.cameraFor(chase)

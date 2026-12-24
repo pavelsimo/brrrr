@@ -27,7 +27,17 @@ function legacy(script: string, sm?: string) {
   return { chunks: demo.chunks, sm, version: 7, reached: 1, ticks: 1, lanes: 1, passed: true }
 }
 
-const hopper = 'brrrr.student.hopper.dome2'
+const hopper = 'brrrr.student.hopper.acts1'
+test('Gather toggles by default for returning players and remembers an explicit hold preference', (t) => {
+  const values = saves(t)
+  values.set('brrrr.warp.settings', JSON.stringify({ gatherToggle: false }))
+  const storage = new Storage()
+  assert.equal(storage.settings.holdGather, false)
+  storage.settings.holdGather = true
+  storage.writeSettings()
+  assert.equal(new Storage().settings.holdGather, true)
+})
+
 test('NVLink ghosts keep steering offsets on the new bends and only move once', (t) => {
   const values = saves(t)
   // Each ghost is steering up at the midpoint. The spawn sample must stay put.
@@ -36,7 +46,7 @@ test('NVLink ghosts keep steering offsets on the new bends and only move once', 
     ['maxwell', 18700, -300, 945, 500, 2245],
     ['turing', 28200, -200, 2345, 1200, 2345],
   ] as const) {
-    const key = 'brrrr.warp.best.' + level + '.dome2'
+    const key = 'brrrr.warp.best.' + level + '.acts1'
     const original = JSON.stringify({ ticks: 16, lanes: 28, trace: [0, 0, 0, x, z, y] })
     values.set(key, original)
     const storage = new Storage()
@@ -100,11 +110,11 @@ test('old success flags cannot start a race or alter the saved ghost, medals or 
 
 test('an obsolete preferred route falls back to a passing SM and cannot run as reserve', (t) => {
   const values = saves(t)
-  const model = 'brrrr.student.blackwell.dome2'
+  const model = 'brrrr.student.blackwell.acts1'
   values.set(model, JSON.stringify(legacy('100 w', '32')))
   values.set(model + '.32', values.get(model)!)
   values.set(model + '.31', JSON.stringify(legacy(blackwell, '31')))
-  values.set('brrrr.plan.blackwell.dome2', JSON.stringify('32'))
+  values.set('brrrr.plan.blackwell.acts1', JSON.stringify('32'))
   for (const storage of [new Storage(), new Storage()]) {
     storage.level = 'blackwell'
     assert.equal(storage.plan?.sm, '31')
@@ -137,4 +147,18 @@ test('an existing B binding never engages the new brake with Gather', (t) => {
   const { keys } = new Storage().settings
   assert.equal(keys.gather, 'KeyB')
   assert.notEqual(keys.brake, keys.gather)
+})
+
+test('the three-act course keeps its records separate from the previous Blackwell run', (t) => {
+  const values = saves(t)
+  const key = 'brrrr.warp.best.blackwell.fabric1'
+  const original = JSON.stringify({ ticks: 8, lanes: 32, trace: [0, 0, 0] })
+  values.set(key, original)
+  const storage = new Storage()
+  storage.level = 'blackwell'
+  assert.equal(storage.best, undefined)
+  const run = { ticks: 16, lanes: 24, trace: [0, 0, 0, 325, 21000, 1750] }
+  assert.ok(storage.submit(run))
+  assert.equal(values.get(key), original)
+  assert.deepEqual(new Storage().records.blackwell, run)
 })

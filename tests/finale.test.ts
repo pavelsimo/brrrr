@@ -26,8 +26,12 @@ function fromCheckpoint(level: Level, id: string, inputs: string) {
 }
 
 test('Hopper can drive the convoy and open both locks without jumping', () => {
-  const { g, events } = fromCheckpoint('hopper', 'join0', '64 wd,375 w,64 wa,460 w')
-  assert.equal(g.ground, 'join2')
+  const first = fromCheckpoint('hopper', 'join0', '64 wd,375 w')
+  assert.equal(first.g.ground, 'join1')
+  // The set pieces between the two halves have their own tests.
+  const second = fromCheckpoint('hopper', 'hub1', '430 w')
+  assert.equal(second.g.ground, 'join2')
+  const events = [...first.events, ...second.events]
   assert.ok(!events.includes('land'))
   assert.equal(events.filter((e) => e === 'smash').length, 3)
   assert.equal(events.filter((e) => e === 'unlock').length, 2)
@@ -85,7 +89,7 @@ test('Kepler can ram two gates and both patrols or weave down the faster ice lan
   assert.ok(fast.checkpoint > 0 && fast.checkpoint < heavy.checkpoint)
 })
 
-test('Volta can link two coils, grab Cache in midair and make the next checkpoint', () => {
+test('Volta can link two coils, grab Warp Boost in midair and make the next checkpoint', () => {
   const { g, events } = fromCheckpoint('volta', 'join0', '103 wa,235 w,66 wd,63 wg')
   assert.equal(g.ground, 'join1')
   assert.deepEqual(
@@ -113,17 +117,16 @@ test('Turing can carve around both sweepers and descend without a jump', () => {
   assert.ok(!events.includes('jump'))
 })
 
-test('Maxwell can collect Tensor above the furnace and smash through the lock', () => {
+test('Maxwell can collect Thread Block above the furnace and smash through the lock', () => {
   const { g, events } = fromCheckpoint('maxwell', 'join1', '94 wa,198 w,60 wd,180 w')
   assert.equal(g.ground, 'join2')
-  assert.ok(events.includes('tensor'))
+  assert.ok(events.includes('mega'))
   assert.ok(events.includes('unlock'))
 })
 
-test('Blackwell can catch Overclock and jump from the outside terrace to the dome entrance', () => {
+test('Blackwell can jump from the outside terrace to the dome entrance', () => {
   const { g, events } = fromCheckpoint('blackwell', 'join1', '102 wa,84 w,38 wa,44 wg,49 w,62 wdj,70 wg,80 w')
   assert.equal(g.ground, 'join2')
-  assert.ok(events.includes('clock'))
   assert.ok(events.includes('cache'))
 })
 
@@ -138,7 +141,7 @@ test('Pascal can bypass the piston climbs on the outside springs', () => {
   }
 })
 
-test('Rubin smashes the lock on the needle, crosses right and banks left for Cache', () => {
+test('Rubin smashes the lock on the needle, crosses right and banks left for Warp Boost', () => {
   const straight = new Game('rubin')
   const pad = straight.course.terrain.find((s) => s.id === 'join1')!
   straight.anchor = { ...pad }
@@ -168,7 +171,7 @@ test('Maxwell can thread the upper catwalk between the staggered blockers', () =
   assert.ok(events.includes('cache'))
 })
 
-test('Maxwell cuts right and jumps the gap to catch Cache on the other pallet', () => {
+test('Maxwell cuts right and jumps the gap to catch Warp Boost on the other pallet', () => {
   const straight = new Game('maxwell')
   const driven = new Game('maxwell')
   for (const input of frames(maxwell)) {
@@ -184,26 +187,26 @@ test('Maxwell cuts right and jumps the gap to catch Cache on the other pallet', 
   assert.ok(straight.lanes < 32)
 })
 
-test('Pascal breaks through on the first landing after turning into a cube', () => {
+test('Pascal breaks through on the first landing after going giant', () => {
   const without = new Game('pascal'),
-    withCube = new Game('pascal')
+    withBlock = new Game('pascal')
   const start = without.course.terrain.find((s) => s.id === 'join0')!
-  const tensor = without.course.powers.findIndex((p) => p.kind === 'tensor' && p.z > start.z)
-  without.encounters.used.add(tensor)
+  const block = without.course.powers.findIndex((p) => p.kind === 'mega' && p.z > start.z)
+  without.encounters.used.add(block)
   const wall = without.encounters.hazards.locks.find((q) => q.z > start.z)!
   let pickupX = 0
   for (const input of frames(pascal)) {
     without.step(input)
-    withCube.step(input)
-    if (withCube.ground === 'jackA' && withCube.cube) pickupX = withCube.p.x - start.x
-    if (withCube.ground === 'anvil' && withCube.p.z > wall.z + 2) break
+    withBlock.step(input)
+    if (withBlock.ground === 'jackA' && withBlock.mega) pickupX = withBlock.p.x - start.x
+    if (withBlock.ground === 'anvil' && withBlock.p.z > wall.z + 2) break
   }
   assert.ok(pickupX > 3.5)
-  assert.ok(Math.abs(withCube.p.x - start.x) < 1)
+  assert.ok(Math.abs(withBlock.p.x - start.x) < 1)
   assert.equal(without.ground, 'anvil')
   assert.equal(without.v.z, 0)
   assert.ok(!wall.broken)
-  assert.equal(withCube.ground, 'anvil')
-  assert.ok(withCube.cube)
-  assert.ok(withCube.encounters.hazards.locks.find((q) => q.z === wall.z)!.broken)
+  assert.equal(withBlock.ground, 'anvil')
+  assert.ok(withBlock.mega)
+  assert.ok(withBlock.encounters.hazards.locks.find((q) => q.z === wall.z)!.broken)
 })
