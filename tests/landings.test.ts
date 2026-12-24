@@ -34,15 +34,15 @@ test('course decks can share an edge without cutting into each other', () => {
 })
 
 test('Volta catches a close first jump once and still rejects a clear undershoot', () => {
-  for (const runup of [75, 79, 80]) {
+  for (const runup of [70, 71, 72]) {
     const g = new Game('volta')
     let landings = 0
     for (const input of frames(runup + ' w,102 wj')) {
       g.step(input)
       if (g.events.some((event) => event.type === 'land')) landings++
     }
-    assert.equal(g.ground, runup === 75 ? '' : 'bus')
-    assert.equal(landings, runup === 75 ? 0 : 1)
+    assert.equal(g.ground, runup === 70 ? '' : 'bus')
+    assert.equal(landings, runup === 70 ? 0 : 1)
   }
 })
 

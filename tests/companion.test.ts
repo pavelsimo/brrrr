@@ -88,6 +88,7 @@ test('each boss gives a clue, then a move to try, then goes quiet', () => {
 test('a hit clears stale hints and the next attack gets its own advice', () => {
   const g = new Game('hopper')
   const guide = new Companion()
+  g.boss.staged = false
   g.tick = g.boss.age = 1
   for (const clue of [/eye/, /side/, /deck/]) {
     g.boss.attempts++

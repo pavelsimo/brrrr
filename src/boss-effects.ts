@@ -219,7 +219,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     const dx = g.p.x - b.center.x
     const aim = Math.atan2(dx, Math.max(7, 8 + b.center.z - g.p.z))
     const kick = still || hurt < 0 ? 0 : (1 - ease(hurt / 56)) * Math.sin(Math.min(1, hurt / 56) * 5.5)
-    const strain = (b.hits - Number(hurt < 0)) / b.spec.hp
+    const strain = (b.damage - Number(hurt < 0)) / b.pips
     const body = b.level === 'ampere' && !defeated ? head : core
     const sway = Math.sin(clock * 3.1)
     const charge =

@@ -3,7 +3,7 @@ import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
 import { matrixArt } from './matrix-view.ts'
 import { bankMarkers } from './bank-view.ts'
-import { relayArt } from './relay-view.ts'
+import { overclockArt } from './overclock-view.ts'
 import { express } from './freight.ts'
 import { horizon } from './horizon.ts'
 import { circuit, dome } from './dome.ts'
@@ -34,29 +34,45 @@ const cyan = bright(0x49faff, 1.4),
   orange = bright(0xff9827, 1.6),
   gold = metal(0xffaf20, 0.23, 0.27)
 const flame = bright(0xff3611, 2.1)
+// Share signs across cached courses. Keep the lettering in the same display
+// face as the race HUD, with a solid backing for contrast against the sky.
+const signs = new Map<string, T.MeshBasicMaterial>()
 function plaque(g: T.Group, text: string, width: number, color: string, x: number, y: number, z: number) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 144
-  const c = canvas.getContext('2d')!
-  c.fillStyle = '#061322'
-  c.fillRect(0, 0, 512, 144)
-  c.fillStyle = color
-  c.fillRect(0, 0, 12, 144)
-  c.fillRect(500, 0, 12, 144)
-  c.font = '900 92px sans-serif'
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillText(text, 256, 78, 448)
-  const map = new T.CanvasTexture(canvas)
-  map.colorSpace = T.SRGBColorSpace
-  return add(
-    g,
-    new T.Mesh(new T.PlaneGeometry(width, (width * 144) / 512), new T.MeshBasicMaterial({ map, fog: false })),
-    x,
-    y,
-    z,
-  )
+  const key = text + color
+  let material = signs.get(key)
+  if (!material) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 144
+    const c = canvas.getContext('2d')!
+    c.translate(256, 72)
+    c.transform(1, 0, -0.105, 1, 0, 0)
+    c.beginPath()
+    c.moveTo(-224, -68)
+    c.lineTo(244, -68)
+    c.lineTo(244, 46)
+    c.lineTo(223, 68)
+    c.lineTo(-244, 68)
+    c.lineTo(-244, -48)
+    c.closePath()
+    c.fillStyle = '#09122b'
+    c.fill()
+    c.strokeStyle = color
+    c.lineWidth = 6
+    c.stroke()
+    c.setTransform(1, 0, 0, 1, 256, 72)
+    c.fillStyle = color
+    c.font = 'italic 900 110px "Barlow Condensed", sans-serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(text, 0, 3, 428)
+    const map = new T.CanvasTexture(canvas)
+    map.minFilter = T.LinearMipmapNearestFilter
+    map.colorSpace = T.SRGBColorSpace
+    material = new T.MeshBasicMaterial({ map, fog: false, alphaTest: 0.42 })
+    signs.set(key, material)
+  }
+  return add(g, new T.Mesh(new T.PlaneGeometry(width, (width * 144) / 512), material), x, y, z)
 }
 
 function turbine(g: T.Group, x: number, mat: T.Material) {
@@ -187,43 +203,37 @@ export class Hardware {
   ticks: ((g: Game, b: Student | undefined, t: number, third?: Student) => void)[] = []
   private freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
+  atmosphere: ReturnType<typeof horizon>
   constructor(game: Game, model: T.Object3D) {
     const c = game.course,
       root = this.root
-    horizon(root, c.color)
+    this.atmosphere = horizon(root, c)
     if (c.pulses) this.ticks.push(pulseArt(root, game, plaque))
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
     for (const floor of c.matrices.values()) this.ticks.push(matrixArt(root, floor))
     if (game.banks.size) this.ticks.push(bankMarkers(root, game))
-    const crossover = game.hopper ? c.terrain.find((s) => s.id === 'uniform0')?.x : undefined
-    for (const relay of game.relays.values()) this.ticks.push(relayArt(root, relay, crossover))
+    const mint = c.terrain.find((s) => s.id === 'uniform0')!
+    const pipe = game.halfpipe
+    this.ticks.push(overclockArt(root, pipe, game.hopper ? mint.x : undefined))
+    const fork = add(root, new T.Group(), 0, mint.y + 3.4, -pipe.start - 2)
+    plaque(fork, 'OVERCLOCK', 5.2, '#ec94ff', pipe.entry.x, 0, 0)
+    plaque(fork, 'UNIFORM', 3.75, '#63ffdf', mint.x, 0, 0)
+    this.ticks.push((g) => {
+      const remaining = pipe.start - g.p.z
+      fork.visible = remaining > 0 && remaining < 28 && !g.split
+      fork.scale.y = T.MathUtils.smoothstep(remaining, 0, 3)
+    })
     if (game.splitRoute) {
       const { pad } = game.splitRoute
       const update = splitArt(root, game.splitRoute)
       const sign = plaque(root, 'WARP SPLIT', 3.65, '#ffd966', pad.x, pad.y + 2.6, -pad.z - 1.6)
       this.ticks.push((g) => {
-        sign.visible = !g.splitUsed && g.lanes > 1 && g.p.z < pad.z - 2 && g.p.z > pad.z - 45
+        sign.visible = !g.splitUsed && g.lanes > 1 && g.p.z < pad.z - 2 && g.p.z > pad.z - 24
         update(g)
       })
     }
     this.combat = dome(root, game, model)
-    for (const q of c.terrain) {
-      const split = q.id.startsWith('mask')
-      if (!split && !q.id.startsWith('uniform')) continue
-      const sign = plaque(
-        root,
-        split ? 'BUG BASH' : 'UNIFORM',
-        split ? 6 : 4,
-        split ? '#da9cff' : '#65ffdc',
-        q.x,
-        q.y + 3.6,
-        -q.z + 11,
-      )
-      this.ticks.push((g) => {
-        sign.visible = !g.split && g.p.z < q.z - 16
-      })
-    }
     if (game.hopper) {
       const gate = c.gates[0]
       const rail = plaque(root, hopperRoutes.rail, 4.4, '#73ffcd', -6.3, 5.6, -deck.z)
@@ -246,11 +256,19 @@ export class Hardware {
     }
     if (c.tunnel) {
       const { entry } = c.tunnel
-      const sign = plaque(root, 'NVLINK', 5.6, '#73ffcd', entry.x, entry.y + 6.4, -entry.z + 0.45)
+      const sign = plaque(
+        root,
+        c.tunnel.name.toUpperCase(),
+        5.6,
+        '#73ffcd',
+        entry.x,
+        entry.y + 6.4,
+        -entry.z + 0.45,
+      )
       const { shell, update } = buildTunnel(root, c.tunnel, c.color, game.level)
       this.tunnelShell = shell
       this.ticks.push((g, _, t) => {
-        sign.visible = g.p.z < entry.z
+        sign.visible = g.p.z < entry.z && g.p.z > entry.z - 32
         update(g, t)
       })
     }
@@ -371,8 +389,8 @@ export class Hardware {
       batch(burst)
       const glow = halo(g, c.color, 6, 0.52, 0, 0.35, 0)
       this.ticks.push((player, b, t, third) => {
-        extra.visible = third?.plan === d.id
-        const planned = b?.plan === d.id
+        extra.visible = !!third?.racing && third.plan === d.id
+        const planned = b?.racing && b.plan === d.id
         const occupied = third?.game.dock === d.id ? third : b?.racing && b.game.dock === d.id ? b : undefined
         const ago =
           player.tick -
@@ -384,10 +402,17 @@ export class Hardware {
         rot.rotation.y = t * 2
         marker.visible = !!planned
         trace.visible = !!planned && !player.dock
-        sign.visible = player.p.z < s.z + (c.pulses?.[s.id] ? -7 : 1)
+        // The large numbers on Hopper's towers already mark the routes.
+        // Reserve overhead dock IDs for races, where 08/09 pick a dock.
+        const distance = s.z - player.p.z
+        sign.visible =
+          !!(b?.racing || third?.racing) && distance < 38 && distance > (c.pulses?.[s.id] ? 7 : -1)
         g.visible = player.p.z < s.z + 14
-        burst.visible = active
-        burst.position.y = 0.2 + ago * 0.067
+        // A short rim pulse acknowledges docking without crossing the next jump cue.
+        const pulse = Math.min(1, ago / (0.32 * HZ))
+        burst.visible = pulse < 1
+        burst.scale.y = 0.45 * (1 - pulse)
+        burst.position.y = 0.2 + pulse * 0.75
         glow.material.opacity = active ? 0.9 : 0.34
       })
     }
@@ -459,6 +484,7 @@ export class Hardware {
     })
     if (game.level === 'ampere') {
       for (const [i, lift] of game.lifts.entries()) {
+        if (!lift.id.startsWith('carrier')) continue
         const end = c.terrain.find((q) => q.id === (i ? 'merge' : 'sync'))!
         const stream = add(root, new T.Group())
         for (let j = 0; j < 15; j++) {

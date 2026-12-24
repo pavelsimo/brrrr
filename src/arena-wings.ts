@@ -42,7 +42,13 @@ function scrim(arena: T.Group, color: number) {
         float fan=pow(vent,5.)*exp(-abs(p.y-2.)*.17);
         float opacity=smoothstep(6.7,10.,abs(p.x))*(1.-smoothstep(8.,13.,p.z));
         vec3 mist=vec3(.003,.008,.024)+tone*(.004+.028*base+.016*fan);
-        gl_FragColor=vec4(mist,.84*opacity);
+        // Long, diffused shafts behind the machinery. The shroud never
+        // covers the playfield or the opening through the exit gate.
+        float x=abs(p.x)+p.y*.28;
+        float falloff=exp(-abs(p.y-6.)*.11);
+        float beam=exp(-abs(x-14.)*.74)+.35*exp(-abs(x-16.)*3.);
+        mist += (tone*.19+vec3(.025,.037,.09))*beam*falloff;
+        gl_FragColor=vec4(mist,.88*opacity);
         #include <colorspace_fragment>
       }`,
   })
@@ -86,6 +92,19 @@ export function scenery(arena: T.Group, game: Game) {
     for (let i = 0; i < 5; i++) {
       box(base, paint, 8.7, 0.74, 3.5, 0, -4 - i * 1.6, -2.26)
       box(base, secondary, 6.65, 0.12, 0.1, 0, -4.5 - i * 1.6, -0.62)
+    }
+    // Light battens on the gantry pick out the silhouette of each motor.
+    for (const side of [-1, 1]) {
+      const x = side * 4.68
+      box(base, steel, 0.51, 15, 0.74, x, 0.48, -2.62)
+      box(base, black, 0.33, 13, 0.29, x, 0.61, -2.19)
+      for (let j = 0; j < 10; j++)
+        box(base, j % 3 ? secondary : lead, 0.165, 0.76, 0.13, x, j * 1.14 - 3.54, -1.98)
+    }
+    for (let j = 0; j < 3; j++) {
+      box(base, steel, 9.52, 0.46, 0.88, 0, 5.51 + j * 0.6, -2.55)
+      for (const side of [-1, 1])
+        box(base, j === 1 ? lead : secondary, 3.98, 0.079, 0.12, side * 2.35, 5.51 + j * 0.6, -2.06)
     }
     switch (game.level) {
       case 'hopper': {
@@ -279,21 +298,52 @@ export function scenery(arena: T.Group, game: Game) {
         const n = game.boss.spec.sides
         rim(base, copper, 4.2, 0.22)
         hub(base, black, 4, 0.64, -0.5, n)
+        rim(base, secondary, 3.93, 0.052, 0.08)
+        rim(base, steel, 4.48, 0.18)
+        for (let i = 0; i < 32; i++) {
+          const a = (tau * i) / 32
+          box(
+            base,
+            i % 4 ? steel : lead,
+            0.28,
+            0.45,
+            0.28,
+            4.24 * Math.sin(a),
+            4.24 * Math.cos(a),
+            0.16,
+          ).rotation.z = -a
+        }
         for (let i = 0; i < n; i++) {
           const a = (i * tau) / n
+          // Swept copper vanes catch the backlight as the rotor accelerates.
+          const blade = new T.PlaneGeometry(1, 1, 4, 8)
+          const vertices = blade.attributes.position
+          for (let j = 0; j < vertices.count; j++) {
+            const t = vertices.getY(j) + 0.5
+            const u = vertices.getX(j)
+            const theta = a + s * t * t * 0.59 + (u * (0.86 - 0.31 * t) * tau) / n
+            const radius = 1.05 + 2.76 * t
+            vertices.setXYZ(j, Math.sin(theta) * radius, Math.cos(theta) * radius, 0.14 + s * u * 0.49)
+          }
+          blade.computeVertexNormals()
+          add(motor, new T.Mesh(blade, i % 2 ? copper : paint))
+          const angle = a + s * 0.45
           box(
             motor,
             i % 2 ? lead : secondary,
-            0.66,
-            2.7,
-            0.44,
-            2.5 * Math.sin(a),
-            2.5 * Math.cos(a),
-            0,
-          ).rotation.z = -a
+            0.72,
+            0.127,
+            0.097,
+            3.54 * Math.sin(angle),
+            3.54 * Math.cos(angle),
+            0.43,
+          ).rotation.z = -angle
         }
         hub(motor, steel, 1.35, 0.85, 0.2, n)
         rim(motor, lead, 1, 0.08, 0.7)
+        hub(motor, black, 0.92, 0.19, 0.64, n)
+        hub(motor, copper, 0.67, 0.2, 0.77, n)
+        hub(motor, secondary, 0.36, 0.15, 0.93, n)
         motors.push((t, k) => {
           motor.rotation.z = s * (t * 0.32 + k * 0.4)
         })

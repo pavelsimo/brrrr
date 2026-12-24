@@ -1,0 +1,511 @@
+import * as T from 'three'
+import { bake } from './batch.ts'
+import { deckMachines } from './deck-machines.ts'
+import { arenaFloor } from './arena-floor.ts'
+import { add, amber, box, black, bright, halo, hoop, mint, steel, world } from './geometry.ts'
+import { lightSurfaces } from './lighting.ts'
+import { reload, windup, type Foe, type FoeKind } from './foes.ts'
+import { coreRadius, cores, openTicks } from './panic.ts'
+import { HZ } from './course.ts'
+import type { Game } from './sim.ts'
+import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
+import { armour, finish, hazardPaint } from './malware.ts'
+import { aimMaterial, tetherMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
+
+const shell = hazardPaint()
+
+function merge(parts: T.BufferGeometry[]) {
+  let vertices = 0,
+    indices = 0
+  for (const p of parts) {
+    vertices += p.attributes.position.count
+    indices += p.index!.count
+  }
+  const geo = new T.BufferGeometry()
+  const index = new Uint32Array(indices)
+  for (const [key, width] of [
+    ['position', 3],
+    ['normal', 3],
+    ['color', 3],
+    ['finish', 3],
+  ] as const) {
+    const out = new Float32Array(vertices * width)
+    let at = 0
+    for (const p of parts) {
+      out.set(p.attributes[key].array as Float32Array, at)
+      at += p.attributes[key].count * width
+    }
+    geo.setAttribute(key, new T.BufferAttribute(out, width))
+  }
+  let at = 0,
+    base = 0
+  for (const p of parts) {
+    for (let i = 0; i < p.index!.count; i++) index[at++] = p.index!.getX(i) + base
+    base += p.attributes.position.count
+  }
+  return geo.setIndex(new T.BufferAttribute(index, 1))
+}
+
+// Rebuild a loaded model with one mesh per moving part. Pivots survive.
+const moving =
+  /^(interrupt_(body|wheels)|scoreboard_(base|head)|divergence_(body|coil)|leak_(dome|base)|conflict_(body|shield[LR])|miss_(body|rotor)|core_(shell|heart|petal\d)|packet_body|wall_(head|jaw|fan[LR]))$/
+function sculpt(source: T.Object3D): T.Group {
+  armour(source)
+  const out = new T.Group()
+  out.name = source.name
+  out.position.copy(source.position)
+  out.quaternion.copy(source.quaternion)
+  const parts: T.BufferGeometry[] = []
+  const paint = (mesh: T.Mesh, chain: T.Matrix4) => {
+    const { color, name } = mesh.material as T.MeshStandardMaterial
+    const geo = bake(new T.Mesh(mesh.geometry, mesh.material)).applyMatrix4(chain)
+    // Mirrored armour has reversed winding once baked into the joint.
+    if (chain.determinant() < 0) {
+      const index = geo.index!.clone()
+      for (let i = 0; i < index.count; i += 3) {
+        const first = index.getX(i)
+        index.setX(i, index.getX(i + 2))
+        index.setX(i + 2, first)
+      }
+      geo.setIndex(index)
+    }
+    const n = geo.attributes.position.count
+    const tint = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) tint.set([color.r, color.g, color.b], i * 3)
+    geo.setAttribute('color', new T.BufferAttribute(tint, 3))
+    const coat = finish(name)
+    const surface = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) surface.set(coat, i * 3)
+    parts.push(geo.setAttribute('finish', new T.BufferAttribute(surface, 3)))
+  }
+  const visit = (node: T.Object3D, chain: T.Matrix4) => {
+    if (node instanceof T.Mesh) paint(node, chain)
+    for (const child of node.children) {
+      if (moving.test(child.name)) {
+        out.add(sculpt(child))
+        continue
+      }
+      child.updateMatrix()
+      visit(child, chain.clone().multiply(child.matrix))
+    }
+  }
+  visit(source, new T.Matrix4())
+  if (parts.length) out.add(new T.Mesh(merge(parts), shell))
+  return out
+}
+
+const families = ['interrupt', 'scoreboard', 'divergence', 'leak', 'conflict', 'miss', 'core', 'packet']
+type Model = { root: T.Group; parts: Map<string, T.Object3D>; body: T.Group; charge: { value: number } }
+const pools: Record<FoeKind, number> = {
+  interrupt: 5,
+  scoreboard: 4,
+  divergence: 4,
+  leak: 8,
+  conflict: 3,
+  miss: 15,
+}
+const glow: Record<FoeKind, number> = {
+  interrupt: 0xff4a28,
+  scoreboard: 0xffd23c,
+  divergence: 0x62efff,
+  leak: 0x5dff62,
+  conflict: 0xc27bff,
+  miss: 0xff62b4,
+}
+const ease = T.MathUtils.smoothstep
+const m = new T.Matrix4()
+const v = new T.Vector3()
+const spin = new T.Euler()
+
+export class Threats {
+  root = new T.Group()
+  private models = new Map<string, T.Group>()
+  private pool = new Map<FoeKind, Model[]>()
+  private wakes = new PacketWakes()
+  private packets: T.Group[] = []
+
+  // Only live, ground-based enemies cast contact shadows. Both halves of a
+  // Divergence pair have independent world transforms in the pool.
+  deckEmitters(emit: (obj: T.Group, color: number) => void) {
+    for (const [kind, models] of this.pool) {
+      if (kind === 'miss') continue
+      for (const model of models) if (model.root.visible) emit(model.root, glow[kind])
+    }
+  }
+  private tethers: T.Mesh[] = []
+  private cores: (Model & { ring: T.Mesh; light: T.MeshBasicMaterial })[] = []
+  private wall!: Model
+  private scanners = add(this.root, new T.Group())
+  private rails = scanRails(this.scanners)
+  private ball!: T.Group
+  private ballGlow!: T.Sprite
+  private gates: { root: T.Group; field: T.Mesh; posts: T.Group }[] = []
+  private decks = new Map<string, { root: T.Group; update: ReturnType<typeof deckMachines> }>()
+  private arena = new T.Group()
+  private floor = arenaFloor(this.arena)
+  private returnLight = bright(amber)
+  private returnRing = hoop(this.arena, this.returnLight, 1.65, 0.12, 0.2)
+  private aims: T.Mesh[] = []
+  private shards = new T.InstancedMesh(
+    new T.OctahedronGeometry(0.23),
+    new T.MeshStandardMaterial({ roughness: 0.22, metalness: 0.44 }),
+    240,
+  )
+  private field = new T.ShaderMaterial({
+    uniforms: { clock: { value: 0 }, open: { value: 0 } },
+    transparent: true,
+    side: T.DoubleSide,
+    depthWrite: false,
+    vertexShader: `varying vec2 at; void main(){ at = uv*vec2(22.,5.); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `
+      varying vec2 at; uniform float clock, open;
+      void main(){
+        vec2 q = abs(fract(at*vec2(.8,.8)+vec2(0.,clock*.25))-.5);
+        float net = smoothstep(.43,.48,max(q.x,q.y));
+        float bar = smoothstep(.93,1.,sin(at.y*2.2-clock*4.));
+        float fade = 1.-smoothstep(2.5,5.,at.y);
+        float cut = step(open*12.,abs(at.x-11.));
+        gl_FragColor = vec4(mix(vec3(1.,.25,.4),vec3(1.,.75,.3),bar)*1.3,(.07+.5*net+.4*bar)*fade*cut);
+        #include <colorspace_fragment>
+      }`,
+  })
+  constructor(scene: T.Scene) {
+    scene.add(this.root)
+    this.root.add(this.arena, this.shards, this.wakes.mesh)
+    this.shards.frustumCulled = false
+    this.shards.count = 0
+  }
+
+  load(asset: T.Group) {
+    for (const name of families) this.models.set(name, sculpt(asset.getObjectByName(name)!))
+    for (const kind of Object.keys(pools) as FoeKind[]) {
+      const size = kind === 'divergence' ? pools[kind] * 2 : pools[kind]
+      this.pool.set(
+        kind,
+        Array.from({ length: size }, () => {
+          const model = this.make(kind)
+          if (kind !== 'miss') halo(model.body, glow[kind], 3.6, 0.12, 0, 0.8)
+          return model
+        }),
+      )
+    }
+    for (let i = 0; i < 8; i++) {
+      const g = this.make('packet').root
+      halo(g, 0xffb13b, 2.6, 0.7)
+      this.packets.push(g)
+    }
+    this.ball = this.make('packet').root
+    this.ball.scale.setScalar(2.1)
+    this.ballGlow = halo(this.ball, amber, 2.6, 0.8)
+    const tether = tetherMaterial()
+    for (let i = 0; i < pools.divergence; i++) {
+      const g = new T.Mesh(new T.PlaneGeometry(1, 0.42), tether)
+      this.root.add(g)
+      this.tethers.push(g)
+    }
+    // A charge paints its lane before it goes.
+    const lane = aimMaterial()
+    const strip = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5)
+    for (let i = 0; i < 4; i++) {
+      const aim = new T.Mesh(strip, lane)
+      this.root.add(aim)
+      this.aims.push(aim)
+    }
+    this.cores = cores.map(({ x, z }) => {
+      const core = this.make('core')
+      core.root.position.set(x, 0, -z)
+      this.arena.add(core.root)
+      const light = bright(mint)
+      const ring = hoop(core.root, light, coreRadius + 0.7, 0.1, 0.12)
+      return { ...core, ring, light }
+    })
+    this.models.set('wall', sculpt(memoryWall()))
+    this.wall = this.make('wall')
+    this.scanners.visible = false
+    lightSurfaces(this.root, true)
+  }
+
+  private make(name: string): Model {
+    const body = this.models.get(name)!.clone()
+    body.position.set(0, 0, 0)
+    const root = add(this.root, new T.Group())
+    root.add(body)
+    root.visible = false
+    const parts = new Map<string, T.Object3D>()
+    body.traverse((o) => {
+      if (o.name) parts.set(o.name, o)
+      if (/head$|petal\d$/.test(o.name)) o.rotation.reorder('YXZ')
+    })
+    const charge = { value: -1 }
+    if (name === 'scoreboard') {
+      const paint = hazardPaint(charge)
+      parts.get('scoreboard_head')!.traverse((part) => {
+        if (part instanceof T.Mesh) part.material = paint
+      })
+    }
+    return { root, parts, body, charge }
+  }
+
+  private pose(g: Game, f: Foe, model: Model, t: number, reduced: boolean) {
+    const { root, parts, body } = model
+    root.visible = true
+    root.position.copy(world(f.p))
+    root.rotation.y = Math.atan2(f.dir.x, -f.dir.z)
+    const age = g.tick - f.since
+    // Pop in from the floor when a wave is summoned.
+    const born = reduced || f.seen < 0 ? 1 : ease(g.tick - f.seen, -1, 26)
+    const size = f.size * born
+    body.rotation.set(0, 0, 0)
+    body.position.set(0, 0, 0)
+    const bob = reduced ? 0 : Math.sin(t * 6 + f.spec.x)
+    switch (f.kind) {
+      case 'interrupt': {
+        const wheels = parts.get('interrupt_wheels')!
+        if (f.state === 'windup') {
+          // Paw the ground and lean back, then lower the horns.
+          const u = Math.min(1, age / windup)
+          body.position.z = -0.7 * ease(u, 0, 0.7)
+          body.rotation.x = -0.22 * ease(u, 0, 0.7)
+          body.position.x = reduced ? 0 : 0.06 * Math.sin(t * 60)
+          wheels.rotation.x = reduced ? 0 : t * 42
+        } else if (f.state === 'charge') {
+          body.rotation.x = 0.13
+          wheels.rotation.x = reduced ? 0 : t * 48
+        } else if (f.state === 'stun') {
+          body.rotation.z = reduced ? 0.16 : 0.16 * Math.sin(t * 9)
+          body.rotation.y = reduced ? 0 : 0.3 * Math.sin(t * 5)
+        } else body.position.y = 0.04 * bob
+        break
+      }
+      case 'scoreboard': {
+        const head = parts.get('scoreboard_head')!
+        const u = Math.min(1, age / reload)
+        model.charge.value = Math.floor(u * 7) - 1
+        head.rotation.x = T.MathUtils.clamp((f.p.y - g.p.y) * 0.028, -0.22, 0.22) + 0.032 * bob
+        head.position.z = -0.35 * (1 - ease(age, 0, 20))
+        const swell = 1 + 0.12 * ease(u, 0.75, 1)
+        head.scale.setScalar(swell)
+        break
+      }
+      case 'divergence':
+        parts.get('divergence_body')!.rotation.z = bob * 0.045
+        break
+      case 'leak': {
+        const dome = parts.get('leak_dome')!
+        const squash = reduced ? 0 : 0.09 * Math.sin(t * 7 + f.spec.z)
+        dome.scale.set(1 - squash, 1 + squash, 1 - squash)
+        break
+      }
+      case 'conflict': {
+        const a = f.state === 'open' ? 1.7 * ease(age, 0, 12) * (1 - ease(age, 100, 120)) : 0
+        parts.get('conflict_shieldL')!.rotation.y = -a
+        parts.get('conflict_shieldR')!.rotation.y = a
+        body.position.y = 0.05 * Math.abs(bob)
+        break
+      }
+      case 'miss':
+        parts.get('miss_rotor')!.rotation.y = reduced ? 0 : t * 38
+        body.rotation.x = 0.16 + bob * 0.06
+        body.rotation.z = 0.24 * bob
+        body.position.y = 0.056 * bob
+        break
+    }
+    root.scale.setScalar(size)
+  }
+
+  update(g: Game, t: number, reduced: boolean, air: T.Color) {
+    if (!this.wall) return
+    updateSignals(t, reduced)
+    const used = new Map<FoeKind, number>()
+    const take = (kind: FoeKind) => {
+      const n = used.get(kind) ?? 0
+      used.set(kind, n + 1)
+      return this.pool.get(kind)![n]
+    }
+    let tethers = 0,
+      aims = 0,
+      sparks = 0
+    const { list, packets } = g.encounters.foes
+    this.wakes.update(packets, reduced, g.tick)
+    const tint = new T.Color()
+    for (const f of list) {
+      const ahead = f.p.z - g.p.z
+      if (ahead > 95 || ahead < -24) continue
+      if (f.dead) {
+        // Burst into the threads and scrap it was made of.
+        const age = (g.tick - f.burstAt) / HZ
+        if (age < 0.7 && !reduced) {
+          const n = f.kind === 'miss' ? 6 : 16
+          for (let i = 0; i < n && sparks < 240; i++) {
+            const a = i * 2.4,
+              speed = 3 + (i % 5) * 1.5
+            const y = 0.8 + (4 + (i % 4) * 1.4) * age - 13 * age * age
+            const k = f.size * (1 - age / 0.7)
+            // Cool fragments tumble among streaks of hot material.
+            const hot = !f.crashed && i % 3 !== 0
+            tint.setHex(hot ? glow[f.kind] : i % 2 ? 0xb4cdec : 0x394659)
+            if (hot) tint.multiplyScalar(2.6)
+            m.makeRotationFromEuler(spin.set(age * 11 + i, a + age * 9, a))
+              .scale(v.set(0.52 * k, k * (hot ? 2.45 : 1.28), k * (hot ? 0.35 : 1)))
+              .setPosition(f.p.x + Math.sin(a) * speed * age, f.p.y + y, -f.p.z + Math.cos(a) * speed * age)
+            this.shards.setMatrixAt(sparks, m)
+            this.shards.setColorAt(sparks++, tint)
+          }
+        }
+        continue
+      }
+      if (f.kind === 'divergence') {
+        const w = f.gap(g.tick)
+        for (const side of [-1, 1]) {
+          const model = take('divergence')
+          if (!model) break
+          this.pose(g, f, model, t, reduced)
+          model.root.position.x += side * w
+          model.parts.get('divergence_coil')!.rotation.y = reduced ? 0 : t * 7 * side
+        }
+        const tether = this.tethers[tethers++]
+        if (tether) {
+          tether.position.copy(world(f.p))
+          tether.position.y += 0.55
+          tether.scale.set(2 * w, 1, 1)
+        }
+        continue
+      }
+      const model = take(f.kind)
+      if (model) this.pose(g, f, model, t, reduced)
+      if (f.kind === 'interrupt' && f.state === 'windup' && aims < this.aims.length) {
+        const aim = this.aims[aims++]
+        const u = Math.min(1, (g.tick - f.since) / windup)
+        aim.position.copy(world(f.p))
+        aim.position.y += 0.09
+        aim.rotation.y = Math.atan2(f.dir.x, -f.dir.z)
+        aim.scale.set(1.9 * f.size, 1, 22 * ease(u, 0, 0.8))
+      }
+    }
+    for (const [kind, models] of this.pool)
+      models.forEach((model, i) => i >= (used.get(kind) ?? 0) && (model.root.visible = false))
+    this.tethers.forEach((q, i) => (q.visible = i < tethers))
+    this.aims.forEach((q, i) => (q.visible = i < aims))
+    this.shards.count = sparks
+    if (sparks) {
+      this.shards.instanceMatrix.needsUpdate = true
+      if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true
+    }
+    this.packets.forEach((q, i) => {
+      const p = packets[i]
+      q.visible = !!p
+      if (!p) return
+      q.position.copy(world(p.p))
+      q.rotation.set(t * 5, t * 7, 0)
+      q.scale.setScalar(p.returned ? 0.9 : 1.15)
+    })
+
+    const { syncs, mechs } = g.course
+    while (this.gates.length < syncs.length) this.gates.push(this.gate())
+    this.gates.forEach((gate, i) => {
+      const s = syncs[i]
+      gate.root.visible = !!s && Math.abs(s.z - g.p.z) < 90
+      if (!gate.root.visible) return
+      const opened = g.encounters.foes.opened.get(s.id)
+      const u = opened === undefined ? 0 : reduced ? 1 : ease(g.tick - opened, 0, 40)
+      gate.root.position.copy(world(s))
+      gate.root.scale.x = s.width / 22
+      gate.field.visible = u < 1
+      this.field.uniforms.open.value = u
+      gate.posts.position.y = -5 * u
+    })
+    this.field.uniforms.clock.value = t
+
+    let decks = this.decks.get(g.level)
+    if (!decks && mechs.size) {
+      const root = add(this.root, new T.Group())
+      decks = { root, update: deckMachines(root, [...mechs.values()]) }
+      this.decks.set(g.level, decks)
+    }
+    for (const q of this.decks.values()) q.root.visible = q === decks && !g.boss.active
+    if (decks?.root.visible) decks.update(g, reduced ? 0 : t, air)
+
+    this.chase(g, t, reduced)
+    this.fight(g, t, reduced)
+  }
+
+  private gate() {
+    const root = add(this.root, new T.Group())
+    const field = add(root, new T.Mesh(new T.PlaneGeometry(22, 5), this.field), 0, 2.5)
+    const posts = add(root, new T.Group())
+    const red = bright(0xff4664, 1.7)
+    for (const side of [-1, 1]) {
+      box(posts, black, 1.1, 5.6, 1.1, side * 11.3, 2.6, 0, 0.12)
+      box(posts, red, 0.16, 5, 0.1, side * 11.3, 2.6, 0.58)
+      box(posts, steel, 1.4, 0.4, 1.4, side * 11.3, 5.3, 0, 0.1)
+    }
+    return { root, field, posts }
+  }
+
+  private chase(g: Game, t: number, reduced: boolean) {
+    const { active } = g.chase
+    const { root, parts } = this.wall
+    root.visible = this.scanners.visible = !!active
+    if (!active) return
+    root.position.set(active.x, active.y, -g.chase.z)
+    this.scanners.position.copy(root.position)
+    root.rotation.y = this.scanners.rotation.y = Math.PI
+    driveWall(g, parts, this.rails, t, reduced)
+  }
+
+  // The main camera can fall behind the intake. Keep the solid hull out of
+  // its sightline while retaining the side warnings and rear camera feed.
+  frameWall(camera: T.PerspectiveCamera) {
+    if (this.wall)
+      this.wall.root.visible = this.scanners.visible && camera.position.z < this.wall.root.position.z - 1.25
+  }
+
+  private fight(g: Game, t: number, reduced: boolean) {
+    const b = g.boss
+    this.arena.visible = b.active
+    this.arena.position.copy(world(b.center))
+    this.floor(g, t, reduced)
+    const p = b.act === 2 && !b.defeated ? b.panic : undefined
+    const staged = p?.style === 'stampede' || p?.style === 'breakpoints'
+    const age = b.age - Math.max(b.actAt, p?.scored ?? 0)
+    this.cores.forEach((core, i) => {
+      core.root.visible = !!staged
+      if (!staged) return
+      const broken = p!.broken.has(i)
+      const live = p!.style === 'stampede' ? !broken : p!.live === i
+      core.ring.visible = live
+      core.light.color.setHex(p!.style === 'stampede' || p!.open(b) ? mint : amber).multiplyScalar(1.6)
+      const rise = reduced ? 1 : ease(b.age - b.actAt, 10 + i * 12, 50 + i * 12)
+      core.root.position.y = -3 * (1 - rise)
+      const open = broken
+        ? 1.5
+        : p!.style === 'breakpoints' && live
+          ? 0.9 * ease(age, openTicks - 60, openTicks)
+          : p!.style === 'stampede'
+            ? 0.25
+            : 0
+      for (let n = 0; n < 4; n++) core.parts.get('core_petal' + n)!.rotation.x = open
+      const heart = core.parts.get('core_heart')!
+      heart.visible = !broken
+      heart.rotation.y = t * (live ? 4 : 0.6)
+      heart.scale.setScalar(live ? 1 + (reduced ? 0 : 0.1 * Math.sin(t * 9)) : 0.55)
+    })
+    const ball = p?.ball
+    this.ball.visible = !!ball
+    // The guardian can hide a serve near the net. Mirror the cue at 07's feet.
+    const near = !!ball && p!.returnNow(b, g)
+    this.returnRing.visible = near
+    if (near) {
+      this.returnRing.position.set(g.p.x - b.center.x, 0.2, b.center.z - g.p.z)
+      this.returnLight.color.setHex(b.deflecting ? mint : amber).multiplyScalar(1.7)
+    }
+    if (ball) {
+      this.ballGlow.material.color.setHex(ball.returned ? mint : near ? amber : 0xf53857)
+      this.ballGlow.scale.setScalar(near ? 4 : 2.6)
+      const d = ball.hold ? 1 - ball.hold / 62 : 1
+      this.ball.position.set(b.center.x + ball.x, b.center.y + ball.y + 1.6 * (1 - d), -(b.center.z + ball.z))
+      this.ball.rotation.set(t * 6, t * 4, 0)
+      this.ball.scale.setScalar(2.1 * (0.35 + 0.65 * d))
+    }
+  }
+}

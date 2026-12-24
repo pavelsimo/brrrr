@@ -13,13 +13,16 @@ export function display(code: string, keys: Settings['keys']) {
 function gameTips(game: Game) {
   const { course } = game
   const flight =
-    'In NVLink, steer through green arrows. For a boost, fly diagonally into gold, then tap Jump (Boost on touchscreens) before the gate. Two peer copies fill shared memory.'
+    course.tunnel?.name === 'InfiniBand'
+      ? 'Steer through either InfiniBand port. Mint is wide. Hold two directions for a gold speed boost. Two gold ports fill shared memory.'
+      : 'In NVLink, aim for mint. Hold both directions for diagonal gates. For a boost, fly diagonally into gold, then tap Jump (Boost on touchscreens) before the gate. Two peer copies fill shared memory.'
   const tips = [
     ...course.tips,
     'Warp Shuffle once per jump. Stay spread, steer sideways and tap Jump again in the air. More threads give you more reach.',
-    'Tap Gather once to pull everyone in. Tap again to spread and recharge coherence. Lose one thread at seven seconds, then one per second.',
-    'Each gold ring wakes four threads. Your score is the number of threads you deliver per second.',
-    'Stomp red Dropouts for a bounce. Gather to slip past purple Collectors or stomp them to free stolen threads.',
+    'Gather to pull the team in. Spread when the meter turns gold for a Warp Pop speed boost and shockwave!',
+    'Collect crystals inside the gold rings. Open the shop to upgrade your magnet or dress up your crew.',
+    'Each gold ring wakes four threads. Earn TFLOPS from speed, full warp, Clean Chains and Warp Pops.',
+    'Stomp bots for a bounce. A side hit blows them up and costs up to four threads. Gather to dodge purple Collectors.',
     'Dock while gathered to fill shared memory. It can save up to four threads at a gate or landing.',
     'The grid clock stops when everyone finishes. Take a different dock from 08 to avoid the recharge delay.',
     'Click 08’s route at the starting line to switch between saved routes.',
@@ -29,6 +32,12 @@ function gameTips(game: Game) {
     0,
     'Jump while gathered on a wing pad. Spread for gold and gather for mint. Jump again to roll through the drones.',
   )
+  tips.splice(
+    game.encounters.effect ? 0 : 2,
+    0,
+    'One power at a time. Green arrows boost speed. A purple shield cools the warp and blocks hits. Breaking a lock spends the shield.',
+    'The pink Thread Block turns you into a giant and doubles ring rewards. The yellow Kernel Strike automatically fires at bots.',
+  )
   if (course.tunnel) tips.splice(game.tunnel ? 0 : 1, 0, flight)
   if (course.beams?.length)
     tips.push(
@@ -36,10 +45,6 @@ function gameTips(game: Game) {
     )
   if (course.locks.length)
     tips.push('Stomp either yellow robot to break a Mutex. Jump over hot red vents to avoid slowing down.')
-  tips.push(
-    'The blue bolt restores coherence for three seconds, even while gathered. Pink Megacore turns you into a giant for four seconds.',
-    'Green Cache Hit boosts your speed. Orange Tensor Core doubles rings. Purple Warp Shield breaks a Mutex.',
-  )
   tips.splice(
     game.boss.active ? 0 : tips.length,
     0,
@@ -49,7 +54,7 @@ function gameTips(game: Game) {
   tips.splice(
     game.branch ? 0 : tips.length,
     0,
-    'Gather to fit the narrow mint track. On purple, gather for mint bugs and spread for gold. Tap Jump when the prompt lights up. Bash every bug for Turbo!',
+    'Gather to fit the narrow mint track. On purple, steer up the walls of the Overclock halfpipe. Ride the gold strips for speed and jump to cut across a bend.',
   )
   if (game.hopper)
     tips.splice(

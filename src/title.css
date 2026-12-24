@@ -1,186 +1,306 @@
 #title {
-  overflow: hidden;
+  overflow: clip;
   user-select: none;
   background: #051026;
 }
 #title::before {
-  background: url('/previews/ampere.webp') center / cover;
-  opacity: 0.72;
-  filter: blur(3px) saturate(1.45);
-  transform: rotate(-9deg) scale(1.55);
+  background: url('/previews/launch.webp') 56% center / cover no-repeat;
+  opacity: 1;
+  filter: none;
 }
 #title::after {
   background:
-    radial-gradient(ellipse at 71% 42%, #00cfff52, transparent 39%),
-    linear-gradient(105deg, #041025e8 5%, #06122de8 34%, transparent 76%),
-    linear-gradient(#03071ca8, transparent 30%, #06255936 68%, #030916);
+    linear-gradient(90deg, #04071e80, transparent 63%), linear-gradient(0deg, #030c24a3, transparent 27%);
 }
 .splash {
   height: 100%;
+  display: grid;
+  align-items: center;
+  --unit: min(1vw, 1.65vh);
+  padding-left: max(3.2vw, 38vw - 35 * var(--unit));
+}
+.lockup {
+  width: calc(44 * var(--unit));
+  text-align: center;
+}
+.wordmark {
+  position: relative;
+  isolation: isolate;
+  transform: rotate(-7deg);
+}
+.wordmark::before {
+  content: '';
+  position: absolute;
+  width: 136%;
+  aspect-ratio: 76 / 67;
+  left: -21%;
+  top: 50%;
+  transform: translateY(-51%) rotate(7deg);
+  background: url('./launch-orbit.svg') center / contain no-repeat;
+  mask: linear-gradient(90deg, transparent, black 17% 83%, transparent);
+  z-index: -1;
+  pointer-events: none;
+}
+#title:not(.still) .wordmark::before {
+  animation: orbit 6s ease-in-out infinite alternate;
+}
+@keyframes orbit {
+  from {
+    opacity: 0.65;
+    rotate: -1deg;
+  }
+  to {
+    opacity: 1;
+    rotate: 2deg;
+  }
+}
+.tagline {
   display: flex;
   align-items: center;
   justify-content: center;
-  isolation: isolate;
-  --unit: min(1vw, 1.65vh);
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-size: max(10px, calc(1.11 * var(--unit)));
+  letter-spacing: 0.3em;
+  gap: 1.15em;
+  color: #f3fbff;
+  text-shadow:
+    0 2px 4px #03071d,
+    0 0 6px #03071d;
+  margin-top: 0.36em;
 }
-.flight {
-  order: 1;
-  position: relative;
-  width: calc(51 * var(--unit));
-  aspect-ratio: 1;
-  pointer-events: none;
-  z-index: -1;
-}
-.flight img {
-  position: absolute;
-}
-.trails {
-  width: 250%;
-  left: -100%;
-  mask-image: linear-gradient(90deg, transparent, black 10% 85%, transparent);
-}
-.leader {
-  width: 75%;
-  top: 18%;
-  left: 0;
-  scale: -1 1;
-  filter: drop-shadow(0 10px 12px #02061e8a) drop-shadow(0 -3px 4px #ffe4a14a);
-}
-.student {
-  width: 44%;
-  top: 4%;
-  right: -3%;
-  rotate: -9deg;
-  filter: drop-shadow(0 5px 13px #00daff66);
-}
-.flight::after {
+.tagline::before,
+.tagline::after {
   content: '';
-  position: absolute;
-  width: 45%;
-  height: 20%;
-  top: 66%;
-  left: 17%;
-  background: radial-gradient(closest-side, #fffad1, #ffae00a1 16%, #ff550033 48%, transparent);
-  mix-blend-mode: screen;
+  width: 4.5em;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ffae47);
 }
-.lockup {
-  width: calc(43 * var(--unit));
-  text-align: center;
+.tagline::after {
+  transform: rotate(180deg);
+}
+.tagline i {
+  background: var(--orange);
+  width: 0.32em;
+  height: 0.8em;
+  transform: skew(-20deg);
+  box-shadow:
+    -0.5em 0 #ffda60,
+    0.5em 0 #ff6039;
 }
 #gameTitle {
-  transform: rotate(-4deg);
-  filter: drop-shadow(0 0.04em #03071d) drop-shadow(0 0.05em 0.09em #0009);
-  font-size: calc(14.1 * var(--unit));
-  text-shadow: none;
+  filter: drop-shadow(0 8px 10px #02061fb3) drop-shadow(0 0 32px #125afe3d);
 }
 #gameTitle .logo {
-  justify-content: center;
-  margin-inline: -0.15em;
-  font-size: inherit;
-  color: transparent;
-  background: linear-gradient(white 30%, #e8f5ff 55%, #a4daff 56%, #faffff 83%);
-  background-clip: text;
-  text-shadow: none;
-  filter: drop-shadow(0 0.032em #3281cc);
+  position: relative;
+  width: 100%;
 }
-#gameTitle .logo i {
-  margin-right: 0.08em;
-  filter: drop-shadow(0 0.02em #c54516);
+#title:not(.still) #gameTitle .logo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 46%, #efffff8c 49%, #ffffff44 50%, transparent 53%) 100% 0 /
+    250% 100%;
+  mask: var(--mark) center / contain no-repeat;
+  animation: polish 6s ease-out infinite;
+}
+@keyframes polish {
+  0%,
+  74% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
 }
 .prompt {
-  margin-top: calc(6 * var(--unit));
+  margin-top: calc(6.7 * var(--unit));
   display: grid;
   justify-items: center;
-  gap: clamp(18px, 3.2vh, 38px);
+  gap: clamp(12px, 2.3vh, 32px);
 }
 #start,
 #load {
-  width: max(186px, 54%);
-  min-height: clamp(44px, calc(5.3 * var(--unit)), 110px);
-  font-size: clamp(22px, calc(2.45 * var(--unit)), 54px);
+  width: max(196px, 64%);
+  min-height: clamp(44px, calc(5.4 * var(--unit)), 110px);
+  font-size: clamp(22px, calc(2.7 * var(--unit)), 54px);
 }
 #load {
-  font: 700 clamp(18px, 2vw, 30px)/1.2 var(--display);
+  font: italic 900 clamp(18px, 2vw, 30px)/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
   align-content: center;
+  color: #fffce9;
+  text-shadow: 0 2px 8px #010519;
+}
+#load::after {
+  content: '';
+  display: block;
+  height: 0.28em;
+  margin-top: 0.38em;
+  background: linear-gradient(90deg, #fb6537, #ffda71, #fff, #ffda71, #fb6537) 0% 50% / 200%;
+  mask: repeating-linear-gradient(90deg, black 0 calc(6.25% - 3px), transparent 0 6.25%);
+  transform: skew(-20deg);
+  animation: scanning 1.25s linear infinite;
 }
 #start {
   padding-inline: 12px;
   white-space: nowrap;
-  transition-property: transform;
-  gap: 0.48em;
+  gap: 0.36em;
   touch-action: manipulation;
   letter-spacing: 0.04em;
 }
-#start:focus-visible {
-  background: linear-gradient(110deg, #ffc359, #ff923f);
-}
-#start:hover {
-  background: #ffcd70;
-}
 #start svg {
-  width: 0.98em;
+  flex: none;
+  width: 1.12em;
+  height: 1.12em;
 }
 #startKeys {
   display: flex;
   align-items: center;
   gap: 0.48em;
-  color: #b6d0ed;
+  color: #d3ddff;
   font-size: clamp(11px, calc(1.06 * var(--unit)), 22px);
+  text-shadow: 0 2px 4px #010519;
 }
 #startKeys svg {
   width: 1.7em;
   height: 1.5em;
   margin-left: 0.7em;
 }
+#startKeys .keyboard {
+  margin-left: 0;
+  stroke-width: 1.8;
+}
 #startKeys kbd {
   font-size: inherit;
-  background: #122443;
+  background: #0c1937da;
 }
 #load:not([hidden]) ~ #startKeys {
   visibility: hidden;
 }
+/* Keep the logo still when the tutorial key replaces this spacer. */
+.prompt:has(#load:not([hidden]))::after {
+  content: '';
+  min-height: clamp(40px, calc(3.8 * var(--unit)), 80px);
+}
+/* Let all of 08 stay in frame on tablets, and fade into the sky above the art. */
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  #title::before {
+    background-size: 112vw auto;
+    background-position: 72% center;
+    mask: linear-gradient(transparent, black 10% 88%, transparent) center / 100% 63vw no-repeat;
+  }
+  #title #start,
+  #title #tutorial {
+    width: max(172px, 56%);
+  }
+  #title .lockup {
+    margin-left: -0.75vw;
+  }
+}
 @media (max-aspect-ratio: 1/1) {
   .splash {
-    --unit: min(1.9vw, 1vh);
-    flex-direction: column;
+    --unit: min(1.96vw, 1.48vh);
+    justify-items: center;
+    padding: max(90px, 10vh) 0 max(26px, 5vh);
   }
   .lockup {
-    display: contents;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
-  .flight {
-    width: calc(50 * var(--unit));
-    margin-block: calc(2 * var(--unit)) calc(5 * var(--unit));
+  .tagline {
+    font-size: clamp(9px, 2.8vw, 16px);
   }
   .prompt {
-    order: 2;
-    width: min(94vw, 460px);
     margin: 0;
+    width: min(100%, 460px);
+    align-self: center;
+  }
+  #title #start,
+  #title #tutorial,
+  #title #load {
+    width: clamp(196px, 68%, 312px);
+  }
+  #title #start {
+    font-size: clamp(22px, calc(2.7 * var(--unit)), 34px);
   }
   #startKeys {
     font-size: clamp(12px, 1.55vh, 20px);
   }
+  #title::before {
+    background-size: auto min(70vh, 108vw);
+    background-position: 90% 50%;
+    mask: linear-gradient(transparent, black 16% 83%, transparent) center / 100% min(70vh, 108vw) no-repeat;
+  }
   #title::after {
-    background: linear-gradient(#02091ceb 8%, #0577ac44 50%, #02091cf7 90%);
+    background: linear-gradient(#030a20 13%, transparent 35% 64%, #030a20 88%);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  #title:not(.still) .leader {
-    animation: cruise 3.6s ease-in-out infinite;
+@media (max-width: 720px) and (orientation: landscape) {
+  #title .lockup {
+    margin-left: -1vw;
   }
-  #title:not(.still) .student {
-    animation: cruise 2.8s ease-in-out infinite alternate-reverse;
+  #title #start,
+  #title #tutorial {
+    width: clamp(156px, 28vw, 190px);
   }
-  #title:not(.still) #start svg {
-    animation: beckon 1.5s ease-in-out infinite;
+  #title #start {
+    font-size: 19px;
+  }
+  #titleShop {
+    right: 12px;
+    top: 8px;
+    font-size: 18px;
   }
 }
-@keyframes cruise {
-  50% {
-    translate: 0 -2%;
+@media (max-height: 500px) and (orientation: landscape) {
+  .tagline {
+    font-size: 9px;
+    letter-spacing: 0.19em;
   }
+  #startKeys {
+    gap: 4px;
+  }
+  #startKeys kbd {
+    padding: 2px 3px;
+  }
+}
+body:has(#shop[open], #courses[open]) #title .wordmark::before,
+body:has(#shop[open], #courses[open]) #title #start svg,
+body:has(#shop[open], #courses[open]) #title::before,
+body:has(#shop[open], #courses[open]) #title #gameTitle .logo::after {
+  animation-play-state: paused;
+}
+#title:not(.still)::before {
+  animation: drift 11s ease-in-out alternate infinite;
+}
+@keyframes drift {
+  to {
+    scale: 1.025;
+  }
+}
+#title:not(.still) .wordmark {
+  animation: arrive 0.48s cubic-bezier(0.16, 0.88, 0.25, 1.12) backwards;
+}
+#title:not(.still) #start svg {
+  animation: beckon 1.5s ease-in-out infinite;
 }
 @keyframes beckon {
   50% {
     translate: 18% 0;
+  }
+}
+@keyframes scanning {
+  to {
+    background-position: -200% 50%;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: -22% 2%;
   }
 }

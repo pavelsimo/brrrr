@@ -29,9 +29,9 @@ test('Perfect Gather needs a wide takeoff, all 32 threads and an unassisted land
     if (mode === 'rescue') assert.ok(landed.some((e) => e.type === 'shared'))
   }
 })
-test('Tensor Core doubles ring yield, revives lost threads and never reuses rings', () => {
+test('Thread Block doubles ring yield, revives lost threads and never reuses rings', () => {
   const g = new Game()
-  g.encounters.activate(g, 'tensor')
+  g.encounters.activate(g, 'mega')
   g.p = { ...g.course.rings[0] }
   g.after()
   assert.equal(g.lanes, 12)
@@ -82,7 +82,7 @@ test('twin gates check both packs, reward clean pairs and rejoin at the checkpoi
     assert.equal(g.lanes, perfect ? 20 : 8) // includes the regular ring at the exit
     assert.equal(g.anchor.id, 'join0')
     assert.equal(g.ground, 'join0')
-    assert.equal(g.mask, undefined)
+    assert.equal(g.branch, undefined)
     assert.equal(g.v.z, 12)
     times.push(g.tick)
     g.ground = 'dispatch'

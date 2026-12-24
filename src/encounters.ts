@@ -1,22 +1,28 @@
+import { pickups, type Pickup } from './pickups.ts'
 import { Hazards } from './hazards.ts'
 import { HZ, dist, type Surface, type Point } from './course.ts'
 import type { Course, EnemySpec, Power } from './levels.ts'
+import { scatter } from './rescue.ts'
+import { Foes, type Foe } from './foes.ts'
 import type { Game } from './sim.ts'
 
 export class Bot {
   spec: EnemySpec
   p: Point
+  previous: Point
   caught = 0
-  smashedAt = -1
+  burstAt = -1
+  crashed = false
   get dead() {
-    return this.smashedAt >= 0
+    return this.burstAt >= 0
   }
-  hit = false
   constructor(spec: EnemySpec) {
     this.spec = spec
     this.p = { ...spec }
+    this.previous = { ...spec }
   }
   update(tick: number) {
+    Object.assign(this.previous, this.p)
     const t = tick / HZ,
       a = this.spec
     const hop = Math.max(0, Math.sin(t * 4.6 + a.z))
@@ -27,26 +33,61 @@ export class Bot {
   }
 }
 
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+// Clip 07's movement relative to the moving bot against its beveled shell.
+// All axes must overlap at the same instant, including during a shuffle.
+function crossesShell(from: Point, to: Point, old: Point, bot: Point, height: number, collector: boolean) {
+  const x = from.x - old.x,
+    z = from.z - old.z
+  const dx = to.x - bot.x - x,
+    dz = to.z - bot.z - z
+  const y = from.y - old.y
+  let enter = 0,
+    leave = 1
+  function clip(start: number, delta: number, min: number, max: number) {
+    if (!delta) return start >= min && start <= max
+    const a = (min - start) / delta,
+      b = (max - start) / delta
+    enter = Math.max(enter, Math.min(a, b))
+    leave = Math.min(leave, Math.max(a, b))
+    return enter <= leave
+  }
+  // The Collector's intake protrudes toward approaching runners (-Z).
+  return (
+    clip(z, dz, collector ? -1.62 : -1.38, 1.32) &&
+    clip(x, dx, -1.48, 1.48) &&
+    clip(y, to.y - bot.y - y, -1.6, height) &&
+    clip(x + z, dx + dz, -2.22, 2.22) &&
+    clip(x - z, dx - dz, -2.22, 2.22)
+  )
+}
+
 export class Encounters {
   bots: Bot[]
+  foes: Foes
   items: Power[]
   used = new Set<number>()
   since = 0
   until = 0
-  effect: Power['kind'] | null = null
+  effect: Pickup | null = null
+  private nextShot = 0
+  fireball?: { from: Point; target: Bot | Foe; start: number; impact: number }
+  blast?: { p: Point; tick: number }
+  arc?: { from: Point; to: Point; tick: number }
   smashed = 0
   rescued = 0
   hazards: Hazards
-  activate(g: Game, kind: Power['kind']) {
+  activate(g: Game, kind: Pickup) {
     this.since = g.tick
     this.effect = kind
-    const seconds = { clock: 3, mega: 4, tensor: 2.4, cache: 1.55, clone: 4 }
-    this.until = g.tick + Math.round(HZ * seconds[kind])
+    this.until = g.tick + pickups[kind].ticks
     g.emit(kind)
   }
   constructor(c: Course) {
     this.hazards = new Hazards(c)
     this.bots = c.enemies.map((spec) => new Bot(spec))
+    this.foes = new Foes(c.foes)
     this.items = c.powers
   }
   advance(tick: number, lifts: Surface[] = []) {
@@ -58,46 +99,128 @@ export class Encounters {
           const lift = lifts.find((p) => p.id === bot.spec.platform)
           if (lift) bot.p.x += lift.x
         }
+        if (tick === 0) Object.assign(bot.previous, bot.p)
       }
   }
-  touch(g: Game, previousY: number) {
+  smash(g: Game, bot: Bot | Foe) {
+    if (bot.dead) return
+    if (!(bot instanceof Bot)) {
+      // A bolt only staggers something as big as a boss.
+      if (bot.size > 1.75) bot.set('stun', g.tick)
+      else this.foes.kill(g, bot)
+      return
+    }
+    bot.burstAt = g.tick
+    this.smashed++
+    const saved = g.join(bot.caught)
+    bot.caught = 0
+    this.rescued += saved
+    g.emit('smash', saved)
+  }
+  private crash(g: Game, bot: Bot) {
+    // A collision destroys the bot without awarding a smash or a clean link.
+    bot.burstAt = g.tick
+    bot.crashed = true
+    // Feel the impact even with just 07 left. Keep airborne jumps reachable.
+    if (g.ground && !g.overclock) {
+      g.v.x *= 0.3
+      g.v.z *= 0.3
+    }
+    // A fleeing Collector already took its toll. Spill its cargo instead of
+    // taking a second group or granting the instant rescue earned by a stomp.
+    const lost = bot.caught ? 0 : g.lose(4, false)
+    const count = bot.caught || lost
+    bot.caught = 0
+    scatter(g, count)
+    const { x, y, z } = g.p
+    for (let j = 0; j < count; j++)
+      g.fallen.push({ x: x + (j - (count - 1) / 2) * 0.8, y: y + 0.5, z, tick: g.tick })
+    g.emit('hit', lost)
+  }
+  private nearest(from: Point, range: number) {
+    let target: Bot | Foe | undefined
+    for (const bot of [...this.bots, ...this.foes.list]) {
+      if (bot.dead || Math.abs(bot.p.y - from.y) > 6) continue
+      const d = distance(from, bot.p)
+      if (d > range) continue
+      target = bot
+      range = d
+    }
+    return target
+  }
+  private shoot(g: Game) {
+    if (this.effect !== 'salvo' || this.fireball || g.tick < this.nextShot) return
+    const target = this.nearest(g.p, 20)
+    if (!target) return
+    const from = { ...g.p }
+    this.nextShot = g.tick + HZ / 2
+    const travel = Math.ceil((distance(from, target.p) * HZ) / 42)
+    this.fireball = { from, target, start: g.tick, impact: g.tick + Math.max(1, travel) }
+    g.emit('fireball')
+  }
+  // An airborne shot finishes its chain even if another pickup replaces it.
+  resolveFireball(g: Game) {
+    const shot = this.fireball
+    if (!shot || g.tick < shot.impact) return
+    this.fireball = undefined
+    const p = shot.target.p
+    this.blast = { p, tick: g.tick }
+    this.smash(g, shot.target)
+    const second = this.nearest(p, 14)
+    if (second) {
+      this.smash(g, second)
+      this.arc = { from: p, to: second.p, tick: g.tick }
+      g.emit('zap')
+    }
+  }
+  touch(g: Game, before: Point | number) {
     const p = g.p
     this.items.forEach((q, i) => {
       if (this.used.has(i) || dist(p, q) > 1.35 || Math.abs(p.y + 0.8 - q.y) > 1.85) return
       this.used.add(i)
       this.activate(g, q.kind)
     })
+    this.shoot(g)
+    // A height alone is a point check. Movement supplies the full segment.
+    const from = typeof before === 'number' ? { ...p, y: before } : before
+    this.patrols(g, from, typeof before !== 'number')
+    this.hazards.touch(g, from.y)
+  }
+  patrols(g: Game, from: Point, moving = true) {
+    this.foes.step(g, from)
+    const p = g.p
     for (const bot of this.bots) {
       if (bot.dead) continue
       const { p: q, spec } = bot
+      const old = moving ? bot.previous : q
+      if ((p.z - q.z > 3.1 && from.z - old.z > 3.1) || (p.z - q.z < -3.1 && from.z - old.z < -3.1)) continue
       const d = dist(p, q)
-      const top = q.y + (spec.kind === 'collector' ? 1.68 : 1.28)
-      if (d > 3.1 || p.y < q.y - 1.6 || p.y > top + 0.4) continue
-      const stomp = d < 1.38 && previousY >= top - 0.08 && p.y <= top && g.v.y < 0
-      if (stomp || (g.armored && d < 2.55)) {
-        bot.smashedAt = g.tick
-        this.smashed++
-        const saved = g.join(bot.caught)
-        this.rescued += saved
-        g.emit('smash', saved)
-        if (stomp && !g.armored) {
+      const collector = spec.kind === 'collector'
+      const height = collector ? 1.77 : 1.33
+      const top = q.y + height
+      const touching = crossesShell(from, p, old, q, height, collector)
+      const stomp = touching && from.y >= old.y + height - 0.1 && p.y < from.y && g.v.y < 0
+      const ram = g.armored && d < 2.55 && p.y >= q.y - 1.6 && p.y <= top + 0.4
+      if (stomp || ram || ((g.armored || g.clone) && touching)) {
+        if (g.clone && !stomp) this.hazards.shieldHit = g.tick
+        this.smash(g, bot)
+        if (stomp && !g.armored && !g.ride && !g.glide && !g.overclock && g.rail < 0) {
           p.y = top
           g.launch(8.7)
         }
-      } else if (!g.clone && !bot.hit && p.y < top - 0.12 && g.lanes > 1) {
-        const vacuum = spec.kind === 'collector'
-        const reach = vacuum ? 2.45 - 1.3 * g.tight : 1.1
-        if (d > reach) continue
-        bot.hit = true
-        // A collector keeps its catch until it's stomped.
-        const n = g.lose(4, !vacuum)
-        if (vacuum) bot.caught = n
-        else
-          for (let j = 0; j < n; j++)
-            g.fallen.push({ x: p.x + (j - 1.5) * 0.8, y: p.y + 0.5, z: p.z, tick: g.tick })
-        g.emit(vacuum ? 'snatch' : 'hit', n)
+      } else if (touching) this.crash(g, bot)
+      else if (
+        collector &&
+        !bot.caught &&
+        !g.clone &&
+        g.lanes > 1 &&
+        p.y >= q.y - 1.6 &&
+        p.y < top - 0.12 &&
+        d <= 2.45 - 1.3 * g.tight
+      ) {
+        bot.caught = g.lose(4, false)
+        g.emit('snatch', bot.caught)
       }
     }
-    this.hazards.touch(g, previousY)
   }
 }

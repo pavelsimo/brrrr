@@ -99,6 +99,17 @@ export function battleCamera(
       opening,
     )
   }
+  // The rear core and flanking enemies need to stay above the HUD even
+  // when the player is right up against the guardian.
+  const overview =
+    b.act === 2 && b.panic?.style !== 'rally'
+      ? still
+        ? 1
+        : MathUtils.smoothstep(b.age - b.actAt, 0, 40) *
+          (b.switching ? 1 - MathUtils.smoothstep(hit, 36, 110) : 1)
+      : 0
+  if (overview)
+    position.lerp(new Vector3(x + shift * 0.5, y + 18 + rear * 0.25, -z + 23 + rear * 0.55), overview)
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
@@ -116,6 +127,7 @@ export function battleCamera(
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   if (opening) aim.lerp(new Vector3(x, y + 4, -z - 7), opening)
+  if (overview) aim.lerp(new Vector3(x + shift * 0.35, y + 1, -z + 4 + rear * 0.2), overview)
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   // Keep the pilot between the two thumb controls when flanking a boss.

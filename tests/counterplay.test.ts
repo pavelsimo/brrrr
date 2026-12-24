@@ -32,8 +32,8 @@ test('one timed tap blocks a whole lateral sweep, then saves one guard for the n
   const b = g.boss
   const events: string[] = []
   while (b.phase < 140) {
-    g.step({ gather: b.phase === 97 })
-    if (b.phase === 108) assert.equal(b.cue(g).label, 'Side sweep')
+    g.step({ gather: b.phase === 71 })
+    if (b.phase === 76) assert.equal(b.cue(g).label, 'Side sweep')
     events.push(...g.events.map((e) => e.type))
   }
   assert.equal(events.filter((type) => type === 'parry').length, 1)
@@ -53,7 +53,8 @@ test('one timed tap blocks a whole lateral sweep, then saves one guard for the n
 test('a late tap turns a firewall back while a long hold still burns', () => {
   for (const tap of [false, true]) {
     const g = arena('maxwell', 0, 0)
-    while (!g.boss.hits && !g.boss.attempts) g.step({ gather: !tap || g.boss.phase === 160 })
+    while (!g.boss.hits && !g.boss.attempts)
+      g.step({ gather: !tap || g.boss.cue(g).action === 'Jump or tap Gather' })
     assert.equal(g.boss.hits, Number(tap))
     assert.equal(g.lanes, tap ? 32 : 30)
     assert.equal(g.boss.guard, tap)
@@ -116,11 +117,10 @@ test('a dodge clears a locked bolt without spending a guard or pressing Gather',
 
 test('a running parry reverses the sweep and launches 07 into the last dive', () => {
   const g = arena('hopper', 0, -11)
+  g.boss.staged = false
   g.boss.step(g)
   const events: string[] = []
-  for (const input of frames(
-    '72 w,1 j,70,30 aw,30,20 d,1 dg,13 d,80,5 as,1 asj,18 as,4 s,4 as,12 s,4 as,4 s,12,4 a,8,76 w,4 dw,4 w,4 dw,4 w,4 dw,4 w,12 dw,240 w',
-  )) {
+  for (const input of frames('1 w,34,1 j,129,15 d,10 dg,81,75 wj,240 w')) {
     g.step(input)
     if (g.boss.age === g.boss.reversal) {
       assert.equal(g.boss.hits, 2)

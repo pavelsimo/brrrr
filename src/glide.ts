@@ -7,7 +7,11 @@ export function flightPaths(g: Game) {
   const paths: FlightPath[] = []
   const deck = (id: string) => g.course.terrain.find((s) => s.id === id)!
   function add(from: string, to: string, x: number, z: number, end: number, pattern: string) {
-    const s = deck(from)
+    // Set pieces may sit between the two checkpoints. Take off from the last
+    // hub before the landing so a flight never skips one.
+    const near = deck(to)
+    const hub = g.course.terrain.findLast((q) => /^hub\d/.test(q.id) && q.z > deck(from).z && q.z < near.z)
+    const s = hub ?? deck(from)
     paths.push({
       pad: { x: s.x + x, y: s.y, z: s.z + z },
       from: s,
@@ -36,7 +40,7 @@ export function flightPaths(g: Game) {
       break
     case 'maxwell':
       add('bank', 'sync', -2, 2, -3, 'RlR')
-      add('join4', 'join5', 0, 1.5, -1, 'rLl')
+      add('join0', 'join1', 0, 1.5, -1, 'rLl')
       break
     case 'pascal':
       add('west', 'ledge2', 0.8, -1, 0, 'LrL')
@@ -44,8 +48,7 @@ export function flightPaths(g: Game) {
       break
     case 'turing':
       add('bank1', 'bank2', 1, 1, -4, 'RlRl')
-      add('join2', 'join3', 0, 1, -1, 'lRr')
-      add('join7', 'join8', 1, 1, -1, 'Rlr')
+      add('join0', 'join1', 0, 1, -1, 'lRr')
       break
     case 'tesla':
       add('join0', 'join1', -3, 1, -1, 'LrR')
@@ -135,6 +138,7 @@ export class Glide {
   }
 
   step(g: Game, i: Input) {
+    const before = g.p
     const { path, start } = this
     const target = Math.abs(i.x ?? 0) < 0.24 ? 0 : Math.sign(i.x!) * 3.2
     this.bank += Math.max(-15 / HZ, Math.min(15 / HZ, target - this.bank))
@@ -170,11 +174,7 @@ export class Glide {
       }
       for (const bot of g.encounters.bots) {
         if (bot.dead || Math.abs(bot.p.z - path.end) > 5 || Math.abs(bot.p.x - path.to.x) > 5) continue
-        bot.smashedAt = g.tick
-        g.encounters.smashed++
-        const saved = g.join(bot.caught)
-        g.encounters.rescued += saved
-        g.emit('smash', saved)
+        g.encounters.smash(g, bot)
       }
     }
     const gate = this.gates[this.next]
@@ -202,6 +202,6 @@ export class Glide {
         g.emit('charged')
       }
     }
-    g.after()
+    g.after(before)
   }
 }

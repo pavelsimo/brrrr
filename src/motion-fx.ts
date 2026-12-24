@@ -1,14 +1,16 @@
 import * as T from 'three'
+import { roundedBox } from './batch.ts'
 import { amber, mint, bright, tau, add } from './geometry.ts'
 
 const samples = 20
+const widths = [-1, -0.28, 0, 0.28, 1]
 const interval = 1 / 60
 
 // Two tapered exhaust ribbons in one draw. Keep the samples on a fixed time
 // grid, independent of how often the renderer runs.
 export class Exhaust {
-  private positions = new T.BufferAttribute(new Float32Array(samples * 2 * 3 * 3), 3)
-  private colors = new T.BufferAttribute(new Float32Array(samples * 2 * 3 * 4), 4)
+  private positions = new T.BufferAttribute(new Float32Array(samples * 2 * widths.length * 3), 3)
+  private colors = new T.BufferAttribute(new Float32Array(samples * 2 * widths.length * 4), 4)
   private histories = [-1, 1].map((side) => ({
     side,
     points: Array.from({ length: samples }, () => new T.Vector3()),
@@ -25,8 +27,11 @@ export class Exhaust {
     const indices = []
     for (let wing = 0; wing < 2; wing++) {
       for (let i = 0; i < samples - 1; i++) {
-        const a = (wing * samples + i) * 3
-        indices.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4)
+        for (let j = 0; j < widths.length - 1; j++) {
+          const a = (wing * samples + i) * widths.length + j
+          const b = a + widths.length
+          indices.push(a, a + 1, b, a + 1, b + 1, b)
+        }
       }
     }
     const geometry = new T.BufferGeometry().setIndex(indices)
@@ -38,6 +43,7 @@ export class Exhaust {
       depthWrite: false,
       side: T.DoubleSide,
       fog: false,
+      blending: T.AdditiveBlending,
     })
     material.forceSinglePass = true
     this.mesh = new T.Mesh(geometry, material)
@@ -47,16 +53,17 @@ export class Exhaust {
     this.mesh.visible = false
     this.previous = -1
   }
-  update(hull: T.Object3D, camera: T.Camera, t: number, thrust: number, tint: number) {
-    hull.updateWorldMatrix(true, false)
+  update(fins: T.Object3D, camera: T.Camera, t: number, thrust: number, tint: number) {
+    fins.updateWorldMatrix(true, false)
     const reset = this.previous < 0 || t < this.previous || t - this.previous > 0.15
     if (reset) this.next = t + interval
-    const radius = 0.145 * thrust
+    const radius = 0.196 * thrust
     const count = 8 + Math.min(1, thrust) * 11
     this.tint.setHex(tint)
     let k = 0
     for (const { side, tip, points, last } of this.histories) {
-      tip.set(side * 0.74, -0.3, 0.39).applyMatrix4(hull.matrixWorld)
+      // Local to the banked, extending control fins, at the nozzle exit.
+      tip.set(side * 0.753, 0.062, -0.567).applyMatrix4(fins.matrixWorld)
       if (reset) for (const p of points) p.copy(tip)
       for (let sample = this.next; sample <= t; sample += interval) {
         const p = points.pop()!
@@ -72,20 +79,21 @@ export class Exhaust {
           .subVectors(points[Math.max(0, j - 1)], points[Math.min(samples - 1, j + 1)])
           .cross(this.sight)
           .setLength(radius * fade)
-        for (let edge = -1; edge <= 1; edge++) {
+        for (const edge of widths) {
           this.positions.setXYZ(
             k,
             p.x + edge * this.axis.x,
             p.y + edge * this.axis.y,
             p.z + edge * this.axis.z,
           )
-          const strength = edge ? 1 : 2.4
+          const strength = edge ? 1.65 : 3.2
+          const heat = edge ? 0 : 0.92 * fade * fade
           this.colors.setXYZW(
             k++,
-            this.tint.r * strength,
-            this.tint.g * strength,
-            this.tint.b * strength,
-            edge ? 0 : fade,
+            this.tint.r * strength + heat,
+            this.tint.g * strength + heat,
+            this.tint.b * strength + heat,
+            Math.abs(edge) === 1 ? 0 : edge ? 0.54 * fade : fade,
           )
         }
       }
@@ -317,4 +325,49 @@ export function bossLocator() {
   sprite.scale.setScalar(2.22)
   sprite.renderOrder = 10
   return sprite
+}
+
+// The shield copies and companion packs are holograms, so the floor and
+// the player's real formation remain visible through each projected body.
+export function holograms() {
+  const mesh = new T.InstancedMesh(
+    roundedBox(0.394, 0.325, 0.322, 0.091),
+    new T.ShaderMaterial({
+      depthWrite: false,
+      transparent: true,
+      uniforms: { copies: { value: 0 } },
+      vertexShader: `
+        uniform float copies;
+        varying vec3 local,tint;
+        varying float edge, streak;
+        void main(){
+          local = position/vec3(.197,.1625,.161);
+          tint = instanceColor;
+          streak = step(copies,float(gl_InstanceID));
+          vec4 eye = modelViewMatrix*instanceMatrix*vec4(position,1.);
+          vec3 n = normalMatrix*normal;
+          edge = pow(1.-clamp(dot(n,-normalize(eye.xyz)),0.,1.),1.8);
+          gl_Position = projectionMatrix*eye;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 local,tint;
+        varying float edge, streak;
+        void main(){
+          vec3 p = abs(local);
+          float panel = smoothstep(.83,.96,p.z)*(1.-smoothstep(.48,.63,p.y));
+          float eyes = panel*(1.-smoothstep(.10,.167,abs(p.x-.327)))*(1.-smoothstep(.22,.38,p.y));
+          float crown = smoothstep(.89,.99,local.y)*(1.-smoothstep(.06,.13,abs(p.x-.293)));
+          float shade = (.42+.33*local.y)*(1.-.91*panel);
+          vec3 col = tint*(shade+crown*.87+edge*2.+eyes*1.65)+eyes*.61;
+          float alpha = min(.91,.42+.45*edge+.41*eyes+.13*crown);
+          gl_FragColor = mix(vec4(col,alpha),vec4(tint,.71),streak);
+          #include <colorspace_fragment>
+        }
+      `,
+    }),
+    112,
+  )
+  mesh.setColorAt(0, new T.Color())
+  return mesh
 }

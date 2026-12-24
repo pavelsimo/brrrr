@@ -1,5 +1,5 @@
-import { showMedals } from './medals.ts'
-import { courses, levels, type Level } from './levels.ts'
+import { paceTarget, showMedals } from './medals.ts'
+import { courses, levels, worlds, type Level } from './levels.ts'
 import { HZ } from './course.ts'
 import type { Storage } from './save.ts'
 
@@ -11,11 +11,11 @@ const hooks: Record<Level, string> = {
   hopper: 'Ride the PCIe Rail, climb the HBM Stack or dive into the L2 Bypass.',
   volta: 'Launch off a copper coil into NVLink. Dodge four gates.',
   ampere: 'Surf a CUDA Stream or dodge sliding blocks on the bridges.',
-  blackwell: 'Three routes to the summit. Two different docks unlock 09.',
+  blackwell: 'Race through InfiniBand. Two different docks unlock 09.',
   kepler: 'Dodge patrols on the five slides of the Shader Pipeline.',
-  maxwell: 'Ride ten freight platforms and race through NVLink.',
+  maxwell: 'Ride freight platforms and thread the round NVLink ports.',
   pascal: 'Time your climb past moving blocks and pulsing beams.',
-  turing: 'Six slides, shrinking pads and the fastest NVLink run.',
+  turing: 'Six slides, shrinking pads and diagonal NVLink gates.',
 }
 const el = (id: string) => document.getElementById(id)!
 const list = el('list'),
@@ -28,13 +28,26 @@ export const accent = (id: Level) => '#' + courses[id].color.toString(16).padSta
 export function coursePicker(storage: Storage, launch: (id: Level) => void) {
   let selected = 0
   const play = () => launch(levels[selected])
+  const worldOf = (id: Level) => worlds.find((world) => world.courses.some((course) => course === id))!
+  const icons = { 1: 'core', 2: 'boost', 3: 'prism' }
+  const selectors = worlds.map((world) => {
+    const button = document.createElement('button')
+    button.innerHTML = `
+      <svg aria-hidden="true"><use href="#${icons[world.id]}" /></svg>
+      <span><small>${world.name}</small>${world.title}</span>`
+    button.onclick = () => select(levels.indexOf(world.courses[0]))
+    el('worlds').append(button)
+    return button
+  })
   const cards = levels.map((id, i) => {
     const card = document.createElement('button')
     const course = courses[id]
+    const world = worldOf(id)
     card.style.setProperty('--chip', accent(id))
     card.innerHTML = `
-      <img alt="" draggable="false" src="${preview(id)}">
-      <span class="number">Course ${String(i + 1).padStart(2, '0')}</span>
+      <img loading="lazy" alt="" draggable="false" src="${preview(id)}">
+      <span class="number"><b>${world.name}</b> Course ${String(i + 1).padStart(2, '0')}</span>
+      <span class="pace"><svg aria-hidden="true"><use href="#cup" /></svg>Gold &lt; ${paceTarget(id)}s</span>
       <span class="caption"><strong>${course.name}</strong><span>${course.title}</span></span>
       <span class="medals"></span><span class="fastest"></span>`
     card.onclick = () => (i === selected ? play() : select(i))
@@ -52,13 +65,14 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
     if (list.contains(document.activeElement)) el('play').focus({ preventScroll: true })
     selected = wrap(index)
     const id = levels[selected]
+    const active = worldOf(id)
+    selectors.forEach((button, i) => button.setAttribute('aria-pressed', String(worlds[i] === active)))
     dialog.style.setProperty('--chip', accent(id))
     dialog.style.setProperty('--scene', 'url("' + preview(id) + '")')
     el('hook').textContent = hooks[id]
     el('hook').setAttribute(
       'aria-label',
-      hooks[id] +
-        ' Course medals. ' +
+      `${active.name} · ${courses[id].name}. Gold under ${paceTarget(id)} seconds. ${hooks[id]} Course medals. ` +
         storage
           .goals(id)
           .map((goal) => goal.label + (goal.earned ? ', earned' : ', open'))

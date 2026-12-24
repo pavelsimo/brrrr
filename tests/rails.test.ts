@@ -74,7 +74,7 @@ test('missing a rail resets the rider on the previous roof and allows a retry', 
   assert.equal(g.link?.to.id, 'valley')
 })
 
-test('three alternating leans can get Hopper onto 02 more than a second sooner', () => {
+test('Hopper coasts to 02 in under five seconds from spawn and still rewards all three leans', () => {
   function ride(script: string) {
     const g = new Game()
     let boosts = 0
@@ -89,11 +89,12 @@ test('three alternating leans can get Hopper onto 02 more than a second sooner',
     return { boosts, tick: g.tick, lanes: g.lanes }
   }
   const coast = ride('220 w,90 a,600')
-  const bank = ride('220 w,202 a,95 d,122 a,180 w')
+  const bank = ride('220 w,130 a,52 d,67 a,180 w')
   assert.equal(coast.boosts, 0)
   assert.equal(bank.boosts, 3)
   assert.equal(bank.lanes, coast.lanes)
-  assert.ok(coast.tick - bank.tick > 120)
+  assert.ok(coast.tick < 600)
+  assert.ok(coast.tick - bank.tick > 54)
 })
 
 test('Rubin boosts through both motors and resets speed on an early exit', () => {

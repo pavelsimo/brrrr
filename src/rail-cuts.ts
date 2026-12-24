@@ -7,7 +7,8 @@ export function canCutHopper(g: Game, pressing = false) {
   if (!g.hopper || g.link || g.rail < 0) return false
   const turn = g.banks.get(undefined)!.at(-1)!
   // Accept a simultaneous lean and jump before boostUntil is set.
-  if (pressing && g.lean === turn.side && Math.abs(g.rail - turn.at) < 0.15) return true
+  if (pressing && g.lean === turn.side && g.rail >= turn.at && g.rail - turn.at <= g.railSpeed / HZ)
+    return true
   // The HUD is drawn after stepping. A displayed cue must still work
   // on the next input tick, even if the player lets go of the bank.
   const tick = pressing ? g.tick : g.tick + 1
@@ -18,7 +19,7 @@ export function canCutHopper(g: Game, pressing = false) {
 // and dock checks, including the first gravity step before displacement.
 export function cutHopper(g: Game) {
   const target = roofs[1]
-  const ticks = Math.round(54 + 6 * (target.y - g.p.y))
+  const ticks = Math.round(42 + 11 * (target.y - g.p.y))
   launchTo(g, { ...target, x: target.x + 1.65, z: target.z - 0.5 }, ticks)
 }
 
@@ -35,7 +36,7 @@ export function cutRubin(g: Game) {
   launchTo(g, target, 74)
 }
 
-export function crossRelay(g: Game) {
+export function crossToMint(g: Game) {
   const mint = g.course.terrain.find((s) => s.id === 'uniform0')!
   g.branch = undefined
   launchTo(g, { ...mint, z: mint.z + 12 }, 95)

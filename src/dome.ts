@@ -13,7 +13,6 @@ import { goal, guide, slab } from './board.ts'
 import type { Game } from './sim.ts'
 
 const cyan = bright(mint, 1.35),
-  violet = bright(0xbd72ff, 1.2),
   hot = bright(0xff3f46, 2),
   amber = bright(gold, 1.8)
 export function circuit(root: T.Group, game: Game) {
@@ -22,23 +21,22 @@ export function circuit(root: T.Group, game: Game) {
   const start = c.terrain.find((s) => s.id === 'dispatch')!
   const neon = bright(c.color, 1.35)
   for (const s of c.terrain) {
-    if (s.z <= start.z || s.id === 'dome' || s.id === 'elevator') continue
+    if (s.z <= start.z || s.id.startsWith('mask') || s.id === 'dome' || s.id === 'elevator' || s.mech)
+      continue
     if (game.hopper) {
       slab(g, s, neon)
       guide(g, s, c.terrain, s.z + 1, neon)
       box(g, black, s.w! - 0.7, 28, s.d! - 0.7, s.x, s.y - 15, -s.z)
     }
-    const split = s.id.startsWith('mask')
-    if (split || s.id.startsWith('uniform')) {
-      const light = split ? violet : cyan
+    if (s.id.startsWith('uniform')) {
+      const light = cyan
       for (const side of [-1, 1])
         box(g, light, 0.25, 0.06, s.d!, s.x + side * (s.w! / 2 - 0.48), s.y + 0.025, -s.z)
       for (let j = 0; j < 8; j++) {
         for (let k = 0; k < 8; k++) {
-          const lit = !split || (k + j) % 2 === 0
           box(
             g,
-            lit ? light : steel,
+            light,
             s.w! * 0.064,
             0.04,
             0.32,
@@ -59,12 +57,12 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
   const lift = arenaLift(arena, game)
-  const surface = deck(arena, game)
   const debris = aftershock(arena, game)
   const reply = counterstrike(arena, game)
   const machines = scenery(arena, game)
   const neon = bright(c.color, 0.8)
   const core = add(arena, model, 0, 4.7, -8.7)
+  const surface = deck(arena, game, core.position)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
   for (const part of core.children) batch(part as T.Group, 'faces')
   const iris = aperture(arena, game.boss.spec.sides, c.color)

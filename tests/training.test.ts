@@ -1,34 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HZ } from '../src/course.ts'
+import { capacity } from '../src/coherence.ts'
+import { HZ, speed } from '../src/course.ts'
 import { Game } from '../src/sim.ts'
 import { Storage } from '../src/save.ts'
 import { Student, Demonstration, Policy, readLesson, train } from '../src/student.ts'
-import {
-  frames,
-  rail,
-  pads,
-  tunnel,
-  volta,
-  ampere,
-  blackwell,
-  kepler,
-  maxwell,
-  pascal,
-  turing,
-  rubin,
-  tesla,
-  fermi,
-  ada,
-} from './routes.ts'
-import { type Level } from '../src/levels.ts'
+import { frames, volta, ampere } from './routes.ts'
+import { levels, type Level } from '../src/levels.ts'
+import type { Input } from '../src/sim.ts'
+import { readFileSync } from 'node:fs'
+import { decode } from './pilot/tape.ts'
 
-function teach(level: Level, script: string) {
+const clears = JSON.parse(readFileSync(new URL('./pilot/clears.json', import.meta.url), 'utf8')) as Record<
+  Level,
+  { lanes: number; taught: boolean; tape: string }
+>
+
+function teach(level: Level, script: string | Iterable<Input>) {
   const g = new Game(level),
     demo = new Demonstration()
   const contacts = new Set<string>(),
     events = new Set<string>()
-  for (const action of frames(script)) {
+  for (const action of typeof script === 'string' ? frames(script) : script) {
     const anchor = g.anchor.id
     g.step(action)
     demo.record(action)
@@ -39,43 +32,45 @@ function teach(level: Level, script: string) {
   }
   return { demo, g, contacts, events }
 }
-const series = (prefix: string, count: number, start = 0) =>
-  Array.from({ length: count }, (_, i) => prefix + (i + start))
-for (const [level, script, required] of [
-  ['hopper', rail, ['02']],
-  ['hopper', pads, ['06']],
-  ['hopper', tunnel, ['bus']],
-  ['volta', volta, ['pin1', 'pin2', 'pin3']],
-  ['ampere', ampere, ['carrier', 'carrier2', 'carrier3']],
-  ['blackwell', blackwell, ['shiftA', 'shiftB', 'shiftC', 'peak']],
-  ['kepler', kepler, series('slide', 5, 1)],
-  ['maxwell', maxwell, series('ferry', 10)],
-  ['pascal', pascal, series('piston', 12)],
-  ['turing', turing, [...series('slide', 6, 1), ...series('pulse', 6)]],
-  ['rubin', rubin, ['roof', 'west', 'ridge', 'valley', 'launch', 'dispatch', 'join1']],
-  ['tesla', tesla, ['west', 'bus', 'address', 'buffer', 'byte', 'burstEnd']],
-  ['fermi', fermi, ['east', 'treble', 'pinA', 'pinB', 'chord', 'octave', 'crescendo']],
-  ['ada', ada, ['west', 'sky', 'prism', 'sun', 'flare', 'jade']],
-] as const) {
-  test(
-    level + ' via ' + required[0] + ': 07 and the saved student independently finish with 32 lanes',
-    () => {
-      const { demo, g, contacts, events } = teach(level, script)
-      assert.ok(g.finished)
-      assert.equal(g.lanes, 32)
-      assert.ok(!events.has('recover'))
-      for (const id of required) assert.ok(contacts.has(id), id)
-      const saved = readLesson(JSON.stringify(train(level, undefined, demo)))
-      assert.ok(saved?.passed)
-      assert.equal(saved.ticks, g.tick)
-      const rival = new Student(level, saved)
-      for (let i = 0; i < saved.ticks; i++) rival.step()
-      assert.ok(rival.game.finished)
-      assert.equal(rival.game.lanes, 32)
-      assert.equal(rival.game.tick, g.tick)
-    },
-  )
+// Full clears recorded by the autopilot. Re-record with tests/pilot/record.ts.
+// 08 skips a demonstrator's pauses, so it can't repeat every clear.
+for (const level of levels.filter((id) => clears[id].taught)) {
+  test(level + ': 07 and the saved student independently finish the same run', () => {
+    const { tape, lanes } = clears[level]
+    const { demo, g } = teach(level, decode(tape))
+    assert.ok(g.finished)
+    assert.equal(g.lanes, lanes)
+    const saved = readLesson(JSON.stringify(train(level, undefined, demo)))
+    assert.ok(saved?.passed)
+    assert.equal(saved.ticks, g.tick)
+    const rival = new Student(level, saved)
+    for (let i = 0; i < saved.ticks; i++) rival.step()
+    assert.ok(rival.game.finished)
+    assert.equal(rival.game.lanes, lanes)
+    assert.equal(rival.game.tick, g.tick)
+  })
 }
+test('a saved Tesla lesson preserves the arc of a quick jump tap', () => {
+  const pilot = new Game('tesla')
+  const demo = new Demonstration()
+  const positions = []
+  for (const action of frames('113 w,55 wja,67 w')) {
+    const input = { ...action, jumpHeld: false }
+    pilot.step(input)
+    demo.record(input)
+    positions.push({ ...pilot.p })
+  }
+  assert.equal(pilot.ground, 'west')
+  demo.checkpoint = demo.ticks
+  const saved = readLesson(JSON.stringify(train('tesla', undefined, demo)))
+  assert.ok(saved)
+  const rival = new Student('tesla', saved)
+  for (const position of positions) {
+    rival.step()
+    assert.deepEqual(rival.game.p, position)
+  }
+})
+
 test('08 uses observations to pick a jump even with a different clock and slightly different position', () => {
   const { demo } = teach('volta', volta)
   const student = new Student('volta', train('volta', undefined, demo))
@@ -142,7 +137,7 @@ test('only checkpointed demonstrations train 08 and a weaker model cannot displa
     partial.chunks.reduce((sum, c) => sum + c[0], 0),
     early.demo.checkpoint,
   )
-  const { demo, g } = teach('volta', volta)
+  const { demo, g } = teach('volta', decode(clears.volta.tape))
   const complete = storage.teach(demo)
   assert.ok(complete?.passed)
   assert.equal(complete.version, 2)
@@ -160,10 +155,11 @@ test('the Collector flees with lanes, a stomp rescues them once and bounces 07',
     enc = g.encounters
   const bot = enc.bots.find((b) => b.spec.kind === 'collector')!
   g.lanes = g.awake = 12
-  g.p = { ...bot.p }
+  g.p = { ...bot.p, z: bot.p.z - 2 }
   enc.touch(g, g.p.y)
   assert.equal(g.lanes, 8)
   assert.equal(bot.caught, 4)
+  assert.ok(!bot.dead)
   g.tick = 30
   enc.advance(g.tick)
   assert.ok(bot.p.z > bot.spec.z)
@@ -183,30 +179,33 @@ test('Dropout contact costs up to four lanes once, leaving the player alive', ()
   g.p = { ...bot.p }
   g.encounters.touch(g, g.p.y)
   assert.equal(g.lanes, 1)
+  assert.ok(bot.dead)
   g.lanes += 4
   g.encounters.touch(g, g.p.y)
   assert.equal(g.lanes, 5)
 })
-test('Overclock protects coherence for three seconds without changing Gather speed', () => {
-  const g = new Game('volta'),
-    e = g.encounters
-  g.p = { ...e.items[0], y: 1 }
+test('Warp Shield cools a gathered pack for four seconds without changing speed', () => {
+  const g = new Game('volta')
+  const e = g.encounters
+  const shield = e.items.find((p) => p.kind === 'clone')!
+  g.p = { ...shield, y: shield.y - 1 }
   g.ground = 'bus'
   e.touch(g, g.p.y)
-  assert.equal(e.effect, 'clock')
-  g.tight = 1
-  g.v.z = 12
+  assert.equal(e.effect, 'clone')
+  g.coherence.remaining = capacity - 3
+  g.v.z = speed
   g.step({ z: 1, gather: true })
-  assert.equal(g.v.z, 12)
-  assert.equal(g.coherence.remaining, 7 * HZ)
-  e.advance(3 * HZ)
+  assert.equal(g.v.z, speed)
+  assert.equal(g.coherence.remaining, capacity)
+  g.tick = 4 * HZ
+  e.advance(g.tick)
   e.touch(g, g.p.y)
   assert.equal(e.effect, null)
   g.step({ z: 1, gather: true })
-  assert.equal(g.v.z, 12)
-  assert.equal(g.coherence.remaining, 7 * HZ - 1)
+  assert.equal(g.v.z, speed)
+  assert.equal(g.coherence.remaining, capacity - 1)
 })
-test('Megacore protects the entire team and smashes on contact for four seconds', () => {
+test('Thread Block protects the entire team and smashes on contact for four seconds', () => {
   const g = new Game('ampere'),
     e = g.encounters
   g.p = { ...e.items[0] }

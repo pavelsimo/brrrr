@@ -1,5 +1,7 @@
 import * as T from 'three'
 
+const sunrise = new T.Vector3(-0.052, 0.087, -1).normalize()
+
 // Keep the scene linear through the light pass. Mip levels give a bright strip
 // both a sharp core and a much wider pool of light without a large blur kernel.
 export class Bloom {
@@ -12,6 +14,14 @@ export class Bloom {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   })
+  configure(renderer: T.WebGLRenderer) {
+    const gl = renderer.getContext() as WebGL2RenderingContext
+    if (!renderer.extensions.has('EXT_color_buffer_float')) return
+    const samples: Int32Array = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)
+    if (!samples.length) return
+    this.sceneTarget.samples = Math.min(4, samples[0])
+    this.sceneTarget.texture.type = T.HalfFloatType
+  }
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial())
   material(fragmentShader: string) {
@@ -26,6 +36,7 @@ export class Bloom {
         lens: { value: new T.Vector2() },
         sky: { value: new T.Color() },
         ray: { value: new T.Matrix4() },
+        solar: { value: new T.Vector3() },
       },
       vertexShader: 'varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:
@@ -33,18 +44,40 @@ export class Bloom {
     })
   }
   pre = this.material(`
-    vec3 high(vec2 p){
+    vec4 high(vec2 p){
       vec3 c = texture2D(source,p).rgb;
-      return c*smoothstep(.42,.95,max(c.r,max(c.g,c.b)));
+      // Reuse alpha for the sky visibility pyramid. Closed structures
+      // block the sunlight even if they have bright emissive panels.
+      float openSky = step(1.,texture2D(depth,p).r);
+      float energy = max(c.r,max(c.g,c.b));
+      return vec4(c*smoothstep(.55,1.62,energy)/max(1.,energy*.62),openSky);
     }
     void main(){
       vec2 d = pixel*.25;
-      gl_FragColor = vec4(.25*(high(v+d)+high(v-d)+high(v+vec2(d.x,-d.y))+high(v+vec2(-d.x,d.y))),1.);
+      gl_FragColor = .25*(high(v+d)+high(v-d)+high(v+vec2(d.x,-d.y))+high(v+vec2(-d.x,d.y)));
     }`)
   post = this.material(`
     uniform mat4 ray;
     uniform vec2 lens;
-    uniform vec3 sky;
+    uniform vec3 sky, solar;
+    vec3 shafts(float z,vec3 dir,float jitter){
+      if(solar.z<=0. || z<11.) return vec3(0.);
+      vec2 delta = solar.xy-v;
+      float radius = length(delta*vec2(pixel.y/pixel.x,1.));
+      float reach = (1.-smoothstep(.09,.68,radius))*smoothstep(11.,45.,z);
+      if(reach<=0.) return vec3(0.);
+      // Integrate the visible arc between the fragment and the sun.
+      // Widen the footprint toward the light to hide discrete samples.
+      float sum = 0.;
+      for(int i=0;i<12;i++){
+        float t = (float(i)+jitter)/12.;
+        vec2 uv = v + delta*t;
+        float window = 1.-smoothstep(.47,.51,max(abs(uv.x-.5),abs(uv.y-.5)));
+        sum += textureLod(bloom,uv,1.1+t*1.65).a*window;
+      }
+      float flare = exp(-abs(delta.y)*135.-radius*4.);
+      return vec3(1.,.36,.137)*reach*sum*(.014+.021*flare)*smoothstep(-.46,.06,dir.y);
+    }
     vec3 diffusion(float level){
       vec2 d = pixel*exp2(level)*.73;
       vec2 e = vec2(d.x,-d.y);
@@ -68,26 +101,42 @@ export class Bloom {
       vec2 d = pixel * clamp(16./z,.7,2.5);
       float ao = crease(z,d*vec2(1.,0.))+crease(z,d*vec2(0.,1.))
                 +crease(z,d*vec2(1.7,-1.7))+crease(z,d*vec2(1.7,1.7));
-      c *= 1.-.104*ao;
-      vec3 light = diffusion(0.)*.235 + diffusion(1.3)*.17
-                 + diffusion(2.6)*.15 + diffusion(4.)*.11;
+      c *= 1.-.087*ao;
+      vec3 light = diffusion(0.)*.154 + diffusion(1.3)*.108
+                 + diffusion(2.6)*.091 + diffusion(4.)*.066;
       vec3 dir = normalize((ray*vec4(v*2.-1.,1.,1.)).xyz);
-      float dusk = smoothstep(13.,88.,z);
-      float valley = smoothstep(13.,38.,-dir.y*z);
-      float sun = max(dot(dir,normalize(vec3(-.25,.25,-1.))),0.);
-      vec3 haze = sky * vec3(.51,.76,1.32) * (.54 + 1.3*smoothstep(-.55,.1,dir.y))
-                 + vec3(.37,.105,.034)*pow(sun,42.);
-      float falloff = min(.94,dusk*.9+valley*.45);
-      c = max(vec3(.002),c*1.07-.008) + light;
-      if (depthHere < 1.) c = mix(c,haze,falloff);
+      float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      float dusk = smoothstep(21.,87.,z);
+      float valley = smoothstep(9.,36.,-dir.y*z);
+      float sun = max(dot(dir,normalize(vec3(-.15,.135,-1.))),0.);
+      vec3 haze = mix(vec3(.013,.031,.13), sky, .40) * (.48 + 1.05*smoothstep(-.55,.14,dir.y))
+                 + vec3(.49,.117,.062)*pow(sun,29.)
+                 + vec3(.005,.047,.12)*smoothstep(.12,.79,dir.x);
+      haze += vec3(.006,.026,.067)*valley;
+      // Attenuate the glow along with its source. Otherwise distant
+      // strip lights and pickups still shine through the intervening air.
+      float falloff = depthHere < 1. ? min(.93,dusk*.88+valley*.49) : 0.;
+      c = mix(c+light,haze,falloff) + shafts(z,dir,noise);
+
+      // Bloom in scene light, then roll off the highlights. A soft toe keeps
+      // detail in navy enamel without lifting the black of robot visors.
+      c = max(vec3(0.),c);
       vec2 edge = 2.*v-1.;
-      c *= 1.-.2*smoothstep(.35,1.8,dot(edge,edge));
-      gl_FragColor = vec4(c,1.);
+      c *= 1.-.18*smoothstep(.42,1.72,dot(edge,edge));
+      c *= mix(vec3(.85,.96,1.11),vec3(1.045,1.,.94),smoothstep(.015,.38,c));
+      c = c*(1.67*c+.108) / (c*(1.56*c+.67)+.13);
+      c = mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.055);
+      gl_FragColor = vec4(max(vec3(.002,.003,.009),c),1.);
       #include <colorspace_fragment>
+      gl_FragColor.rgb += (noise-.5)/255.;
     }`)
-  draw(r: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera) {
-    const w = r.domElement.width,
-      h = r.domElement.height
+  draw(
+    r: T.WebGLRenderer,
+    scene: T.Scene,
+    camera: T.PerspectiveCamera,
+    w = r.domElement.width,
+    h = r.domElement.height,
+  ) {
     this.sceneTarget.setSize(w, h)
     this.light.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     r.setRenderTarget(this.sceneTarget)
@@ -105,6 +154,10 @@ export class Bloom {
     u.sky.value.copy(scene.fog!.color)
     const scale = camera.far / (camera.far - camera.near)
     u.lens.value.set(camera.near * scale, scale)
+    const sun = u.solar.value.copy(sunrise).transformDirection(camera.matrixWorldInverse)
+    const forward = -sun.z
+    if (forward > 0) sun.applyMatrix4(camera.projectionMatrix).multiplyScalar(0.5).addScalar(0.5)
+    sun.z = forward
     u.ray.value.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse)
     r.setRenderTarget(null)
     r.render(this.quad, this.camera)

@@ -1,6 +1,7 @@
 import type { Game } from './sim.ts'
 
-// A separate mastery challenge. Recording, grid scoring and physics stay untouched.
+// Mastery combo counter. Shared Memory protects your Clean Chain instead of
+// breaking it, and Warp Pops reward rhythmic Gather/Spread mastery.
 export class Chain {
   count = 0
   best = 0
@@ -24,6 +25,8 @@ export class Chain {
         case 'tunnel':
         case 'glide':
         case 'warpSplit':
+        case 'overclock':
+        case 'launchRamp':
         case 'dome':
           this.takeoff = undefined
           break
@@ -36,14 +39,19 @@ export class Chain {
           }
           this.takeoff = undefined
           break
-        case 'squash':
-        case 'bash':
+        case 'strip':
         case 'dodge':
         case 'jet':
         case 'matrix':
         case 'breaker':
         case 'strike':
         case 'smash':
+        case 'warpPop':
+        case 'coalesce':
+        case 'parry':
+        case 'sidestep':
+        case 'sync':
+        case 'outrun':
           clean = true
           break
         case 'recover':
@@ -58,7 +66,6 @@ export class Chain {
         case 'miss':
         case 'splitMiss':
         case 'decoy':
-        case 'shared':
           broken = true
           break
       }

@@ -9,7 +9,7 @@ const end = (z: number, y: number) => rect('port', 0, z - 2, y, 16, 16)
 
 function glacierPatrols(slides: Slide[], terrain: Surface[]): EnemySpec[] {
   // Distances from each entrance. Keep the gold jump zones clear.
-  const crossings = [[15], [13], [11, 25], [8, 22], [8, 22]]
+  const crossings = [[15], [16], [8, 24], [9, 22], [9, 24]]
   const enemies: EnemySpec[] = []
   for (const [i, slide] of slides.entries()) {
     for (const offset of crossings[i]) {
@@ -17,7 +17,7 @@ function glacierPatrols(slides: Slide[], terrain: Surface[]): EnemySpec[] {
       enemies.push({ kind: 'dropout', x, y, z, range: slide.width / 2 - 1.1 })
     }
   }
-  // Leave the checkpoint and Overclock pickup safe down the middle.
+  // Leave the checkpoint and pickup safe down the middle.
   for (const [id, side] of [
     ['bank1', 1],
     ['bank3', -1],
@@ -58,7 +58,8 @@ function descent(pulse: boolean): Course {
   for (const [i, s] of slides.entries()) {
     const x = s.endX,
       y = s.y - s.drop
-    for (const f of [0.34, 0.78]) {
+    // On the last two ice bends the exit ring sits beyond the shutter.
+    for (const f of [0.34, !pulse && i >= 3 ? 0.87 : 0.78]) {
       const p = section(s, s.z + f * (s.end - s.z))
       rings.push(ring(p.x, p.z, p.y))
     }
@@ -86,28 +87,23 @@ function descent(pulse: boolean): Course {
       // Kepler's banks only fit a gathered pack. Turing already has pads.
       terrain.push(rect(id, x, slides[i + 1].z - 6, y, pulse ? 13 : 6.5, 12))
       checkpoints.push(id)
-      if (i % 2 === 1) powers.push(item('clock', x, slides[i + 1].z - 7, y))
+      if (i === 1 && !pulse) powers.push(item('salvo', x, slides[i + 1].z - 7, y))
     }
   }
-  // Stagger the tall blocks across the bends. Keep takeoff strips clear.
+  // Turing uses a slalom. Kepler has moving patrols instead, with a
+  // single shutter on the armoured lines and no double walls.
   const slalom = pulse
     ? [
         [1, 18, -1.65],
         [2, 20, 1.5],
-        [3, 10, -1.15],
-        [3, 26, 1.15],
-        [4, 17, 1.7],
+        [3, 9, -1.15],
+        [3, 24, 1.15],
+        [4, 19, 1.7],
         [5, 8, -1.05],
-        [5, 23, 1.7],
-        [5, 33, -1.6],
+        [5, 21, 1.7],
+        [5, 29, -1.6],
       ]
-    : [
-        [1, 21, 1.65],
-        [2, 18, -1.5],
-        [3, 14, 1.2],
-        [4, 15, -1.65],
-        [4, 30, 1.6],
-      ]
+    : []
   const blockers = slalom.map(([i, offset, side]) => {
     const s = section(slides[i], slides[i].z + offset)
     return { x: s.x + side, y: s.y, z: s.z, range: 0 }
@@ -122,7 +118,7 @@ function descent(pulse: boolean): Course {
       const s = slides[i]
       const entry = section(s, s.z + 5)
       const exit = section(s, s.end - distance)
-      powers.push(item('tensor', entry.x - 2.7, entry.z, entry.y))
+      powers.push(item('mega', entry.x - 2.7, entry.z, entry.y))
       blockers.push({ x: exit.x - 1.65, y: exit.y, z: exit.z, range: 1.1 })
     }
   }
@@ -141,7 +137,7 @@ function descent(pulse: boolean): Course {
     tips: pulse
       ? [
           'Jump from the gold stripes to the expanding pads, then jump again to a solid bank.',
-          'Watch for rings on the outer edge. Run along that rim for a Cache boost past the moving pad.',
+          'Watch for rings on the outer edge. Run along that rim for a speed boost past the moving pad.',
         ]
       : [
           'Dodge red patrols on the slides and jump from the gold stripes.',
@@ -182,10 +178,12 @@ function convoy(): Course {
     [-2, 172, 9, 5],
   ]
   const enemies: EnemySpec[] = []
-  for (const i of [0, 1, 3, 4, 5, 7, 8, 9]) {
+  // The opening pair is a chain shot. After that, alternate between
+  // patrols and clear decks, leaving the two firewall jumps unobstructed.
+  for (const i of [0, 1, 4, 7, 9]) {
     const [, z, y] = layout[i]
     enemies.push({
-      kind: i === 1 || i === 5 || i === 9 ? 'collector' : 'dropout',
+      kind: i === 1 || i === 9 ? 'collector' : 'dropout',
       x: 0,
       z,
       y,
@@ -193,10 +191,6 @@ function convoy(): Course {
       platform: 'ferry' + i,
     })
   }
-  enemies.push(
-    { kind: 'dropout', x: 0, z: 103, y: 5, range: 4 },
-    { kind: 'collector', x: 5, z: 149, y: 8, range: 3 },
-  )
   return {
     name: 'Maxwell',
     flythrough: {
@@ -228,42 +222,32 @@ function convoy(): Course {
       layout.map(([x, z, y, range], i) =>
         rect(
           'ferry' + i,
-          x + range * Math.sin((t / HZ) * (1.26 + i * 0.038) + i * 2.4),
+          x + range * Math.sin((t / HZ) * (1.48 + i * 0.04) + i * 2.4),
           z,
           y,
-          i % 3 === 0 ? 10 : 9,
+          i % 3 === 0 ? 11 : 10,
           // Ferries on the same floor share a lip. Cut across while
           // aligned or jump diagonally as the next car sweeps away.
-          i === 4 || i === 5 ? 9 : 11,
+          i === 4 || i === 5 ? 9.5 : 11,
         ),
       ),
     checkpoints: ['west', 'east', 'bank', 'sync', 'merge'],
     pads: ['sling'],
     finish: 191,
-    beams: [{ x: 0, y: 0, z: 12.6, width: 11, phase: 180 }],
-    blockers: [{ x: 4, z: 57, y: 3, range: 5 }],
     rings: [
       ring(0, 5, 0),
       ring(0, 11, 0),
       ring(-5, 21, 1),
       ring(5, 21, 1),
       ring(4, 54, 3),
-      ring(4, 60, 3),
       ring(3.2, 92.4, 11),
       ring(-3, 100, 5),
       ring(-3, 106, 5),
-      ring(4, 146, 8),
+      ring(4, 147, 8),
       ring(4, 152, 8),
     ],
     enemies,
-    powers: [
-      item('mega', 5, 21, 1),
-      item('clone', -5, 21, 1),
-      item('mega', 4, 60, 3),
-      item('tensor', 1.3, 94.3, 10),
-      item('clone', -3, 105, 5),
-      item('mega', 4, 150, 8),
-    ],
+    powers: [item('salvo', 5, 25, 1), item('mega', 1.3, 95.3, 10), item('clone', 4, 143, 8)],
     gates: [],
     heat: [],
     locks: [],
@@ -276,7 +260,7 @@ export const stroke = 4.4
 function ascent(): Course {
   const terrain = [rect('runway', 0, 4, 0, 12, 18), ...fork(21, 1)]
   const checkpoints = ['west', 'east'],
-    rings = [ring(0, 6, 0), ring(-5, 21, 1), ring(5, 21, 1)]
+    rings = [ring(0, 6, 0), ring(-5, 24, 1), ring(5, 21, 1)]
   const towers: Surface[] = [],
     pads: string[] = [],
     powers: Power[] = []
@@ -285,11 +269,11 @@ function ascent(): Course {
     const x = offsets[i],
       z = 33 + i * 11 + Math.floor(i / 3) * 12,
       y = pistonBase(i)
-    towers.push(rect('piston' + i, x, z, y, i < 6 ? 10 : 8.5, 8.5))
+    towers.push(rect('piston' + i, x, z, y, 11, 9.5))
     // Bank round the outside of each stack. A coil gains a storey in
     // roughly twelve forward units. Steer back in on the third bounce.
     const side = i % 6 < 3 ? 1 : -1
-    const coil = disc('coil' + i, x + side * (i % 3 === 1 ? 12 : 9), z, y, 2.85)
+    const coil = disc('coil' + i, x + side * (i % 3 === 1 ? 12 : 9.5), z, y, 3.4)
     terrain.push(coil)
     pads.push(coil.id)
     if (i % 3 === 1) rings.push(ring(coil.x, z - 1, y + 1))
@@ -297,8 +281,8 @@ function ascent(): Course {
       const id = 'ledge' + i
       terrain.push(rect(id, x, z + 11.5, y + 5, 15, 12))
       checkpoints.push(id)
-      rings.push(ring(x, z + 9, y + 5), ring(x, z + 14, y + 5))
-      powers.push(item('clone', x, z + 14, y + 5))
+      rings.push(ring(x, z + 10.5, y + 5), ring(x, z + 15.5, y + 5))
+      powers.push(item('clone', x + 3.8, z + 14, y + 5))
     }
   }
   const last = towers.at(-1)!,
@@ -328,17 +312,14 @@ function ascent(): Course {
     finish,
     beams: [
       { x: 3, z: 62, y: pistonBase(2) + 5, width: 14, phase: 10 },
-      { x: -2, z: 108, y: pistonBase(5) + 5, width: 14, phase: 110 },
       { x: 2, z: 152, y: pistonBase(8) + 5, width: 14, phase: 15 },
     ],
     blockers: [
-      ...[2, 4, 7, 10].map((piston) => {
+      ...[2, 10].map((piston) => {
         const { x, y, z, w } = towers[piston]
         return { piston, x, y, z: z + 2, range: w! / 2 - 1.1 }
       }),
-      { x: -5, z: 24, y: 1, range: 3.35 },
-      { x: 5, z: 24, y: 1, range: 3.35 },
-      { x: 0, z: finish - 4, y: last.y + 5, range: 6 },
+      { x: 0, z: finish - 7, y: last.y + 5, range: 6 },
     ],
     checkpoints,
     heat: [],
@@ -348,9 +329,8 @@ function ascent(): Course {
     locks: [],
     lifts: (t) =>
       towers.map((p, i) => {
-        // One jump takes about 100 ticks. The next piston bottoms out 105 ticks
-        // after this one peaks, with extra time to cross each fixed ledge.
-        const phase = ((t - 340 - i * 315 - Math.floor(i / 3) * 130) * Math.PI) / 210
+        // Snappier piston rhythm (~1.25s half-stroke) so climbers flow continuously without stalling.
+        const phase = ((t - 260 - i * 225 - Math.floor(i / 3) * 95) * Math.PI) / 150
         return { ...p, y: p.y + stroke * 0.5 * (1 - Math.cos(phase)) }
       }),
   }

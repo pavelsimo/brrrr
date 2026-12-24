@@ -5,6 +5,7 @@ import { Game } from '../src/sim.ts'
 import { Storage } from '../src/save.ts'
 import { Demonstration, Student } from '../src/student.ts'
 import { HZ } from '../src/course.ts'
+import { runningSpeed } from '../src/landing.ts'
 import { rail, pads, frames, blackwell, right, core, volta, ampere, tunnel } from './routes.ts'
 
 function run(game: Game, script: string, grid?: Grid) {
@@ -109,14 +110,14 @@ test('a gathered landing charges shared memory once and protects only four lanes
   g.recover()
   assert.equal(g.shared, 0)
 })
-test('gathering on a Volta coil arms the cube and clears the Collector', () => {
+test('gathering on a Volta coil activates Thread Block and clears the Collector', () => {
   const g = new Game('volta')
   const { events } = run(g, volta.split(',').slice(0, 4).join(',') + ',245 wg')
-  assert.ok(events.has('tensor'))
+  assert.ok(events.has('mega'))
   assert.ok(events.has('smash'))
-  assert.ok(g.cube)
+  assert.ok(g.mega)
   g.encounters.advance(g.encounters.until)
-  assert.ok(!g.cube)
+  assert.ok(!g.mega)
 })
 test('waiting on a platform never forces a checkpoint reset', () => {
   for (const [level, id] of [
@@ -145,7 +146,7 @@ test('a clone breaks the deadlock on contact', () => {
   assert.ok(played.events.has('clone') && played.events.has('unlock'))
   assert.ok(h.encounters.hazards.locks[0].broken)
 })
-test('thermal throttle hits once per burst, and cache speed resets after the boost', () => {
+test('thermal throttle hits once per burst, and Warp Boost returns to normal pace with ring momentum', () => {
   const g = new Game('blackwell')
   g.tick = 3 * HZ - 12
   g.p = { ...g.course.heat[0] }
@@ -156,10 +157,11 @@ test('thermal throttle hits once per burst, and cache speed resets after the boo
   const a = new Game('ampere')
   a.encounters.activate(a, 'cache')
   run(a, '32 w')
-  assert.equal(a.v.z, 18)
+  assert.equal(a.v.z, 20)
   a.encounters.advance(a.encounters.until)
   run(a, '12 w')
-  assert.equal(a.v.z, 12)
+  assert.ok(a.flow > 0)
+  assert.equal(a.v.z, runningSpeed(null, 0, a.flow))
 })
 
 test('the first shielded hit keeps the clone intact and the lock spends it at the impact point', () => {

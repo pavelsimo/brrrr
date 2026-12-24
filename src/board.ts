@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { deckFace } from './deck.ts'
+import { deckFace, housing } from './deck.ts'
 import { sunrise } from './frame.ts'
 import { highway, gates, shuttleAt, exitX, roofs, runway, type Surface } from './course.ts'
 import {
@@ -8,6 +8,7 @@ import {
   black,
   steel,
   copper,
+  cream,
   metal,
   bright,
   ice,
@@ -53,8 +54,16 @@ export function guide(group: T.Group, s: Surface, terrain: readonly Surface[], z
   })
   const clear = ahead.some((q) => Math.abs(q.x - s.x) < (q.w ? q.w / 2 : q.r) - 0.3)
   if (clear || ahead.length < 2) return arrows(group, s.x, s.y, z, 0, mat)
-  const reach = Math.max(0, s.w! / 2 - 1.8)
-  for (const q of ahead) arrows(group, Math.max(s.x - reach, Math.min(s.x + reach, q.x)), s.y, z, 0, mat)
+  // Place the choice near takeoff, clear of the starting pack. A pair
+  // of landings on the same side only needs one set of chevrons.
+  const tip = edge - 1.6
+  const reach = Math.max(0, Math.min(s.w! * 0.2, s.w! / 2 - 1.6))
+  for (const side of [-1, 1]) {
+    const target = ahead.find((q) => Math.sign(q.x - s.x) === side)
+    if (!target) continue
+    const x = s.x + side * Math.min(reach, Math.abs(target.x - s.x))
+    arrows(group, x, s.y, tip, Math.atan2(x - target.x, target.z - tip), mat)
+  }
 }
 export function slab(group: T.Group, s: Surface, rim: T.Material) {
   const w = s.w!,
@@ -62,29 +71,33 @@ export function slab(group: T.Group, s: Surface, rim: T.Material) {
     x = s.x,
     y = s.y,
     z = -s.z
-  box(group, black, w, 1.3, d, x, y - 0.7, z, 0.14)
+  housing(group, w, 1.3, d, x, y - 0.7, z, 0.14)
   deckFace(group, rim, w - 0.12, d - 0.1, x, y, z)
   for (const side of [-1, 1]) {
     box(group, steel, w * 0.94, 0.3, 0.11, x, y - 0.8, z + (side * d) / 2)
-    box(group, rim, w - 0.12, 0.1, 0.09, x, y - 0.17, z + (side * d) / 2)
     box(group, rim, w - 0.26, 0.04, 0.12, x, y, z + side * (d / 2 - 0.14))
     box(group, rim, 0.11, 0.05, d - 0.1, x + side * (w / 2 - 0.14), y, z)
     box(group, copper, 0.21, 0.08, d - 0.12, x + side * (w / 2 - 0.41), y - 0.03, z)
-    for (let j = 0; j < Math.floor(d) - 1; j++) {
-      box(
-        group,
-        j % 3 ? steel : rim,
-        0.22,
-        0.025,
-        0.13,
-        x + side * (w / 2 - 0.74),
-        y,
-        z + j - (Math.floor(d) - 2) * 0.5,
-      )
-    }
   }
-  for (let k = 0; k < Math.floor(w) - 1; k++)
-    box(group, copper, 0.35, 0.45, 0.12, x + k - (Math.floor(w) - 2) / 2, y - 0.88, z + d / 2)
+  // The face seen across the gap is a GPU edge connector. Frame its
+  // contact banks with two locking tabs and short landing beacons.
+  const front = z + d / 2
+  const pins = Math.floor((w - 2) / 0.59)
+  for (let k = 0; k < pins; k++) {
+    const tx = x + (k - (pins - 1) / 2) * 0.59
+    const notch = k % 7 === 0
+    box(group, notch ? black : copper, 0.31, notch ? 0.29 : 0.44, 0.13, tx, y - 0.87, front + 0.03)
+    if (!notch) box(group, cream, 0.215, 0.058, 0.015, tx, y - 0.718, front + 0.1)
+  }
+  for (const sign of [-1, 1]) {
+    const tx = x + sign * (w / 2 - 0.52)
+    box(group, steel, 0.75, 0.78, 0.16, tx, y - 0.83, front)
+    box(group, black, 0.57, 0.56, 0.08, tx, y - 0.82, front + 0.07)
+    box(group, rim, 0.38, 0.12, 0.09, tx, y - 0.7, front + 0.08)
+    box(group, copper, 0.38, 0.12, 0.09, tx, y - 0.95, front + 0.08)
+    box(group, steel, 0.13, 0.46, d * 0.89, x + (sign * w) / 2, y - 0.79, z)
+    box(group, copper, 0.16, 0.09, d * 0.89, x + (sign * w) / 2, y - 0.7, z)
+  }
 }
 export function board(scene: T.Group, finish: number) {
   const g = new T.Group(),
@@ -113,7 +126,7 @@ export function board(scene: T.Group, finish: number) {
         }
     }
     if (s.w! > 7) {
-      box(g, black, s.w! - 0.65, 23, s.d! - 0.75, s.x, s.y - 12.5, -s.z, 0.24)
+      housing(g, s.w! - 0.65, 23, s.d! - 0.75, s.x, s.y - 12.5, -s.z, 0.24)
       for (let j = 0; j < 8; j++) box(g, steel, s.w! - 0.5, 0.2, s.d! - 0.58, s.x, s.y - 2 - j * 2, -s.z)
     }
   }
@@ -169,6 +182,14 @@ export function barrierArt(scene: T.Group, gates: { x: number; y: number; z: num
       const edge = gate.x + (sign * gate.width) / 2
       const w = Math.max(2, 6 - sign * edge + (lower ? 0 : sign * gate.x))
       box(g, black, w, 3.8, 0.47, edge + (sign * w) / 2, gate.y + 1.85, -gate.z, 0.08)
+      // Travelling gate leaves have a ribbed central spine and inset lamps.
+      const spine = edge + sign * 0.32
+      box(g, steel, 0.4, 3.8, 0.21, spine, gate.y + 1.85, -gate.z + 0.24)
+      for (let j = 0; j < 3; j++) {
+        const y = gate.y + 0.52 + 1.3 * j
+        box(g, black, 0.33, 0.92, 0.16, spine, y, -gate.z + 0.31)
+        box(g, orange, 0.13, 0.71, 0.07, spine, y, -gate.z + 0.365)
+      }
       box(g, orange, 0.13, 3.85, 0.56, edge, gate.y + 1.9, -gate.z)
       for (let k = 0; k < 6; k++)
         box(

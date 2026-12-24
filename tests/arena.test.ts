@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { battleCamera } from '../src/battle-camera.ts'
+import { cores, Panic, styles } from '../src/panic.ts'
 import { arenaRadius, liftHeight, liftTicks } from '../src/arena.ts'
-import { powerUpTicks } from '../src/boss.ts'
+import { fists, powerUpTicks, reactor } from '../src/boss.ts'
 import { HZ } from '../src/course.ts'
 import { levels, type Level } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
@@ -37,7 +40,7 @@ test('every final checkpoint leads to a protected ascent and exactly one boss en
     assert.ok(g.events.some((e) => e.type === 'dome'))
     const dock = g.tick
     const position = { ...g.p }
-    assert.equal(powerUpTicks, 3 * HZ)
+    assert.equal(powerUpTicks, HZ)
     for (let i = 0; i < powerUpTicks; i++) {
       const b = g.boss
       assert.ok(b.active && b.charging, level)
@@ -48,7 +51,7 @@ test('every final checkpoint leads to a protected ascent and exactly one boss en
       assert.equal(g.lanes, 32)
       assert.deepEqual(g.p, position)
       const cue = b.cue(g)
-      assert.equal(cue.label, 'GPU power-up · ' + (3 - Math.floor(i / HZ)))
+      assert.equal(cue.label, 'GPU power-up · ' + (1 + Math.floor((powerUpTicks - (i + 1)) / HZ)))
       assert.equal(cue.progress, (i + 1) / powerUpTicks)
       assert.equal(cue.warning, false)
       g.step({ z: 1, jump: true, gather: true })
@@ -105,7 +108,7 @@ test('dives, hoops and charges lead a moving player, then stay put through a dod
     while (b.phase < b.aimTicks) g.step({ x: 1 })
     const locked = aim()
     assert.ok(locked > first + 2 && locked > g.p.x - b.center.x, level)
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 42; i++) {
       g.step({ x: -1 })
       assert.equal(aim(), locked)
     }
@@ -126,5 +129,112 @@ test('Deadlock and Overheat can cut across the arena from either side', () => {
     wall.step()
     assert.equal(wall.boss.beamDirection, -side)
     assert.ok(wall.boss.volley.some((s) => s.x === side * 7 && s.z === -7))
+  }
+})
+
+test('Blackout gives time to dodge from a standstill after the lock turns red', () => {
+  for (const act of [1, 3] as const) {
+    const g = duel('blackwell', 0, -6)
+    const b = g.boss
+    b.act = act
+    b.hits = act === 3 ? 1 : 0
+    let moveAt = Infinity
+    for (let t = 0; t < 2 * HZ && !b.broken.size; t++) {
+      if (b.cue(g).action === 'Dodge!') moveAt = Math.min(moveAt, t + 42)
+      g.step({ x: Number(t >= moveAt) })
+    }
+    assert.ok(b.broken.has(1))
+    assert.equal(g.lanes, 32)
+  }
+})
+
+test('Deadlock gives enough warning to jump the slam and stomp with a short tap', () => {
+  for (const delay of [0, 24, 42]) {
+    const g = duel('hopper', 0, -7)
+    const b = g.boss
+    let jumpAt = Infinity
+    for (let t = 0; t < 2 * HZ && !b.hits; t++) {
+      if (b.cue(g).action === 'Jump the slam') jumpAt = Math.min(jumpAt, t + delay)
+      g.step({ jump: t === jumpAt, jumpHeld: t >= jumpAt && t < jumpAt + 6 })
+    }
+    assert.equal(b.hits, 1)
+    assert.equal(g.lanes, 32)
+  }
+})
+
+test('Arc Flash can be caught and returned after a miss by a solo player in both acts', () => {
+  for (const act of [1, 3] as const) {
+    const g = duel('volta', 0, -6)
+    const b = g.boss
+    b.act = act
+    b.hits = act === 3 ? 1 : 0
+    g.lanes = g.awake = 1
+    let caught = 0
+    for (let t = 0; t < 18 * HZ && !b.switching && !b.defeated; t += 24) {
+      const gather = !!b.attempts && !b.resting && b.cue(g).action !== 'Spread to fire'
+      for (let j = 0; j < 24; j++) {
+        g.step({ gather })
+        if (g.events.some((e) => e.type === 'catch')) caught++
+      }
+    }
+    assert.ok(b.attempts)
+    assert.equal(caught, act === 1 ? 3 : 2)
+    assert.equal(b.hits, b.spec.hp)
+  }
+})
+
+test('Surge lets 07 collect a replacement block during the shield and finishes on the visor', () => {
+  for (const act of [1, 3] as const) {
+    const g = duel('ampere', 0, -6)
+    const b = g.boss
+    b.act = act
+    b.hits = act === 3 ? 1 : 0
+    g.lanes = g.awake = 1
+    let refill = false
+    for (let t = 0; t < 18 * HZ && !b.switching && !b.defeated; t += 18) {
+      const target = b.resting || !g.mega ? reactor : fists.find((_, i) => b.ramTarget(i))!
+      const steer = (n: number) => (Math.abs(n) < 1 ? 0 : Math.sign(n))
+      const input = { x: steer(b.center.x + target.x - g.p.x), z: steer(b.center.z + target.z - g.p.z) }
+      for (let j = 0; j < 18; j++) {
+        g.step(input)
+        if (b.resting && g.events.some((e) => e.type === 'mega')) refill = true
+      }
+      if (b.hits === 2)
+        assert.deepEqual(
+          fists.map((_, i) => b.ramTarget(i)),
+          [false, false, true],
+        )
+    }
+    assert.equal(b.hits, b.spec.hp)
+    assert.ok(b.broken.has(2))
+    if (act === 1) assert.ok(refill)
+  }
+})
+
+test('Kernel Panic keeps all three core rings above the HUD from either end of the arena', () => {
+  for (const level of levels) {
+    if (styles[level] !== 'stampede' && styles[level] !== 'breakpoints') continue
+    for (const [x, z] of [
+      [0, 5],
+      [-12, 5],
+      [12, 5],
+      [0, -16],
+    ]) {
+      const g = duel(level, x, z)
+      const b = g.boss
+      b.act = 2
+      b.panic = new Panic(level)
+      b.age = 200
+      const c = b.center
+      for (const still of [false, true]) {
+        const camera = new PerspectiveCamera(49, 5 / 3, 0.08, 160)
+        battleCamera(camera, new Vector3(g.p.x, g.p.y, -g.p.z), g, true, still, 1 / 60)
+        camera.updateMatrixWorld()
+        for (const q of cores) {
+          const v = new Vector3(c.x + q.x, c.y, -c.z - q.z).project(camera)
+          assert.ok(Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.65, level + ' ' + v.toArray())
+        }
+      }
+    }
   }
 })

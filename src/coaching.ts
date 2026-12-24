@@ -8,7 +8,7 @@ import { atSpur, canCutHopper } from './rail-cuts.ts'
 const inReach = (s: Surface, z: number) => s.z + s.d! / 2 - z <= 6.3
 
 // Look for the next landing while there's still time to react to it.
-function edge(g: Game, pad: boolean, jump: string) {
+function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
   const { p, v, ground, course } = g
   const s = [...course.terrain, ...g.lifts].find((q) => q.id === ground)
   if (!s?.w || v.z < 3 || s.id === 'port' || s.id === 'elevator') return
@@ -30,16 +30,21 @@ function edge(g: Game, pad: boolean, jump: string) {
   }
   const gap = next.z - (next.w ? next.d! / 2 : next.r) - lip
   if (gap < 0.6 && next.y - s.y < 0.1) return
+  if (touch) return [jump, half(next) < 3.7 && !g.gathering ? 'then gather' : 'near the edge']
   return [jump, half(next) < 3.7 && !g.gathering ? 'Jump near the edge, then gather' : 'Jump near the edge']
 }
 
 // Advice follows the surface under 07 so a fall or a detour can't put the
 // instructions ahead of the player.
-export function coach(g: Game, pad: boolean, jump: string, gather: string) {
+export function coach(g: Game, pad: boolean, jump: string, gather: string, touch = false) {
   const { ground, p } = g
   if (g.ride && canRefract(g.ride, g.tick)) return [gather, g.gathering ? 'Switch to gold' : 'Switch to mint']
-  if (!g.tick || g.ride || g.boss.active || g.tunnel || g.mask !== undefined) return
+  if (!g.tick || g.ride || g.boss.active || g.tunnel || g.branch) return
   const forward = pad ? '↑' : 'W'
+  if (g.level === 'tesla' && ground === 'runway' && p.z >= 5 && g.v.z > 3)
+    return p.z < 9.9
+      ? [forward, 'Run to the second ring']
+      : [jump, touch ? 'to either dock' : 'Jump to either dock']
   const pulse = g.course.pulses?.[ground]
   if (pulse) {
     if (pulse.gather && pulse.spread)
@@ -48,6 +53,10 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string) {
         g.gathering ? 'Mint left · Spread for right' : 'Gold right · Gather for left',
       ]
     const ready = g.gathering === !!pulse.gather
+    if (touch) {
+      if (ready) return [jump, 'to launch']
+      return [pulse.gather ? 'Gather' : 'Spread', 'then jump']
+    }
     return ready
       ? [forward + ' + ' + jump, 'Launch across the gap']
       : [gather, pulse.gather ? 'Gather, then jump for a burst' : 'Spread, then jump over the banks']
@@ -62,12 +71,19 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string) {
   }
   // The forecast knows which threads miss the next landing.
   if (!ground && !g.gathering && g.landingVote?.risk) return [gather, 'Tap to pull everyone in']
-  if (!g.hopper || p.z > 80) return edge(g, pad, jump)
+  if (!g.hopper || p.z > 80) return edge(g, pad, jump, touch)
   if (g.railExit && g.anchor.id === 'dispatch') return [forward, 'Straight ahead for a speed boost']
   if (g.rail >= 0 || g.railExit) {
     if (canCutHopper(g)) return [jump, 'Launch to 02 now']
     if (g.nextBank && g.nextBank === g.banks.get(undefined)?.at(-1))
       return [pad ? '←' : 'A', 'Bank left, then jump to 02']
+    if (g.nextBank) {
+      const left = g.nextBank.side < 0
+      return [
+        pad ? (left ? '←' : '→') : left ? 'A' : 'D',
+        left ? 'Lean left to boost' : 'Lean right to boost',
+      ]
+    }
     if (p.z > 22) return [forward, 'Hold on landing to launch']
     return
   }

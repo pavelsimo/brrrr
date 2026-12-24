@@ -33,18 +33,33 @@ test('every formation launch reaches its marked deck and leaves ordinary jumps a
   }
 })
 
-test('Tesla can take the zigzag on foot and collect both mint targets', () => {
+test('Tesla welcomes left, straight and right jumps before the first gathered burst', () => {
+  for (const dir of ['a', '', 'd']) {
+    const g = new Game('tesla')
+    for (const input of frames('113 w,55 wj' + dir + ',67 w,200 wjg')) {
+      g.step(input)
+      assert.equal(g.lanes, g.awake)
+      assert.equal(g.encounters.used.size, 0)
+    }
+    assert.equal(g.ground, 'bus')
+    assert.ok(g.p.z > g.course.gates[0].z)
+    assert.equal(g.lanes, dir ? 20 : 16)
+  }
+})
+
+test('Tesla can take the zigzag on foot and collect the mint target on the exit deck', () => {
   const g = new Game('tesla')
-  for (const action of frames('118 w,71 waj,92 w,23 wjd,142 wg,85 wjdg,49 wg,38 wajg,94 wg')) g.step(action)
+  for (const action of frames('118 w,71 waj,92 w,23 wjd,105 wg,76 wjdg,40 wg,33 wajg,85 wg')) g.step(action)
   assert.equal(g.ground, 'bus')
-  assert.equal(g.breakers.count, 2)
+  assert.equal(g.breakers.count, 1)
+  assert.equal(g.lanes, 28)
   assert.equal(g.shared, 4)
 })
 
 test('Fermi plays each key once and wakes eight threads for a completed chord', () => {
   const g = new Game('fermi')
   const notes = []
-  for (const action of frames('118 w,71 waj,92 w,35 wjdg,68 wg,102 wjg,51 wjdg,74 wg,118 wjg')) {
+  for (const action of frames('118 w,71 waj,92 w,35 wjdg,68 wg,102 wjg,51 wjdg,39 wg,22 wajg,78 wg')) {
     g.step(action)
     for (const e of g.events) {
       if (e.type === 'note') notes.push(e.value)
@@ -85,7 +100,7 @@ test('Ada can change destinations once before halfway without a jump in position
 test('both low routes on Ada rejoin at the final gate with a full warp', () => {
   const g = new Game('ada')
   const path =
-    '65 w,225 wj,25 waj,113 w,55 wdj,66 w,55 waj,96 w,80 waj,66 w,200 wjg,45 wdj,102 w,56 waj,79 w,44 wdj,136 w,74 wdj,84 wg'
+    '65 w,195 wj,25 waj,102 w,48 wdj,66 w,47 waj,98 w,67 waj,55 w,170 wjg,34 wdj,70 w,43 waj,65 w,32 wdj,82 w,59 wdj,65 wg'
   for (const action of frames(path)) {
     g.step(action)
     assert.equal(g.rail, -1)
@@ -113,5 +128,21 @@ test('sockets reject interrupted charges, slow runs and low jumps', () => {
       for (let i = 0; i < 30; i++) g.step()
     } else g.step({ jump: true })
     assert.equal(b.hits, 0)
+  }
+})
+
+test('quick taps and held jumps both reach the first docks with a safe landing forecast', () => {
+  for (const x of [-1, 0, 1]) {
+    for (const jumpHeld of [false, true]) {
+      const g = new Game('tesla')
+      for (let i = 0; i < 110; i++) g.step({ z: 1 })
+      g.step({ x, z: 1, jump: true, jumpHeld })
+      const vote = g.landingVote
+      assert.ok(vote && !vote.miss && !vote.risk)
+      for (let i = 0; i < 110 && !g.ground; i++) g.step({ x, z: 1, jumpHeld })
+      assert.equal(g.ground, x > 0 ? 'east' : 'west')
+      assert.equal(g.lanes, g.awake)
+      assert.deepEqual(g.p, { x: vote.x, y: vote.y, z: vote.z })
+    }
   }
 })

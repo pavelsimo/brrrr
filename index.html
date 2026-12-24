@@ -4,51 +4,71 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BRRRR</title>
-    <meta name="theme-color" content="#101c31" />
+    <meta name="theme-color" content="#051026" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ff8a36'/%3E%3Cpath d='M9 13v6m7-12v18m7-12v6' stroke='black' stroke-width='3'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23071026'/%3E%3Cpath d='M12 5h17l-2 6H7z' fill='%23ffe163'/%3E%3Cpath d='M9 13h17l-2 6H4z' fill='%23ffa03b'/%3E%3Cpath d='M6 21h17l-2 6H1z' fill='%23ff5a2a'/%3E%3C/svg%3E"
     />
   </head>
   <body>
     <canvas
       id="game"
-      aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Tap Gather or press Shift to toggle your formation. 08 gives you tips as you run."
+      aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Tap Gather or Shift once to gather and again to spread. Spread when the meter turns gold for a Warp Pop. 08 gives you tips as you run."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="manual" viewBox="0 0 24 24">
+        <path d="M2 4h6l4 2 4-2h6v15h-6l-4 2-4-2H2zM12 6v15M5.5 9H8m-2.5 4H8m8-4h2.5M16 13h2.5" />
+      </symbol>
       <symbol id="medal" viewBox="0 0 24 24">
-        <path d="M3 2h7l4 7m7-7h-7l-4 7M3 2l6 9M21 2l-6 9" />
-        <circle cx="12" cy="15.5" r="6.8" />
+        <path d="M2 2h6l4 5 4-5h6l-6 8M2 2l6 8" />
+        <path d="M12 8.5 18.5 12v7L12 22.5 5.5 19v-7z" />
         <path
           d="M12 12l1 2.2 2.6.4-1.9 1.8.5 2.5L12 17.7l-2.2 1.2.5-2.5-1.9-1.8 2.6-.4z"
           fill="currentColor"
           stroke="none"
         />
       </symbol>
-      <symbol id="sound" viewBox="0 0 24 24">
-        <path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14" />
+      <symbol id="core" viewBox="0 0 24 24">
+        <path d="M5 8l3-3h11v11l-3 3H5z" />
+        <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z" />
       </symbol>
-      <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6" /></symbol>
-      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
-      <symbol id="right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
+      <symbol id="boost" viewBox="0 0 24 24">
+        <path d="M1 4h6l6 8-6 8H1l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="prism" viewBox="0 0 24 24">
+        <path d="M12 2 22 12 12 22 2 12zM12 8l4 4-4 4-4-4z" />
+      </symbol>
+      <symbol id="sound" viewBox="0 0 24 24">
+        <path d="M2 9h5l5-5v16l-5-5H2zM16 8l3 4-3 4m3-11 4 7-4 7" />
+      </symbol>
+      <symbol id="silent" viewBox="0 0 24 24"><path d="M2 9h5l5-5v16l-5-5H2zM16 9l6 6m0-6-6 6" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <path d="M5 6l2-2h3v14l-2 2H5zm9 0 2-2h3v14l-2 2h-3z" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="right" viewBox="0 0 24 24">
+        <path d="M6 3h6l7 9-7 9H6l7-9z" fill="currentColor" stroke="none" />
+      </symbol>
       <symbol id="retry" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" /></symbol>
       <symbol id="tiles" viewBox="0 0 24 24">
-        <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+        <path d="M5 3h5v7H3V5zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v5l-2 2h-5z" />
       </symbol>
       <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20v-6m8 6V4m8 16V9" stroke-width="4" /></symbol>
       <symbol id="flag" viewBox="0 0 24 24"><path d="M4 21V4q4-3 8-1t8 0v11q-4 2-8 0t-8 1" /></symbol>
       <symbol id="cup" viewBox="0 0 24 24">
-        <path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2c0 5 1 6 5 7m11-7h4c0 5-1 6-5 7M12 16v5m-4 0h8" />
+        <path d="M6 3h12v8l-6 5-6-5zM6 5H2v4l4 3m12-7h4v4l-4 3M12 16v5m-4 0h8M10 7h4" />
       </symbol>
     </svg>
     <header>
       <div class="brand">
-        <div class="logo"><i></i>BRRRR</div>
+        <div class="logo">BRRRR</div>
         <button id="choose" class="location" title="Choose course (L)" aria-label="Choose course">
           <b id="course">Hopper</b> ▾
         </button>
       </div>
       <div class="actions">
+        <button id="wallet" class="panel" aria-label="Crystal shop" title="Crystal shop">
+          <img src="./shop/Azure.png" alt="" /><span data-balance></span><b id="payout" hidden></b>
+        </button>
         <div class="panel clock">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="14" r="8" />
@@ -86,7 +106,12 @@
       </div>
     </div>
     <div id="split" hidden></div>
-    <div id="effect" hidden></div>
+    <div id="effect" hidden>
+      <div id="powerTimer">
+        <span id="powerName"></span><span id="powerTime"></span>
+        <span id="powerHint"></span>
+      </div>
+    </div>
     <div id="session" hidden>Session only</div>
     <div id="boss" hidden>
       <strong id="bossName"></strong>
@@ -94,12 +119,24 @@
     </div>
     <div id="rush" hidden>
       <span id="rushCount"></span>
-      <span id="bugs" aria-hidden="true"></span>
       <strong id="rushCue"></strong>
       <div class="meter"><i id="rushMeter"></i></div>
       <span id="rushNext" hidden></span>
     </div>
-    <div id="contact" aria-hidden="true" hidden></div>
+    <div id="wall" aria-hidden="true" hidden>
+      <span>
+        <svg viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            stroke="none"
+            fill-rule="evenodd"
+            d="M11 2h2l11 19H0zM10 8l1 6h2l1-6zm.5 8v3h3v-3z"
+          />
+        </svg>
+        Memory Wall
+      </span>
+      <b id="wallGap"></b>
+    </div>
     <div id="toast" role="status" hidden></div>
 
     <footer>
@@ -110,9 +147,10 @@
           id="coherence"
           role="meter"
           aria-label="Coherence"
+          aria-describedby="state"
           aria-valuemin="0"
           aria-valuemax="100"
-          aria-valuenow="100"
+          aria-valuenow="0"
           hidden
         ></div>
         <div><strong id="lanes">4</strong><span> / 32</span><small id="state">Threads</small></div>
@@ -130,11 +168,18 @@
         <span>Clean chain</span><strong id="chainCount"></strong>
         <div id="chainLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
+      <div class="panel velocity" role="group" aria-label="Speed and flow">
+        <span id="speed">120</span>
+        <div>
+          <small
+            ><svg aria-hidden="true"><use href="#boost" /></svg><span>Speed</span><b>BRRRR</b></small
+          >
+          <div id="flowBar" aria-hidden="true"><i></i></div>
+        </div>
+      </div>
       <div class="panel record">
-        <svg viewBox="0 0 24 24">
-          <path d="M6 3h12v5c0 10-12 10-12 0zM6 5H2c0 5 1 6 5 7m11-7h4c0 5-1 6-5 7M12 16v5m-4 0h8" />
-        </svg>
-        <div><small>Best</small><b id="best">—</b> <span>threads/s</span></div>
+        <svg><use href="#cup" /></svg>
+        <div><small>Best</small><b id="best">—</b> <span>TFLOPS</span></div>
       </div>
     </footer>
     <div id="touchControls" role="group" aria-label="Touch controls">
@@ -167,25 +212,29 @@
       <i id="introProgress"></i>
     </section>
     <dialog id="title" class="screen still" aria-labelledby="gameTitle" closedby="none">
+      <button id="titleShop" class="tutorialButton" hidden>
+        <img src="./shop/Azure.png" alt="" />Shop <kbd>S</kbd>
+      </button>
       <div class="splash">
-        <div class="flight" aria-hidden="true">
-          <img class="trails" src="./src/trails.svg" alt="" />
-          <img class="leader" src="./previews/runner.webp" alt="" />
-          <img class="student" src="./previews/pupil.webp" alt="" />
-        </div>
         <div class="lockup">
-          <h1 id="gameTitle">
-            <span class="logo"><i></i>BRRRR</span>
-          </h1>
+          <div class="wordmark">
+            <h1 id="gameTitle">
+              <span class="logo">BRRRR</span>
+            </h1>
+            <div class="tagline">32 threads <i></i> One warp</div>
+          </div>
           <div class="prompt">
-            <div id="load" role="status">Loading Hopper…</div>
+            <div id="load" role="status">Loading BRRRR</div>
             <button id="start" class="launch" hidden aria-describedby="startKeys">
-              <svg viewBox="0 0 32 24" aria-hidden="true">
-                <path fill="currentColor" stroke="none" d="M1 1l14 11L1 23zm15 0 14 11-14 11z" />
-              </svg>
+              <svg aria-hidden="true"><use href="#boost" /></svg>
               Press Start
             </button>
             <div id="startKeys">
+              <svg viewBox="0 0 28 24" aria-hidden="true" class="keyboard">
+                <path
+                  d="M2 5h24v15H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12.5h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M10 16h8"
+                />
+              </svg>
               <kbd>Enter</kbd> / <kbd>Space</kbd>
               <svg viewBox="0 0 28 24" aria-hidden="true">
                 <path
@@ -194,7 +243,13 @@
               </svg>
               <kbd>A</kbd> / <kbd>Start</kbd>
             </div>
-            <button id="tutorial" class="tutorialButton" hidden><kbd>T</kbd> Tutorial <kbd>LB</kbd></button>
+            <button id="tutorial" class="tutorialButton" hidden>
+              <kbd>T</kbd>
+              <span
+                ><svg aria-hidden="true"><use href="#manual" /></svg> Tutorial</span
+              >
+              <kbd>LB</kbd>
+            </button>
           </div>
         </div>
       </div>
@@ -219,6 +274,7 @@
           <button id="switch">
             <svg><use href="#tiles" /></svg>Courses <kbd aria-hidden="true" id="coursesKey"></kbd>
           </button>
+          <button id="pauseShop"><img src="./shop/Azure.png" alt="" />Shop <kbd data-balance></kbd></button>
           <button id="settings" aria-controls="preferences">
             <svg viewBox="0 0 24 24">
               <path
@@ -258,24 +314,29 @@
           <label>Reduced motion<input id="reduced" type="checkbox" /></label>
           <label>Low graphics<input id="low" type="checkbox" /></label>
           <label>Best ghost and splits<input id="ghost" type="checkbox" /></label>
+          <label>Hold to Gather<input id="holdGather" type="checkbox" /></label>
         </div>
         <div id="touchHelp">
           <h2>Touch controls</h2>
           <p>Drag the stick to steer. Drag lightly to brake. Drag the scene to look around.</p>
           <p>
-            Tap <b>Gather</b> once, then tap <b>Jump</b>. Tap <b>Spread</b> to recharge the ring. You lose one
-            thread at seven seconds and another each second you stay gathered.
+            Tap <b>Gather</b> to pull the team in. Tap <b>Spread</b> to open up again. Spread when the ring
+            turns gold for a <b>Warp Pop</b>. With <b>Hold to Gather</b> on, lift your finger to spread.
           </p>
         </div>
         <div class="keySettings">
           <h2>Keyboard</h2>
           <div id="bindings"></div>
           <p>
+            Press <b>Gather</b> once to pull the team in and again to spread. Spread when the meter turns gold
+            for a <b>Warp Pop</b>. With <b>Hold to Gather</b> on, release to spread.
+          </p>
+          <p>
             Move with WASD or arrows. Drag to look and press Q to center. Use 1–9, 0, − or = to start a
             course.
           </p>
           <p>
-            On a controller, move with the left stick and look with the right. A jumps, X toggles Gather, LT
+            On a controller, move with the left stick and look with the right. A jumps, X or RB gathers, LT
             brakes, Y restarts, Back opens courses and Start pauses.
           </p>
         </div>
@@ -326,6 +387,9 @@
             <button id="browse">
               <svg><use href="#tiles" /></svg>Courses
             </button>
+            <button id="resultShop">
+              <img src="./shop/Azure.png" alt="" />Shop <span id="runGems"></span>
+            </button>
             <button id="showDetails" aria-expanded="false" aria-controls="runDetails">
               <svg><use href="#chart" /></svg><span>Run details</span>
             </button>
@@ -333,10 +397,45 @@
         </div>
       </div>
     </dialog>
+    <dialog id="shop" class="screen" aria-labelledby="shopTitle">
+      <div class="shopBody">
+        <div class="shopBar">
+          <h1 id="shopTitle">Crystal <em>Shop</em></h1>
+          <div class="funds"><img src="./shop/Azure.png" alt="Crystals" /><span data-balance></span></div>
+          <button id="closeShop" aria-label="Close shop" title="Close (Esc)" autofocus>
+            <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+          </button>
+        </div>
+        <div class="shopGrid">
+          <div class="showroom">
+            <div class="showcase">
+              <div class="scanner" aria-hidden="true"></div>
+              <canvas id="crew" width="600" height="420" aria-label="Outfit preview for 07 and 08"></canvas>
+            </div>
+            <div id="gemKey" aria-label="Crystal values"></div>
+            <p>Collect crystals inside gold rings.</p>
+          </div>
+          <div class="shopItems">
+            <div id="crewTabs" role="group" aria-label="Change outfit for">
+              <button id="you">You · 07</button>
+              <button id="friends">Friends</button>
+            </div>
+            <div id="looks"></div>
+            <div class="outfitAction">
+              <div><strong id="lookName"></strong><small id="lookNote"></small></div>
+              <button id="equip" class="launch"></button>
+            </div>
+            <h2>Upgrades</h2>
+            <div id="upgrades"></div>
+            <p id="shopNotice" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </dialog>
     <dialog id="courses" class="screen" aria-labelledby="pickerTitle">
       <div class="picker">
         <div class="pickerTop">
-          <div class="logo"><i></i>BRRRR</div>
+          <div class="logo">BRRRR</div>
           <button id="courseTutorial" class="tutorialButton"><kbd>T</kbd> Tutorial</button>
           <div class="collection" aria-label="Course medals">
             <svg><use href="#medal" /></svg><span id="medalTotal"></span>
@@ -346,6 +445,7 @@
           </button>
         </div>
         <h1 id="pickerTitle">Select <em>course</em></h1>
+        <div id="worlds" role="group" aria-label="Campaign worlds"></div>
         <div class="strip">
           <div id="list" aria-label="Courses" role="group"></div>
           <button id="prevCourse" class="step" aria-label="Previous course">

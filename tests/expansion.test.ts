@@ -27,7 +27,7 @@ test('Kepler accelerates without forward input, Gather preserves slide speed, an
   assert.equal(fast.p.y, fast.course.terrain[0].y)
 })
 
-test('Kepler patrols build from single crossings to pairs and leave the takeoffs clear', () => {
+test('Kepler patrols build from single crossings to pairs, end with a drone swarm, and leave the takeoffs clear', () => {
   const { slides, enemies } = new Game('kepler').course
   const crossings = slides!.map((s) => {
     const bots = enemies.filter((b) => b.z > s.z && b.z <= s.end)
@@ -37,8 +37,11 @@ test('Kepler patrols build from single crossings to pairs and leave the takeoffs
     }
     return bots.length
   })
-  assert.deepEqual(crossings, [1, 1, 2, 2, 2])
+  assert.deepEqual(crossings, [1, 1, 2, 2, 1])
   assert.equal(enemies.filter((b) => b.kind === 'collector').length, 2)
+  const last = slides!.at(-1)!
+  const swarm = new Game('kepler').course.foes.find((f) => f.z > last.z && f.z <= last.end)
+  assert.equal(swarm?.kind, 'miss')
 })
 
 test('a direct hit on the first Kepler slide costs four lanes once while sliding', () => {
@@ -59,7 +62,9 @@ test('a direct hit on the first Kepler slide costs four lanes once while sliding
 test('Maxwell patrols stay on the moving freight platforms throughout the crossing', () => {
   const g = new Game('maxwell')
   const riders = g.encounters.bots.filter((b) => b.spec.platform)
-  assert.equal(riders.length, 8)
+  assert.equal(riders.length, 5)
+  for (const wave of g.breakers.targets.filter((q) => q.lift >= 0))
+    assert.ok(!riders.some((bot) => bot.spec.platform === g.lifts[wave.lift].id))
   for (let t = 1; t <= HZ * 6; t++) {
     g.step({ z: t === 1 ? 1 : 0 })
     for (const bot of riders) {
@@ -73,7 +78,7 @@ test('Maxwell patrols stay on the moving freight platforms throughout the crossi
 test('a rising Pascal lift catches 07 just before the jump peaks', () => {
   const g = new Game('pascal')
   // This delay makes the lift overtake the jump while 07 is still rising.
-  for (const action of frames('120 w,72 waj,115,80 w,45 wj')) g.step(action)
+  for (const action of frames('120 w,72 waj,310,80 w,48 wj')) g.step(action)
   assert.ok(g.p.y > g.lifts[0].y)
   assert.ok(g.v.y > 0)
   g.step({ z: 1 })

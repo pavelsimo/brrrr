@@ -10,16 +10,18 @@ export const approach = (a: number, b: number, d: number) =>
   a + Math.sign(b - a) * Math.min(d, Math.abs(b - a))
 
 export function fold(tight: number, gathering: boolean) {
-  return approach(tight, gathering ? 1 : 0, dt * 4.5)
+  // Snappier gather/spread response (~0.15s) for crisp hold-to-gather feel.
+  return approach(tight, gathering ? 1 : 0, dt * 6.8)
 }
 
-export function runningSpeed(effect: Power['kind'] | null, brake: number) {
-  const pace = effect === 'cache' ? 18 : speed
-  return effect === 'clock' || effect === 'tensor' ? pace : pace - 5.8 * brake
+export function runningSpeed(effect: Power['kind'] | null, brake: number, flow = 0, popBoost = 0) {
+  const base = speed + flow * 4.2 + popBoost * 4.6
+  const pace = effect === 'cache' ? Math.max(20, base + 3.5) : base
+  return Math.max(5.5, pace - 5.8 * brake)
 }
 
 export function steer(v: Point, dir: { x: number; z: number }, target: number, groundAccel = 0) {
-  const accel = (groundAccel || (dir.x || dir.z ? 34 : 38)) * dt
+  const accel = (groundAccel || (dir.x || dir.z ? 42 : 44)) * dt
   v.x = approach(v.x, dir.x * target, accel)
   v.z = approach(v.z, dir.z * target, accel)
 }
@@ -45,7 +47,9 @@ export function move(
     }
   }
   p.z += v.z * dt
-  v.y -= gravity * dt
+  // Snappier fall gravity (1.24x) removes floatiness while preserving crisp landing feel.
+  const fallMult = !grounded && v.y < 0 ? 1.24 : 1
+  v.y -= gravity * fallMult * dt
   p.y += v.y * dt
   if (
     hopper &&

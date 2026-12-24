@@ -1,3 +1,4 @@
+import { floorState } from './panic.ts'
 import type { Audio } from './audio.ts'
 import { beamStart, blastTick, clamp, lockTick, reveal, shuffled } from './boss.ts'
 import { HZ } from './course.ts'
@@ -75,6 +76,16 @@ export function battleSound(audio: Audio, game: Game) {
     return
   }
   if (b.age === 1) play('triangle', 784, 392, 0.22, 0.09, 0)
+  // Floor kernels tick up through the warning, then discharge.
+  const floor = floorState(b)
+  if (floor) {
+    if (!floor.live && b.age % (floor.warn > 0.6 ? 12 : 24) === 0)
+      play('sine', 440 + 500 * floor.warn, 520 + 600 * floor.warn, 0.08, 0.05, 0)
+    if (floor.live && floor.burn === 0) {
+      play('sine', 130, 38, 0.46, 0.18, 0)
+      play('air', 2600, 160, 0.44, 0.3, 0)
+    }
+  }
   const t = b.phase
   const x = game.p.x - b.center.x
   const z = game.p.z - b.center.z

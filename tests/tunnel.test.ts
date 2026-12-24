@@ -4,14 +4,25 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { Game } from '../src/sim.ts'
 import { HZ, speed } from '../src/course.ts'
 import { blockerX, blockerY } from '../src/hazards.ts'
-import { center, openings, radius, tunnelSpeed } from '../src/tunnel.ts'
+import { bank, center, openings, passage, radius } from '../src/tunnel.ts'
 import { tunnelCamera } from '../src/motion-camera.ts'
-import { frames, volta, maxwell, turing } from './routes.ts'
+import { frames, volta } from './routes.ts'
+
+// Play from spawn through the wing pads, then steer each gate without boosts.
+const maxwell =
+  '120 w,75 wdj,80 w,72 wajg,26 wg,84 wjdg,20 wg,94 wjg,30 wag,112 wdj,63 wag,63 wd,71 w,' +
+  '210 d,135 s,135 a,135 w,135 d,121 w'
+const turing =
+  '113 w,9 wd,9 w,27 wd,9 w,9 wd,9 w,9 wd,18 w,18 wd,63 w,66 wj,36 wgb,26 w,63 wj,37 wgb,69 wa,135 w,18 wa,9 w,72 wa,9 w,9 wa,18 w,18 wa,20 w,95 wjg,15 wg,115 wjg,20 wg,135 wjd,75 wag,72 wd,72 wag,92 w,' +
+  '210 s,120 w,120 d,120 a,120 ds,120 aw,121 w'
+const blackwell =
+  '289 w,95 wjg,95 wjg,85 wjg,154 wg,33 dg,103 wdj,57 wag,66 wa,70 w,' + '168 a,120 w,120 d,120 s,120 a,97 w'
 
 for (const [level, script, count] of [
   ['volta', volta, 4],
   ['maxwell', maxwell, 5],
   ['turing', turing, 6],
+  ['blackwell', blackwell, 5],
 ] as const) {
   test(level + ' follows the bends without input and gives at least a second per dodge', () => {
     const g = new Game(level)
@@ -20,13 +31,13 @@ for (const [level, script, count] of [
     g.anchor = { ...entry }
     g.recover()
     g.step({ z: 1 })
-    assert.equal(tunnelSpeed, 2 * speed)
+    assert.equal(tube.speed, level === 'blackwell' ? 30 : 24)
     const straight = { x: entry.x, y: entry.y + radius }
     assert.deepEqual(center(tube, entry.z), straight)
     assert.deepEqual(center(tube, end), straight)
     let last = entry.z
     for (const wall of walls) {
-      assert.ok((wall.z - last) / tunnelSpeed >= 1)
+      assert.ok((wall.z - last) / tube.speed >= 1)
       last = wall.z
     }
     let maxTurn = 0,
@@ -44,7 +55,7 @@ for (const [level, script, count] of [
     }
     assert.ok(maxTurn > 4)
     assert.ok(high - low > 2 * radius)
-    if (level !== 'volta') assert.ok(low < -radius)
+    if (level === 'turing' || level === 'maxwell') assert.ok(low < -radius)
     assert.equal(g.tunnel?.hits, count)
   })
 
@@ -88,7 +99,7 @@ for (const [level, script, count] of [
     let start = 0,
       dodges = 0
     const seen = new Set(tube.walls.map((w) => w.opening))
-    assert.equal(seen.size, 4)
+    assert.equal(seen.size, level === 'turing' ? 6 : 4)
     for (const action of frames(script)) {
       g.step(action)
       for (const event of g.events) {
@@ -97,7 +108,7 @@ for (const [level, script, count] of [
         if (event.type !== 'exit') continue
         assert.equal(dodges, count)
         assert.equal(event.value, count)
-        assert.equal(g.tick - start, ((tube.end - tube.entry.z) * HZ) / tunnelSpeed)
+        assert.equal(g.tick - start, ((tube.end - tube.entry.z) * HZ) / tube.speed)
         assert.equal(g.tunnel, undefined)
         assert.equal(g.ground, tube.exit.id)
         assert.equal(g.anchor.id, tube.exit.id)
@@ -112,6 +123,43 @@ for (const [level, script, count] of [
     assert.fail('missing tunnel exit')
   })
 }
+
+test('the same diagonal clears a wide gate, clips a narrow port and lines up a corner', () => {
+  const axis = { x: 0, y: 0 }
+  const p = { x: bank, y: -bank - 0.8, z: 0 }
+  const walls = (level: 'volta' | 'maxwell' | 'turing') => new Game(level).course.tunnel!.walls
+  assert.equal(passage(p, axis, walls('volta')[2]), 'mint')
+  assert.equal(passage(p, axis, walls('maxwell')[0]), undefined)
+  const corner = walls('turing')[4]
+  assert.equal(passage(p, axis, corner), 'mint')
+  assert.equal(passage({ ...p, x: 0 }, axis, corner), undefined)
+})
+
+test('InfiniBand can chain five express ports without Jump and hands off to the next coil', () => {
+  const g = new Game('blackwell')
+  const tube = g.course.tunnel!
+  assert.equal(tube.name, 'InfiniBand')
+  g.anchor = { ...tube.entry }
+  g.recover()
+  g.step({ z: 1 })
+  const run = g.tunnel!
+  const boosts = []
+  while (g.tunnel && g.tick < 8 * HZ) {
+    const target = tube.walls[run.next]?.packet
+    g.step(target ? { x: Math.sign(target.x), z: Math.sign(target.y) } : {})
+    for (const e of g.events) {
+      if (e.type === 'peerCopy') boosts.push(e.value)
+      assert.notEqual(e.type, 'pickup')
+    }
+  }
+  assert.deepEqual(boosts, [1, 2, 3, 4, 5])
+  assert.equal(run.hits, 0)
+  assert.equal(g.shared, 4)
+  assert.ok(g.tick - run.start < HZ * 5.6)
+  assert.equal(g.ground, tube.exit.id)
+  for (let i = 0; i < 3 * HZ && g.anchor.id !== 'peak'; i++) g.step({ z: 1 })
+  assert.equal(g.anchor.id, 'peak')
+})
 
 test('no steering hits every wall exactly once, without killing 07 or stalling', () => {
   const g = new Game('volta')

@@ -1,3 +1,4 @@
+import { crystalTier, gems as crystals } from './crystals.ts'
 import * as T from 'three'
 import { HZ } from './course.ts'
 import type { Breaker, Counter } from './breakers.ts'
@@ -124,6 +125,7 @@ function moth(crowned: boolean) {
   return g
 }
 
+const crystalColors = crystals.map(({ color }) => metal(color, 0.17, 0.23))
 function crystal() {
   const g = new T.Group()
   for (const side of [-1, 0, 1]) {
@@ -264,7 +266,8 @@ function build(kind: Counter) {
 
 function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, reduced: boolean) {
   const { group, body, wings, decoys, shade, ring, gems, bolt, lock, arrow } = model
-  const { p, kind, base, hit } = target
+  const { p, kind, base } = target
+  const hit = Math.max(target.hit, target.bumped)
   const t = reduced ? 0 : g.tick / HZ
   const age = hit < 0 ? 0 : (g.tick - hit) / HZ
   const distance = p.z - g.p.z
@@ -296,7 +299,7 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
   if (flung) {
     // The compressed casing springs back, cartwheels off the line and
     // sheds its energy into the formation instead of blinking out.
-    const recoil = T.MathUtils.clamp((age - 0.09) / 0.42, 0, 1)
+    const recoil = T.MathUtils.clamp(target.bumped >= 0 ? age / 0.32 : (age - 0.09) / 0.42, 0, 1)
     const compression = squash * (1 - T.MathUtils.smoothstep(recoil, 0, 0.32))
     const turn = target.index % 2 ? 1 : -1
     const lift = Math.sin(Math.PI * recoil)
@@ -314,7 +317,15 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
     )
     shade.visible &&= recoil < 0.18
   }
-  if (kind === 'crystal') body.rotation.y = Math.sin(phase * 0.53) * 0.42
+  if (kind === 'crystal') {
+    body.rotation.y = Math.sin(phase * 0.53) * 0.42
+    const tier = crystalTier(target.index)
+    for (const part of body.children) {
+      if (part instanceof T.Mesh && (part.material === blue || crystalColors.includes(part.material)))
+        part.material = crystalColors[tier]
+      if (part instanceof T.Sprite) part.material.color.setHex(crystals[tier].color)
+    }
+  }
   if (kind === 'crown') {
     for (const [i, moth] of [body, ...decoys].entries()) {
       if (i) {
@@ -341,7 +352,7 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
     lock.position.set(q.x - p.x, base.y - p.y + 0.14, p.z - q.z)
     lock.rotation.y = target.lock ? 0 : t * 2
   }
-  const live = hit >= 0 && age < 0.58
+  const live = target.hit >= 0 && age < 0.58
   ring.visible = live && age < 0.37
   const eye = kind === 'eye' && !reduced
   ring.position.y = eye ? 1.08 - squash * 0.85 : -0.65 + age * 1.6
@@ -371,7 +382,8 @@ export class BreakerView {
     if (g.boss.active || g.glide || g.tunnel) return
     for (const q of g.breakers.targets) {
       const dz = q.p.z - g.p.z
-      if (dz > 25 || dz < -10 || (q.hit >= 0 && g.tick - q.hit > HZ * 0.6)) continue
+      const contact = Math.max(q.hit, q.bumped)
+      if (dz > 25 || dz < -10 || (contact >= 0 && g.tick - contact > HZ * 0.6)) continue
       const models = this.models.get(q.kind) ?? []
       let model = models.find((m) => !m.group.visible)
       if (!model) {

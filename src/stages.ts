@@ -1,3 +1,5 @@
+import { housing } from './deck.ts'
+import { coolantStations } from './turbines.ts'
 import { pulseCity } from './pulse-view.ts'
 import { railArt, skyline } from './rail-view.ts'
 import { skyway } from './skyways.ts'
@@ -26,7 +28,6 @@ export function stage(level: Level) {
     g = add(root, new T.Group())
   const volta = level === 'volta',
     ampere = level === 'ampere'
-  const fans: T.Group[] = []
   const extra = !!course.slides || level === 'maxwell' || level === 'pascal'
   const neon = bright(course.color, 1.3),
     low = bright(course.color, 0.28)
@@ -36,7 +37,7 @@ export function stage(level: Level) {
   const lit = bright(course.color, 0.65)
   const towers = metal(level === 'rubin' ? 0x123353 : volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
   for (const s of course.terrain) {
-    if (s.id === 'dome' || s.id === 'elevator') continue
+    if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
     if (s.w) {
       slab(g, s, s.id === 'port' ? gold : neon)
@@ -49,7 +50,7 @@ export function stage(level: Level) {
         guide(g, s, course.terrain, z + 1, neon)
       if (s.w >= 10) {
         const h = y + 16
-        box(g, towers, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
+        housing(g, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
         for (let i = 0; i < 6; i++)
           box(g, i === 1 ? paint : steel, s.w - 0.5, 0.24, s.d! - 0.5, x, y - 2.2 - 1.6 * i, -z)
         for (const sign of [-1, 1])
@@ -106,12 +107,14 @@ export function stage(level: Level) {
     else if (level === 'rubin') skyline(g, length, neon)
     else skyway(level, g, root, neon, gold)
     batch(g, 'course')
-    return { root, barriers, lifts, initial, scenery: g, fans }
+    return { root, barriers, lifts, initial, scenery: g }
   }
   for (const sign of [-1, 1]) {
     for (let i = 0; i < length / 6; i++) {
+      // Recess the radiator stack behind each paired cooling turbine.
       const z = i * 6 - 7,
-        x = sign * (24 + 2 * Math.sin(i * 7)),
+        recess = ampere && coolantStations.includes(z),
+        x = sign * (recess ? 27 : 24 + 2 * Math.sin(i * 7)),
         top =
           (volta ? 4 : ampere ? 12 : 19) +
           z * (volta ? 0.095 : ampere ? 0.055 : 0.16) +
@@ -126,6 +129,18 @@ export function stage(level: Level) {
         drum(g, paint, 2.68, top + 17, 0, 24).position.set(x, (top - 17) / 2, -z)
         for (let j = 0; j < 7; j++)
           drum(g, j % 3 ? copper : neon, 2.84, 0.26, 0, 24).position.set(x, top - 0.7 * j, -z)
+        // Long porcelain cores are jacketed in staggered broad copper taps.
+        const first = top - 8 - (i % 3) * 1.7
+        for (let band = first; band > -14; band -= 10.8) {
+          drum(g, steel, 2.77, 0.92, 0, 16).position.set(x, band, -z)
+          drum(g, copper, 2.83, 0.24, 0, 16).position.set(x, band + 0.16, -z)
+          drum(g, low, 2.82, 0.096, 0, 16).position.set(x, band - 0.21, -z)
+        }
+        for (const lane of [-1, 1]) {
+          const tx = x - sign * 2.52
+          box(g, steel, 0.31, top + 11, 0.36, tx, (top - 21) / 2, -z + lane * 0.76)
+          box(g, copper, 0.12, top + 11, 0.17, tx - sign * 0.17, (top - 21) / 2, -z + lane * 0.76)
+        }
         drum(g, steel, 1.9, 1, 0, 24).position.set(x, top + 0.5, -z)
         drum(g, accent, 0.54, 1.36, 0, 24).position.set(x, top + 1.6, -z)
         if (i % 3 === 0) halo(g, course.color, 8, 0.35, x, top + 0.6, -z)
@@ -154,22 +169,7 @@ export function stage(level: Level) {
   for (let i = 0; i < 5; i++) {
     const z = 24 + i * 38,
       y = z * (volta ? 0.095 : ampere ? 0.05 : 0.16)
-    if (ampere) {
-      for (const sign of [-1, 1]) {
-        const x = sign * 20
-        hoop(g, neon, 5, 0.15, 0, false).position.set(x, y + 3, -z)
-        const fan = add(root, new T.Group(), x, y + 3, -z)
-        fans.push(fan)
-        for (let j = 0; j < 12; j++) {
-          const a = (j * tau) / 12
-          box(fan, copper, 1.1, 2.6, 0.42, 3.1 * Math.sin(a), 3.1 * Math.cos(a), 0).rotation.z = -a + 0.37
-        }
-        batch(fan)
-        const hub = drum(g, steel, 1.75, 1, 0, 24)
-        hub.rotation.x = Math.PI / 2
-        hub.position.set(x, y + 3, -z)
-      }
-    } else {
+    if (!ampere) {
       const radius = volta ? 22 : 18
       for (let j = 0; j < 5; j++) {
         const ring = hoop(
@@ -199,5 +199,5 @@ export function stage(level: Level) {
     add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
   }
   batch(g, 'course')
-  return { root, barriers, lifts, initial, scenery: g, fans }
+  return { root, barriers, lifts, initial, scenery: g }
 }

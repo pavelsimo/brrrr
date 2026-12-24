@@ -13,7 +13,8 @@ const enamel = `
   uniform vec3 tint, fill;
   uniform vec2 impact;
   uniform float seconds, strike, victory;
-  uniform vec3 dent;
+  uniform vec3 dent, guardian;
+  varying vec2 reflectionOffset;
   uniform float pressure;
   #ifdef GRAVITY_WELL
     uniform vec3 towers[3];
@@ -50,8 +51,39 @@ const enamel = `
     float connector=line(abs(edge)-.27,.022)*step(10.49,r)*step(r,11.43);
     col+=fill*(bevel*.065+connector*.082);
     col+=vec3(.035,.05,.07)*line(abs(edge)-.25,.04)*line(r-9.98,.058);
+    // Hairline seams and broken reflections from the two banks of lights.
+    // The center stays matte so the attack contours read through the pack.
+    vec2 tile = fract((p+2.)*.25)-.5;
+    vec2 distanceToEdge = 2.-abs(tile)*4.;
+    float cutout = min(min(distanceToEdge.x,distanceToEdge.y),.707*(distanceToEdge.x+distanceToEdge.y-.27));
+    float interior = 1.-smoothstep(8.7,9.76,r);
+    float variation = fract(dot(floor((p+2.)*.25),vec2(.587,.819)));
+    col *= 1.-interior*(.07*variation+.38*line(cutout,.016)+.12*line(cutout-.05,.021));
+    col += interior*vec3(.008,.015,.029)*line(cutout-.085,.012);
+    float rail = pool(vec2((softbox.x+.59)*2.1,softbox.y*.168));
+    col += fill*rail*(.044+.066*line(fract(reflection.y*.44)-.5,.28));
+    col += tint*.067*pool(vec2((softbox.x-.41)*2.7,softbox.y*.25));
+    float contacts = line(fract(a*96.)-.5,.28)*line(r-9.45,.113);
+    col += contacts * (.018+.09*fill);
+    // The guardian casts a soft shadow, with broken bands reflected
+    // in the floor under its visor and along the segmented rim.
+    vec2 under = p-vec2(guardian.x,-guardian.z);
+    float contact = pool(under/(1.84+.4*guardian.y));
+    float spread = max(.5,guardian.y*.23);
+    vec2 mirror = (reflectionOffset+grain*vec2(1.,3.))/spread;
+    float glint = pool(vec2((abs(mirror.x)-1.)*1.35,mirror.y*1.34));
+    col *= 1.-contact*.45*(1.-victory);
+    col += (.064*fill*glint+.026*tint*pool(mirror*.33))*(1.-victory)*(1.-.84*cut);
+    vec2 rails = vec2(abs(reflection.x)-12.6,reflection.y-3.);
+    col += mix(fill,tint,.5)*pool(rails*vec2(1.71,.135))*.14;
+    float stud = length(distanceToEdge-.25);
+    float pin = line(stud-.056,.014);
+    col += vec3(.064,.087,.11)*pin*interior;
+    float path = abs(distanceToEdge.x-.45-clamp(distanceToEdge.y-.4,0.,.39));
+    float tracks = line(path-.095,.016)+line(path-.19,.016);
+    float gap = smoothstep(.3,.52,distanceToEdge.y)*(1.-smoothstep(1.35,1.58,distanceToEdge.y));
+    col += tracks*gap*fill*.019*smoothstep(4.,8.,r)*interior;
     // Capacitor banks along the rim charge up with each lost boss segment.
-    // Localize their reflections so the central arena stays readable.
     float rimCell=fract(a*64.);
     float charge=step(abs(rimCell-.5),.31)*line(r-11.05,.14);
     float chase=.5+.5*cos(a*25.13274-seconds*2.7);
@@ -128,7 +160,7 @@ export const accents = {
   rubin: 0x66e8f5,
 }
 
-export function deck(arena: T.Group, game: Game) {
+export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
   const { color } = game.course
   const unlocked = new T.Color(mint)
   const trim = bright(color)
@@ -155,6 +187,7 @@ export function deck(arena: T.Group, game: Game) {
   batch(floor)
   floor.scale.set(deckRadius / 14, 1, deckRadius / 14)
   const uniforms = {
+    guardian: { value: guardian },
     tint: { value: new T.Color(color) },
     towers: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
     laser: { value: new T.Vector4() },
@@ -174,12 +207,14 @@ export function deck(arena: T.Group, game: Game) {
       defines: game.level === 'blackwell' ? { GRAVITY_WELL: 1 } : {},
       vertexShader: `
       varying vec2 p;
-      varying vec2 reflection;
+      varying vec2 reflection, reflectionOffset;
+      uniform vec3 guardian;
       void main(){
         p=position.xy;
         // Intersect the reflected sightline with the overhead light rack.
         vec3 eye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
         reflection=p-vec2(eye.x,-eye.z)*4./max(eye.y,3.);
+        reflectionOffset=p-vec2(eye.x,-eye.z)*max(guardian.y,.15)/max(eye.y,.5)-vec2(guardian.x,-guardian.z);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: enamel,
@@ -236,7 +271,7 @@ export function deck(arena: T.Group, game: Game) {
         b.lock.x,
         b.lock.z,
         Number(b.phase >= lockTick),
-        b.active && !b.charging && !b.defeated && age > 17 ? 0.42 + power : 0,
+        b.active && b.phase > 0 && age > 17 ? 0.42 + power : 0,
       )
       uniforms.scorch.value.set(
         b.blast.x,
@@ -246,8 +281,8 @@ export function deck(arena: T.Group, game: Game) {
       )
     }
     uniforms.seconds.value = t
-    const damage = b.hits - Number(b.contactAge < 0)
-    uniforms.pressure.value = b.active ? (damage / b.spec.hp) * (1 - unlock) : 0
+    const damage = b.damage - Number(b.contactAge < 0)
+    uniforms.pressure.value = b.active ? (damage / b.pips) * (1 - unlock) : 0
     // Preserve the last crater while Deadlock lifts into its next attack.
     const planted = !b.defeated && b.phase >= b.slamTick
     if (g.hopper && b.active && (planted || b.hits)) {

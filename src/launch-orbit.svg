@@ -1,0 +1,51 @@
+<svg viewBox="0 0 760 670" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <linearGradient id="tail" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#ff862e" stop-opacity=".12"/>
+      <stop offset=".23" stop-color="#ff9a42"/>
+      <stop offset=".35" stop-color="#fff5a8"/>
+      <stop offset=".51" stop-color="#ffc16c"/>
+      <stop offset="1" stop-color="#ff4f2c" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glacier">
+      <stop stop-color="#2196ff" stop-opacity="0"/>
+      <stop offset=".26" stop-color="#20cfff"/>
+      <stop offset=".4" stop-color="#9bf8ff"/>
+      <stop offset="1" stop-color="#2abfff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="corona">
+      <stop stop-color="#fff9d6"/>
+      <stop offset=".14" stop-color="#ffb331" stop-opacity=".74"/>
+      <stop offset="1" stop-color="#ff4a24" stop-opacity="0"/>
+    </radialGradient>
+    <g id="spark">
+      <circle r="35" fill="url(#corona)"/>
+      <path d="M-52 0L-3 -1L0 -16L3 -1L48 0L3 1L0 16L-3 1Z" fill="#ffffdd"/>
+    </g>
+    <path id="orbit" d="M770 43C530 58 26 224 -34 362C-78 463 286 377 598 268"/>
+  </defs>
+  <g stroke="url(#glacier)">
+    <use href="#orbit" stroke-width="1.5" opacity=".62"/>
+    <use href="#orbit" y="-8" stroke-width="6" opacity=".1"/>
+    <use href="#orbit" y="-18" stroke-width="1.5" stroke-dasharray="7 12" opacity=".4"/>
+    <use href="#orbit" y="13" stroke-width="2" opacity=".3"/>
+  </g>
+  <g stroke="url(#tail)">
+    <path d="M-65 290Q269 109 788 49" stroke-width="2" opacity=".7"/>
+    <path d="M-65 285Q269 104 788 44" opacity=".48"/>
+    <path d="M-108 477Q488 366 752 179" stroke-width="2.5"/>
+    <path d="M-108 478Q488 367 752 180" stroke-width="9" opacity=".35"/>
+    <path d="M-108 485Q488 374 752 187" stroke-width="1.7" opacity=".7"/>
+    <path d="M-90 505Q488 388 778 173" stroke-width="1" opacity=".45"/>
+  </g>
+  <use href="#spark" transform="translate(121 421) rotate(-14) scale(.71)"/>
+  <use href="#spark" transform="translate(251 151) rotate(-17) scale(.62)"/>
+  <g fill="#ccf8ff">
+    <circle cx="184" cy="51" r="1.3"/><circle cx="39" cy="228" r=".9"/>
+    <circle cx="429" cy="83" r="1.8"/><circle cx="435" cy="86" r=".9"/>
+    <circle cx="276" cy="106" r="1"/><circle cx="57" cy="113" r="1"/>
+    <circle cx="92" cy="189" r="2"/><circle cx="38" cy="476" r="1.5"/>
+    <circle cx="361" cy="95" r=".8"/><circle cx="153" cy="186" r="1.4"/>
+    <circle cx="515" cy="41" r="1.2"/><circle cx="153" cy="44" r=".9"/>
+  </g>
+</svg>

@@ -8,6 +8,7 @@ import { frames, rally } from './routes.ts'
 function practice() {
   const g = new Game('hopper')
   const b = g.boss
+  b.staged = false
   g.p = { ...b.center, z: b.center.z - 11 }
   g.anchor = { ...g.p, id: 'dome' }
   g.ground = 'dome'
@@ -42,7 +43,7 @@ test('return, reversal and eye stomp deliver 32 lanes without damage', () => {
 test('the wheel locks before release, bounces twice and passes a sidestepping player', () => {
   const g = practice()
   const b = g.boss
-  for (const i of frames('20 w,30,50 d,300')) g.step(i)
+  for (const i of frames('1 w,34,60 d,305')) g.step(i)
   const w = b.wheel!
   const lock = [w.aimX, w.aimZ]
   const contacts: number[] = []

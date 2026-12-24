@@ -1,6 +1,7 @@
 import { pistonBase, stroke } from './expansion.ts'
 import { center } from './tunnel.ts'
 import * as T from 'three'
+import { prismPaint } from './city.ts'
 import { add, box, black, steel, copper, metal, bright, halo, drum, hoop, tau } from './geometry.ts'
 import { runout, section, type Slide } from './slides.ts'
 import { type Level, courses } from './levels.ts'
@@ -69,6 +70,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
     forge = level === 'maxwell',
     climb = level === 'pascal'
   const paint = metal(ice ? 0x146ba5 : forge ? 0x7d2827 : climb ? 0x355346 : 0x9b2365, 0.36, 0.33)
+  const iceGlass = ice ? prismPaint(0x146ba5) : paint
   const towers = metal(ice ? 0x21406d : forge ? 0x452a39 : climb ? 0x234a52 : 0x422055)
   const dim = bright(c.color, 0.43),
     accent = bright(ice ? 0xada6ff : forge ? 0xf9ca60 : climb ? 0x43f8e6 : 0x9d8aff, 1.38)
@@ -107,7 +109,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       if (ice) {
         const crystal = add(
           g,
-          new T.Mesh(new T.CylinderGeometry(0.1, 5, 21, 5), j % 3 ? paint : steel),
+          new T.Mesh(new T.CylinderGeometry(0.1, 5, 21, 5), j % 3 ? iceGlass : steel),
           x,
           h - 7,
           -z,
@@ -149,6 +151,8 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       // Keep the gantry clear of the conduit even at the top of a turn.
       axis = c.tunnel && z >= c.tunnel.entry.z && z <= c.tunnel.end ? center(c.tunnel, z) : undefined,
       y = axis ? axis.y : base(z) + (launch ? 9 : climb ? 8 : 0)
+    // Keep crossbeams out of the halfpipe and its launch arc.
+    if (z > end.z + 15 && z < end.z + 105) continue
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4

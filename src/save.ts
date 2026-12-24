@@ -1,3 +1,4 @@
+import { Wallet } from './crystals.ts'
 import { medals } from './medals.ts'
 import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
 import { courses, levels, type Level } from './levels.ts'
@@ -19,10 +20,21 @@ export const defaults = {
   reduced: false,
   hints: true,
   dialogue: true,
-  ghost: false,
+  ghost: true,
+  holdGather: false,
   keys: { jump: 'Space', gather: 'ShiftLeft', brake: 'KeyB', restart: 'KeyR', mute: 'KeyM' },
 }
 export type Settings = typeof defaults
+export const switches = [
+  'low',
+  'reduced',
+  'muted',
+  'music',
+  'hints',
+  'dialogue',
+  'ghost',
+  'holdGather',
+] as const
 const prefs = 'brrrr.warp.settings',
   key = 'brrrr.warp.best'
 
@@ -30,7 +42,7 @@ const prefs = 'brrrr.warp.settings',
 // keeping the steering offset, sample times and progress splits intact.
 function refitTunnel(level: Level, trace: number[]) {
   const tube = courses[level].tunnel
-  if (!tube) return
+  if (!tube || tube.name !== 'NVLink') return
   const previous = {
     ...tube,
     bend(u: number) {
@@ -77,7 +89,7 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
 }
 // Longer routes need independent records and demonstrations. Keep the
 // previous layout keys intact so an older build can still use them.
-const layout = (level: Level) => level + '.dome2'
+const layout = (level: Level) => level + '.acts1'
 const recordKey = (level: Level) => key + '.' + layout(level)
 const modelKey = (level: Level) => 'brrrr.student.' + layout(level)
 const trioKey = 'brrrr.grid.' + layout('blackwell') + '.trio'
@@ -157,9 +169,14 @@ export class Storage {
   }
   sessionOnly = false
 
+  wallet = new Wallet()
+  saveWallet() {
+    this.write('brrrr.crystals', this.wallet)
+  }
   settings = structuredClone(defaults)
   constructor() {
     try {
+      this.wallet = Wallet.load(localStorage.getItem('brrrr.crystals'))
       this.trio = readGrid(localStorage.getItem(trioKey))
       for (const level of levels) {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)), level)
@@ -177,8 +194,7 @@ export class Storage {
       }
       const saved = localStorage.getItem(prefs)
       const p = JSON.parse(saved ?? localStorage.getItem('brrrr.settings') ?? '{}')
-      for (const k of ['low', 'reduced', 'muted', 'music', 'hints', 'dialogue', 'ghost'] as const)
-        if (typeof p[k] === 'boolean') this.settings[k] = p[k]
+      for (const k of switches) if (typeof p[k] === 'boolean') this.settings[k] = p[k]
       for (const k of Object.keys(defaults.keys) as (keyof Settings['keys'])[])
         if (typeof p.keys?.[k] === 'string' && saved) this.settings.keys[k] = p.keys[k]
       // Older settings may already use B for a different action.
@@ -249,7 +265,7 @@ export class Storage {
     if (this.best && throughput(r) <= throughput(this.best)) return false
     this.records[this.level] = r
     try {
-      const record = courses[this.level].tunnel ? { ...r, nvlink: 2 } : r
+      const record = courses[this.level].tunnel?.name === 'NVLink' ? { ...r, nvlink: 2 } : r
       window.localStorage.setItem(recordKey(this.level), JSON.stringify(record))
     } catch {
       this.sessionOnly = true

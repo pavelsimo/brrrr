@@ -1,3 +1,4 @@
+import { crystalTier } from './crystals.ts'
 import { HZ, type Point, type Surface } from './course.ts'
 import type { Game } from './sim.ts'
 import { section } from './slides.ts'
@@ -16,8 +17,8 @@ const instructions = {
 }
 export type Counter = keyof typeof instructions
 
-// Each target is a one-shot, optional encounter. Its origin is anchored to
-// the actual course, including moving ferries and the exits of long tunnels.
+// Give each new traversal mechanic a clear first landing. Repeat the boss
+// counter on later approaches, away from ring centres and flight pads.
 function placements(g: Game) {
   const targets: Breaker[] = []
   function set(kind: Counter, id: string, dz = 0, dx = 0) {
@@ -32,103 +33,62 @@ function placements(g: Game) {
     case 'hopper':
       set('eye', 'link', -2.7)
       set('eye', 'link2', -2.7, 1.15)
-      set('eye', 'east2', -2)
-      set('eye', 'dispatch', -5.8)
       set('eye', 'join1', -5)
-      set('eye', 'join2', -4)
       break
     case 'volta':
       set('charge', 'fuse', 4)
-      set('charge', 'pin2', 2)
       set('charge', 'sprint', 5)
-      set('charge', 'join1', -1)
-      set('charge', 'anode', -1)
-      set('charge', 'join3')
       set('charge', 'earth', 5)
       break
     case 'ampere':
-      set('ram', 'bank', -3, 3)
-      set('ram', 'cacheBend', 2)
-      set('ram', 'east2', 3)
+      set('ram', 'cacheBend', 3)
       set('ram', 'carrier2')
-      set('ram', 'sprint', -2)
-      set('ram', 'northBus', 3)
-      set('ram', 'ram', 1)
+      set('ram', 'sprint', -3)
       break
     case 'blackwell':
-      set('lock', 'pin1')
       set('lock', 'shiftB')
-      set('lock', 'stair3')
-      set('lock', 'dispatch', -3)
       set('lock', 'join1', -4)
       set('lock', 'join2', -4)
       break
     case 'kepler':
-      set('crystal', 'slide1', 9)
-      set('crystal', 'slide2', 23, -0.5)
-      set('crystal', 'slide3', 17)
-      set('crystal', 'slide4', 15, -0.8)
+      set('crystal', 'slide3', 18)
       set('crystal', 'slide5', 17, 0.6)
       set('crystal', 'iceShelf')
-      set('crystal', 'frozenLake', 1)
-      set('crystal', 'join4', -4)
       break
     case 'maxwell':
-      set('wave', 'ferry0')
       set('wave', 'ferry3')
       set('wave', 'ferry6')
-      set('wave', 'dispatch', -2)
-      set('wave', 'join1', -2)
-      set('wave', 'join3', -2)
-      set('wave', 'palletB')
-      set('wave', 'join6', -2)
+      set('wave', 'join1', -4)
       break
     case 'pascal':
-      for (let i = 0; i < 12; i++) set('rise', 'piston' + i, 4, i % 2 ? -0.7 : 0.7)
-      set('rise', 'jackA', 4)
-      set('rise', 'jackC', 4)
+      for (const i of [3, 6, 9]) set('rise', 'piston' + i, 4, i % 2 ? -0.7 : 0.7)
       set('rise', 'jackD', 4)
       break
     case 'turing':
-      set('crown', 'pulse0')
-      set('crown', 'bank1')
-      set('crown', 'bank2', -2)
-      set('crown', 'bank3')
+      set('crown', 'pulse2')
       set('crown', 'bank4')
-      set('crown', 'dispatch', -4)
       set('crown', 'reset')
-      set('crown', 'join2', -2)
-      set('crown', 'join4', -4)
-      set('crown', 'sweep')
-      set('crown', 'join7', -4)
-      set('crown', 'join8', -4)
-      set('crown', 'surge', -1)
-      set('crown', 'join10', -4)
       break
     case 'tesla':
-      for (const id of ['word1', 'word2', 'word3', 'word4', 'word5', 'write']) set('low', id)
+      set('low', 'word2', 3)
+      set('low', 'word4', 3)
+      set('low', 'write')
       break
     case 'fermi':
-      for (let i = 0; i < 6; i++) set('ram', 'bank' + i)
+      set('ram', 'bank2')
+      set('ram', 'bank5')
       set('ram', 'bassOut')
       break
     case 'ada':
       set('high', 'rose', -4)
-      set('low', 'dawn', 3)
+      set('low', 'dawn', 4)
       set('high', 'facet', -4)
-      set('low', 'focus', 3)
-      set('high', 'green', -4)
-      set('low', 'jade', 4)
+      set('low', 'focus', 4)
       break
     case 'rubin':
-      set('high', 'west', -6, 1)
-      set('high', 'east', -6, -1)
-      set('low', 'valley', 4)
+      set('low', 'valley', 5, -4.5)
       set('high', 'launch', -6)
-      set('low', 'dispatch', 0)
-      set('high', 'needle', -1)
       set('low', 'join2', -4)
-      set('high', 'runout', 7)
   }
   return targets
 }
@@ -141,6 +101,7 @@ export class Breaker {
   side: number
   index: number
   hit = -1
+  bumped = -1
   caught = -1
   lock?: Point
   started = -1
@@ -236,7 +197,7 @@ export class Breakers {
   reset() {
     this.hint = undefined
     for (const q of this.targets) {
-      q.caught = q.started = -1
+      q.bumped = q.caught = q.started = -1
       q.lock = undefined
     }
   }
@@ -246,15 +207,29 @@ export class Breakers {
     if (g.boss.active || g.glide || g.tunnel || g.rail >= 0) return
     let nearest = 13
     for (const q of this.targets) {
-      if (q.hit >= 0) continue
+      if (q.hit >= 0 || q.bumped >= 0) continue
       if (q.update(g)) {
         q.hit = g.tick
         g.shared = Math.max(4, g.shared)
+        if (q.kind === 'crystal') g.emit('crystal', crystalTier(q.index))
         g.emit('breaker', ++this.count)
         continue
       }
       const dz = q.p.z - g.p.z
       const d = Math.hypot(q.p.x - g.p.x, dz)
+      // A missed counter still knocks a red practice beetle out of the way.
+      // Keep the crown clear for a descending stomp and retry on recovery.
+      if (
+        (q.kind === 'eye' || q.kind === 'ram') &&
+        (g.v.z || g.v.x) &&
+        d < 1.65 &&
+        g.p.y < q.p.y + 0.4 &&
+        g.p.y > q.p.y - 2
+      ) {
+        q.bumped = g.tick
+        g.emit('bump')
+        continue
+      }
       if (d < nearest && dz > -1.5 && Math.abs(q.p.y - g.p.y) < 6) {
         this.hint = q.hint
         nearest = d

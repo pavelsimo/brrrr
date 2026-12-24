@@ -1,12 +1,13 @@
 // Course space is right, forward, up (x, z, y). The renderer negates z.
+import type { Mech } from './machinery.ts'
 export const HZ = 120,
-  speed = 12,
+  speed = 12.2,
   gravity = 32,
-  jump = 12.5,
-  boost = 21.3,
+  jump = 13.0,
+  boost = 21.6,
   spin = 0.18
 export type Point = { x: number; z: number; y: number }
-export type Surface = Point & { id: string; r: number; w?: number; d?: number }
+export type Surface = Point & { id: string; r: number; w?: number; d?: number; mech?: Mech }
 export function disc(id: string, x: number, z: number, y: number, r: number): Surface {
   return { id, x, z, y, r }
 }

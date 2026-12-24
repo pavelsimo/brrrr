@@ -9,9 +9,12 @@ body:has(dialog[open]) :is(#comms, #speech) {
   visibility: hidden;
 }
 #coach {
-  background: #06142be8;
+  background: var(--glass);
+  box-shadow:
+    inset 3px 0 var(--mint),
+    0 6px 16px #01102940;
   border: 1px solid #b2d8ff52;
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 8px 12px;
   font-size: clamp(14px, 1.15vw, 18px);
   line-height: 1.4;
@@ -35,25 +38,26 @@ body:has(dialog[open]) :is(#comms, #speech) {
   bottom: max(5vh, var(--pad));
   translate: -50% 0;
   width: max-content;
-  max-width: min(52vw, 620px);
-  font-size: clamp(18px, 1.7vw, 29px);
-  --ink: #041831;
-  --paper: #f3fcff;
-  --blue: #42f4ff;
+  max-width: min(46vw, 560px);
+  font-size: clamp(16px, 1.35vw, 24px);
+  --ink: #070e24;
+  --paper: #0c1932;
+  --blue: #72f6ff;
 }
 .bubble {
   position: relative;
-  color: var(--ink);
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  border-radius: 1.4em;
+  color: #f3fcff;
+  background: linear-gradient(161deg, #38eeff21, transparent 58%), var(--glass);
+  border: 1px solid var(--blue);
+  border-radius: 3px;
+  text-shadow: 0 1px 3px var(--ink);
   padding: 0.6em 1em 0.6em 3.62em;
   line-height: 1.2;
   letter-spacing: -0.02em;
   text-wrap: balance;
   box-shadow:
-    inset 0 -4px #bde7f5,
-    0 3px 0 var(--ink),
+    inset 0 -2px #041226,
+    0 2px 0 var(--ink),
     0 6px 18px #01102970;
   transform-origin: left center;
 }
@@ -64,7 +68,7 @@ body:has(dialog[open]) :is(#comms, #speech) {
   top: 50%;
   translate: 0 -55%;
   background: radial-gradient(circle, #16658d, var(--ink) 70%);
-  border: 3px solid var(--blue);
+  border: 2px solid var(--blue);
   border-radius: 50%;
   box-shadow: 0 0 0 3px var(--ink);
 }
@@ -76,46 +80,60 @@ body:has(dialog[open]) :is(#comms, #speech) {
   font: italic 900 0.95em/1 var(--display);
   letter-spacing: 0.02em;
   background: var(--blue);
-  border: 2px solid var(--ink);
-  border-radius: 0.35em;
-  transform: rotate(-6deg);
+  color: var(--ink);
+  text-shadow: none;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  transform: skew(-9deg);
 }
 #speech.nearby {
   top: calc(var(--speaker-y) - 22px);
-  --center: clamp(22vw, var(--speaker-x), 78vw);
+  --center: clamp(17vw, var(--speaker-x) - 9vw, 83vw);
   left: var(--center);
   bottom: auto;
   translate: -50% -100%;
-  max-width: 40vw;
+  max-width: 32vw;
 }
 .nearby .bubble {
-  padding: 0.7em 1em;
+  padding: 0.62em 1em;
   text-align: center;
   transform-origin: bottom;
-  border-radius: 1em;
-  box-shadow:
-    0 3px 0 var(--ink),
-    0 8px 24px #01102966;
+  filter: drop-shadow(0 3px 7px #040d2880);
+  box-shadow: none;
 }
 .nearby .bubble::after {
   content: '';
   position: absolute;
   left: clamp(1.3em, 50% + var(--speaker-x) - var(--center), 100% - 1.3em);
-  bottom: -0.53em;
+  bottom: -0.48em;
   width: 0.86em;
   height: 0.86em;
   translate: -50% 0;
   rotate: 45deg;
   background: var(--paper);
-  border: solid var(--ink);
-  border-width: 0 3px 3px 0;
+  border: solid var(--blue);
+  border-width: 0 1px 1px 0;
 }
 .nearby img {
   display: none;
 }
 .nearby b {
-  top: -0.95em;
+  top: -1em;
   left: 0.5em;
+  box-shadow: 0 0 12px #17ddff6b;
+}
+.nearby b::after {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 0.72em;
+  height: 0.6em;
+  margin-left: 0.21em;
+  background:
+    linear-gradient(currentColor 0 0) 0 center / 20% 60%,
+    linear-gradient(currentColor 0 0) center / 20% 100%,
+    linear-gradient(currentColor 0 0) right center / 20% 80%;
+  background-repeat: no-repeat;
 }
 body:has(#speech:not([hidden])) #toast.combat {
   bottom: calc(5vh + clamp(76px, 6vw, 115px));
@@ -137,7 +155,7 @@ body:has(#speech:not([hidden])) #toast.combat {
 .touch #speech:not(.nearby) {
   max-width: max(180px, 100vw - 2.85 * var(--stick) - 2 * var(--side));
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   body:not(.touch) #speech:not(.nearby) {
     bottom: 86px;
     max-width: 80vw;
@@ -145,7 +163,12 @@ body:has(#speech:not([hidden])) #toast.combat {
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #speech {
-    font-size: clamp(14px, 2.45vw, 17px);
+    font-size: clamp(13px, 2.1vw, 16px);
+  }
+  .touch #speech:not(.nearby) {
+    bottom: calc(var(--edge) + 52px);
+    left: 47%;
+    font-size: 13px;
   }
   .touch #tracker {
     width: 164px;
@@ -174,7 +197,16 @@ body:has(#speech:not([hidden])) #toast.combat {
   #comms {
     max-width: calc(100vw - 2 * var(--pad) - 145px);
   }
+  /* Leave room for the longest thread meter label and the active pickup. */
+  .touch #comms {
+    max-width: calc(100vw - 2 * var(--pad) - 172px);
+  }
+  .touch #coach {
+    max-width: 100%;
+    min-width: 0;
+  }
   #speech.nearby {
+    top: min(calc(var(--speaker-y) - 3.5vh), max(34vh, 194px));
     max-width: 74vw;
     --center: clamp(40vw, var(--speaker-x), 60vw);
   }

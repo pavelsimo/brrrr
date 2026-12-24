@@ -32,8 +32,7 @@ export const wings = [
   ...blocks.slice(34),
 ].join(',')
 // Dodge the dive, reflect the flywheel, reverse the sweep and chase the last dive.
-export const rally =
-  '36 wa,40 w,17,1 dj,50 d,65,51 a,66,57 d,90,1 gb,30 w,50 a,80,20 d,1 dgb,12 d,80,2 as,1 asj,37 as,4 a,4 as,8 a,20,36 w,8 dw,4 w,8 dw,4 w,4 dw,4 w,4 dw,4 w,8 dw,4 w,4 dw,4 w,4 dw,4 w,4,240 w'
+export const rally = '1 w,34,60 d,373,1 g,130,38 a,15 ag,85,80 wj,310 w'
 // Jump right onto the stack, then tap Jump while moving forward with Gather on.
 export const pads =
   '225 w,46 d,45 dj,55 gb,' +
@@ -76,9 +75,11 @@ export const turing =
 export const rubin =
   '626 w,80 awj,112 w,80 dwj,498 w,70 wgb,35 w,1 wj,109 w,120 wj,544 w,46 wd,45 w,34 wa,12 wgba,58 wgb,5 w,46 wd,45 w,34 wa,12 wgba,58 wgb,5 w,46 wd,45 w,46 wa,659 w,45 waj,24 wgb,54 w,103 wd,43 w,84 wa,62 w,18 wd,216 w,310 wj,180 w,56 aw,30,110 j,170 gb,65,100 j,330 w'
 
+// Burst from the left dock, pop at the buffer and gather before the
+// narrow landing. Ride the center of the halfpipe, then charge each socket.
 export const tesla =
-  '118 w,1 waj,70 wa,40 wg,1 wjg,221 wg,1 wj,116 w,1 wjg,184 wg,30 w,1 wjg,109 wg,1 wjg,159 wg,21 wa,29 w,45 wg,1 wgj,21 wg,119 w,1 wj,21 w,118 wg,1 wgj,21 wg,43 w,21 wd,218 w,1 wdj,36 wd,70 wg,1 wjg,149 wg,55 w,1 wjg,194 wg,330 w,' +
-  '60 wag,29 wg,31 g,89 dg,30 g,55 wag,7 wg,33 g,232 w'
+  '113 w,55 wja,67 w,200 wjg,110 wjg,180 wjg,45 wj,58 wg,150 wjg,467 w,210 wjg,142 w,' +
+  '52 wag,28 wg,48 g,75 dg,48 g,54 wag,45 g,320 w'
 
 export const fermi =
   '118 w,1 wdj,70 wd,40 w,1 wj,299 w,1 wjg,105 wg,1 wjg,119 wg,1 wjg,126 wg,1 wj,238 w,50 wg,1 wjg,109 wg,1 wjg,131 wg,21 wd,80 w,1 wj,21 w,52 wg,1 wgj,21 wg,52 w,1 wj,21 w,52 wg,1 wgj,21 wg,43 w,21 wa,122 w,1 wjg,108 wg,1 wjg,108 wg,1 wjg,113 wg,1 wjg,164 wg,1 wj,542 w,' +

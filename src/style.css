@@ -9,9 +9,15 @@
   font:
     600 16px 'Space Grotesk',
     sans-serif;
-  --orange: #ff923f;
+  --orange: #ffa23f;
+  --pink: #ff73bb;
+  --glass:
+    linear-gradient(116deg, #a4dfff0c 0 23%, transparent 23.6% 27%, #93caff0a 27.5% 41%, transparent 41.5%),
+    linear-gradient(174deg, #1a3356f5, #081634f5 51%, #050c21ed);
+  --rim: #aad9ff7d;
   --gold: #ffbf58;
   --mint: #71ffe0;
+  --checks: repeating-conic-gradient(currentColor 0 25%, transparent 25% 50%);
   --display: 'Barlow Condensed', sans-serif;
   --pad: clamp(16px, 2.4vw, 48px);
 }
@@ -26,7 +32,7 @@ button {
   cursor: pointer;
   background: #293b52;
   border: 1px solid #ffffff24;
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 10px 16px;
 }
 button:hover {
@@ -51,8 +57,9 @@ body:after {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, #040a1a99, transparent 19%, transparent 75%, #030a18a6),
-    radial-gradient(ellipse at center, transparent 58%, #01091440);
+    radial-gradient(ellipse 42% 18% at left top, #040728af, transparent),
+    radial-gradient(ellipse 40% 14% at right top, #080c24a3, transparent),
+    linear-gradient(transparent 84%, #0308209e);
   z-index: 1;
 }
 header,
@@ -91,19 +98,16 @@ footer {
   gap: 22px;
 }
 .logo {
-  font: italic 900 clamp(38px, 3.8vw, 72px)/1 var(--display);
-  letter-spacing: -0.03em;
-  transform: skew(-6deg);
-}
-.logo i {
-  width: 0.42em;
-  height: 0.11em;
-  background: var(--orange);
-  box-shadow:
-    0.06em -0.19em var(--orange),
-    -0.07em 0.19em var(--orange);
-  margin-right: 0.12em;
-  transform: skew(-9deg);
+  width: 3.25em;
+  aspect-ratio: 526 / 134;
+  font-size: clamp(38px, 3.8vw, 72px);
+  color: transparent;
+  --mark: url('./wordmark.svg');
+  background: var(--mark) center / contain no-repeat;
+  white-space: nowrap;
+  line-height: 0;
+  overflow: hidden;
+  text-shadow: none;
 }
 .location {
   border-left: 1px solid #ffffff55;
@@ -114,12 +118,13 @@ footer {
 }
 .panel,
 #toast {
-  background: linear-gradient(122deg, #0b1528ed, #0a1424cd);
-  border: 1px solid #bfdbff3b;
+  background: var(--glass);
+  border: 1px solid var(--rim);
   box-shadow:
     0 6px 24px #040b1e33,
-    inset 0 1px #ffffff08;
-  border-radius: 14px;
+    inset 0 1px #f0fbff35,
+    inset 0 -3px #01061980;
+  border-radius: 2px;
   height: 50px;
 }
 svg {
@@ -139,9 +144,13 @@ svg {
 .controls {
   gap: clamp(10px, 1.65vw, 32px);
   padding: 0 19px;
-  font-size: 13px;
-  color: #dfeafa;
+  font-size: clamp(13px, 1.075vw, 18px);
+  color: #f0f3ff;
   height: 50px;
+  background: linear-gradient(90deg, transparent, #050d25e8 6% 94%, transparent);
+  border: 0;
+  box-shadow: none;
+  text-shadow: 0 2px 6px #03071d;
 }
 .controls > div {
   gap: 7px;
@@ -153,10 +162,10 @@ kbd {
   min-width: 24px;
   text-align: center;
   padding: 3px 6px;
-  border-radius: 5px;
-  border: 1px solid #bad2f275;
-  box-shadow: 0 2px #ffffff31;
-  background: #314055;
+  border-radius: 3px;
+  border: 1px solid #dfefff91;
+  box-shadow: 0 2px #8db4ff70;
+  background: linear-gradient(#35496b, #182543);
   color: white;
 }
 #toast,
@@ -187,7 +196,7 @@ kbd {
 .clock,
 .warp strong,
 .record b {
-  font: 700 29px/1 var(--display);
+  font: italic 900 29px/1 var(--display);
   letter-spacing: 0.025em;
 }
 .clock {
@@ -200,12 +209,12 @@ kbd {
 }
 .clock small {
   font-size: 20px;
-  color: #b1c2d7;
+  color: #ffcd72;
 }
 .warp,
 .record {
   height: 68px;
-  min-width: 170px;
+  min-width: 174px;
 }
 .warp small,
 .record small {
@@ -214,6 +223,7 @@ kbd {
   letter-spacing: 0.12em;
   font-size: 11px;
   color: var(--mint);
+  white-space: nowrap;
 }
 .record small {
   color: var(--orange);
@@ -227,22 +237,23 @@ kbd {
   display: grid;
   grid-template-columns: repeat(8, 7px);
   gap: 3px;
-  transform: skew(-6deg);
+  transform: skew(-5deg);
 }
 #grid i {
   height: 7px;
-  background: #354861;
+  background: #25385d;
+  box-shadow: inset 0 1px #5b7a9e;
   border-radius: 1px;
 }
 #grid .lit {
-  background: var(--mint);
+  background: linear-gradient(white, var(--mint) 30%, #27d6c6);
   box-shadow: 0 0 6px #73ffd999;
 }
 #grid .out {
   background: #d4584e;
 }
 #toast {
-  top: 13%;
+  top: max(11%, calc(var(--pad) + 56px));
   font-size: 17px;
   color: var(--gold);
 }
@@ -360,11 +371,17 @@ kbd {
 #effect {
   left: auto;
   right: var(--pad);
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+#effect > div {
+  position: relative;
   color: white;
-  background: #140f2fe8;
   border: 1px solid #b0eaff88;
-  border-radius: 12px;
+  border-radius: 4px;
   padding: 8px 14px;
+  transform: skew(-5deg);
 }
 @media (max-width: 660px) {
   header .logo {
@@ -543,17 +560,27 @@ kbd {
   letter-spacing: 0.12em;
 }
 #introNumber {
-  color: var(--chip);
+  color: #060c22;
+  background: var(--chip);
+  text-shadow: none;
+  transform: skew(-8deg);
+  padding: 0.23em 0.56em;
+  box-shadow:
+    -0.5em 0 0 -0.1em #060c22,
+    -0.8em 0 0 -0.1em var(--chip);
 }
 #introTitle {
-  border-left: 1px solid #fff7;
-  padding-left: 12px;
+  padding-block: 0.23em;
 }
 #introName {
   display: block;
   font: italic 900 clamp(46px, min(7vw, 12vh), 128px)/1 var(--display);
   text-transform: uppercase;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.015em;
+  text-shadow:
+    -0.035em 0.04em #213161,
+    0 5px 16px #02061a;
+  transform: skew(-4deg);
 }
 #skip {
   display: flex;
@@ -565,8 +592,9 @@ kbd {
 #introProgress {
   position: absolute;
   inset: auto 0 0;
-  height: 3px;
-  background: var(--chip);
+  height: 5px;
+  background: linear-gradient(90deg, transparent, var(--chip) 40% 98%, white);
+  box-shadow: 0 0 12px var(--chip);
   transform-origin: left;
 }
 #rush {
@@ -581,7 +609,7 @@ kbd {
   pointer-events: none;
   background: #070f23ed;
   border: 1px solid #70ffdc66;
-  border-radius: 12px;
+  border-radius: 5px;
   text-transform: uppercase;
 }
 #rushCount {
@@ -602,9 +630,6 @@ kbd {
   #rush {
     bottom: 76px;
   }
-}
-#grid .masked {
-  background: #866ba8;
 }
 /* Danger circles fill the lower half of the dome, so cues sit up top. */
 #rush.battle {
@@ -684,7 +709,9 @@ body:has(#boss:not([hidden])) .location {
   transform: skew(-16deg);
   padding: 3px;
   background: #070e20;
-  box-shadow: 0 2px 6px #0009;
+  box-shadow:
+    0 2px 6px #0009,
+    inset 0 0 0 1px #ff5a7455;
 }
 #health i {
   background: linear-gradient(#ffab9d 18%, #ff4d65 20% 75%, #c81e4b 78%);
@@ -740,22 +767,25 @@ body:has(#boss:not([hidden])) .location {
   border: 0;
   padding: 0;
   font: italic 900 clamp(21px, 2.4vw, 36px)/1 var(--display);
-  text-shadow: 0 2px 3px #030919cc;
+  text-shadow:
+    0 2px 3px #030919,
+    0 0 8px #03091990;
   letter-spacing: 0.025em;
 }
 .running .location::before {
   content: '';
   display: inline-block;
   vertical-align: 0.05em;
-  width: 0.22em;
-  margin-right: 0.26em;
-  height: 0.64em;
-  background: var(--orange);
-  transform: skew(-16deg);
-  box-shadow: -0.26em 0 #ff943f88;
+  width: 1.12em;
+  margin-right: 0.22em;
+  height: 0.72em;
+  color: #ffcc55;
+  background: var(--checks) left center / 0.38em 0.36em;
+  transform: skew(-15deg);
+  filter: drop-shadow(0 1px 2px #040721);
 }
 .running .brand {
-  margin: 7px 0 0 0.45em;
+  margin: 7px 0 0;
 }
 .running .controls {
   position: absolute;
@@ -847,16 +877,6 @@ body:has(#boss:not([hidden])) .location {
     white-space: nowrap;
   }
 }
-#contact {
-  position: fixed;
-  z-index: 2;
-  color: #ffe184;
-  font: italic 900 clamp(28px, 3.8vw, 72px)/1 var(--display);
-  text-shadow:
-    0 3px #8f3c14,
-    0 5px 8px #030819;
-  pointer-events: none;
-}
 .running .clock strong {
   font-size: clamp(23px, 2.7vw, 42px);
 }
@@ -915,6 +935,13 @@ body:has(#boss:not([hidden])) .location {
 .aligned #rushCue {
   color: var(--mint);
 }
+#rush.express {
+  border-color: #ffce63;
+  background: #422606ef;
+}
+.express #rushCue {
+  color: #ffe599;
+}
 .aligned #rushCue::before {
   content: '✓ ';
 }
@@ -944,25 +971,57 @@ body:has(#boss:not([hidden])) .location {
   text-transform: uppercase;
   border-color: var(--gold);
 }
-#effect {
-  --power: #6aeaff;
+#effect > div {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 0.5em;
+  font-size: clamp(13px, 1.4vw, 17px);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--power) 18%, #071029), #090f27f5 60%);
   border-color: var(--power);
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
-#effect[data-power='tensor'] {
-  --power: var(--gold);
+#powerName {
+  font-weight: 700;
+  color: var(--power);
 }
-#effect[data-power='mega'] {
-  --power: #ff78cb;
+#powerHint {
+  grid-column: 2 / -1;
+  font-size: 0.85em;
+  margin-block: 0.2em;
 }
-#effect[data-power='cache'] {
-  --power: #acff56;
+#effect [data-power='cache'] {
+  --slot: 0;
+  --power: #c9ff36;
 }
-#effect[data-power='clone'] {
-  --power: #c296ff;
+#effect [data-power='clone'] {
+  --slot: 1;
+  --power: #cea6ff;
 }
-#effect::after {
+#effect [data-power='mega'] {
+  --slot: 2;
+  --power: #ff93eb;
+}
+#effect [data-power='salvo'] {
+  --slot: 3;
+  --power: #ffed58;
+}
+#effect > div::before {
+  content: '';
+  grid-row: 1 / 3;
+  width: 1.45em;
+  height: 1.45em;
+  background: var(--power);
+  mask: url('./powers.svg') calc(100% * var(--slot) / 3) center / 400% 100% no-repeat;
+}
+@media (max-width: 650px) {
+  #effect > div {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+}
+#effect > div::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
@@ -984,90 +1043,22 @@ body:has(#boss:not([hidden])) .location {
   }
 }
 
-#bugs {
-  display: none;
+/* Thermal pressure. The two notches mark 0.75 s and the final 0.7 s of a 5 s charge. */
+.warp {
+  min-width: 202px;
+  height: 68px;
+  padding: 0 16px 5px;
 }
-#rush.bash {
-  --team: var(--mint);
-  width: max-content;
-  min-width: min(226px, 42vw);
-  background: #100e26ed;
-  border-color: #b585ff;
+#state {
+  font: 700 16px/1 var(--display);
+  letter-spacing: 0.078em;
 }
-#rush.bash.gold {
-  --team: var(--gold);
-}
-#rush.bash #rushCount,
-#rush.bash #rushCue {
-  color: var(--team);
-}
-#rush.bash #rushCue {
-  font-size: clamp(18px, 5vmin, 31px);
-}
-#rush.bash #rushMeter {
-  background: var(--team);
-}
-#rush.bash.ready {
-  background: var(--team);
-  border-color: white;
-  box-shadow: 0 0 20px #0005;
-}
-#rush.bash.ready :is(#rushCount, #rushCue) {
-  color: #0c0b21;
-}
-#rush.bash.ready #rushCue::before {
-  content: '';
-}
-#rush.bash.ready #rushMeter {
-  background: #0c0b21;
-}
-#rush.bash #bugs {
-  display: inline-flex;
-  gap: 5px;
-  margin-left: 8px;
-  vertical-align: middle;
-  align-items: center;
-  background: #100e26;
-  border-radius: 12px;
-  padding: 5px 8px;
-}
-#bugs i {
-  width: 12px;
-  height: 10px;
-  font: normal 14px/10px sans-serif;
-  color: var(--mint);
-  border-radius: 5px 5px 3px 3px;
-}
-#bugs .gold {
-  color: var(--gold);
-}
-#bugs :is(.gold, .mint) {
-  background:
-    radial-gradient(circle at 30% 55%, #100e26 1.3px, transparent 1.5px),
-    radial-gradient(circle at 70% 55%, #100e26 1.3px, transparent 1.5px), currentColor;
-}
-#bugs .current {
-  outline: 1px solid white;
-  outline-offset: 1px;
-}
-#bugs .star::before {
-  content: '★';
-  color: var(--gold);
-}
-#bugs .hit::before {
-  content: '✓';
-}
-#bugs .miss::before {
-  content: '×';
-  color: #ff5677;
-}
-
 #coherence {
   position: absolute;
-  inset: auto 9px 1px;
-  height: 4px;
+  inset: auto 12px 5px;
+  height: 6px;
   border-radius: 3px;
-  background: #455471;
+  background: linear-gradient(90deg, #26505c 15%, #644c2a 15% 86%, #983349 86%);
   overflow: hidden;
 }
 #coherence::before {
@@ -1075,9 +1066,591 @@ body:has(#boss:not([hidden])) .location {
   display: block;
   height: 100%;
   transform-origin: left;
-  transform: scaleX(var(--charge));
-  background: var(--signal);
+  transform: scaleX(var(--charge, 0));
+  background: linear-gradient(90deg, var(--signal) 80%, white);
+  box-shadow: 0 0 10px var(--signal);
+}
+#coherence::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 14%,
+    #fff 14% 15%,
+    transparent 15% 85%,
+    #fff 85% 86%,
+    transparent 86%
+  );
 }
 #coherence:not([hidden]) ~ div #state {
   color: var(--signal);
+}
+.warp:is(.pop-ready, .overheat):has(#coherence:not([hidden])) {
+  border-color: var(--signal);
+  box-shadow:
+    0 0 20px color-mix(in srgb, var(--signal) 40%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--signal) 16%, transparent);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--signal) 18%, #081226), #0c1022 76%);
+}
+.warp:is(.pop-ready, .overheat) #coherence:not([hidden]) ~ div #state {
+  color: #0c1327;
+  background: var(--signal);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.025em;
+  padding: 0.08em 0.35em;
+  border-radius: 3px;
+  width: fit-content;
+  transform: skew(-5deg);
+}
+.pop-ready:has(#coherence:not([hidden])) #grid .lit {
+  background: var(--signal);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--signal) 60%, transparent);
+}
+
+/* Leave the middle lane clear for dialogue, race cues and tutorial prompts. */
+.velocity {
+  --flow-ink: var(--mint);
+  gap: 12px;
+  height: 68px;
+  padding: 0 17px;
+  flex: none;
+}
+body:not(.running) .velocity,
+.guided .velocity {
+  display: none;
+}
+#chain[hidden] + .velocity {
+  margin-left: auto;
+}
+#speed {
+  text-align: right;
+  font: italic 900 46px/1 var(--display);
+  min-width: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
+.velocity small {
+  display: flex;
+  align-items: center;
+  font: italic 900 18px/1 var(--display);
+  letter-spacing: 0.06em;
+  color: var(--flow-ink);
+  text-transform: uppercase;
+  gap: 0.2em;
+}
+.velocity svg {
+  height: 1.1em;
+  width: 1.1em;
+}
+.velocity b,
+.brrrr .velocity span:not(#speed) {
+  display: none;
+}
+.brrrr .velocity b {
+  display: inline;
+}
+#flowBar {
+  width: 84px;
+  height: 10px;
+  margin-top: 5px;
+  transform: skew(-12deg);
+  background: #354665;
+  mask: repeating-linear-gradient(90deg, black 0 calc(10% - 2px), transparent 0 10%);
+}
+#flowBar i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(var(--flow, 0));
+  background: linear-gradient(90deg, #28d8ff, var(--flow-ink) 85%, white);
+}
+.brrrr .velocity {
+  --flow-ink: var(--gold);
+  border-color: #ffb95e;
+  box-shadow:
+    0 0 18px #ff809854,
+    inset 0 0 20px #ff804d33;
+}
+.brrrr #speed {
+  color: #ffebac;
+  text-shadow:
+    0 2px #fe6538,
+    0 0 15px #ffac4caa;
+}
+body.brrrr:not(:has(dialog[open]))::before {
+  content: '';
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 10% 70% at left, #40ffdf4a, transparent),
+    radial-gradient(ellipse 10% 70% at right, #ff4d9d4a, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(:has(#reduced:checked)) :is(#gain, #payout) {
+    animation: ignite 0.18s ease-out;
+  }
+  body:not(:has(#reduced:checked)).brrrr::before {
+    animation: surge 0.8s ease-out;
+  }
+  body:not(:has(#reduced:checked)) .pop-ready #coherence:not([hidden]) ~ div #state {
+    animation: ignite 0.22s ease-out;
+  }
+}
+@keyframes ignite {
+  from {
+    scale: 0.88;
+    filter: brightness(1.7);
+  }
+  60% {
+    scale: 1.06;
+  }
+}
+@keyframes surge {
+  from {
+    box-shadow: inset 0 0 7vmin #60ffff78;
+  }
+  to {
+    box-shadow: inset 0 0 0 transparent;
+  }
+}
+@media (max-width: 1100px) {
+  .controls > div:nth-child(n + 4) {
+    display: none;
+  }
+  #chain span {
+    display: none;
+  }
+  #speed {
+    font-size: 34px;
+  }
+  .velocity {
+    padding-inline: 12px;
+    gap: 8px;
+    height: 56px;
+  }
+  .velocity small {
+    font-size: 15px;
+  }
+  #flowBar {
+    width: 66px;
+    height: 8px;
+  }
+}
+@media (max-width: 900px) {
+  .warp {
+    min-width: 184px;
+    height: 56px;
+    padding-inline: 10px;
+  }
+  #state {
+    font-size: 14px;
+  }
+  #coherence {
+    height: 4px;
+    bottom: 3px;
+  }
+}
+@media (max-width: 760px) {
+  .controls {
+    display: none;
+  }
+  .velocity {
+    height: 46px;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  #speed {
+    font-size: 28px;
+  }
+  .velocity small {
+    font-size: 13px;
+  }
+  #flowBar {
+    width: 58px;
+    height: 6px;
+    margin-top: 3px;
+  }
+  #chain {
+    padding-inline: 0;
+  }
+  footer {
+    gap: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .warp {
+    min-width: 0;
+    height: 48px;
+    padding-inline: 8px;
+  }
+  #state {
+    font-size: 12px;
+  }
+  #chainCount {
+    font-size: 25px;
+  }
+  #chainLights {
+    gap: 2px;
+    min-width: 32px;
+  }
+  .record span {
+    font-size: 11px;
+  }
+}
+/* The race readouts share the intake angle and edge lights of the deck. */
+.actions > .panel,
+.warp,
+.velocity,
+.record,
+#skip {
+  transform: skew(-7deg);
+}
+.actions > button:active,
+#skip:active {
+  transform: skew(-7deg) translateY(2px);
+}
+.round svg,
+.clock svg,
+#wallet img {
+  transform: skew(7deg);
+}
+.warp,
+.velocity,
+.record {
+  --edge-light: var(--flow-ink, var(--mint));
+}
+.warp {
+  box-shadow:
+    inset 4px 0 var(--edge-light),
+    inset 14px 0 20px -20px var(--edge-light),
+    0 6px 16px #04071e66;
+}
+.record {
+  --edge-light: var(--orange);
+}
+.record,
+.velocity {
+  box-shadow:
+    inset -4px 0 var(--edge-light),
+    inset -14px 0 20px -20px var(--edge-light),
+    0 6px 16px #04071e66;
+}
+.warp:has(#coherence:not([hidden])) {
+  --edge-light: var(--signal);
+}
+/* Thin tracer strips stay behind the gain message and thermal gauge.
+   Keep the outer box open, as gain text extends above the meter. */
+:is(.warp, .record, .velocity)::before {
+  content: '';
+  position: absolute;
+  height: 2px;
+  inset: -1px 5px auto;
+  background: linear-gradient(90deg, var(--edge-light), transparent);
+}
+:is(.record, .velocity)::before {
+  scale: -1 1;
+}
+:is(.warp, .record, .velocity) {
+  border-color: color-mix(in srgb, var(--edge-light) 44%, #304065);
+}
+#speed,
+#lanes,
+#best {
+  text-shadow:
+    0 2px #274377,
+    0 0 10px #94d9ff44;
+}
+@media (min-width: 1101px) and (min-height: 601px) {
+  body:not(.touch) :is(.record, .warp, .velocity) {
+    min-width: clamp(210px, 16vw, 270px);
+    height: clamp(72px, 5.3vw, 94px);
+    justify-content: space-evenly;
+  }
+  body:not(.touch) #speed {
+    font-size: clamp(48px, 3.6vw, 64px);
+  }
+  body:not(.touch) :is(#lanes, #best) {
+    font-size: clamp(35px, 2.8vw, 52px);
+  }
+  .record svg {
+    width: 35px;
+    height: 35px;
+  }
+  .record small {
+    font-size: 13px;
+  }
+}
+.warp > div:last-child,
+.record > div {
+  transform: skew(5deg);
+}
+.clock {
+  background: linear-gradient(116deg, #ffae432c, transparent 53%), var(--glass);
+  border-color: #ffc96eaa;
+  text-shadow: 0 2px #202f5e;
+  box-shadow:
+    inset 0 -2px #ffae43,
+    inset 0 1px #fcedbf47,
+    0 3px 14px #04071e66;
+}
+@media (min-width: 901px) {
+  #intro > div {
+    padding-left: 1.4vw;
+  }
+  .warp,
+  .velocity,
+  .record {
+    justify-content: center;
+  }
+  .warp {
+    gap: 18px;
+  }
+  .warp strong,
+  .record b {
+    font-size: 34px;
+  }
+  #grid {
+    grid-template-columns: repeat(8, 8px);
+  }
+  #grid i {
+    height: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 680px) {
+  .running .location {
+    white-space: nowrap;
+  }
+  body:not(.touch):has(#speech:not([hidden])) #gain {
+    display: none;
+  }
+  body:not(.touch) #effect {
+    top: calc(var(--pad) + 115px);
+  }
+  body:not(.touch):has(#effect:not([hidden])) #toast:not(.combat) {
+    top: calc(var(--pad) + 170px);
+  }
+}
+
+/* Keep the clear window aligned with View.reflect(). The bezel and
+   proximity lights extend outside the viewport, away from the chase. */
+#wall {
+  --alarm: #ffbe50;
+  position: fixed;
+  z-index: 2;
+  top: 74px;
+  left: 50%;
+  width: min(420px, 40vw);
+  aspect-ratio: 3.2;
+  transform: translateX(-50%);
+  container-type: inline-size;
+  border: 2px solid #060d21;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 3px #162241,
+    0 0 0 4px #7786a7,
+    0 6px 22px #040b1eaa,
+    inset 0 0 22px #0e021466;
+  pointer-events: none;
+}
+/* Low graphics keeps the distance and lights without a second 3D pass. */
+#wall.compact {
+  height: 32px;
+  max-width: 240px;
+  background: #080f24eb;
+}
+#wall.compact span,
+#wall.compact b {
+  bottom: 0;
+  height: 100%;
+}
+#wall.near {
+  --alarm: #ff5262;
+  border-color: #ff4751;
+  box-shadow:
+    0 0 0 3px #381029,
+    0 0 0 4px var(--alarm),
+    0 0 26px #ff394499,
+    inset 0 0 18px #ff393873;
+}
+/* Mirrored LED banks with a small pilot light at each end. */
+#wall::before,
+#wall::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  height: 4px;
+  left: 0;
+  width: 49%;
+  background: linear-gradient(90deg, var(--alarm) max(10%, var(--proximity)), #445273 0);
+  mask: repeating-linear-gradient(110deg, #000 0 calc(10% - 2px), transparent calc(10% - 1px) 10%);
+}
+#wall::after {
+  left: auto;
+  right: 0;
+  scale: -1 1;
+}
+#wall span,
+#wall b {
+  position: absolute;
+  bottom: -12px;
+  display: flex;
+  align-items: center;
+  font: italic 900 clamp(11px, 4.65cqw, 18px)/1 var(--display);
+  height: 1.65em;
+  white-space: nowrap;
+}
+#wall span {
+  left: -6px;
+  padding-inline: 0.5em 1em;
+  gap: 0.38em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.5em) 100%, 0.36em 100%, 0 76%);
+  color: #fff;
+  background: var(--glass);
+  border-left: 3px solid var(--alarm);
+  border-bottom: 2px solid var(--alarm);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+#wall svg {
+  color: var(--alarm);
+  width: 1.05em;
+  height: 1.05em;
+}
+#wall b {
+  right: -6px;
+  justify-content: center;
+  min-width: 3em;
+  padding-inline: 0.65em 0.4em;
+  clip-path: polygon(0.48em 0, 100% 0, 100% 78%, calc(100% - 0.25em) 100%, 0 100%);
+  background: linear-gradient(170deg, #fff5, transparent 56%), var(--alarm);
+  border-bottom: 2px solid #12102180;
+  color: #120b20;
+  font-size: clamp(15px, 6.4cqw, 26px);
+  height: 1.24em;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 206px) {
+  #wall svg {
+    display: none;
+  }
+}
+.chased #toast:not(.combat) {
+  top: calc(74px + min(420px, 40vw) / 3.2 + 19px);
+}
+@media (max-height: 480px) {
+  #wall {
+    top: 8px;
+    left: 40%;
+    width: min(420px, 27vw);
+  }
+  body:has(#wall:not([hidden])) #toast:not(.combat) {
+    top: calc(8px + min(420px, 27vw) / 3.2 + 16px);
+  }
+  .touch:has(#wall:not([hidden])) #chain {
+    top: auto;
+    bottom: calc(var(--edge) + var(--stick) + 10px);
+    left: var(--pad);
+  }
+  body:has(#wall:not([hidden])) #comms {
+    top: max(72px, 26px + 8.44vw);
+  }
+}
+@media (max-height: 480px) and (max-width: 760px) {
+  body:has(#wall:not([hidden])) .clock {
+    min-width: 0;
+    padding-inline: 5px;
+  }
+  body:has(#wall:not([hidden])) .clock svg {
+    display: none;
+  }
+  body:has(#wall:not([hidden])) .actions {
+    gap: 4px;
+  }
+}
+@media (min-height: 481px) and (max-width: 980px) {
+  body:has(#wall:not([hidden])) #comms {
+    max-width: calc(30vw - var(--pad) - 12px);
+  }
+}
+@media (min-height: 481px) and (max-width: 680px) {
+  /* On phones the mirror needs a row to itself. */
+  body:has(#wall:not([hidden])) {
+    --below-mirror: calc(94px + 12.5vw);
+  }
+  body:has(#wall:not([hidden])) #comms,
+  .touch:has(#wall:not([hidden])) .warp {
+    top: var(--below-mirror);
+  }
+  body:has(#wall:not([hidden])) #comms {
+    max-width: min(49vw, 100vw - 2 * var(--pad) - 154px);
+  }
+  body:has(#wall:not([hidden])) #effect {
+    top: calc(var(--below-mirror) + 52px);
+  }
+  body:has(#wall:not([hidden])) #toast:not(.combat) {
+    top: calc(var(--below-mirror) + 107px);
+  }
+}
+#health i.panic {
+  background: linear-gradient(#ffe39d 18%, #ffb02e 20% 75%, #d9760f 78%);
+  box-shadow: 0 0 8px #ffb02e66;
+}
+#health i.overdrive {
+  background: linear-gradient(#f3b4ff 18%, #cf52ff 20% 75%, #7f1fd0 78%);
+  box-shadow: 0 0 8px #cf52ff66;
+}
+#health i.notch {
+  margin-left: 6px;
+}
+#health i.empty {
+  background: #513448;
+  box-shadow: none;
+}
+#health.impact i {
+  background: white;
+}
+/* A narrow window can still have a keyboard or gamepad. Keep Pause in
+   reach when a two-word course name wraps, even after the timer expands. */
+@media (max-width: 500px) {
+  header {
+    gap: 6px;
+  }
+  .brand,
+  .location,
+  #course {
+    min-width: 0;
+  }
+  .brand .location {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+    font-size: clamp(14px, 4vw, 18px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .running .location::before,
+  .clock svg {
+    display: none;
+  }
+  .running .clock strong {
+    font-size: 19px;
+  }
+  .clock {
+    padding-inline: 5px;
+  }
+  .actions {
+    flex: none;
+    gap: 4px;
+  }
 }
