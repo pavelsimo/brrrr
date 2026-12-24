@@ -71,6 +71,9 @@ export class Panic {
   foes: Foe[] = []
   ball?: Ball
   volley = 0
+  // Course-space skid marks. Sampling on simulation ticks keeps a
+  // replay that starts after the crash consistent with a live charge.
+  readonly tracks: { x: number; z: number; dx: number; dz: number; tick: number; length: number }[] = []
   private spawned = -1
   constructor(level: Level) {
     this.style = styles[level]
@@ -130,6 +133,22 @@ export class Panic {
         if (this.foes.filter((f) => !f.dead).length < want && t > 40) this.summon(b, g, ['interrupt'], 1.8)
         for (const f of this.foes) {
           if (f.dead || f.state !== 'charge') continue
+          if (b.level === 'maxwell') {
+            let track = this.tracks.at(-1)
+            if (track?.tick !== f.since) {
+              track = {
+                x: f.p.x - b.center.x,
+                z: f.p.z - b.center.z,
+                dx: f.dir.x,
+                dz: f.dir.z,
+                tick: f.since,
+                length: 0,
+              }
+              this.tracks.push(track)
+              if (this.tracks.length > 4) this.tracks.shift()
+            }
+            track.length = Math.hypot(f.p.x - b.center.x - track.x, f.p.z - b.center.z - track.z)
+          }
           const i = cores.findIndex(
             (q, i) =>
               !this.broken.has(i) &&
@@ -210,7 +229,8 @@ export class Panic {
       }
     }
   }
-  private lastServe = -999
+  // The casting arm follows through from this exact release tick.
+  lastServe = -999
   private miss(b: Boss) {
     this.ball = undefined
     this.volley = 0

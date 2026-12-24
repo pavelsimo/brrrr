@@ -1015,12 +1015,10 @@ export class View {
       const b = g.boss
       // Stick to the visor for a few frames, then spring off. Input and
       // the landing tick stay live while the shell compresses.
-      if (g.level === 'pascal' && b.contactAge < 32) {
+      if (g.level === 'pascal' && b.act !== 2 && b.contactAge >= 0 && b.contactAge < 32) {
         const push = 1 - T.MathUtils.smoothstep(b.contactAge, 10, 32)
-        this.hero.position.lerp(
-          new T.Vector3(b.center.x + b.impact.x, b.center.y + b.impact.y, -b.center.z - b.impact.z),
-          push,
-        )
+        const lens = hw.root.getObjectByName('pascalHead')
+        if (lens) this.hero.position.lerp(lens.localToWorld(new T.Vector3(0, -0.17, 2.77)), push)
         this.hero.scale.y *= 1 - 0.26 * push
         this.hero.scale.x *= 1 + 0.23 * push
         this.hull.rotation.x -= push * 0.51

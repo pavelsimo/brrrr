@@ -1,3 +1,4 @@
+import { battleWear } from './arena-wear.ts'
 import { arenaRadius, deckRadius, liftTicks } from './arena.ts'
 import { machineDeck, machining } from './arena-floor.ts'
 import * as T from 'three'
@@ -203,7 +204,9 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
   batch(floor)
   floor.scale.set(deckRadius / 14, 1, deckRadius / 14)
   const plates = machineDeck(game.level)
+  const wear = battleWear(game.level)
   const uniforms = {
+    ...wear.uniforms,
     press: plates.press,
     socket: { value: new T.Vector4(0, 0, 0, 0) },
     guardian: { value: guardian },
@@ -242,7 +245,8 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
         reflectionOffset=p-vec2(eye.x,-eye.z)*max(guardian.y,.15)/max(eye.y,.5)-vec2(guardian.x,-guardian.z);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(surface,1.);
       }`,
-      fragmentShader: enamel.replace('// PLATE_INLAYS', machining(game.level)),
+      fragmentShader:
+        wear.header + enamel.replace('// PLATE_INLAYS', wear.scars + machining(game.level) + wear.lane),
     }),
   )
   add(arena, face, 0, 0.045).rotation.x = -Math.PI / 2
@@ -274,6 +278,7 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
   return (g: Game, t: number, victory: number, reduced: boolean, hit: number) => {
     const b = g.boss
     plates.update(b, reduced)
+    wear.update(g, reduced)
     if (g.level === 'fermi' || g.level === 'tesla' || g.level === 'ada') {
       const q = b.socket
       const visible = b.active && b.act !== 2 && !b.charging && !b.switching && !b.defeated

@@ -5,7 +5,7 @@ import { counterstrike } from './counterstrike.ts'
 import { aftershock } from './aftershock.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
-import { encounterArt } from './boss-view.ts'
+import { encounterArt, helix } from './boss-view.ts'
 import { scenery } from './arena-wings.ts'
 import { deck } from './arena-deck.ts'
 import { aperture } from './aperture.ts'
@@ -63,6 +63,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const reply = counterstrike(arena, game)
   const machines = scenery(arena, game)
   const neon = bright(c.color, 0.8)
+  if (game.level === 'rubin' && !model.getObjectByName('rubinHead')) model.add(...helix().children.slice())
   const core = add(arena, model, 0, 4.7, -8.7)
   const surface = deck(arena, game, core.position)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
@@ -83,6 +84,9 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   }
   halo(back, c.color, 15, 0.41)
   const encounter = encounterArt(arena, game, core, wings)
+  const visor = game.level === 'pascal' ? core.getObjectByName('pascalHead') : undefined
+  const lens = new T.Vector3()
+  let contact: Game['boss']['impact'] | undefined
   const sparks = add(arena, new T.InstancedMesh(new T.OctahedronGeometry(0.23), amber, 32))
   sparks.frustumCulled = false
   const m = new T.Matrix4()
@@ -100,7 +104,6 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     const hit = reduced || since < 0 ? 1 : Math.min(1, since / 62)
     lift(g, t, reduced)
     surface(g, t, collapse, reduced, hit)
-    debris(g, reduced)
     machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup, b, reduced)
     core.visible = back.visible = b.active
     charge(b, reduced)
@@ -114,13 +117,22 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     shield.material = windup ? hot : neon
     back.rotation.z = t * 0.45
     encounter(g, t, back, reduced)
+    // Release debris at the lens, in arena space. Once the blow lands
+    // the fragments keep their own trajectory through the backswing.
+    const direct = visor && b.act !== 2 && since >= 0 && since < 86
+    if (direct && b.impact !== contact) {
+      contact = b.impact
+      lens.set(0, 0.02, 2.52).applyMatrix4(visor.matrix).applyMatrix4(core.matrix)
+      lens.z = -lens.z
+    }
+    debris(g, reduced, direct ? lens : undefined)
     reply(b, reduced, core.position)
     // At each reduction stage adjacent values meet halfway. Only one
     // partial sum per pair continues into the next stage.
     const u = Math.min(1, since / (end ? duration : 40))
     sparks.visible = !reduced && (!flight || end) && u >= 0 && u < 1
     if (sparks.visible) {
-      const from = flight ? { x: 0, y: 4.6, z: 8 } : b.impact
+      const from = direct ? lens : flight ? { x: 0, y: 4.6, z: 8 } : b.impact
       const stage = end ? Math.min(5, (since * 6) / duration) : u * 2,
         stride = 2 ** Math.floor(stage)
       sparks.count = 32 / stride

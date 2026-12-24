@@ -1,4 +1,4 @@
-import { arenaRadius, deckRadius } from './arena.ts'
+import { arenaRadius } from './arena.ts'
 import { parryTicks } from './counterplay.ts'
 import { flywheelView } from './flywheel-view.ts'
 import { gesture } from './guardian-motion.ts'
@@ -26,7 +26,6 @@ import {
 import {
   socketRadius,
   socketCharge,
-  beamStart,
   blastTick,
   clamp,
   fists,
@@ -58,10 +57,12 @@ export function helix() {
   add(head, new T.Mesh(new T.IcosahedronGeometry(1.85, 1), shell))
   box(head, black, 3.55, 1.56, 1.35, 0, 0, 1.1, 0.5)
   for (const s of [-1, 1]) {
-    box(head, lamp, 0.88, 0.32, 0.15, s * 0.77, 0, 1.8, 0.07).rotation.z = s * 0.28
+    const eye = add(head, new T.Mesh(new T.SphereGeometry(0.55, 16, 10), lamp), s * 0.81, 0, 1.88)
+    eye.scale.set(1.11, 1.2, 0.34)
+    hoop(head, copper, 0.68, 0.069, 0, false).position.set(s * 0.81, 0, 1.82)
     const rotor = add(model, new T.Group())
     rotor.name = s < 0 ? 'rubinLeft' : 'rubinRight'
-    const r = s < 0 ? 2.85 : 3.65
+    const r = 2.68
     hoop(rotor, copper, r, 0.24, 0, false)
     hoop(rotor, lamp, r - 0.18, 0.073, 0, false)
     for (let i = 0; i < 6; i++) {
@@ -140,6 +141,16 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const guide = lane(parts, gold, 1.8)
         const footprint = target(parts, 1.8, gold)
         const burst = impact(parts, mint)
+        const from = new T.Vector3()
+        let castFrom = 0,
+          progress = 0
+        alignSight = () => {
+          if (!ring.visible || !parts.visible || progress >= 1) return
+          const hand = wings[castFrom]
+          hand.updateMatrix()
+          from.set(0, 0, 0.92).applyMatrix4(hand.matrix).applyMatrix4(core.matrix)
+          ring.position.lerp(from, 1 - progress)
+        }
         return (g, time, _, reduced) => {
           const b = g.boss
           const { x, z, high } = b.hoop
@@ -154,18 +165,8 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           ring.rotation.z = time * (high ? 1 : -1) * 1.57
           ring.scale.setScalar(reduced ? 1 : 0.76 + 0.24 * cast)
           burst(x, high ? 2.95 : 0.96, -7, reduced ? 1 : (b.phase - 90) / 25, 2.2)
-          wings.forEach((wing, i) => {
-            const s = i ? 1 : -1
-            wing.rotation.set(
-              s * (0.55 + 0.21 * Math.sin(time * 3)),
-              s * 0.25 * Math.sin(time * 2),
-              s * (time * 1.52 + (reduced ? 0 : cast * tau)),
-            )
-            const shudder = reduced ? 0 : smooth(b.contactAge / 8) * (1 - smooth((b.contactAge - 8) / 56))
-            wing.rotation.x += s * shudder * 0.74
-            wing.rotation.y += s * shudder * 0.83
-            wing.position.set(s * shudder * 0.68, 0, -s * shudder * 0.86)
-          })
+          castFrom = b.damage === 0 || b.damage >= b.pips - 1 ? 0 : 1
+          progress = reduced ? 1 : T.MathUtils.smoothstep(b.phase, 57, 90)
         }
       }
       case 'hopper': {
@@ -1061,15 +1062,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             focus.position.copy(eye.position)
           }
         }
-        const coils = level === 'maxwell' ? wings.map(() => arc(parts, 0xff842e)) : []
-        const hand = new T.Vector3(),
-          edge = new T.Vector3()
         const landing = target(parts, 1.8, mint)
         return (g, time, back, reduced) => {
           const b = g.boss
           const d = b.front,
             side = b.beamAxis === 'x'
-          const age = b.phase - beamStart
           wall(d, side, b.contactAge >= 0 && !(b.crossed & 1), b.beamDirection, b.phase, time)
           secondWall?.(
             b.crossFront,
@@ -1081,7 +1078,6 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           )
           const jumping = level === 'pascal'
           piston.visible = eye.visible = focus.visible = jumping
-          const firing = reduced ? 0 : smooth((age + 10) / 12) * (1 - smooth((age - 2) / 34))
           if (jumping) {
             const pad = b.piston
             const exposed = b.launched && b.launchAge < 130 && !g.ground
@@ -1105,32 +1101,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             eye.visible = focus.visible = ready && (reduced || b.contactAge >= 34)
             eye.scale.setScalar((exposed ? 1.06 : 1) * (reduced ? 1 : smooth((b.contactAge - 34) / 18)))
             focus.material.opacity = exposed ? 0.63 : 0.25
-          } else {
-            core.position.y -= firing * 0.62
-            core.rotation.z += side ? -0.13 * b.beamDirection * firing : 0
           }
-          if (jumping) return
-          wings.forEach((wing, i) => {
-            const s = i ? 1 : -1
-            const cast = !side || s === -b.beamDirection ? firing : 0.35 * firing
-            wing.position.z += cast * 1.58
-            wing.position.y -= cast * 0.89
-            wing.rotation.x += cast * 0.46
-            wing.rotation.z -= s * cast * 0.28
-            const zap = cast > 0.03
-            if (zap) {
-              wing.updateMatrix()
-              core.updateMatrix()
-              hand
-                .set(1.7 * s, -0.58, 2.59)
-                .applyMatrix4(wing.matrix)
-                .applyMatrix4(core.matrix)
-              const front = Math.abs(d) > deckRadius - 1 ? -b.beamDirection * (deckRadius - 1) : d
-              const tip = Math.sqrt(deckRadius ** 2 - front * front) * s
-              edge.set(side ? front : tip, 0.73, side ? tip : -front)
-            }
-            coils[i](zap, hand, edge, time + 0.3 * i, 0.105 * cast, 0.32)
-          })
         }
       }
       case 'turing': {
@@ -1287,7 +1258,8 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
       (!b.charging || level === 'turing' || level === 'blackwell') &&
       (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
     perform(g, time, back, reduced, () => {
-      if (!reduced && level !== 'kepler' && (!b.defeated || b.contactAge < 0)) gesture(g, core, wings, time)
+      if (!reduced && !['kepler', 'maxwell', 'rubin'].includes(level) && (!b.defeated || b.contactAge < 0))
+        gesture(g, core, wings, time)
       update(g, time, back, reduced)
     })
     alignSight?.()

@@ -217,24 +217,33 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
         shape.position.set(origin + (x - origin) * flight, height, -fromZ + (fromZ - z) * flight)
         // Hold each round on the moving weapon until release. Freeze
         // the launch point so follow-through can't drag the shot back.
-        if ((level === 'pascal' || level === 'kepler') && !parried && age < 0) {
+        const coil = level === 'tesla',
+          rotor = level === 'rubin'
+        if ((level === 'pascal' || level === 'kepler' || coil || rotor) && !parried && age < 0) {
           const ram = level === 'pascal'
-          const side = x < (ram ? b.piston.x : 0) ? -1 : 1
+          const side =
+            coil || rotor
+              ? b.damage > 0 && b.damage < b.pips - 1
+                ? 1
+                : -1
+              : x < (ram ? b.piston.x : 0)
+                ? -1
+                : 1
           if (!flight || loaded !== shot) {
             const wing = wings[side < 0 ? 0 : 1]
             const body = wing.parent!
             wing.updateMatrix()
             body.updateMatrix()
-            muzzle
-              .set(side * (ram ? 1.8 : 2.4), ram ? -0.08 : 0.1, ram ? 3.1 : 0.86)
-              .applyMatrix4(wing.matrix)
-              .applyMatrix4(body.matrix)
+            if (coil) muzzle.set(side * 1.61, -2.62, 1.66)
+            else if (rotor) muzzle.set(i * 0.98 * side, 0, 1.09 + i * 0.65)
+            else muzzle.set(side * (ram ? 1.8 : 2.4), ram ? -0.08 : 0.1, ram ? 3.1 : 0.86)
+            muzzle.applyMatrix4(wing.matrix).applyMatrix4(body.matrix)
             loaded = shot
           }
           const arc = 4 * flight * (1 - flight)
           shape.position.set(
-            T.MathUtils.lerp(muzzle.x, x, flight) + side * arc * (ram ? 1.62 : 0.61),
-            T.MathUtils.lerp(muzzle.y, 0.86, flight) + arc * (ram ? 1.95 : 2.51),
+            T.MathUtils.lerp(muzzle.x, x, flight) + side * arc * (ram ? 1.62 : rotor ? 1.6 + i * 0.79 : 0.61),
+            T.MathUtils.lerp(muzzle.y, 0.86, flight) + arc * (ram ? 1.95 : rotor ? 1.1 + i * 0.76 : 2.51),
             T.MathUtils.lerp(muzzle.z, -z, flight),
           )
         }

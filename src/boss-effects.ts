@@ -246,6 +246,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
   const fx = add(arena, new T.Group())
   const act = performanceRig(arena, fx, core, head, wings, level)
   const shadow = contactShadow(fx, act ? 15 : 10.6, act ? 7.5 : 5.4)
+  const lensPoint = new T.Vector3()
   const hit = impact(fx, game.course.color)
   const nova = impact(fx, game.course.color)
   const reset = () =>
@@ -488,10 +489,15 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     rig.update(b, still, clock)
     const gaze = (still ? 0 : 0.31) * Math.sin(aim)
     const lookUp = still ? 0 : T.MathUtils.clamp((g.p.y - b.center.y - 1.6) * 0.057, -0.115, 0.143)
-    paint(disabled ? 0 : blink, flash, strain, explosion, gaze, lookUp, off)
+    const rigid = level === 'tesla' || level === 'rubin' || level === 'maxwell'
+    paint(disabled ? 0 : blink, flash, strain, rigid ? 0 : explosion, gaze, lookUp, off)
     const sh = level === 'turing' && !defeated ? 100 : body.position.y + explosion * 40
     shadow(body.position.x, body.position.z, sh)
-    if (b.replyTicks)
+    if (level === 'pascal' && b.act !== 2) {
+      head.updateMatrix()
+      lensPoint.set(0, 0.02, 2.52).applyMatrix4(head.matrix).applyMatrix4(core.matrix)
+      hit(lensPoint.x, lensPoint.y, lensPoint.z, still ? 1 : hurt / 43, 3.8)
+    } else if (b.replyTicks)
       hit(core.position.x, core.position.y + 0.45, core.position.z + 2.1, still ? 1 : hurt / 48, 5.4)
     else hit(q.x, q.y, -q.z, still ? 1 : hurt / 51, 4.6)
     nova(0, 3.4, -8, still ? 1 : (u - 0.54) / 0.46, 10)
