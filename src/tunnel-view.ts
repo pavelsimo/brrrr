@@ -397,18 +397,22 @@ function transferArt(root: T.Group, tube: Tunnel) {
 function electricity(fabric: boolean) {
   return new T.ShaderMaterial({
     defines: fabric ? { FABRIC: 1 } : {},
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, pilot: { value: new T.Vector3() } },
     transparent: true,
     // Use the gate depth for haze, even with distant scenery behind the arcs.
     depthWrite: true,
     vertexShader: `
       varying vec2 coord;
+      uniform vec3 pilot;
+      varying vec3 relative;
       void main(){
         coord = uv;
+        relative = (modelMatrix * vec4(position,1.)).xyz - pilot;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
     fragmentShader: `
       varying vec2 coord;
+      varying vec3 relative;
       uniform float time;
       float zig(float x, float t) {
         float a = floor(x);
@@ -440,6 +444,14 @@ function electricity(fabric: boolean) {
         light += vec3(1.6,1.45,2.)*(arc + fork*.52) + vec3(1.3,.12,.42)*rim;
         gl_FragColor = vec4(light, min(1.,.87 + glow + rim));
         #endif
+        // After crossing, clear the pilot's sightline first. Let the
+        // edges of the field sweep past instead of cutting the whole view.
+        if (relative.z >= 0.) {
+          float radius = 1.15 + relative.z * 2.6;
+          float cover = smoothstep(radius, radius + .8, length(relative.xy));
+          if (cover < .01) discard;
+          gl_FragColor.a *= cover * (1. - smoothstep(.5, 4., relative.z));
+        }
         #include <colorspace_fragment>
       }`,
   })
@@ -595,6 +607,9 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
     for (let i = 0; i < positions.count; i++) {
       const z = entry.z - positions.getZ(i)
       const axis = center(tube, z)
+      // Leave space for a wide entry to bank into the octagon before
+      // the corner of the first rib crosses the chase camera's sightline.
+      if (z < entry.z + 12) positions.setZ(i, positions.getZ(i) - 3.2 * (1 - (z - entry.z) / 12))
       // One octagon face per interval keeps the contacts flush at every gate.
       const turns = spiral
         ? T.MathUtils.clamp((z - walls[0].z) / (walls[1].z - walls[0].z), 0, walls.length - 1)
@@ -635,6 +650,7 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
   })
   function update(g: Game, t: number) {
     field.uniforms.time.value = t
+    field.uniforms.pilot.value.set(g.p.x, g.p.y + 0.8, -g.p.z)
     housing.visible = g.p.z < end
     const run = g.tunnel
     bus.uniforms.time.value = t
@@ -651,9 +667,12 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
     const ready = port === 'mint'
     trim.color.setHex(ready ? 0x65ffbf : 0x15967e).multiplyScalar(ready ? 1.75 : 1)
     panels.forEach((p, i) => {
-      // Retire each wall on contact so it never passes between the chase camera and 07.
       const distance = walls[i].z - g.p.z
-      p.visible = distance > 0 && distance < 48 && i === (g.tunnel?.next ?? 0)
+      const passed = !!t && !!run && i === run.next - 1 && distance > -4
+      p.visible = passed || (distance > 0 && distance < 48 && i === (run?.next ?? 0))
+      if (p.visible)
+        for (const part of p.children)
+          part.visible = !passed || (part instanceof T.Mesh && part.material === field)
     })
   }
   return { shell, update }

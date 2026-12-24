@@ -1,7 +1,145 @@
-import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
+import {
+  MathUtils,
+  Quaternion,
+  Vector3,
+  type InstancedMesh,
+  type Matrix4,
+  type PerspectiveCamera,
+} from 'three'
 import { liftTicks } from './arena.ts'
 import { gravity, railAt, type Point, type Rail, type Surface } from './course.ts'
+import type { Game } from './sim.ts'
+import { section, under, type Slide } from './slides.ts'
 import { center, type Tunnel } from './tunnel.ts'
+
+// Interpolate the pilot's position in camera space. Blending world space
+// eye positions would cut across a turn, throwing 07 sideways in the frame.
+export class CameraHandoff {
+  private offset = new Vector3()
+  private facing = new Quaternion()
+  private inverse = new Quaternion()
+  private scale = new Vector3()
+  private pack = new Float32Array(31 * 4)
+  private count = 0
+
+  capture(camera: PerspectiveCamera, pilot: Vector3, lanes?: InstancedMesh) {
+    this.offset
+      .copy(camera.position)
+      .sub(pilot)
+      .applyQuaternion(this.inverse.copy(camera.quaternion).invert())
+    this.facing.copy(camera.quaternion)
+    this.count = lanes ? Math.min(lanes.count, 31) : 0
+    if (!lanes) return
+    const source = lanes.instanceMatrix.array
+    for (let i = 0; i < this.count; i++) {
+      const m = i * 16
+      this.pack[i * 4] = source[m + 12] - pilot.x
+      this.pack[i * 4 + 1] = source[m + 13] - pilot.y
+      this.pack[i * 4 + 2] = source[m + 14] - pilot.z
+      this.pack[i * 4 + 3] = Math.hypot(source[m], source[m + 1], source[m + 2])
+    }
+  }
+
+  // Don't spread the back ranks across the lens while the camera is
+  // still on the rail. Release them in order as the arm swings clear.
+  release(m: Matrix4, pilot: Vector3, index: number, progress: number) {
+    if (index >= this.count) return
+    const u = MathUtils.smoothstep(progress, index * 0.008, 0.8 + index * 0.014)
+    const i = index * 4
+    const e = m.elements
+    const size = Math.max(0.001, Math.hypot(e[0], e[1], e[2]))
+    m.scale(this.scale.setScalar(MathUtils.lerp(this.pack[i + 3] / size, 1, u)))
+    e[12] = MathUtils.lerp(pilot.x + this.pack[i], e[12], u)
+    e[13] = MathUtils.lerp(pilot.y + this.pack[i + 1], e[13], u)
+    e[14] = MathUtils.lerp(pilot.z + this.pack[i + 2], e[14], u)
+  }
+
+  apply(camera: PerspectiveCamera, pilot: Vector3, progress: number) {
+    if (progress >= 1 || !this.offset.lengthSq()) return
+    const hold = 1 - MathUtils.smoothstep(progress, 0, 1)
+    camera.position.sub(pilot).applyQuaternion(this.inverse.copy(camera.quaternion).invert())
+    camera.quaternion.slerp(this.facing, hold)
+    camera.position.lerp(this.offset, hold).applyQuaternion(camera.quaternion).add(pilot)
+  }
+}
+
+// The arm opens up at takeoff and stays up across stepping stones. Track
+// the bend independently of 07's lean so a reversal doesn't roll the deck.
+export class ChaseLine {
+  drive = 0
+  air = 0
+  pan = 0
+  grade = 0
+  private turn = 0
+  private grounded = 0
+
+  update(
+    g: Game,
+    dt: number,
+    snap: boolean,
+    enabled: boolean,
+    mark: Game['landingVote'] | false,
+    support?: Surface,
+  ) {
+    const { smoothstep, lerp, clamp } = MathUtils
+    const { p, v } = g
+    const response = (rate: number) => (snap ? 1 : 1 - Math.exp(-dt * rate))
+    const pace = enabled ? smoothstep(v.z, 4, 18) : 0
+    this.drive = lerp(this.drive, pace, response(6))
+    this.grounded = enabled && g.ground && !snap ? this.grounded + dt : 0
+    // See over the lip before launch. The sliver used for slide contact
+    // is a section of a continuous track, not a series of short jumps.
+    let height = enabled && !g.ground ? 1 : 0
+    if (pace && g.ground && support && (support.d ?? Infinity) > 1) {
+      const half = support.d ? support.d / 2 : Math.sqrt(Math.max(0, support.r ** 2 - (p.x - support.x) ** 2))
+      const time = (support.z + half - p.z) / v.z
+      height = 0.58 * pace * (1 - smoothstep(time, 0.06, 0.58))
+    }
+    if (!enabled || snap || height > this.air || this.grounded > 0.18)
+      this.air = lerp(this.air, height, response(height > this.air ? 6.5 : 3.2))
+
+    // See into a chute even when the current velocity would miss it.
+    // In open flight, steer toward the same touchdown that the player sees.
+    let side = v.x * 0.22
+    let slope = 0
+    if (enabled) {
+      const z = p.z + clamp(v.z * 0.64, 5, 13)
+      const bend = under(g.course.slides, z)
+      if (mark && !mark.miss) side = lerp(side, mark.x - p.x, 0.32)
+      if (bend) {
+        const next = section(bend, z)
+        side = lerp(side, next.x - p.x, 0.74)
+        slope = (section(bend, p.z).y - next.y) / (z - p.z)
+      }
+    }
+    this.grade = lerp(this.grade, clamp(slope, 0, 0.4), response(7))
+    this.turn = lerp(this.turn, pace * Math.tanh(side / 3), response(7))
+    this.pan = lerp(this.pan, this.turn, response(9))
+  }
+}
+
+// Local -Z in the render scene runs forward along a slide. Sample both
+// sides of a contact so the mark settles flat on the runout as well.
+export function deckPitch(slides: Slide[] | undefined, z: number, y: number) {
+  const ramp = under(slides, z)
+  if (!ramp || Math.abs(section(ramp, z).y - y) > 0.15) return 0
+  return Math.atan(section(ramp, z + 0.5).y - section(ramp, z - 0.5).y)
+}
+
+// On a short jump 07 can dive underneath the next step while the rear
+// ranks are still coasting at the crest. Lead each row under the apron
+// before its nose reaches the edge, including the sides of round pads.
+export function diveHeight(decks: Surface[], x: number, y: number, z: number, size: number) {
+  for (const deck of decks) {
+    const dx = Math.abs(x - deck.x)
+    const dz = Math.abs(z + deck.z)
+    const edge = deck.w ? Math.max(dx - deck.w / 2, dz - deck.d! / 2) : Math.hypot(dx, dz) - deck.r
+    const clearance = deck.y - 0.94 * size - 0.46
+    if (y > clearance && edge < 1.9)
+      y = MathUtils.lerp(clearance, y, MathUtils.smoothstep(edge, size * 0.72, 1.9))
+  }
+  return y
+}
 
 // On the way down the motors coast. The carriage bottoms out first, then
 // the jets light and the chase arm follows through. Sample on the race
@@ -23,8 +161,8 @@ export function landingMotion(age: number, impact: number, fallSpeed: number) {
   }
 }
 
-// Once a landing is missed, a deck can sweep between the lens and 07.
-// Trim only the foreground of the shot, leaving the next ledge in view.
+// Measure how much of the sightline to 07 is behind the lip. Use this
+// to brake the camera before it can dive through the missed platform.
 export function fallClearance(
   p: Vector3,
   eye: Vector3,
@@ -159,6 +297,23 @@ export function railShot(path: Rail['path'], s: number, mega = false) {
   }
 }
 
+// A jump across the second bend can put both the motor and its overhead
+// bar in the sightline. Follow the open side of the bend until the arm
+// has gone under the bar, then climb to the ordinary landing view.
+export function railJump(rail: Rail, p: Point) {
+  const { path } = rail
+  if (rail.from.id === 'spur' || path.at(-1)!.z - path[0].z < 28) return
+  const bar = path[Math.round((path.length - 1) * 0.696)]
+  const dz = p.z - bar.z
+  if (dz < -9 || dz > 15) return
+  const side = Math.sign(path[Math.round(path.length * 0.3)].x - path[0].x)
+  return {
+    offset: new Vector3(side * 5.25, MathUtils.clamp(bar.y + 5.8 - p.y, 3.2, 8), 4.1),
+    weight: 1 - MathUtils.smoothstep(dz, 5, 15),
+    turn: 0,
+  }
+}
+
 // A rail joins the deck tangentially. The suspension still loads when power
 // transfers from the rail to the lift motor, then settles after one rebound.
 export function railTransfer(age: number) {
@@ -172,7 +327,9 @@ export function railTransfer(age: number) {
 export function tunnelCamera(camera: PerspectiveCamera, p: Vector3, tube: Tunnel, reduced: boolean) {
   const { entry, end } = tube
   const z = -p.z
-  const blend = Math.min(MathUtils.smoothstep(z - entry.z, 0, 12), MathUtils.smoothstep(end - z, 0, 17))
+  // Start the pull-out as the final gate passes. Arrive on the deck's
+  // chase line while the lens is still inside the final straight.
+  const blend = MathUtils.smoothstep(end - z, 0, 24)
   const arm = 11.2 + (reduced ? 5 * blend : 0)
   const lead = reduced ? 2 : 8
   const axis = center(tube, z)
@@ -187,11 +344,11 @@ export function tunnelCamera(camera: PerspectiveCamera, p: Vector3, tube: Tunnel
   const dy = ahead.y - y
   camera.position.set(
     x + (reduced ? 0 : (p.x - axis.x) * 0.22),
-    MathUtils.lerp(entry.y + 10.4, y + (reduced ? 0 : (p.y + 0.8 - axis.y) * 0.43), blend),
+    MathUtils.lerp(entry.y + 7.7, y + (reduced ? 0 : (p.y + 0.8 - axis.y) * 0.43), blend),
     p.z + arm,
   )
   camera.rotation.set(
-    MathUtils.lerp(-0.67, Math.atan2(dy, Math.hypot(dx, arm + lead)) - 0.03, blend),
+    MathUtils.lerp(-0.395, Math.atan2(dy, Math.hypot(dx, arm + lead)) - 0.03, blend),
     -Math.atan2(dx, arm + lead) * blend,
     reduced ? 0 : -0.095 * Math.tanh(turn / 3) * blend,
     'YXZ',
