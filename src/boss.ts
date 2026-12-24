@@ -860,14 +860,16 @@ export class Boss {
     if (
       floor &&
       !cue.warning &&
-      hot(
+      // At Deadlock's rim the clamped radius alternates either side
+      // of 16 by a few ulps. Keep the warning stable on that boundary.
+      contour(
         this.level,
         floor.cycle,
         g.p.x - this.center.x,
         g.p.z - this.center.z,
         this.plates.echo,
         this.plates.cannons,
-      )
+      ) > (this.level === 'hopper' ? -1e-6 : 0)
     )
       return {
         label: 'Floor kernel',
@@ -922,7 +924,7 @@ export class Boss {
     if (this.level === 'blackwell' && t >= lockTick)
       return hint('Target locked', 'Dodge!', (blastTick - t) / (blastTick - lockTick), true)
     if (this.caught) return hint('Charge caught', 'Spread to fire', 1 - (this.age - this.caught) / 185, true)
-    if (threat && !(this.level === 'pascal' && this.launched) && !(this.level === 'hopper' && t > 58))
+    if (threat && !(this.level === 'pascal' && this.launched) && this.level !== 'hopper')
       return hint(
         counterNames[this.level],
         this.covers(threat)

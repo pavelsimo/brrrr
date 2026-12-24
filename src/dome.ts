@@ -65,6 +65,10 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const core = add(arena, model, 0, 4.7, -8.7)
   const surface = deck(arena, game, core.position)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
+  // The articulated frame already carries indexed vertex paint. Keep it
+  // separate while batching the visor's independently lit mechanisms.
+  const frame = core.getObjectByName(game.level + 'Frame')
+  if (frame) arena.add(frame)
   tagMechanisms(core, game.level)
   for (const part of core.children) batch(part as T.Group, 'faces')
   const iris = aperture(arena, game.boss.spec.sides, c.color)

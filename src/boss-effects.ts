@@ -1,3 +1,4 @@
+import { performanceRig } from './arena-performance.ts'
 import * as T from 'three'
 import { linkage, stops, followThrough } from './arena-linkage.ts'
 import { articulate, expression, jointUniforms, paintMechanisms } from './arena-expression.ts'
@@ -212,7 +213,8 @@ export function impact(parent: T.Group, color: number) {
 export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[], game: Game) {
   const { level } = game
   const head = core.getObjectByName(level + 'Head')!
-  const home = core.children.map((o) => o.position.clone())
+  const original = core.children.slice()
+  const home = original.map((o) => o.position.clone())
   const valves = new Float32Array(8)
   const joint = linkage(arena, level, core, head, wings)
   const stop = stops(core, head, wings, level)
@@ -242,11 +244,12 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
       ).rotation.z = (s * Math.PI) / 4
   batch(display)
   const fx = add(arena, new T.Group())
-  const shadow = contactShadow(fx, 10.6, 5.4)
+  const act = performanceRig(arena, fx, core, head, wings, level)
+  const shadow = contactShadow(fx, act ? 15 : 10.6, act ? 7.5 : 5.4)
   const hit = impact(fx, game.course.color)
   const nova = impact(fx, game.course.color)
   const reset = () =>
-    core.children.forEach((o, i) => {
+    original.forEach((o, i) => {
       o.visible = true
       o.position.copy(home[i])
       o.rotation.set(0, 0, 0)
@@ -265,7 +268,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     const u = b.collapse
     const disabled = defeated && hurt >= 0
     const off = disabled ? (still ? 1 : ease(u / 0.1)) : 0
-    display.visible = disabled && (still || (u >= 0.06 && u < 0.56))
+    display.visible = !act && disabled && (still || (u >= 0.06 && u < 0.56))
     display.scale.y = still ? 1 : off * (1 - ease((u - 0.48) / 0.08))
     const clock = still ? 0 : t
     const dx = g.p.x - b.center.x
@@ -356,7 +359,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
         }
       })
     }
-    if (!still && !disabled) {
+    if (!act && !still && !disabled) {
       const side = q.x === 0 ? (b.hits % 2 ? 1 : -1) : Math.sign(q.x)
       body.position.z -= kick * 1.12
       body.position.y += 0.57 * kick
@@ -418,7 +421,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
             : -0.29 * bellows - 0.07 * Math.sin(clock * 5 + i * 1.65)
       }
     }
-    if (!disabled && !still && drive && (b.resting || b.act === 2)) {
+    if (!act && !disabled && !still && drive && (b.resting || b.act === 2)) {
       const direction = b.plates.cycle % 2 ? -1 : 1
       const load = drive * (b.act === 2 ? 0.56 : 1)
       const push = (0.55 * drive + 0.45 * stroke - 0.58 * recoil) * load
@@ -476,8 +479,11 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
             (level === 'hopper' ? 0.52 : 0.73) * (1 - ease(hurt / 17)),
             0.96 * (1 - ease(Math.abs(u - 0.57) / 0.105)),
           )
-    blend?.(b, still)
-    stop(b)
+    if (act) act(g, clock, still, back)
+    else {
+      blend?.(b, still)
+      stop(b)
+    }
     joint(b, still)
     rig.update(b, still, clock)
     const gaze = (still ? 0 : 0.31) * Math.sin(aim)

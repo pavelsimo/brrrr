@@ -106,7 +106,7 @@ export function articulate(level: Level) {
   return `
     joint=ink;
     float part=abs(ink), hand=sign(ink);
-    float openEye=(hand<0.?face.x:face.y);
+    float openEye=${single ? 'min(face.x,face.y)' : '(hand<0.?face.x:face.y)'};
     float tension=(hand<0.?motors.x:motors.y);
     float sideHit=max(0.,hand*drive.x)*drive.y;
     if (part==${lens}. || part==${iris}.) {
@@ -202,6 +202,10 @@ export function paintMechanisms(level: Level) {
     outgoingLight+=local*(.36*outgoingLight+(.27+rim*2.)*mix(ion,vec3(1.,.38,.05),.64));
     if(part==${lens}. || part==${iris}.) {
       outgoingLight+=face.w*.4*outgoingLight;
+      if(part==${iris}.) {
+        float aperture=${level === 'hopper' || level === 'pascal' ? 'min(face.x,face.y)' : '(hand<0.?face.x:face.y)'};
+        outgoingLight*=smoothstep(.15,.55,aperture*(1.-state.x));
+      }
     } else {
       outgoingLight+=face.w*(.14+.66*rim)*vec3(1.,.043,.012);
     }

@@ -1050,7 +1050,18 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const eye = marker(parts, yellow, 1.32)
         const jet = impact(parts, mint)
         const focus = halo(parts, gold, 6, 0.45)
-        const coils = wings.map(() => arc(parts, 0xff842e))
+        if (level === 'pascal') {
+          const head = core.getObjectByName('pascalHead')!
+          // Track the lens through the backswing. At launch the press
+          // squares up over the piston and brings this point to the rider.
+          alignSight = () => {
+            if (!parts.visible || !eye.visible) return
+            head.updateMatrix()
+            eye.position.set(0, 0.02, 2.46).applyMatrix4(head.matrix).applyMatrix4(core.matrix)
+            focus.position.copy(eye.position)
+          }
+        }
+        const coils = level === 'maxwell' ? wings.map(() => arc(parts, 0xff842e)) : []
         const hand = new T.Vector3(),
           edge = new T.Vector3()
         const landing = target(parts, 1.8, mint)
@@ -1090,40 +1101,15 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               0.435 + lift * 1.52 + piston.position.y,
             )
             jet(pad.x, 0.54, -pad.z, b.launched && !reduced ? b.launchAge / 44 : 1, 3.8)
-            // Keep the eye clear through launch. The first contact frame
-            // knocks the head back and throws the two guards apart.
-            const open = exposed && !reduced ? smooth(b.launchAge / 18) : 0
-            const recoil = reduced ? 0 : 1 - smooth((b.contactAge - 18) / 26)
-            const slide = reduced ? 1 : smooth((b.contactAge - 19) / 33)
-            const x = T.MathUtils.lerp(b.impact.x, pad.x, slide)
-            const y = 4.4 + 0.12 * Math.sin(time * 4)
-            core.position.set(x, y + 0.69 * recoil, -6.2 - 1.24 * recoil)
-            core.scale.setScalar(1.09 - 0.09 * recoil)
-            // Lock the guards across the eye, then flare them outward
-            // as 07 leaves the piston. The aim ring stays on the hitbox.
-            const brace = reduced ? 0 : smooth(b.phase / 56) * (1 - open)
-            core.rotation.set(
-              -0.21 - 0.33 * recoil + 0.14 * brace,
-              0.6 * Math.atan2(g.p.x - b.center.x - x, Math.max(5, 6.2 + b.center.z - g.p.z)) * (1 - open),
-              0.34 * recoil * Math.sign(pad.x - b.impact.x),
-            )
-            back.position.x = x
-            wings.forEach((wing, i) => {
-              const side = i ? 1 : -1
-              wing.position.x += side * (0.7 * open + 1.19 * recoil - 0.85 * brace)
-              wing.position.y -= 0.94 * open - 0.34 * recoil - 0.57 * brace
-              wing.rotation.z += side * (0.52 * recoil - 0.27 * open + 0.55 * brace)
-            })
-            eye.position.set(x, y + 0.55, -3.67)
             eye.rotation.set(Math.PI / 2 - 0.21, time * 1.65, 0)
             eye.visible = focus.visible = ready && (reduced || b.contactAge >= 34)
             eye.scale.setScalar((exposed ? 1.06 : 1) * (reduced ? 1 : smooth((b.contactAge - 34) / 18)))
-            focus.position.copy(eye.position)
             focus.material.opacity = exposed ? 0.63 : 0.25
           } else {
             core.position.y -= firing * 0.62
             core.rotation.z += side ? -0.13 * b.beamDirection * firing : 0
           }
+          if (jumping) return
           wings.forEach((wing, i) => {
             const s = i ? 1 : -1
             const cast = !side || s === -b.beamDirection ? firing : 0.35 * firing
@@ -1131,7 +1117,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             wing.position.y -= cast * 0.89
             wing.rotation.x += cast * 0.46
             wing.rotation.z -= s * cast * 0.28
-            const zap = cast > 0.03 && !jumping
+            const zap = cast > 0.03
             if (zap) {
               wing.updateMatrix()
               core.updateMatrix()
@@ -1301,7 +1287,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
       (!b.charging || level === 'turing' || level === 'blackwell') &&
       (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
     perform(g, time, back, reduced, () => {
-      if (!reduced && (!b.defeated || b.contactAge < 0)) gesture(g, core, wings, time)
+      if (!reduced && level !== 'kepler' && (!b.defeated || b.contactAge < 0)) gesture(g, core, wings, time)
       update(g, time, back, reduced)
     })
     alignSight?.()

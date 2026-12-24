@@ -146,6 +146,8 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
     const blast = impact(slot, red)
     const spark = electric ? arc(slot, 0xff463c) : undefined
     const emitter = new T.Vector3()
+    const muzzle = new T.Vector3()
+    let loaded: Game['boss']['volley'][number] | undefined
     return (g: Game, i: number, time: number, still: boolean) => {
       const b = g.boss,
         shot = b.volley[i]
@@ -213,6 +215,29 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
         const height = startY * (1 - flight) + 0.86 * flight + arcHeight * 4 * flight * (1 - flight)
         const origin = parried && level === 'maxwell' ? 0 : fromX
         shape.position.set(origin + (x - origin) * flight, height, -fromZ + (fromZ - z) * flight)
+        // Hold each round on the moving weapon until release. Freeze
+        // the launch point so follow-through can't drag the shot back.
+        if ((level === 'pascal' || level === 'kepler') && !parried && age < 0) {
+          const ram = level === 'pascal'
+          const side = x < (ram ? b.piston.x : 0) ? -1 : 1
+          if (!flight || loaded !== shot) {
+            const wing = wings[side < 0 ? 0 : 1]
+            const body = wing.parent!
+            wing.updateMatrix()
+            body.updateMatrix()
+            muzzle
+              .set(side * (ram ? 1.8 : 2.4), ram ? -0.08 : 0.1, ram ? 3.1 : 0.86)
+              .applyMatrix4(wing.matrix)
+              .applyMatrix4(body.matrix)
+            loaded = shot
+          }
+          const arc = 4 * flight * (1 - flight)
+          shape.position.set(
+            T.MathUtils.lerp(muzzle.x, x, flight) + side * arc * (ram ? 1.62 : 0.61),
+            T.MathUtils.lerp(muzzle.y, 0.86, flight) + arc * (ram ? 1.95 : 2.51),
+            T.MathUtils.lerp(muzzle.z, -z, flight),
+          )
+        }
         if (level === 'ampere' && fromX && !parried && age < 0) {
           const wing = wings[fromX < 0 ? 0 : 1]
           wing.updateMatrix()

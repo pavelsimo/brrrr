@@ -20,6 +20,7 @@ export function battleCamera(
   // Leave room for the formation at the lip and for a launched player above it.
   const rear = Math.max(0, p.z + z - 3)
   const wide = g.level === 'turing' || g.level === 'kepler' || g.level === 'blackwell'
+  const giant = g.hopper || g.level === 'kepler' || g.level === 'pascal'
   const high = g.level === 'pascal' || wide
   const end = still ? 0 : b.collapse
   const finish = MathUtils.smoothstep(end, 0.02, 0.54) * (1 - MathUtils.smoothstep(end, 0.64, 1))
@@ -87,12 +88,19 @@ export function battleCamera(
     duel * 1.52 -
     vault * 2.3 -
     hunt * 3.7 -
-    push * 2.68 +
+    push * (giant ? 0.94 : 2.68) +
     highDive * 1.9
+  // Track the hammer's lateral stance, opening the frame before the
+  // backswing. On the high dive bias the framing toward the landing.
+  const pad =
+    g.level === 'pascal' && b.act !== 2
+      ? MathUtils.lerp(b.impact.x, b.piston.x, MathUtils.smoothstep(hit, 18, 70))
+      : 0
+  const spread = giant ? (still ? 1 : 0.49 + 0.92 * press + 1.2 * close + 0.67 * highDive + 2.6 * sweep) : 0
   const position = new Vector3(
-    x + shift + shoulder - 3.75 * wind + press * across,
+    x + shift + shoulder + 0.29 * pad - 3.75 * wind + press * across,
     y + height - 1.24 * flip - 3.7 * wind + press * 1.45,
-    -z + reach - lock * 3.2 - wind * 2.45 + press * 1.3,
+    -z + reach + spread - lock * 3.2 - wind * 2.45 + press * 1.3,
   )
   // Follow the power into the visor, then give the player the full
   // arena back before targeting begins. The moths perch farther forward.
@@ -114,7 +122,10 @@ export function battleCamera(
           (b.switching ? 1 - MathUtils.smoothstep(hit, 36, 110) : 1)
       : 0
   if (overview)
-    position.lerp(new Vector3(x + shift * 0.5, y + 18 + rear * 0.25, -z + 23 + rear * 0.55), overview)
+    position.lerp(
+      new Vector3(x + shift * 0.5, y + 18 + rear * 0.25, -z + (giant ? 26 : 23) + rear * 0.55),
+      overview,
+    )
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
@@ -123,9 +134,9 @@ export function battleCamera(
   const reaction = still
     ? 0
     : MathUtils.smoothstep(hit, -b.replyTicks, 14) * (1 - MathUtils.smoothstep(hit, 48, 105))
-  const room = (siege ? 1.24 : g.level === 'pascal' ? 0.74 : 0.55) + reaction * 1.14 + press * 0.56
+  const room = (giant ? 2.93 : siege ? 1.24 : 0.55) + reaction * 1.14 + press * 0.56
   const aim = new Vector3(
-    x + shift * (0.6 + 0.28 * flank),
+    x + shift * (0.6 + 0.28 * flank) + 0.36 * pad,
     y +
       3.32 +
       room +
@@ -139,7 +150,8 @@ export function battleCamera(
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   if (opening) aim.lerp(new Vector3(x, y + 4, -z - 7), opening)
-  if (overview) aim.lerp(new Vector3(x + shift * 0.35, y + 2.67, -z + 4 + rear * 0.2), overview)
+  if (overview)
+    aim.lerp(new Vector3(x + shift * 0.35, y + (giant ? 3.86 : 2.67), -z + 4 + rear * 0.2), overview)
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   // Keep the pilot between the two thumb controls when flanking a boss.
