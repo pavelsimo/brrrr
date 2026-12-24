@@ -70,7 +70,7 @@ function brushedMetal() {
   texture.needsUpdate = true
   return texture
 }
-const grain = brushedMetal()
+export const grain = brushedMetal()
 
 // The eye is on the +Z side of the plate when running into the sun.
 // Stretch the solar image along the grain. The broader lobe on a rough

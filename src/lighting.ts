@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bank, center, edge, openings, type Tunnel } from './tunnel.ts'
 
 // Bake the warm horizon and luminous strips on the two banks of the canyon
 // once. The metal and glass see the strips even when they are off camera.
@@ -46,10 +47,19 @@ export function cityReflections(renderer: T.WebGLRenderer) {
   return map.texture
 }
 
+const daylight = new T.Color(0xffb079)
+const skylight = new T.Color(0xa6c8ff)
+const cityEdge = new T.Color(0x2dc3ff)
+const field = new T.Color(0xff469b)
+const port = new T.Color(0x41ffe1)
+const express = new T.Color(0xffb038)
+
 // Limit the shadow pass to mobile silhouettes. Baked course geometry uses
 // the main camera's draw ranges and must not be culled by the light camera.
 export class RaceLighting {
-  private sun = new T.DirectionalLight(0xffb079, 2.7)
+  private sun = new T.DirectionalLight(daylight, 2.7)
+  private rim = new T.DirectionalLight(cityEdge, 2.2)
+  private reflection = new T.Color()
   constructor(scene: T.Scene, renderer: T.WebGLRenderer) {
     scene.environment = cityReflections(renderer)
     scene.environmentIntensity = 0.39
@@ -65,14 +75,52 @@ export class RaceLighting {
     shadow.radius = 2.35
     const bounce = new T.DirectionalLight(0xafcfff, 0.82)
     bounce.position.set(4, 5, 6)
-    const edge = new T.DirectionalLight(0x2dc3ff, 2.2)
-    edge.position.set(10, 2, -6)
-    scene.add(light, light.target, bounce, edge, new T.HemisphereLight(0xffeeff, 0x689afb, 0.34))
+    this.rim.position.set(10, 2, -6)
+    scene.add(light, light.target, bounce, this.rim, new T.HemisphereLight(0xffeeff, 0x689afb, 0.34))
   }
 
-  update(p: T.Vector3) {
+  update(p: T.Vector3, tube?: Tunnel) {
     this.sun.target.position.set(p.x, p.y, p.z - 5)
     this.sun.position.set(p.x - 16, p.y + 16, p.z - 26)
+    this.sun.color.copy(daylight)
+    this.sun.intensity = 2.7
+    this.rim.color.copy(cityEdge)
+    this.rim.intensity = 2.2
+    this.rim.position.set(10, 2, -6)
+    if (!tube) return
+
+    // Reuse the two outdoor lights on 07 and the escorts. Daylight fades
+    // through the open ends. Along the link the nearest barrier becomes
+    // the rim light, sweeping across the hull as the pilot banks.
+    const z = -p.z
+    const inside = T.MathUtils.smoothstep(Math.min(z - tube.entry.z, tube.end - z), 0, 15)
+    this.sun.color.lerp(skylight, inside)
+    this.sun.intensity -= 1.31 * inside
+    this.rim.color.lerp(skylight, inside)
+    this.rim.intensity -= 1.23 * inside
+    for (const wall of tube.walls) {
+      const gap = wall.z - z
+      if (Math.abs(gap) >= 12) continue
+      const c = center(tube, z)
+      const x = p.x - c.x,
+        y = p.y + 0.8 - c.y
+      const dir = openings[wall.opening]
+      const margin = wall.portRadius
+        ? wall.portRadius - Math.hypot(x - dir.x * bank, y - dir.y * bank)
+        : x * dir.x + y * dir.y - edge
+      const clear = T.MathUtils.smoothstep(margin, -1.7, 0.85)
+      const gold = wall.express
+        ? 1 - T.MathUtils.smoothstep(Math.hypot(x - wall.packet.x, y - wall.packet.y), 1.2, 3.2)
+        : 0
+      const amount = 1 - T.MathUtils.smoothstep(Math.abs(gap), 0, 11)
+      this.reflection.copy(field).lerp(port, clear).lerp(express, gold)
+      this.rim.color.lerp(this.reflection, amount)
+      this.rim.intensity += 2.96 * amount
+      this.rim.position.x += (T.MathUtils.lerp(dir.x * bank, wall.packet.x, gold) - 10) * amount
+      this.rim.position.y += (T.MathUtils.lerp(dir.y * bank, wall.packet.y, gold) - 2) * amount
+      this.rim.position.z += (4.6 - 0.55 * gap) * amount
+      break
+    }
   }
 }
 

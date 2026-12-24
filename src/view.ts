@@ -257,6 +257,9 @@ export class View {
   private mirrorBloom = new Bloom()
   private mirrored = false
   private room = 0
+  private inletEye = new T.Vector3()
+  private inletRotation = new T.Quaternion()
+  private inletZ = -100
   breakers = new BreakerView()
   glide = new GlideView()
   guardians!: T.Group
@@ -682,7 +685,15 @@ export class View {
       this.touchdown.clear()
       this.previousRail = this.runout = undefined
       this.transferTime = this.perfectTime = -99
-      this.resetCamera = true
+      // Carry the last deck shot into the flared inlet. On the way out,
+      // resume following from the actual flight camera instead of cutting.
+      this.inletZ = type === 'tunnel' ? z : -100
+      if (type === 'tunnel') {
+        this.inletEye.copy(this.camera.position)
+        this.inletRotation.copy(this.camera.quaternion)
+      }
+      if (type === 'exit') this.focus.copy(this.last)
+      this.resetCamera = type !== 'exit'
       this.chase = this.bank = this.steering = this.idle = this.face = this.yaw = this.pitch = 0
       this.springTime = this.boostTime = this.landTime = this.wakeTime = this.hurtTime = this.flash = -99
     }
@@ -798,14 +809,16 @@ export class View {
     if (!hw) {
       const sculpted = this.guardians.getObjectByName(g.level)
       hw = new Hardware(g, sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()))
-      if (hw.tunnelShell) this.power.wire(hw.tunnelShell)
-      this.power.install(g, hw.root)
+      this.power.install(g, hw.root, hw.tunnelShell)
       this.hardware.set(g.level, hw)
       lightSurfaces(hw.root)
       this.scene.add(hw.root)
     }
     for (const instance of this.hardware.values()) instance.root.visible = hw === instance
     hw.update(g, student, settings.reduced, reserve, !!intro)
+    // Keep the last illuminated collar until the camera clears it.
+    if (hw.tunnelShell?.parent && g.course.tunnel && g.p.z < g.course.tunnel.end + 18)
+      hw.tunnelShell.parent.visible = true
     hw.atmosphere(flow)
     deckTime(flow)
     const t = g.tick / HZ
@@ -1022,7 +1035,7 @@ export class View {
       const radius = moving ? 1 + 0.2 * Math.sin(clock * 24) + 0.5 * m.takeoff : 1
       this.nozzle.scale.set(radius, 1, radius)
     }
-    this.lighting.update(p)
+    this.lighting.update(p, g.tunnel?.tube)
     this.glow.position.copy(p)
     this.glow.position.y += 0.35
     this.glow.color.setHex(g.tight > 0.55 ? mint : amber)
@@ -1546,7 +1559,7 @@ export class View {
     const nextFov = this.baseFov + speedFov
     // Clip the last overhead gantry when pulling back for a dome entrance.
     this.camera.near = g.boss.active ? (g.boss.charging && moving ? 1.5 : 7) : 0.08
-    this.camera.fov += (nextFov - this.camera.fov) * (this.resetCamera || !moving ? 1 : mix(8))
+    this.camera.fov += (nextFov - this.camera.fov) * ((this.resetCamera && !g.tunnel) || !moving ? 1 : mix(8))
     this.camera.updateProjectionMatrix()
     const motors =
       art && g.level === 'rubin' ? (this.motors ??= accelerators(art.root, g.course.rails)) : undefined
@@ -1554,6 +1567,13 @@ export class View {
     if (g.ascending || g.boss.active || g.tunnel) motors?.(g, true, this.camera.position, p)
     if (g.tunnel) {
       tunnelCamera(this.camera, p, g.tunnel.tube, settings.reduced)
+      const advance = -p.z - this.inletZ
+      if (advance < 9 && advance >= 0) {
+        const blend = 1 - T.MathUtils.smoothstep(advance, 0, 9)
+        this.camera.position.lerp(this.inletEye, blend)
+        this.camera.position.z -= blend * advance
+        this.camera.quaternion.slerp(this.inletRotation, blend)
+      }
       this.resetCamera = false
       this.draw()
       return

@@ -131,8 +131,9 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
     ampere = level === 'ampere'
   const extra = !!course.slides || level === 'maxwell' || level === 'pascal'
   const neon = bright(course.color, 1.3),
-    low = bright(course.color, 0.28)
-  const accent = bright(volta ? 0xffbe50 : ampere ? 0xff7f36 : 0xff508d, 1.25)
+    low = bright(course.color, 0.19)
+  low.color.lerp(new T.Color(0x415678), 0.26)
+  const accent = bright(volta ? 0xffbe50 : ampere ? 0xff7f36 : 0xff508d, 0.32)
   const gold = bright(amber, 1.45)
   const paint = metal(volta ? 0x106758 : ampere ? 0x17507d : 0x492472, 0.35, 0.42)
   const lit = bright(course.color, 0.65)
@@ -254,7 +255,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
         // Copper windings sit on a forest of porcelain insulators.
         drum(g, paint, 2.68, top + 17, 0, 24).position.set(x, (top - 17) / 2, -z)
         for (let j = 0; j < 7; j++)
-          drum(g, j % 3 ? copper : neon, 2.84, 0.26, 0, 24).position.set(x, top - 0.7 * j, -z)
+          drum(g, j % 3 ? copper : low, 2.84, 0.26, 0, 24).position.set(x, top - 0.7 * j, -z)
         // Long porcelain cores are jacketed in staggered broad copper taps.
         const first = top - 8 - (i % 3) * 1.7
         for (let band = first; band > -14; band -= 10.8) {
@@ -269,7 +270,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
         }
         drum(g, steel, 1.9, 1, 0, 24).position.set(x, top + 0.5, -z)
         drum(g, accent, 0.54, 1.36, 0, 24).position.set(x, top + 1.6, -z)
-        if (i % 3 === 0) halo(g, course.color, 8, 0.35, x, top + 0.6, -z)
+        if (i % 3 === 0) halo(g, course.color, 8, 0.2, x, top + 0.6, -z)
       } else if (ampere) {
         // Coolant manifolds, fins and the two memory banks.
         box(g, paint, 6, top + 16, 5.1, x, (top - 16) / 2, -z)
@@ -281,7 +282,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
           const pipe = drum(g, copper, 0.75, top + 15, 0, 16)
           pipe.position.set(x - sign * 4.9, (top - 17) / 2, -z)
           for (let n = 0; n < 5; n++)
-            drum(g, neon, 0.84, 0.17, 0, 16).position.set(pipe.position.x, top - 3 - n * 3.5, -z)
+            drum(g, low, 0.84, 0.17, 0, 16).position.set(pipe.position.x, top - 3 - n * 3.5, -z)
         }
       } else {
         box(g, black, 5, top + 20, 5, x, (top - 20) / 2, -z, 0.28)
@@ -300,7 +301,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
       for (let j = 0; j < 5; j++) {
         const ring = hoop(
           g,
-          j === 0 ? neon : j === 4 ? accent : volta ? copper : paint,
+          j === 0 ? low : j === 4 ? accent : volta ? copper : paint,
           radius + 0.3 * j,
           0.17,
           0,

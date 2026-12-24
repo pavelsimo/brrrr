@@ -2,6 +2,7 @@ import * as T from 'three'
 import { add, batch, black, box, copper, drum, steel } from './geometry.ts'
 import { vent } from './course.ts'
 import { center, radius } from './tunnel.ts'
+import { lightConduit } from './conduit.ts'
 import { coolingWorks, intakeAt, updateShaftLights } from './turbines.ts'
 import type { Game } from './sim.ts'
 
@@ -83,7 +84,7 @@ void main(){
   float core = 1.-smoothstep(.008,width*1.6,d);
   float glow = exp(-d*5.) + .42*exp(-fork*16.);
   float contact = exp(-length(vec2(min(x,1.-x)*5., y))*3.);
-  vec3 light = tint*(glow*1.14 + contact*1.7) + vec3(core*(1.1 + flowHead));
+  vec3 light = tint*(glow*.92 + contact*1.25) + vec3(core*(.6 + .67*flowHead));
   float fade = .48*(1.-smoothstep(22.,50.,distance(p, vec3(cameraPosition.xy,-cameraPosition.z))));
   gl_FragColor = vec4(light, activePower*fade);
   #include <colorspace_fragment>
@@ -134,11 +135,12 @@ export class Circuitry {
     }
   }
 
-  install(game: Game, root: T.Group) {
+  install(game: Game, root: T.Group, tunnelShell?: T.Group) {
+    if (tunnelShell && game.course.tunnel) lightConduit(tunnelShell, game.course.tunnel, game.level, this.low)
     const g = add(root, new T.Group())
     const { course: c } = game
     coolingWorks(root, game.level, this.uniforms.time, this.low)
-    const color = new T.Color(c.color).lerp(new T.Color(0x1acaff), 0.78)
+    const color = new T.Color(c.color).lerp(new T.Color(0x48a2c2), 0.78).multiplyScalar(0.65)
     const meters = this.material(color, true)
     const trim = this.material(color)
     const positions: number[] = [],
@@ -239,9 +241,15 @@ export class Circuitry {
         // Clear their whole sweep, including Turing's expanded pads.
         let edge = game.lifts.some((s) => Math.abs(s.z - z) < 11) ? 16.5 : 12.4
         if (c.slides?.some((s) => s.z < z + 6 && s.end > z - 2)) edge = Math.max(edge, 14)
-        // The inner terminal sits 3.5 units ahead of the outer one.
+        // Keep both posts outside the copper sleeve, including its
+        // widened mouths and the round seats around the switch gates.
         if (c.tunnel && z + 4 >= c.tunnel.entry.z && z <= c.tunnel.end) {
-          edge = Math.max(edge, side * center(c.tunnel, z + 3.5).x + radius + 2.4)
+          const tube = c.tunnel
+          const clearance = (at: number) => {
+            const bell = at < tube.entry.z + 18 || at > tube.end - 12
+            return side * center(tube, at).x + radius + (bell ? 8.5 : 5)
+          }
+          edge = Math.max(edge, clearance(z + 3.5), clearance(z) - 3.2)
         }
         for (const s of c.terrain) {
           if (Math.abs(s.z - z) < 12) edge = Math.max(edge, side * s.x + (s.w ? s.w / 2 : s.r) + 2.4)

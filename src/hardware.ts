@@ -269,6 +269,8 @@ export class Hardware {
       this.tunnelShell = shell
       this.ticks.push((g, _, t) => {
         sign.visible = g.p.z < entry.z && g.p.z > entry.z - 32
+        // Retract the illuminated nameplate as the camera enters the bell mouth.
+        sign.scale.y = t ? T.MathUtils.smoothstep(entry.z - g.p.z, 0, 2.9) : 1
         update(g, t)
       })
     }

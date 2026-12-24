@@ -73,7 +73,8 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   const paint = metal(ice ? 0x146ba5 : forge ? 0x7d2827 : climb ? 0x355346 : 0x9b2365, 0.36, 0.33)
   const iceGlass = ice ? prismPaint(0x146ba5) : paint
   const towers = metal(ice ? 0x21406d : forge ? 0x452a39 : climb ? 0x234a52 : 0x422055)
-  const dim = bright(c.color, 0.43),
+  // Only the piston gauges and playable rails need full-strength strips.
+  const dim = climb ? bright(0xa6c094, 0.22) : forge ? bright(0xd2815d, 0.24) : bright(c.color, 0.43),
     accent = bright(ice ? 0xada6ff : forge ? 0xf9ca60 : climb ? 0x43f8e6 : 0x9d8aff, 1.38)
   const end = c.terrain.find((s) => s.id === 'dispatch')!
   const base = (z: number) =>
@@ -124,21 +125,17 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       } else if (forge) {
         drum(g, paint, 3, h + 16, 0, 18).position.set(x, (h - 16) / 2, -z)
         for (let k = 0; k < 6; k++)
-          drum(g, k === 0 ? light : k % 2 ? steel : copper, 3.3, 0.55, 0, 18).position.set(
-            x,
-            h - k * 1.32,
-            -z,
-          )
-        halo(g, 0xff622b, 10, 0.56, x, h + 1, -z)
+          drum(g, k === 0 ? dim : k % 2 ? steel : copper, 3.3, 0.55, 0, 18).position.set(x, h - k * 1.32, -z)
+        halo(g, 0xf38658, 10, 0.29, x, h + 1, -z)
         for (const side of [-1, 1])
-          box(g, accent, 0.19, h + 16, 0.14, x - sign * 3, (h - 16) / 2, -z + side * 0.77)
+          box(g, dim, 0.19, h + 16, 0.14, x - sign * 3, (h - 16) / 2, -z + side * 0.77)
       } else {
         box(g, towers, 7, h + 16, 6.6, x, (h - 16) / 2, -z)
         for (let k = 0; k < 7; k++) {
           const a = x - sign * 3.55
           if (climb) {
             box(g, k % 3 ? steel : dim, 0.44, h + 16, 0.21, a, (h - 16) / 2, -z + k - 0.5 * 6)
-            box(g, k === 0 ? light : paint, 0.7, 0.25, 6.55, a, h - k * 1.5, -z)
+            box(g, k === 0 ? dim : paint, 0.7, 0.25, 6.55, a, h - k * 1.5, -z)
           } else {
             box(g, k % 2 ? paint : steel, 0.74, 1.55, 5.9, a, h - k * 2.35, -z)
             box(g, k % 2 ? dim : accent, 0.12, 0.17, 3.9, a - sign * 0.42, h - k * 2.35, -z)
@@ -176,12 +173,12 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
         box(g, steel, 1.4, y + 29, 1.5, x, (y - 3) / 2, -z)
         for (let k = 0; k < 10; k++) {
           box(g, k % 2 ? paint : copper, 1.8, 1, 1.8, x, y + 11 - 2.2 * k, -z)
-          box(g, light, 1.8, 0.14, 1.9, x, y + 11.5 - 2.2 * k, -z)
+          box(g, dim, 1.8, 0.14, 1.9, x, y + 11.5 - 2.2 * k, -z)
         }
       }
       box(g, black, 36, 2, 1.5, 0, y + 14, -z)
       for (let i = -16; i < 17; i++)
-        box(g, i % 2 ? accent : steel, 0.53, 1.6, 0.15, i, y + 14, -z + 0.82).rotation.z = 0.34
+        box(g, i % 2 ? dim : steel, 0.53, 1.6, 0.15, i, y + 14, -z + 0.82).rotation.z = 0.34
     }
   }
 }

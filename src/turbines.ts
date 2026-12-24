@@ -412,6 +412,8 @@ function intakeMaterial(level: Level, time: { value: number }, low: { value: boo
       fire: { value: fire },
       sky: { value: sky },
       paint: { value: paint },
+      // The climb repeatedly puts the landing right against the fan.
+      exposure: { value: level === 'pascal' ? 0.8 : 1 },
       shaftType: { value: style(level) },
       time,
       low,
@@ -423,7 +425,7 @@ function intakeMaterial(level: Level, time: { value: number }, low: { value: boo
       uniform float time;
       varying vec3 p,n,eye;
       varying float range;
-      flat varying float surface,spin,blades,grated;
+      flat varying float surface,spin,blades,grated,coverage;
       void main(){
         p = position;
         n = normal;
@@ -431,6 +433,9 @@ function intakeMaterial(level: Level, time: { value: number }, low: { value: boo
         // Phase belongs to the physical station, even as the draw list changes.
         vec3 base=instanceMatrix[3].xyz;
         float size=length(instanceMatrix[0].xyz);
+        // Use the entire housing's angular radius, so the blade, hub and
+        // guard stay in the same light as the camera passes the intake.
+        coverage=smoothstep(.15,.55,size/max(1.,distance(cameraPosition,base)));
         grated=step(.5,instanceMatrix[2].y);
         blades=vaneCount(size,grated);
         // The large, open impellers turn more slowly.
@@ -457,9 +462,9 @@ function intakeMaterial(level: Level, time: { value: number }, low: { value: boo
     fragmentShader: `
       varying vec3 p,n,eye;
       varying float range;
-      flat varying float surface,spin,blades,grated;
+      flat varying float surface,spin,blades,grated,coverage;
       uniform vec3 fire,sky,paint;
-      uniform float shaftType;
+      uniform float shaftType,exposure;
       uniform bool low;
       const float tau=6.28318530718;
       float band(float q, float w, float aa) {
@@ -644,10 +649,16 @@ function intakeMaterial(level: Level, time: { value: number }, low: { value: boo
           }
           color*=.16+.84*smoothstep(-3.4,-1.23,p.y);
         }
-        // Lose contrast in the canyon air before reaching the far clip.
-        color*=1.-.47*grated;
+        // Keep the rotating satin highlights but roll off the bright rim
+        // and hot grille below the deck lighting. Cool reflected sky fills
+        // the deepest shadows, especially when the duct fills the view.
+        float luma=dot(color,vec3(.2126,.7152,.0722));
+        float peak=max(color.r,max(color.g,color.b));
+        color=mix(vec3(luma),color,.72-.18*coverage);
+        color*=exposure*(.77-.18*coverage)*(1.-.48*grated)/(1.+.82*mix(peak,luma,.24));
+        color=mix(color,vec3(.059,.064,.083),.084+.09*coverage);
         float fog=smoothstep(25.,136.,range);
-        vec3 mist=vec3(.045,.067,.137)+vec3(.092,.014,.026)*fog;
+        vec3 mist=vec3(.054,.066,.102)+vec3(.083,.015,.061)*fog;
         gl_FragColor=vec4(mix(color,mist,fog),1.);
         #include <colorspace_fragment>
       }
