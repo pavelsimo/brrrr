@@ -189,7 +189,6 @@ kbd {
   gap: 13px;
   padding: 0 16px;
 }
-.clock svg,
 .record svg {
   color: var(--orange);
 }
@@ -210,6 +209,41 @@ kbd {
 .clock small {
   font-size: 20px;
   color: #ffcd72;
+}
+.clock .pace {
+  display: grid;
+  justify-items: center;
+  color: #ffcb62;
+}
+#timeTarget {
+  display: none;
+}
+@media (min-width: 930px) and (min-height: 511px) {
+  .clock .pace {
+    transform: skew(7deg);
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid #ffc85950;
+  }
+  .clock .pace svg {
+    width: 23px;
+    height: 23px;
+    transform: none;
+  }
+  #timeTarget {
+    display: block;
+    font: 700 15px/1 var(--display);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+}
+.clock:has(.missed) {
+  border-color: var(--rim);
+  background: var(--glass);
+  box-shadow: inset 0 1px #effaff55;
+}
+.clock:has(.missed) :is(.pace, small) {
+  color: #c3d2ee;
 }
 .warp,
 .record {
@@ -657,6 +691,15 @@ kbd {
 #rush.battle #rushCue {
   font-size: clamp(18px, min(3vw, 4.1vh), 34px);
 }
+/* Center the combat cue in the gap between the guardian and the race clock. */
+@media (min-width: 661px) and (max-width: 1200px) {
+  body:not(.touch) #rush.battle {
+    left: clamp(36vw, 60vw - 185px, 50vw);
+    min-width: min(250px, 28vw);
+    max-width: 30vw;
+    padding-inline: 12px;
+  }
+}
 #rush.battle.charging #rushCount {
   display: block;
   font-weight: 700;
@@ -798,70 +841,159 @@ body:has(#boss:not([hidden])) .location {
 .warp {
   position: relative;
 }
-#gain,
-#chain {
+#gain {
   font: italic 900 26px/1 var(--display);
   color: var(--gold);
   text-transform: uppercase;
   text-shadow:
     0 3px 1px #041128,
     0 0 12px #02061b;
-}
-#gain {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 10px;
   white-space: nowrap;
 }
+/* A dark inset means open. Gold and a check together mean collected. */
+.goalWarp {
+  --pin: var(--mint);
+}
+.goalChain,
+#chain {
+  --pin: #ff83c8;
+}
+.goalTime {
+  --pin: #ffc455;
+}
+.pin {
+  color: var(--pin);
+  overflow: visible;
+  flex: none;
+}
+.pinCheck,
+.pinShine {
+  display: none;
+}
+.earned .pin {
+  --rim-metal: url(#bullion);
+  --face-metal: url(#bullion);
+  color: #ffbc37;
+}
+.earned .pinIcon {
+  color: #4b210a;
+  stroke: currentColor;
+}
+.earned .pinCheck {
+  display: inline;
+}
+
+/* A single dial fills once per course target, even on a long streak. */
 #chain {
   margin-left: auto;
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: end;
-  column-gap: 10px;
-  color: var(--mint);
-  padding: 0 8px 7px;
-  background: linear-gradient(110deg, transparent, #05112b80);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-right: 0.72em;
+  font: italic 900 clamp(15px, 1.45vw, 24px)/1 var(--display);
+  text-transform: uppercase;
 }
-#chain.hot {
-  color: var(--gold);
+#chain::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -0.07em 0 -0.26em 1.6em;
+  background:
+    linear-gradient(124deg, #ffffff17 24%, transparent 24% 72%, #ffffff0a 72% 77%, transparent 77%),
+    linear-gradient(165deg, color-mix(in srgb, var(--pin) 42%, #091532), #090f29 63%);
+  box-shadow: inset 0 -0.16em var(--pin);
+  transform: skew(-8deg);
+  clip-path: polygon(0 10%, 100% 0, 100% 87%, 94% 100%, 0 100%);
 }
-#chain span {
-  font-size: clamp(17px, 1.8vw, 26px);
-  padding-bottom: 4px;
+#chain.earned {
+  --pin: #ffcf52;
+}
+#chain .pin {
+  width: 4.65em;
+  height: 3.38em;
+  margin: 0 -0.08em 0 -0.5em;
+}
+#chain:not(.earned) .pin {
+  --rim-metal: #394975;
+}
+#chainArc {
+  stroke: var(--pin);
+  stroke-dasharray: 1;
+  stroke-width: 5.2;
+  stroke-linecap: butt;
+}
+#chain.earned :is(#chainArc, #chainTarget) {
+  display: none;
+}
+.chainReadout {
+  min-width: 4.9em;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 2px #050921;
 }
 #chainCount {
-  font-size: clamp(36px, 4.2vw, 66px);
+  display: inline-block;
+  font-size: 2.45em;
+  line-height: 0.94;
+  transform-origin: 50% 80%;
 }
-#chainLights {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 4px;
-  transform: skew(-20deg);
+#chainTarget {
+  font: 700 1.16em/1 var(--display);
+  color: #eed9ff;
 }
-#chainLights i {
-  flex: 1;
-  height: 6px;
-  background: #06142aab;
-  box-shadow: 0 0 0 1px #c5eaff45;
+#chain span {
+  display: block;
+  color: var(--pin);
+  letter-spacing: 0.02em;
 }
-#chainLights .lit {
-  background: currentColor;
-  box-shadow: 0 0 8px currentColor;
+@media (prefers-reduced-motion: no-preference) {
+  body:not(:has(#reduced:checked, #low:checked)) {
+    #chainArc {
+      transition: stroke-dashoffset 0.16s ease-out;
+    }
+    #chain.fresh .pin {
+      animation: pin-strike 0.42s cubic-bezier(0.18, 0.83, 0.32, 1.24);
+    }
+    #chain.fresh .pinShine,
+    #result:not(.entering) .fresh .pinShine {
+      display: inline;
+      animation: pin-flare 0.57s 0.07s both;
+      transform-origin: center;
+    }
+  }
+}
+@keyframes pin-strike {
+  0% {
+    scale: 0.74;
+    rotate: -18deg;
+  }
+  42% {
+    scale: 1.19;
+    rotate: 5deg;
+  }
+}
+@keyframes pin-flare {
+  0% {
+    opacity: 0;
+    scale: 0.55;
+  }
+  25% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.3;
+    rotate: 16deg;
+  }
 }
 @media (max-width: 760px) {
   .running .controls {
-    display: none;
-  }
-  #chain span {
-    font-size: 15px;
-  }
-  #chain {
-    column-gap: 5px;
-  }
-}
-@media (max-width: 625px) {
-  #chain span {
     display: none;
   }
 }
@@ -1216,11 +1348,27 @@ body.brrrr:not(:has(dialog[open]))::before {
     box-shadow: inset 0 0 0 transparent;
   }
 }
-@media (max-width: 1100px) {
-  .controls > div:nth-child(n + 4) {
+@media (max-width: 1100px), (max-height: 510px) {
+  #chain span {
     display: none;
   }
-  #chain span {
+  #chain .pin {
+    width: 3.4em;
+    height: 2.47em;
+    margin-right: 0.1em;
+  }
+  #chainCount {
+    font-size: 2em;
+  }
+  #chainTarget {
+    font-size: 1em;
+  }
+  .chainReadout {
+    min-width: 3.4em;
+  }
+}
+@media (max-width: 1100px) {
+  .controls > div:nth-child(n + 4) {
     display: none;
   }
   #speed {
@@ -1273,9 +1421,6 @@ body.brrrr:not(:has(dialog[open]))::before {
     height: 6px;
     margin-top: 3px;
   }
-  #chain {
-    padding-inline: 0;
-  }
   footer {
     gap: 6px;
   }
@@ -1289,12 +1434,16 @@ body.brrrr:not(:has(dialog[open]))::before {
   #state {
     font-size: 12px;
   }
-  #chainCount {
-    font-size: 25px;
+  #chain {
+    font-size: 13px;
   }
-  #chainLights {
-    gap: 2px;
-    min-width: 32px;
+  body:not(.touch) #chain {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    right: 0;
+  }
+  body:not(.touch) :is(#speech:not(.nearby), #rush:not(.battle), #toast.approach:not(.combat)) {
+    bottom: 120px;
   }
   .record span {
     font-size: 11px;
@@ -1362,6 +1511,12 @@ body.brrrr:not(:has(dialog[open]))::before {
   text-shadow:
     0 2px #274377,
     0 0 10px #94d9ff44;
+}
+#lanes.full {
+  color: #ffe580;
+  text-shadow:
+    0 2px #b6541e,
+    0 0 12px #ffae3566;
 }
 @media (min-width: 1101px) and (min-height: 601px) {
   body:not(.touch) :is(.record, .warp, .velocity) {
@@ -1640,6 +1795,7 @@ body.brrrr:not(:has(dialog[open]))::before {
     overflow-wrap: anywhere;
   }
   .running .location::before,
+  .clock .pace,
   .clock svg {
     display: none;
   }

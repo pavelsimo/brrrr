@@ -19,15 +19,69 @@
       <symbol id="manual" viewBox="0 0 24 24">
         <path d="M2 4h6l4 2 4-2h6v15h-6l-4 2-4-2H2zM12 6v15M5.5 9H8m-2.5 4H8m8-4h2.5M16 13h2.5" />
       </symbol>
-      <symbol id="medal" viewBox="0 0 24 24">
-        <path d="M2 2h6l4 5 4-5h6l-6 8M2 2l6 8" />
-        <path d="M12 8.5 18.5 12v7L12 22.5 5.5 19v-7z" />
-        <path
-          d="M12 12l1 2.2 2.6.4-1.9 1.8.5 2.5L12 17.7l-2.2 1.2.5-2.5-1.9-1.8 2.6-.4z"
-          fill="currentColor"
-          stroke="none"
-        />
-      </symbol>
+      <!-- The same three pins appear on the course artwork and the podium. -->
+      <defs>
+        <linearGradient id="titanium" x1="0" y1="0" x2=".22" y2="1">
+          <stop stop-color="#f8ffff" />
+          <stop offset=".38" stop-color="#a8d7ff" />
+          <stop offset=".5" stop-color="#53759e" />
+          <stop offset=".51" stop-color="#253959" />
+          <stop offset=".85" stop-color="#7c9fc9" />
+          <stop offset="1" stop-color="#c5e7ff" />
+        </linearGradient>
+        <linearGradient id="bullion" x1=".2" y1="0" x2=".5" y2="1">
+          <stop stop-color="#fffddd" />
+          <stop offset=".28" stop-color="#ffeb73" />
+          <stop offset=".49" stop-color="#ffbd2f" />
+          <stop offset=".5" stop-color="#ff871d" />
+          <stop offset=".78" stop-color="#ffc13e" />
+          <stop offset="1" stop-color="#fff889" />
+        </linearGradient>
+        <linearGradient id="enamel" x1=".25" y1="0" x2=".6" y2="1">
+          <stop stop-color="#223e66" />
+          <stop offset=".45" stop-color="#0f1e3e" />
+          <stop offset=".46" stop-color="#050d24" />
+          <stop offset="1" stop-color="#142443" />
+        </linearGradient>
+        <g id="pinWings" fill="currentColor">
+          <path d="M1 17h87l-6 10H7zm8 14h71l-5 8H14zm8 12h55l-5 7H22z" stroke="#040c22" stroke-width="3" />
+          <path d="M3 19h82l-2 3H5z" fill="#fff" opacity=".58" />
+        </g>
+        <g id="pinFace" stroke="none">
+          <circle cx="44" cy="33" r="30" fill="#040a1b" />
+          <circle cx="44" cy="31" r="28" fill="var(--rim-metal, url(#titanium))" />
+          <circle cx="44" cy="31" r="23.5" fill="#060d20" />
+          <circle
+            cx="44"
+            cy="31"
+            r="21.5"
+            fill="var(--face-metal, url(#enamel))"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <path d="M23 18a25 25 0 0 1 32-9" stroke="#fff" stroke-width="2.5" />
+        </g>
+        <g id="pinWarp" stroke="none" fill="currentColor" transform="translate(5) skewX(-9)">
+          <path
+            d="M31 18h7v7h-7zm9.5 0h7v7h-7zm9.5 0h7v7h-7zM31 27.5h7v7h-7zm9.5 0h7v7h-7zm9.5 0h7v7h-7zM31 37h7v7h-7zm9.5 0h7v7h-7zm9.5 0h7v7h-7z"
+          />
+        </g>
+        <g id="pinChain" stroke-width="5.3" transform="rotate(-42 44 31)">
+          <path d="M39 23h-5a8 8 0 0 0 0 16h5m10-16h5a8 8 0 0 1 0 16h-5M37 31h14" />
+        </g>
+        <g id="pinTime" stroke-width="4">
+          <circle cx="44" cy="33" r="12" />
+          <path d="M40 15h8m-4 0v5m10 4 3-3M44 26v7l5 3" />
+        </g>
+        <g id="pinCheck">
+          <path d="M52 50l9-10h15l-4 16-10 6z" fill="#081129" stroke="#ffcb4b" />
+          <path d="M58 50l4 4 10-10" stroke="#fff68a" stroke-width="4" />
+        </g>
+        <g id="pinShine" fill="#fffec0" stroke="none">
+          <path d="M16 9l2-9 2 9 10 3-10 2-2 10-2-10-10-2zM67 3l2-6 2 6 6 2-6 2-2 6-2-6-6-2z" />
+          <path d="M75 41l3-10 2 10 10 3-10 2-2 10-3-10-10-2zM12 47l2-5 2 5 5 2-5 2-2 6-2-6-5-2z" />
+        </g>
+      </defs>
       <symbol id="core" viewBox="0 0 24 24">
         <path d="M5 8l3-3h11v11l-3 3H5z" />
         <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z" />
@@ -70,10 +124,11 @@
           <img src="./shop/Azure.png" alt="" /><span data-balance></span><b id="payout" hidden></b>
         </button>
         <div class="panel clock">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="14" r="8" />
-            <path d="M10 2h4M12 2v3M12 14l3-4M18 7l2-2" /></svg
-          ><strong id="time">00.00</strong><small>s</small>
+          <span class="pace">
+            <svg viewBox="24 11 40 38" aria-hidden="true"><use href="#pinTime" /></svg>
+            <b id="timeTarget"></b>
+          </span>
+          <strong id="time">00.00</strong><small>s</small>
         </div>
         <button class="round panel" id="mute" aria-label="Mute" title="Toggle sound">
           <svg><use href="#sound" /></svg>
@@ -164,9 +219,19 @@
           <span id="guideTip"></span>
         </div>
       </section>
-      <div id="chain" hidden>
-        <span>Clean chain</span><strong id="chainCount"></strong>
-        <div id="chainLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="chain" hidden role="group" aria-label="Clean chain">
+        <svg class="pin" viewBox="0 0 88 64" aria-hidden="true">
+          <use href="#pinWings" />
+          <use href="#pinFace" />
+          <use href="#pinChain" class="pinIcon" />
+          <circle id="chainArc" cx="44" cy="31" r="26" pathLength="1" transform="rotate(-90 44 31)" />
+          <use href="#pinCheck" class="pinCheck" />
+          <use href="#pinShine" class="pinShine" />
+        </svg>
+        <div class="chainReadout">
+          <strong id="chainCount"></strong><small id="chainTarget"></small>
+          <span>Clean chain</span>
+        </div>
       </div>
       <div class="panel velocity" role="group" aria-label="Speed and flow">
         <span id="speed">120</span>
@@ -362,6 +427,7 @@
             </div>
             <div class="totals">
               <div><span id="laneTitle">Threads</span><strong id="delivered"></strong></div>
+              <div id="chainStat"><span>Best chain</span><strong id="bestChain"></strong></div>
               <div><span id="timeTitle">Time</span><strong id="elapsed"></strong></div>
               <div><span>Your score</span><strong id="score"></strong></div>
             </div>
@@ -437,8 +503,13 @@
         <div class="pickerTop">
           <div class="logo">BRRRR</div>
           <button id="courseTutorial" class="tutorialButton"><kbd>T</kbd> Tutorial</button>
-          <div class="collection" aria-label="Course medals">
-            <svg><use href="#medal" /></svg><span id="medalTotal"></span>
+          <div class="collection" role="group" aria-label="Course medals">
+            <svg viewBox="0 0 88 64" aria-hidden="true">
+              <use href="#pinWings" />
+              <use href="#pinFace" />
+              <path d="m44 13 5 12 13 1-10 9 3 13-11-7-11 7 3-13-10-9 13-1z" fill="#4b210a" stroke="none" />
+            </svg>
+            <span id="medalTotal"></span>
           </div>
           <button id="back" aria-label="Close course selector" title="Back (Esc)">
             <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>

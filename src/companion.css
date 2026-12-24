@@ -155,6 +155,17 @@ body:has(#speech:not([hidden])) #toast.combat {
 .touch #speech:not(.nearby) {
   max-width: max(180px, 100vw - 2.85 * var(--stick) - 2 * var(--side));
 }
+/* Reserve space for the chain dial even when a streak breaks mid-sentence. */
+@media (min-width: 901px) and (max-width: 1700px) {
+  body:not(.touch) #speech:not(.nearby) {
+    max-width: 30vw;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1700px) {
+  body:not(.touch) #speech:not(.nearby) {
+    left: 46%;
+  }
+}
 @media (max-width: 900px) {
   body:not(.touch) #speech:not(.nearby) {
     bottom: 86px;

@@ -12,7 +12,7 @@ import { Companion } from './companion.ts'
 import './companion.css'
 import { coach } from './coaching.ts'
 import { briefing } from './briefing.ts'
-import { grade, showMedals, tflops, tier } from './medals.ts'
+import { grade, showMedals, targets, tflops, tier } from './medals.ts'
 import { Chain } from './chain.ts'
 import { Flythrough } from './flythrough.ts'
 import { Grid, docks, hopperRoutes, type GridRun } from './grid.ts'
@@ -157,6 +157,9 @@ function courseLabel() {
 }
 function refresh() {
   courseLabel()
+  const [pace, combo] = targets[game.level]
+  el('timeTarget').textContent = '< ' + pace + 's'
+  el('chainTarget').textContent = ' / ' + combo
   document.querySelector<HTMLElement>('.record')!.hidden = !!tutorial
   const pb = grid.reserve ? storage.trio : storage.grids[game.level]
   el('gridBest').textContent = pb ? 'BEST  ' + seconds(pb.ticks) : grid.reserve ? '3 BLOCKS' : '2 BLOCKS'
@@ -332,7 +335,14 @@ function finish() {
   const previous = storage.goals(game.level)
   const improved = !tutorial && storage.submit(run, chain.best)
   el('earned').hidden = !!tutorial
-  if (!tutorial) showMedals(el('earned'), storage.goals(game.level), previous)
+  if (!tutorial)
+    showMedals(el('earned'), storage.goals(game.level), {
+      previous,
+      lanes: run.lanes,
+      ticks: run.ticks,
+      chain: chain.best,
+      grid: !!team,
+    })
   if (!tutorial) storage.teach(demo)
   const unlocked = !tutorial && !grid.reserve && !!storage.reserve
   result.style.setProperty('--chip', accent(game.level))
@@ -342,6 +352,7 @@ function finish() {
   el('verdict').innerHTML = team ? 'Grid <em>clear!</em>' : 'Course <em>clear!</em>'
   el('delivered').innerHTML =
     (team?.lanes ?? run.lanes) + '<small> / ' + (team ? team.blocks.length * 32 : 32) + '</small>'
+  el('bestChain').textContent = String(chain.best)
   el('timeTitle').textContent = team ? 'Grid time' : 'Time'
   el('laneTitle').textContent = team ? 'Grid threads' : 'Threads'
   el('elapsed').innerHTML = ((team?.ticks ?? run.ticks) / HZ).toFixed(2) + '<small>s</small>'
@@ -753,6 +764,7 @@ function hud() {
   el('chain').hidden = !chain.count
   el('split').hidden = game.tick >= splitUntil || !settings.ghost || powered || game.boss.active
   hudText('time', (game.tick / HZ).toFixed(2).padStart(5, '0'))
+  el('timeTarget').classList.toggle('missed', game.tick >= targets[game.level][0] * HZ)
   updatePowerTimer()
   const pct = other.finished ? '100%' : progress(student.watching ? game.p.z : student.farthest, game.level)
   el('progress').style.width = pct
@@ -776,6 +788,7 @@ function hud() {
   updateCoherence()
   hudText('state', formationStatus())
   hudText('lanes', String(game.lanes))
+  el('lanes').classList.toggle('full', game.lanes === 32)
   const vote = settings.hints && game.landingVote
   lights.forEach((lamp, n) => {
     const state =
@@ -1111,14 +1124,18 @@ function step(input: Input) {
   }
   if (chain.update(game)) {
     const n = chain.count
+    const target = targets[game.level][1]
+    // The medal uses the best streak in this run. Keep its gold pin if a later streak breaks.
+    const dial = el('chain')
+    const met = chain.best >= target
     el('chainCount').textContent = String(n)
-    el('chain').classList.toggle('hot', n >= 5)
-    Array.from(el('chainLights').children).forEach((lamp, i) =>
-      lamp.classList.toggle('lit', i <= (n - 1) % 5),
-    )
-    if (!settings.reduced)
-      el('chainCount').animate([{ transform: 'scale(1.38)', color: 'white' }, { transform: 'scale(1)' }], {
-        duration: 230,
+    if (n === 1) dial.classList.remove('fresh')
+    if (met && !dial.classList.contains('earned')) dial.classList.add('fresh')
+    dial.classList.toggle('earned', met)
+    if (!met) el('chainArc').style.strokeDashoffset = String(1 - n / target)
+    if (!settings.reduced && !settings.low)
+      el('chainCount').animate([{ transform: 'scale(1.27)' }, { transform: 'scale(1)' }], {
+        duration: 210,
         easing: 'ease-out',
       })
     audio.play({ type: 'chain', value: n })

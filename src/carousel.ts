@@ -1,4 +1,4 @@
-import { paceTarget, showMedals } from './medals.ts'
+import { showMedals } from './medals.ts'
 import { courses, levels, worlds, type Level } from './levels.ts'
 import { HZ } from './course.ts'
 import type { Storage } from './save.ts'
@@ -44,10 +44,10 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
     const course = courses[id]
     const world = worldOf(id)
     card.style.setProperty('--chip', accent(id))
+    card.classList.toggle('longName', course.name.length > 9)
     card.innerHTML = `
       <img loading="lazy" alt="" draggable="false" src="${preview(id)}">
       <span class="number"><b>${world.name}</b> Course ${String(i + 1).padStart(2, '0')}</span>
-      <span class="pace"><svg aria-hidden="true"><use href="#cup" /></svg>Gold &lt; ${paceTarget(id)}s</span>
       <span class="caption"><strong>${course.name}</strong><span>${course.title}</span></span>
       <span class="medals"></span><span class="fastest"></span>`
     card.onclick = () => (i === selected ? play() : select(i))
@@ -72,7 +72,7 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
     el('hook').textContent = hooks[id]
     el('hook').setAttribute(
       'aria-label',
-      `${active.name} · ${courses[id].name}. Gold under ${paceTarget(id)} seconds. ${hooks[id]} Course medals. ` +
+      `${active.name} · ${courses[id].name}. ${hooks[id]} Course medals. ` +
         storage
           .goals(id)
           .map((goal) => goal.label + (goal.earned ? ', earned' : ', open'))

@@ -49,12 +49,14 @@ export function tflops(level: Level, ticks: number, lanes: number, chain = 0, wa
   return base + speedBonus + chainBonus + styleBonus
 }
 
-export function medals(level: Level, ticks = Infinity, lanes = 0, chain = 0) {
+type Medal = { icon: 'Warp' | 'Chain' | 'Time'; label: string; target: number; earned: boolean }
+
+export function medals(level: Level, ticks = Infinity, lanes = 0, chain = 0): Medal[] {
   const [pace, combo] = targets[level]
   return [
-    { label: 'Full Warp', earned: lanes === 32 },
-    { label: combo + ' chain', earned: chain >= combo },
-    { label: 'Under ' + pace + 's', earned: ticks < pace * HZ },
+    { icon: 'Warp', label: '32 threads', target: 32, earned: lanes === 32 },
+    { icon: 'Chain', label: combo + ' chain', target: combo, earned: chain >= combo },
+    { icon: 'Time', label: 'Under ' + pace + 's', target: pace, earned: ticks < pace * HZ },
   ]
 }
 
@@ -86,17 +88,42 @@ export function grade(level: Level, ticks: number, lanes: number) {
 
 export function showMedals(
   row: Element,
-  goals: ReturnType<typeof medals>,
-  previous?: ReturnType<typeof medals>,
+  goals: Medal[],
+  finish?: { previous: Medal[]; lanes: number; chain: number; ticks: number; grid: boolean },
 ) {
-  const badges = goals.map(({ label, earned }, index) => {
+  const badges = goals.map(({ icon, label, target, earned }, index) => {
     const badge = document.createElement('span')
-    const fresh = earned && previous && !previous[index].earned
-    badge.classList.toggle('earned', earned)
-    badge.classList.toggle('fresh', !!fresh)
-    badge.setAttribute('aria-label', label + (fresh ? ', new medal' : earned ? ', earned' : ', not earned'))
-    badge.innerHTML = '<svg aria-hidden="true"><use href="#medal" /></svg>'
-    badge.append(label)
+    const fresh = earned && finish && !finish.previous[index].earned
+    badge.className = 'goal' + icon
+    if (earned) badge.classList.add('earned')
+    if (fresh) badge.classList.add('fresh')
+    badge.innerHTML = `
+      <svg class="pin" viewBox="0 0 88 64" aria-hidden="true">
+        <use href="#pinWings" /><use href="#pinFace" />
+        <use href="#pin${icon}" class="pinIcon" />
+        <use href="#pinCheck" class="pinCheck" />
+        <use href="#pinShine" class="pinShine" />
+      </svg>
+      <b>${label}</b>`
+    let status = earned ? 'Collected' : 'Not earned'
+    if (finish) {
+      // Medals belong to 07, even on a grid clear where the totals include teammates.
+      if (fresh) status = 'New medal'
+      else if (finish.grid && icon === 'Warp') status = 'You · ' + finish.lanes + ' / 32'
+      else if (finish.grid && icon === 'Time') status = 'You · ' + (finish.ticks / HZ).toFixed(2) + 's'
+      else if (!earned) {
+        // The time goal is strict. A tie still needs one tick off the clock.
+        status =
+          icon === 'Time'
+            ? 'Cut ' + ((finish.ticks - target * HZ + 1) / HZ).toFixed(2) + 's'
+            : target - (icon === 'Warp' ? finish.lanes : finish.chain) + ' short'
+      }
+      const note = document.createElement('small')
+      note.textContent = status
+      badge.append(note)
+    }
+    badge.setAttribute('role', 'img')
+    badge.setAttribute('aria-label', label + ', ' + status)
     return badge
   })
   row.replaceChildren(...badges)

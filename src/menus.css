@@ -274,7 +274,7 @@
   letter-spacing: 0.14em;
   color: var(--world);
 }
-#worlds button:hover {
+#worlds button:hover:not([aria-pressed='true']) {
   background: #fff1;
 }
 #worlds [aria-pressed='true'] {
@@ -383,8 +383,7 @@
   z-index: 1;
   pointer-events: none;
 }
-#list .number,
-#list .pace {
+#list .number {
   display: flex;
   align-items: center;
   top: 5.7%;
@@ -398,8 +397,6 @@
   text-transform: uppercase;
   letter-spacing: 0.055em;
   box-shadow: 0 3px 8px #03071d40;
-}
-#list .number {
   left: 4%;
 }
 .number b {
@@ -408,25 +405,17 @@
   color: #061327;
   border-radius: 2px 0 0 2px;
 }
-#list .pace {
-  right: 4%;
-  padding-left: 0.6em;
-  height: calc(1.84em + 2px);
-  color: #ffda7f;
-  border-color: #ffbf5577;
-  gap: 0.38em;
-}
-.pace svg {
-  width: 1em;
-  height: 1em;
-}
 .fastest {
   right: 4%;
-  top: calc(5.7% + 2.55em);
-  font-size: clamp(11px, calc(var(--card) * 0.021), 22px);
-  background: #040d20d9;
-  padding: 0.26em 0.55em;
-  border-radius: 5px;
+  top: 5.7%;
+  font: 700 clamp(13px, calc(var(--card) * 0.025), 26px)/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  background: #050e22ed;
+  padding: 0.42em 0.62em;
+  color: #ffda7f;
+  border: 1px solid #ffbf5577;
+  border-radius: 3px;
 }
 .fastest:empty {
   display: none;
@@ -437,11 +426,14 @@
 }
 .caption strong {
   display: block;
-  font-size: calc(var(--card) * 0.096);
+  font-size: calc(var(--card) * var(--name-scale, 0.096));
   text-shadow:
     0 0.04em #142243,
     0 4px 12px #000b;
   letter-spacing: 0.005em;
+}
+.longName {
+  --name-scale: 0.074;
 }
 .caption span {
   display: block;
@@ -452,17 +444,20 @@
 }
 #list .medals {
   bottom: 6.5%;
-  right: 4%;
-  font-size: clamp(11px, calc(var(--card) * 0.023), 25px);
-  gap: 0.75em;
+  right: 3.2%;
+  width: 48%;
+  font-size: calc(var(--card) * 0.031);
+  text-align: center;
 }
 #list .medals > span {
-  flex-direction: column;
-  gap: 0.38em;
+  display: grid;
+  justify-items: center;
+  gap: 0.24em;
 }
-#list .medals svg {
-  width: 1.55em;
-  height: 1.55em;
+#list .pin {
+  width: 3.65em;
+  height: 2.65em;
+  transform: skew(5deg);
 }
 #list button:not(.current) > span:not(.caption) {
   display: none;
@@ -586,9 +581,6 @@
   #pickerTitle {
     font-size: clamp(32px, 9vw, 50px);
   }
-  #list .medals {
-    font-size: 12px;
-  }
   .pickerTop .collection {
     font-size: 16px;
   }
@@ -621,20 +613,19 @@
     display: none;
   }
   #list .medals {
-    left: 4%;
-    justify-content: flex-start;
-    gap: 0.9em;
-  }
-  #list .medals > span {
-    flex-direction: row;
-    gap: 0.24em;
-  }
-  #list .medals svg {
-    width: 1.14em;
-    height: 1.14em;
+    width: 92%;
+    right: 4%;
+    font-size: calc(var(--card) * 0.055);
   }
   #list .current .caption {
-    bottom: calc(6.5% + 25px);
+    bottom: calc(6.5% + var(--card) * 0.249);
+    left: 10%;
+  }
+  #list .current::after {
+    background: linear-gradient(0deg, #020819 4%, #030a19d9 35%, transparent 76%);
+  }
+  .step {
+    top: 33%;
   }
   .caption strong {
     font-size: calc(var(--card) * 0.128);
@@ -652,15 +643,10 @@
     aspect-ratio: 1.38;
   }
 }
-@media (max-height: 760px) and (max-width: 760px) and (orientation: portrait) {
-  .step {
-    top: 37%;
-  }
-}
 @media (max-height: 560px) and (orientation: landscape) {
   .picker {
     --space: 9px;
-    --card: min(56vw, 85vh);
+    --card: min(62vw, 94vh);
     padding-block: 7px 12px;
   }
   .pickerTop {
@@ -680,7 +666,7 @@
   }
   .strip,
   #list {
-    aspect-ratio: 1.86;
+    aspect-ratio: 2.06;
   }
   #markers {
     margin: 4px 0 0;
@@ -700,19 +686,18 @@
   #warning {
     margin-top: 8px;
   }
-  #list .medals,
   #list .number,
-  #list .pace {
+  .fastest {
     font-size: 11px;
+  }
+  #list .medals b {
+    font: 700 1.11em/1 var(--display);
   }
   .caption span {
     font-size: 12px;
   }
-  #list .medals > span {
-    gap: 0.2em;
-  }
   .caption strong {
-    font-size: calc(var(--card) * 0.083);
+    font-size: calc(var(--card) * var(--name-scale, 0.083));
   }
   #list .near .caption span {
     font-size: 11px;
@@ -721,11 +706,11 @@
 @media (max-height: 440px) and (orientation: landscape) {
   .picker {
     padding-top: 12px;
-    --card: min(56vw, 94vh);
+    --card: min(64vw, 106vh);
   }
   .strip,
   #list {
-    aspect-ratio: 2.25;
+    aspect-ratio: 2.54;
   }
   #worlds {
     width: min(100vw - 245px, 510px);
@@ -757,13 +742,9 @@
 }
 
 @media (max-width: 365px) {
-  #list .medals,
   #list .number,
-  #list .pace {
+  .fastest {
     font-size: 10px;
-  }
-  #list .medals {
-    gap: 0.45em;
   }
   #play {
     min-width: 182px;
@@ -777,12 +758,6 @@
   }
 }
 @media (max-width: 620px) and (orientation: landscape) {
-  #list .medals > span {
-    font-size: 9px;
-  }
-  #list .medals {
-    gap: 0.45em;
-  }
   #list .current .caption strong {
     font-size: calc(var(--card) * 0.074);
   }
@@ -1002,16 +977,27 @@
   flex: none;
   color: var(--gold);
 }
+#highlight {
+  text-wrap: balance;
+}
 .totals {
   display: grid;
   align-items: center;
-  grid-template-columns: 1fr 1fr;
-  gap: 4cqw;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4cqw 1.7cqw;
   margin: 4cqw 0;
 }
-.totals > div:nth-child(2) {
+.guided .totals {
+  grid-template-columns: 1fr 1fr;
+}
+.guided #chainStat {
+  display: none;
+}
+.totals > div:not(:last-child) {
+  text-align: center;
+}
+.totals > div:not(:first-child, :last-child) {
   border-left: 1px solid var(--rim);
-  padding-left: 5cqw;
 }
 .totals > div:last-child {
   grid-area: 1 / 1 / auto / -1;
@@ -1212,63 +1198,66 @@ body:has(#reduced:checked) .screen *::after {
     gap: 4px;
   }
 }
-.collection,
-.medals,
-.medals > span {
+.collection {
   display: flex;
   align-items: center;
-}
-.collection {
   margin-left: auto;
   margin-right: 1em;
   color: var(--gold);
   font: 700 clamp(16px, 1.7vw, 32px)/1 var(--display);
   gap: 0.28em;
 }
-.collection svg,
-.medals svg {
-  width: 1.22em;
-  height: 1.22em;
-  stroke-width: 1.8;
+.collection svg {
+  --rim-metal: url(#bullion);
+  --face-metal: url(#bullion);
+  width: 2.1em;
+  height: 1.53em;
 }
 .medals {
-  font: 700 clamp(13px, 1.26vw, 24px)/1 var(--display);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   text-transform: uppercase;
-  letter-spacing: 0.035em;
-  gap: 0.85em;
+  text-shadow: 0 2px 3px #010619;
 }
 .medals > span {
-  gap: 0.22em;
-  color: #d2dff5;
+  color: #f5faff;
   white-space: nowrap;
 }
-.medals svg {
-  color: #97adcf;
+.medals b {
+  font: italic 900 1em/1 var(--display);
+  letter-spacing: 0.01em;
 }
-.medals .earned,
-.medals .earned svg {
-  color: var(--gold);
-}
-.medals .earned svg {
-  filter: drop-shadow(0 0 4px #ff983788);
+.medals .earned {
+  color: #ffe989;
 }
 #earned {
-  gap: 2cqw;
-  font-size: clamp(13px, 3.65cqw, 24px);
+  gap: 1.7cqw;
+  font-size: 3.65cqw;
 }
 #earned > span {
-  flex: 1;
-  justify-content: center;
-  padding: 0.6em 0;
-  gap: 0.42em;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  padding: 0.46em 0.2em;
   background: var(--glass);
   border-radius: 4px;
   transform: skew(-5deg);
   border: 1px solid var(--rim);
 }
-#earned svg {
-  width: 1.42em;
-  height: 1.42em;
+#earned .pin {
+  grid-row: span 2;
+  width: 3.45em;
+  height: 2.51em;
+  margin: 0 0.22em 0 -0.5em;
+  transform: skew(5deg);
+}
+#earned small {
+  color: #c3d7fa;
+  font: 700 0.79em/1 var(--display);
+  letter-spacing: 0.04em;
+}
+#earned .earned small {
+  color: #fff3cc;
 }
 #earned .earned {
   color: #ffe087;
@@ -1278,12 +1267,51 @@ body:has(#reduced:checked) .screen *::after {
     inset 0 1px #fff2,
     inset 0 -2px #ff9a3733;
 }
+@container (max-width: 430px) {
+  .totals span {
+    letter-spacing: 0.045em;
+    font-size: clamp(10px, 3cqw, 12px);
+  }
+  #earned > span {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 0.19em;
+    font-size: 1.22em;
+  }
+  #earned .pin {
+    grid-row: auto;
+    margin: -1em 0 0;
+  }
+}
+@container (max-width: 350px) {
+  .more button {
+    padding-inline: 3px;
+    gap: 3px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .victory {
+    padding-block: 9px;
+    gap: 1.5vh;
+  }
+  .heroArt {
+    width: 23vh;
+  }
+  .finishButtons {
+    margin: 3.5cqw 0 2cqw;
+  }
+  .outcome {
+    font-size: 14px;
+  }
+}
 @media (max-height: 540px) and (orientation: landscape) {
   .recap {
     width: min(52vw, 82vh);
   }
   .totals {
-    gap: 2.4cqw;
+    row-gap: 2.4cqw;
     margin: 2.6cqw 0;
   }
   .outcome {
@@ -1297,8 +1325,49 @@ body:has(#reduced:checked) .screen *::after {
     padding-block: 4px;
   }
 }
-#result:not(.still):not(.entering) .fresh {
-  animation: medal-pop 0.55s both;
+@media (max-height: 400px) and (orientation: landscape) {
+  .victory {
+    padding: 5px 0;
+    width: 96vw;
+  }
+  .heroArt {
+    width: min(36vw, 68vh);
+  }
+  .recap {
+    width: min(55vw, 95vh);
+  }
+  .eyebrow {
+    gap: 5px;
+    font-size: 4cqw;
+  }
+  #verdict {
+    font-size: 10.4vh;
+    margin-block: 0.6vh 1.3vh;
+  }
+  .outcome {
+    padding-block: 3px;
+    font-size: 12px;
+  }
+  .totals {
+    row-gap: 4px;
+    margin: 5px 0 12px;
+  }
+  .totals strong {
+    font-size: 7vh;
+  }
+  .totals > div:last-child {
+    padding-block: 2px;
+  }
+  #score {
+    font-size: 10.5vh;
+  }
+  #earned > span {
+    font-size: 4.3cqw;
+    padding-block: 0.25em;
+  }
+  .finishButtons {
+    margin: 10px 0 4px;
+  }
 }
 #result:not(.still):not(.entering) #score {
   animation: score-in 0.36s cubic-bezier(0.2, 0.85, 0.3, 1.25) both;
@@ -1310,25 +1379,25 @@ body:has(#reduced:checked) .screen *::after {
     transform: translateX(0.3em) scale(0.9);
   }
 }
-#earned .fresh:nth-child(2) {
-  animation-delay: 0.15s;
-}
-#earned .fresh:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes medal-pop {
-  0% {
-    transform: translateY(-0.55em);
-    opacity: 0;
-  }
-  54% {
-    transform: scale(1.13);
-    color: white;
-  }
-}
-
 /* Move the material and type in independently. Keep hit targets fixed. */
 @media (prefers-reduced-motion: no-preference) {
+  body:not(:has(#reduced:checked, #low:checked)) {
+    .medals > :nth-child(2) {
+      --award-delay: 0.09s;
+    }
+    .medals > :nth-child(3) {
+      --award-delay: 0.18s;
+    }
+    #courses:not(.still) .current .medals > span {
+      animation: pin-arrive 0.31s var(--award-delay, 0s) cubic-bezier(0.18, 0.83, 0.32, 1.19) backwards;
+    }
+    #result:not(.still):not(.entering) .fresh .pin {
+      animation: pin-strike 0.44s calc(0.15s + var(--award-delay, 0s) * 2) backwards;
+    }
+    #result:not(.still):not(.entering) .fresh .pinShine {
+      animation-delay: calc(0.25s + var(--award-delay, 0s) * 2);
+    }
+  }
   body:not(:has(#reduced:checked)) {
     #courses:not(.still) .current .caption,
     #intro > div,
@@ -1337,7 +1406,6 @@ body:has(#reduced:checked) .screen *::after {
     #verdict {
       animation: race-title 0.3s cubic-bezier(0.16, 0.8, 0.25, 1) backwards;
     }
-    #list .current .medals > span,
     #looks button img,
     #guide,
     #toast,
@@ -1347,6 +1415,13 @@ body:has(#reduced:checked) .screen *::after {
     #shop .showcase::after {
       animation: scan-light 2s ease-in-out alternate infinite;
     }
+  }
+}
+@keyframes pin-arrive {
+  from {
+    translate: 0 0.6em;
+    scale: 0.8;
+    opacity: 0;
   }
 }
 @keyframes race-title {
