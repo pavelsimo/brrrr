@@ -1356,7 +1356,19 @@ export class View {
       // Blink through the last second and a half.
       const on = left > 1.5 || !moving || Math.floor(left * 7) % 2 === 0
       const wave = moving ? 0.07 * Math.sin(t * 6) : 0
-      beacon.position.set(q.x, q.y + 0.08, -q.z)
+      // Carry loose threads with the plates, too. Leave room for the
+      // full pickup ring where its footprint straddles a moving seam.
+      let base = q.y
+      if (b.lift && q.y === b.center.y) {
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4
+          base = Math.max(
+            base,
+            q.y + b.elevation(q.x - b.center.x + 2 * Math.cos(a), q.z - b.center.z + 2 * Math.sin(a)),
+          )
+        }
+      }
+      beacon.position.set(q.x, base + 0.12, -q.z)
       beacon.scale.setScalar((1 - drop) * (1 + wave))
       beacon.visible = on
       if (!on) return
@@ -1370,7 +1382,7 @@ export class View {
         if (index >= 62) break
         addLane(
           q.x + Math.sin(a) * r,
-          q.y + 0.45 + 0.46 * hop + wave + drop * (3 + (n % 3)),
+          base + 0.45 + 0.46 * hop + wave + drop * (3 + (n % 3)),
           -q.z + Math.cos(a) * r,
           0.62,
           0xffc04d,

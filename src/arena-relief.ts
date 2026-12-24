@@ -12,7 +12,7 @@ export function pipeKey(key: number, cycle: number) {
 }
 
 export type Trail = readonly { x: number; z: number }[]
-export function contour(level: Level, k: number, x: number, z: number, echo: Trail): number {
+export function contour(level: Level, k: number, x: number, z: number, echo: Trail, cannons = 3): number {
   switch (level) {
     case 'tesla':
       return band(x + 5 * k - 2.5, 2.5, 10)
@@ -31,8 +31,14 @@ export function contour(level: Level, k: number, x: number, z: number, echo: Tra
       const r = Math.hypot(x, z)
       return Math.min(r - 1, 2.6 - Math.abs(Math.sin(2.5 * (Math.atan2(x, z) + k * 0.42))) * r)
     }
-    case 'ampere':
-      return -band(z + k * 4 + 18, 2, 12)
+    case 'ampere': {
+      // The two capacitors are wired straight down the deck. A blown
+      // socket stays dark. Without either fist the visor fires alone.
+      if (!cannons) return 3.35 - Math.abs(x)
+      const left = cannons & 1 ? 3.2 - Math.abs(x + 5) : -16
+      const right = cannons & 2 ? 3.2 - Math.abs(x - 5) : -16
+      return Math.max(left, right)
+    }
     case 'kepler':
       return (Math.hypot(x, z) - 8) * (k % 2 ? -1 : 1)
     case 'rubin': {

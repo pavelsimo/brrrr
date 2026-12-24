@@ -325,6 +325,7 @@ export function hot(
   x: number,
   z: number,
   echo: readonly { x: number; z: number }[],
+  cannons = 3,
 ) {
-  return contour(level, k, x, z, echo) > 0
+  return contour(level, k, x, z, echo, cannons) > 0
 }

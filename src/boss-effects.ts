@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { linkage, stops, followThrough } from './arena-linkage.ts'
+import { articulate, expression, jointUniforms, paintMechanisms } from './arena-expression.ts'
+import type { Level } from './levels.ts'
 import { pipeKey } from './arena-relief.ts'
 import { add, batch, box, bright, gold, halo, hoop, mint, shade } from './geometry.ts'
 import type { Game } from './sim.ts'
@@ -25,7 +28,9 @@ export function contactShadow(parent: T.Group, width: number, depth: number) {
 
 // One shared shader clock for the visor, impact flash and breakup, including
 // the three clones. The meshes were batched and made non-indexed in dome().
-function armor(core: T.Object3D, valves: Float32Array) {
+function armor(core: T.Object3D, valves: Float32Array, level: Level, rig: ReturnType<typeof expression>) {
+  const mechanics = articulate(level),
+    coat = paintMechanisms(level)
   const state = { value: new T.Vector4() }
   const gaze = { value: new T.Vector3() }
   core.traverse((mesh) => {
@@ -60,7 +65,7 @@ function armor(core: T.Object3D, valves: Float32Array) {
     mat.customProgramCacheKey = () => key + (flue ? '-pipes' : '-armor')
     mat.onBeforeCompile = (shader, renderer) => {
       compile.call(mat, shader, renderer)
-      Object.assign(shader.uniforms, { state, gaze, eye })
+      Object.assign(shader.uniforms, { state, gaze, eye }, rig.uniforms)
       if (flue) {
         shader.uniforms.valves = { value: valves }
         // The GLB has four pipes per shoulder on a .857 pitch. Telescope
@@ -93,15 +98,14 @@ function armor(core: T.Object3D, valves: Float32Array) {
         uniform vec3 gaze;
         uniform float eye;
         attribute vec4 piece;
+        attribute float ink;
+        ${jointUniforms}
       ` +
         shader.vertexShader.replace(
           'vRest = position + rest;',
           `
         vRest = position + rest;
-        if (eye > .5 && abs(vRest.x) < 1.65 && vRest.z > 1.66 && abs(vRest.y) < 1.12) {
-          transformed.y *= 1. - state.x;
-          transformed.xy += gaze.xy * smoothstep(1.82, 2.12, vRest.z);
-        }
+        ${mechanics}
         if (state.w > 0.) {
           float h = piece.w;
           float d = clamp(state.w * 1.36 - h*.34, 0., 1.);
@@ -120,6 +124,7 @@ function armor(core: T.Object3D, valves: Float32Array) {
         }`,
         )
       shader.fragmentShader =
+        jointUniforms +
         'uniform vec4 state; uniform vec3 gaze; uniform float eye;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
@@ -134,14 +139,22 @@ function armor(core: T.Object3D, valves: Float32Array) {
           float extent = smoothstep(.0,.45,state.z * 2.3 - abs(offset + .25));
           outgoingLight += vec3(1.,.28,.045)*crack*extent*(2.+gaze.z*3.);
         }
-        outgoingLight += state.y * (outgoingLight*.89 + vec3(.51,.39,.29) + rim*ion*.5);
+        ${coat}
         #include <opaque_fragment>`,
         )
     }
   })
-  return (blink: number, flash: number, damage: number, burst: number, dx: number, off: number) => {
+  return (
+    blink: number,
+    flash: number,
+    damage: number,
+    burst: number,
+    dx: number,
+    dy: number,
+    off: number,
+  ) => {
     state.value.set(blink, flash, damage, burst)
-    gaze.value.set(dx, -0.04, off)
+    gaze.value.set(dx, dy, off)
   }
 }
 
@@ -168,7 +181,8 @@ export function impact(parent: T.Group, color: number) {
     if (!wave.visible) return
     wave.position.set(x, y, z)
     const front = 1 - (1 - u) ** 3
-    flare.material.opacity = 1 - ease(u * 2.8)
+    flare.material.opacity = 0.64 * (1 - ease(u * 3.2))
+    flare.position.y = Math.max(0, 0.66 - y)
     flare.scale.setScalar(radius * (1.9 + front))
     ripple.position.y = 0.17 - y
     ripple.scale.setScalar(0.2 + radius * front)
@@ -200,7 +214,13 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
   const head = core.getObjectByName(level + 'Head')!
   const home = core.children.map((o) => o.position.clone())
   const valves = new Float32Array(8)
-  const paint = armor(core, valves)
+  const joint = linkage(arena, level, core, head, wings)
+  const stop = stops(core, head, wings, level)
+  const blend = ['hopper', 'ampere', 'pascal', 'turing'].includes(level)
+    ? undefined
+    : followThrough([core, ...wings])
+  const rig = expression()
+  const paint = armor(core, valves, level, rig)
   // The disabled display stays attached to the face during recoil. Build
   // after armor() so its pixels don't disintegrate with the metal shell.
   const display = add(head, new T.Group())
@@ -223,7 +243,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
   batch(display)
   const fx = add(arena, new T.Group())
   const shadow = contactShadow(fx, 10.6, 5.4)
-  const hit = impact(fx, level === 'kepler' ? mint : gold)
+  const hit = impact(fx, game.course.color)
   const nova = impact(fx, game.course.color)
   const reset = () =>
     core.children.forEach((o, i) => {
@@ -235,7 +255,10 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
   return (g: Game, t: number, back: T.Group, still: boolean, encounter: () => void) => {
     const b = g.boss
     fx.visible = b.active
-    if (!b.active) return
+    if (!b.active) {
+      joint(b, still)
+      return
+    }
     reset()
     const { phase, impact: q, defeated } = b
     const hurt = b.contactAge
@@ -262,7 +285,8 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
               ? ease(phase / 82) * (1 - ease((phase - 82) / 13))
               : 0
     const cast = still ? 0 : charge
-    const look = level === 'blackwell' ? Math.atan2(b.lock.x, Math.max(6, 9 - b.lock.z)) : aim
+    const look =
+      level === 'blackwell' ? Math.atan2(b.lock.x, Math.max(6, 9 - b.lock.z)) * ease(phase / 26) : aim
     const pitch = Math.atan2(3.35 + b.center.y - g.p.y, Math.hypot(dx, 8.5 + b.center.z - g.p.z))
     core.rotation.set(-0.34 + 0.48 * (pitch - 0.32) - 0.14 * cast, look * 0.86, 0.08 * sway)
     core.position.set(0, 4.15 + 0.31 * sway + 0.52 * cast, -8.5 - 0.63 * cast)
@@ -308,8 +332,16 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
       core.scale.y *= 1 + jolt * 0.13 - slump * 0.12
       if (flat) core.scale.z *= 0.66 + 0.34 * rise
       wings.forEach((o, i) => {
-        o.visible = level !== 'ampere'
         const side = i ? 1 : -1
+        if (level === 'ampere') {
+          // The spare cannon remains on its trunnion through the visor
+          // blow, then peels away from the rising chassis.
+          o.visible = !b.broken.has(i) && u < 0.61 && !still
+          o.position.set(side * (3.04 + 6 * u), 1.59 + Math.sin(u * 6) * 1.48, -1.13)
+          o.rotation.set(-0.05 + u * 5, side * 0.32, side * (-0.81 + u * 9))
+          o.scale.setScalar(1.05 * (1 - ease((u - 0.22) / 0.39)))
+          return
+        }
         const flutter = level === 'volta' || level === 'kepler' || level === 'turing'
         if (level === 'rubin') {
           o.rotation.set(side * (0.55 + 0.26 * slump), side * jolt, side * (clock * 1.52 + rise * 2))
@@ -337,6 +369,36 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
           o.rotation.z += (i ? 1 : -1) * kick * 0.64
           o.position.z += kick * 0.67
         })
+      // These three sockets send the return into entirely different
+      // mechanisms. Load the near side first and let the other side lag.
+      if (hurt >= 0 && hurt < 82 && (level === 'tesla' || level === 'fermi' || level === 'ada')) {
+        const hit = ease(hurt / 9) * (1 - ease((hurt - 16) / 42))
+        const rebound = ease((hurt - 14) / 20) * (1 - ease((hurt - 34) / 48))
+        const near = wings[side > 0 ? 1 : 0],
+          far = wings[side > 0 ? 0 : 1]
+        if (level === 'fermi') {
+          // One bank deflates before the other, like an accordion.
+          near.scale.y *= 1 - 0.43 * hit + 0.19 * rebound
+          far.scale.y *= 1 + 0.24 * hit - 0.26 * rebound
+          core.rotation.z += side * (-0.56 * hit + 0.4 * rebound)
+          head.position.y -= 0.68 * rebound
+          near.rotation.z -= side * 0.75 * hit
+        } else if (level === 'ada') {
+          // Fold a prism across the cheek, then fan both out.
+          near.rotation.y -= side * (0.91 * hit - 0.36 * rebound)
+          core.position.y -= 1.04 * hit
+          near.position.z += 1.36 * hit
+          far.position.x += side * (0.42 * hit - 1.42 * rebound)
+          core.rotation.z += side * (0.58 * hit - 0.27 * rebound)
+          core.position.x -= side * (1.51 * hit - 0.8 * rebound)
+        } else {
+          const bounce = Math.sin(hurt * 0.27) * (1 - ease(hurt / 82))
+          near.position.y += 1.43 * hit + 1.15 * bounce
+          far.position.y -= 1.23 * hit - 0.6 * rebound
+          core.rotation.y -= side * (0.6 * hit - 0.27 * rebound)
+          core.position.y -= 1.24 * rebound
+        }
+      }
     }
     // The response starts in the shoulders, travels down the deck, then
     // kicks the chassis back as the loaded plates bottom out.
@@ -361,14 +423,18 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
       const load = drive * (b.act === 2 ? 0.56 : 1)
       const push = (0.55 * drive + 0.45 * stroke - 0.58 * recoil) * load
       if (level === 'ampere') {
-        head.position.y += 0.76 * load - 0.62 * push
-        head.rotation.x += 0.34 * push
-        head.scale.multiplyScalar(1 + 0.21 * load)
+        const bare = b.plates.cannons === 0
+        head.position.y += (bare ? 2.17 : 1.25) * load - (bare ? 1.04 : 0.85) * push
+        head.position.z += 1.22 * push - 1.6 * load
+        head.rotation.x += 0.41 * push - 0.24 * load
+        head.rotation.z *= 1 - 0.64 * load
+        head.scale.multiplyScalar(1 + 0.17 * load)
       } else if (level !== 'turing') {
         const spin = level === 'rubin' || level === 'volta'
         const dive = level === 'kepler' || level === 'ada'
         const organ = level === 'fermi'
-        const pound = level === 'pascal' || level === 'maxwell'
+        const siege = level === 'blackwell'
+        const pound = level === 'pascal' || level === 'maxwell' || siege
         core.scale.multiplyScalar(1 + (organ ? 0.28 : 0.23) * load)
         core.position.y += (dive ? 1.73 : 0.81) * load - (dive ? 1.68 : 1.06) * push
         // Make room at the net for a jumping player and the spread formation.
@@ -380,18 +446,29 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
         core.rotation.z += direction * ((spin ? 0.82 : 0.21) * push - 0.19 * load)
         wings.forEach((wing, i) => {
           const s = i ? 1 : -1
-          const lead = direction === s ? 1 : 0.53
+          const lead = (
+            siege ? b.plates.cycle % 3 === 2 || (b.plates.cycle % 3 ? 1 : -1) === s : direction === s
+          )
+            ? 1
+            : 0.53
           wing.rotation.z += s * ((organ ? 0.32 : 0.71) * load - (spin ? 1.88 : 1.16) * push)
           wing.rotation.y += s * (dive ? 0.68 : -0.25) * push
           wing.position.x += s * (organ ? 0.56 : 0.41) * load
           wing.position.y += (pound ? lead * 2.2 : 0.88) * load - (pound ? lead * 3.83 : 1.15) * push
           wing.position.z += (pound ? 2.15 : 1.38) * push
+          if (siege) {
+            const side = b.plates.cycle % 3 === 2 ? 0 : b.plates.cycle % 3 ? 1 : -1
+            wing.position.y += lead * (1.9 * load - 3.4 * stroke + 1.86 * recoil)
+            wing.position.x += s * (1.2 * load + 0.74 * stroke) + side * 1.35 * push
+            wing.position.z += lead * (1.35 * stroke - 1.43 * load)
+            wing.rotation.x += lead * (0.96 * stroke - 0.46 * load)
+            wing.rotation.z += s * 0.46 * load
+          }
         })
       }
     }
     const explosion = still ? 0 : ease((u - 0.52) / 0.42)
-    const squint = level === 'ampere' ? 0.92 * ease(hurt / 6) * (1 - ease((hurt - 18) / 28)) : 0
-    const blink = still ? 0 : Math.max(squint, 0.82 * (1 - ease(Math.abs((b.age % 293) - 232) / 8)))
+    const blink = still || hurt < 80 ? 0 : 0.9 * (1 - ease(Math.abs((b.age % 293) - 232) / 9))
     const flash =
       still || hurt < 0
         ? 0
@@ -399,7 +476,13 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
             (level === 'hopper' ? 0.52 : 0.73) * (1 - ease(hurt / 17)),
             0.96 * (1 - ease(Math.abs(u - 0.57) / 0.105)),
           )
-    paint(disabled ? 0 : blink, flash, strain, explosion, 0.13 * Math.sin(aim), off)
+    blend?.(b, still)
+    stop(b)
+    joint(b, still)
+    rig.update(b, still, clock)
+    const gaze = (still ? 0 : 0.31) * Math.sin(aim)
+    const lookUp = still ? 0 : T.MathUtils.clamp((g.p.y - b.center.y - 1.6) * 0.057, -0.115, 0.143)
+    paint(disabled ? 0 : blink, flash, strain, explosion, gaze, lookUp, off)
     const sh = level === 'turing' && !defeated ? 100 : body.position.y + explosion * 40
     shadow(body.position.x, body.position.z, sh)
     if (b.replyTicks)

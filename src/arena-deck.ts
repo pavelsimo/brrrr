@@ -296,7 +296,7 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
       const power = T.MathUtils.smoothstep(b.phase, lockTick, blastTick)
       uniforms.towers.value.forEach((v, i) => {
         const q = towers[i]
-        v.set(q.x, q.z, Number(b.active && !b.broken.has(i)))
+        v.set(q.x, q.z, Number(b.active && b.act !== 2 && !b.defeated && !b.broken.has(i)))
       })
       uniforms.laser.value.set(
         b.lock.x,

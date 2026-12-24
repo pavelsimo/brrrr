@@ -66,7 +66,7 @@ export function machineDeck(level: Level) {
     if (previous !== b.plates) {
       previous = b.plates
       for (let i = 0; i < pos.count; i++) {
-        const d = contour(level, previous.cycle, pos.getX(i), pos.getY(i), previous.echo)
+        const d = contour(level, previous.cycle, pos.getX(i), pos.getY(i), previous.echo, previous.cannons)
         cut.setXY(i, d, bevel(d))
       }
       cut.needsUpdate = true
@@ -139,13 +139,13 @@ const inlay: Record<Level, string> = {
     flow=radius;
   `,
   ampere: `
-    // Pairs of braced, transverse press bars.
-    float ram=abs(mod(p.y+2.,4.)-2.);
-    float slot=abs(mod(p.x+.32*abs(ram-1.),2.)-1.);
-    pattern = line(ram-.53,.06)*step(.17,slot)+line(ram-.85,.024);
-    col+=inside*vec3(.058,.034,.085)+vec3(.13,.083,.19)*pattern;
-    col*=1.-.63*line(ram,.13)-.2*line(slot-.82,.042);
-    flow=abs(p.x);
+    // Two recessed power rails line up with the live muzzles.
+    float ram=abs(abs(p.x)-5.);
+    float slot=abs(mod(p.y+ram*.55,2.)-1.);
+    pattern = line(ram-2.7,.085)*step(.17,slot)+line(ram-2.91,.042);
+    col+=inside*vec3(.041,.019,.083)+vec3(.095,.062,.17)*pattern;
+    col*=1.-.63*line(ram-3.2,.09)-.18*line(slot-.82,.042);
+    flow=-p.y;
   `,
   maxwell: `
     // Cast-iron grill with recessed banks of cooling fins.
@@ -168,7 +168,7 @@ const inlay: Record<Level, string> = {
     float bolt=abs(fract(a*5.+.032*sin(radius*3.))-.5);
     float spark=line(bolt-.21,.012);
     pattern=spark*step(.18,fract(radius*.64));
-    col+=inside*(vec3(.015,.083,.038)*bolt*2.+vec3(.17,.115,.034)*spark);
+    col+=inside*(vec3(.015,.083,.038)*bolt*2.+vec3(.034,.051,.035)*spark);
     flow=radius;
   `,
   pascal: `
@@ -258,7 +258,7 @@ export function arenaFloor(root: T.Object3D) {
       const r = 15.8 * Math.sqrt(((i * 97) % 257) / 257)
       const x = r * Math.cos(i * 2.4),
         z = r * Math.sin(i * 2.4)
-      if (!hot(b.level, f.cycle, x, z, b.plates.echo)) continue
+      if (!hot(b.level, f.cycle, x, z, b.plates.echo, b.plates.cannons)) continue
       const u = (f.burn * 1.26 + i * 0.618) % 1
       const h = Math.sin(Math.PI * u) * (1 - 0.55 * f.burn)
       const w = 0.08 * h

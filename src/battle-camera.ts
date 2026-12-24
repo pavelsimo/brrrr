@@ -118,10 +118,17 @@ export function battleCamera(
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
+  // The prompt covers the top sixth of the view. Pan up with the
+  // recoil, keeping the feet limit below as the final constraint.
+  const reaction = still
+    ? 0
+    : MathUtils.smoothstep(hit, -b.replyTicks, 14) * (1 - MathUtils.smoothstep(hit, 48, 105))
+  const room = (siege ? 1.24 : g.level === 'pascal' ? 0.74 : 0.55) + reaction * 1.14 + press * 0.56
   const aim = new Vector3(
     x + shift * (0.6 + 0.28 * flank),
     y +
       3.32 +
+      room +
       finish * 0.8 -
       duel * 0.05 +
       vault * 2.28 +
@@ -132,7 +139,7 @@ export function battleCamera(
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
   if (opening) aim.lerp(new Vector3(x, y + 4, -z - 7), opening)
-  if (overview) aim.lerp(new Vector3(x + shift * 0.35, y + 1, -z + 4 + rear * 0.2), overview)
+  if (overview) aim.lerp(new Vector3(x + shift * 0.35, y + 2.67, -z + 4 + rear * 0.2), overview)
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   // Keep the pilot between the two thumb controls when flanking a boss.

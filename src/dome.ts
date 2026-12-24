@@ -1,3 +1,4 @@
+import { tagMechanisms } from './arena-expression.ts'
 import { arenaLift } from './arena-lift.ts'
 import { counterstrike } from './counterstrike.ts'
 import { aftershock } from './aftershock.ts'
@@ -64,6 +65,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const core = add(arena, model, 0, 4.7, -8.7)
   const surface = deck(arena, game, core.position)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
+  tagMechanisms(core, game.level)
   for (const part of core.children) batch(part as T.Group, 'faces')
   const iris = aperture(arena, game.boss.spec.sides, c.color)
   const appear = materialize(core, game.level)

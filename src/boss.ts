@@ -161,7 +161,7 @@ export class Boss {
   // Recent footsteps, for the guardian that generates its own frames.
   echo: { x: number; z: number }[] = []
   // Keep the cut and the last frozen set of footsteps after the heat dies.
-  plates = { at: -1000, cycle: 0, stroke: 0, echo: [] as Trail }
+  plates = { at: -1000, cycle: 0, stroke: 0, cannons: 3, echo: [] as Trail }
   get lift() {
     const age = this.age - this.plates.at
     if (age >= 224) return 0
@@ -172,8 +172,8 @@ export class Boss {
   elevation(x: number, z: number) {
     const lift = this.lift
     if (!lift) return 0
-    const { cycle, echo } = this.plates
-    return lift * bevel(contour(this.level, cycle, x, z, echo))
+    const { cycle, echo, cannons } = this.plates
+    return lift * bevel(contour(this.level, cycle, x, z, echo, cannons))
   }
   support(p: { x: number; z: number }) {
     const c = this.center
@@ -257,11 +257,20 @@ export class Boss {
         at: this.age,
         cycle: f.cycle,
         stroke: this.resting ? 1.55 : this.act === 2 ? 0.38 : 0.06,
+        cannons:
+          this.level === 'ampere' && this.act !== 2
+            ? Number(!this.broken.has(0)) + 2 * Number(!this.broken.has(1))
+            : 3,
         echo: this.echo.slice(),
       }
       this.burned = -1
     }
-    if (!f?.live || y > this.elevation(x, z) + 0.5 || !hot(this.level, f.cycle, x, z, this.echo)) return
+    if (
+      !f?.live ||
+      y > this.elevation(x, z) + 0.5 ||
+      !hot(this.level, f.cycle, x, z, this.plates.echo, this.plates.cannons)
+    )
+      return
     if (this.burned === f.cycle) return
     this.burned = f.cycle
     this.hurt(g)
@@ -851,7 +860,14 @@ export class Boss {
     if (
       floor &&
       !cue.warning &&
-      hot(this.level, floor.cycle, g.p.x - this.center.x, g.p.z - this.center.z, this.echo)
+      hot(
+        this.level,
+        floor.cycle,
+        g.p.x - this.center.x,
+        g.p.z - this.center.z,
+        this.plates.echo,
+        this.plates.cannons,
+      )
     )
       return {
         label: 'Floor kernel',
