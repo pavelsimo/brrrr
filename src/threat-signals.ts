@@ -216,13 +216,27 @@ export function diveSignals(capacity: number) {
             float y = abs(at.y);
             float core = 1.-smoothstep(.03,.38*w+.04,y);
             alpha = (core+.65*max(0.,1.-y))*w;
-            ink = mix(mix(pink,sun,u),light,core*.86);
-          } else {
+            vec3 jet = u < 0. ? vec3(.56,.09,2.) : mix(pink,sun,u);
+            ink = mix(jet,light,core*.86);
+          } else if (cue.x < 3.5) {
             float star = .37+.48*pow(abs(cos(a*3.+.34)),9.);
             float slash = 1.-smoothstep(star-.06,star+.02,d);
             float ring = 1.-smoothstep(.014,.079,abs(d-.41-.49*u));
             ink = mix(vec3(.16,2.6,2.),sun,slash) + light*max(0.,1.-2.*d);
             alpha = max(slash*(1.-u),ring*.9)*(1.-u*u);
+          } else if (cue.x < 4.5) {
+            // Split the lens into two bright half-rings.
+            float arc = abs(d-.48-.43*u);
+            float edge = 1.-smoothstep(.06,.13,arc);
+            ink = mix(sun,light,edge);
+            alpha = edge*smoothstep(.04,.21,abs(at.x))*(1.-u*u);
+          } else {
+            // A pair of shearing wing strokes leaves the centre open.
+            vec2 q = abs(at);
+            float ray = abs(q.y-.54*q.x-.27*u);
+            ink = mix(vec3(.85,.13,2.),light,1.-d);
+            alpha = (1.-smoothstep(.0,.13,ray))*smoothstep(.06,.25,q.x)
+                   *(1.-smoothstep(.67,1.,d))*(1.-u*u);
           }
           gl_FragColor = vec4(ink,clamp(alpha*cue.z,0.,1.));
           #include <colorspace_fragment>

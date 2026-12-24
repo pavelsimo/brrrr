@@ -95,7 +95,7 @@ export class Foe {
 // The captain breaks first, then the two pairs in its wake. Slots stay
 // distinct even if a member is picked off before the others launch.
 type Flight = {
-  origin: Point
+  origin: FoeSpec
   slot: number
   start: Point
   peak: Point

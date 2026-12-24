@@ -9,7 +9,7 @@ import { coreRadius, cores, openTicks } from './panic.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
-import { armour, finish, flightShell, flightVane, hazardPaint } from './malware.ts'
+import { armour, finish, flightParts, hazardPaint } from './malware.ts'
 import { CacheMisses } from './cache-misses.ts'
 import { Knockouts } from './knockout.ts'
 import { aimMaterial, tetherMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
@@ -180,11 +180,8 @@ export class Threats {
 
   load(asset: T.Group) {
     for (const name of families) this.models.set(name, sculpt(asset.getObjectByName(name)!))
-    this.misses = new CacheMisses(
-      this.root,
-      sculpt(flightShell()).children[0] as T.Mesh,
-      sculpt(flightVane()).children[0] as T.Mesh,
-    )
+    const parts = flightParts().map((source) => (sculpt(source).children[0] as T.Mesh).geometry)
+    this.misses = new CacheMisses(this.root, parts, shell)
     for (const kind of Object.keys(pools) as (keyof typeof pools)[]) {
       const size = kind === 'divergence' ? pools[kind] * 2 : pools[kind]
       this.pool.set(
