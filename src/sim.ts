@@ -298,7 +298,7 @@ export class Game {
   crystals = new Map<number, number>()
   magnet = 0
   events: Signal[] = []
-  fallen: (Point & { tick: number })[] = []
+  fallen: (Point & { tick: number; lane?: number })[] = []
   loose: Loose[] = []
   trace: number[] = []
   finished = false
@@ -587,7 +587,7 @@ export class Game {
           continue
         }
         if (lost === landingCap) continue
-        this.fallen.push({ x, y: this.p.y + off.y, z, tick: this.tick })
+        this.fallen.push({ x, y: this.p.y + off.y, z, tick: this.tick, lane: i })
         lost++
       }
     }

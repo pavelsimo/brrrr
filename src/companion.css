@@ -105,7 +105,24 @@ body:has(dialog[open]) :is(#comms, #radio) {
     0 0 0 0.18em var(--ink),
     0 0.25em 0.24em #020b25ac;
 }
-.portrait img {
+/* Keep the visor aligned with the portrait throughout the radio entrance,
+   even when 08 switches expressions partway through the animation. */
+.portrait::after {
+  content: '';
+  aspect-ratio: 1;
+  background: var(--eyes, none) center / contain no-repeat;
+}
+#speech[data-face='worry'] {
+  --eyes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800'%3E%3Cpath fill='%23131b2a' d='M230 275L435 266L452 384L246 391Z'/%3E%3Cpath fill='none' stroke='%235fffff' stroke-width='34' stroke-linecap='round' d='M252 352L295 306M370 303L417 345'/%3E%3C/svg%3E");
+}
+#speech[data-face='joy'] {
+  --eyes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800'%3E%3Cpath fill='%23131b2a' d='M230 275L435 266L452 384L246 391Z'/%3E%3Cpath fill='none' stroke='%235fffff' stroke-width='31' stroke-linecap='round' d='M240 348Q265 273 311 345M356 343Q381 268 427 340'/%3E%3C/svg%3E");
+}
+#speech[data-face='blink'] {
+  --eyes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800'%3E%3Cpath fill='%23131b2a' d='M230 275L435 266L452 384L246 391Z'/%3E%3Cpath fill='none' stroke='%235fffff' stroke-width='22' stroke-linecap='round' d='M251 334L298 332M369 328L416 326'/%3E%3C/svg%3E");
+}
+.portrait img,
+.portrait::after {
   position: absolute;
   width: 135%;
   max-width: none;
@@ -227,6 +244,7 @@ body:has(dialog[open]) :is(#comms, #radio) {
       animation: radio-in 0.21s cubic-bezier(0.19, 0.8, 0.26, 1.18) backwards;
     }
     .portrait img,
+    .portrait::after,
     #toast svg {
       animation: radio-pop 0.29s ease-out backwards;
     }
@@ -280,7 +298,8 @@ body:has(dialog[open]) :is(#comms, #radio) {
   border: none;
   box-shadow: none;
 }
-.nearby img {
+.nearby img,
+.nearby .portrait::after {
   display: none;
 }
 .nearby b {

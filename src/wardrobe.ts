@@ -52,6 +52,11 @@ export function wardrobe(
   camera.lookAt(0, 0, 0)
   const hero = pilot.clone(),
     friend = pupil.clone()
+  // Keep the shop's neutral eyes independent of 08's animated LED buffer.
+  friend.traverse((part) => {
+    if (part instanceof T.Mesh && part.geometry.attributes.position.usage === T.DynamicDrawUsage)
+      part.geometry = part.geometry.clone()
+  })
   hero.position.set(-0.74, -0.14, 0)
   hero.rotation.set(0, 0.42, 0)
   hero.scale.setScalar(1.05)

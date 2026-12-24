@@ -45,8 +45,12 @@ function student(extra = false) {
   box(g, faceplate(), 1.006, 0.624, 0.246, 0, 0.72, 0.448, 0.122)
   box(g, black, 0.83, 0.62, 0.13, 0, 0.73, -0.47, 0.06)
   box(g, steel, 0.69, 0.485, 0.17, 0, 0.73, -0.48, 0.08)
+  const iris = new T.PlaneGeometry(0.165, 0.3, 10)
+  const edge = iris.attributes.position
+  for (let i = 0; i < edge.count; i++) edge.setY(i, edge.getY(i) * (1 - 0.35 * (edge.getX(i) / 0.0825) ** 4))
+  // Keep the two moving ribbons first and adjacent in the LED batch.
+  for (const sign of [-1, 1]) add(g, new T.Mesh(iris, led), sign * 0.204, 0.72, 0.583)
   for (const sign of [-1, 1]) {
-    box(g, led, 0.108, 0.274, 0.067, sign * 0.204, 0.72, 0.577, 0.033).rotation.z = 0.1
     // Floating ceramic earpieces with a thin light pipe inside each hub.
     for (const [material, radius, x] of [
       [black, 0.279, 0.557],
@@ -76,7 +80,33 @@ function student(extra = false) {
   hoop(g, led, 0.74, 0.03, 0.035)
   halo(g, extra ? 0x98ff23 : 0x28ebff, 2, 0.48, 0, 0.16)
   batch(g)
-  return g
+  // Stream just the 44 moving vertices on expression changes. Full morph
+  // targets would also cover the halo, housings and rear number.
+  const panel = g.children.find((part) => part instanceof T.Mesh && part.material === led) as T.Mesh
+  const position = panel.geometry.attributes.position as T.BufferAttribute
+  if (!extra) position.setUsage(T.DynamicDrawUsage)
+  const rest = position.array.slice(0, edge.count * 2 * 3)
+  const last = new T.Vector4(0, 0, 0, 0)
+  return Object.assign(g, {
+    emote(blink: number, joy: number, worry: number, gaze: number) {
+      if (last.x === blink && last.y === joy && last.z === worry && last.w === gaze) return
+      last.set(blink, joy, worry, gaze)
+      const height = 1 - 0.86 * blink * (1 - joy - worry) - 0.71 * joy - 0.35 * worry
+      const width = 0.046 * joy + 0.025 * worry
+      for (let i = 0; i < rest.length; i += 3) {
+        const x = rest[i]
+        const dx = (Math.abs(x) - 0.204) / 0.0825
+        position.setXY(
+          i / 3,
+          x + width * dx * Math.sign(x) + 0.081 * gaze,
+          0.72 + (rest[i + 1] - 0.72) * height + joy * (0.056 - 0.132 * dx * dx) - 0.087 * dx * worry,
+        )
+      }
+      position.clearUpdateRanges()
+      position.addUpdateRange(0, rest.length)
+      position.needsUpdate = true
+    },
+  })
 }
 function enemy(vacuum: boolean) {
   const g = new T.Group(),
@@ -258,6 +288,11 @@ const dropout = enemy(false),
   collector = enemy(true)
 export class Actors {
   speakingAt = -Infinity
+  portrait = ''
+  cheerAt = -Infinity
+  startledAt = -Infinity
+  private lastLook = -Infinity
+  private concern = 0
   pupil = student()
   extra = student(true)
   bots = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.enemies.length)) }, () => [
@@ -391,7 +426,15 @@ export class Actors {
     for (let n = 0; n < 3; n++) hoop(this.aura, magenta, 1.18 + n * 0.21, 0.025, 0.13 + n * 0.16)
     halo(this.aura, 0xff38ff, 5, 0.44, 0, 1.2)
   }
-  update(game: Game, learner: Student | undefined, reduced: boolean, reserve?: Student, touring = false) {
+  update(
+    game: Game,
+    learner: Student | undefined,
+    reduced: boolean,
+    reserve?: Student,
+    touring = false,
+    merged = 0,
+    risk = 0,
+  ) {
     const t = game.tick / HZ,
       enc = game.encounters
     if (learner) {
@@ -401,17 +444,40 @@ export class Actors {
       // Run beside 07, never on top. The player has to see their own feet.
       const beside = !idle && world(game.p).distanceToSquared(world(other.p)) < 6
       const escort = !idle && (watching || beside)
-      this.pupil.scale.setScalar(escort ? 0.72 : 1)
+      const observing = watching && !reduced
+      const smooth = T.MathUtils.smoothstep
+      // Even-numbered slots fly on the left. Track that side first if
+      // both are at risk, then ease off when a late Gather saves them.
+      const side = risk & 0x55555554 ? -1 : 1
+      const glance = observing && risk ? side * smooth(-game.v.y, 0, 9) : 0
+      const elapsed = t - this.lastLook
+      this.lastLook = t
+      this.concern = !observing || elapsed < 0 ? 0 : T.MathUtils.damp(this.concern, glance, 22, elapsed)
+      if (Math.abs(this.concern - glance) < 0.0001) this.concern = glance
+      const age = t - this.startledAt
+      const shock = observing ? Math.sin(Math.PI * smooth(age, 0, 0.29)) : 0
+      const worry = observing
+        ? Math.max(Math.abs(this.concern), smooth(age, 0.055, 0.17) * (1 - smooth(age, 0.36, 0.68)))
+        : 0
+      const cheer = this.cheerAt > this.startledAt ? t - this.cheerAt : Infinity
+      const joy = observing ? smooth(cheer, 0.025, 0.16) * (1 - smooth(cheer, 0.31, 0.54)) * (1 - worry) : 0
+      const skip = observing ? Math.sin(Math.PI * smooth(cheer, 0, 0.41)) * (1 - worry) : 0
+      const falling = game.fallen.at(-1)
+      const look = age < 0.68 ? (falling?.lane && falling.lane % 2 === 0 ? -1 : 1) : Math.sign(this.concern)
+      const blink = reduced ? 0 : 1 - smooth(Math.abs((t % 3.27) - 2.71), 0.016, 0.107)
+      this.portrait = worry > 0.45 ? 'worry' : joy > 0.45 ? 'joy' : blink > 0.65 ? 'blink' : ''
+      this.pupil.emote(blink - shock * 0.31, joy, worry, worry * look)
+      this.pupil.scale.setScalar(escort ? 0.78 : 1)
       this.pupil.position.copy(world(watching ? game.p : other.p))
       if (idle) this.pupil.position.add(new T.Vector3(game.level === 'tesla' ? -2.65 : -1.89, 1.25, -1.23))
       else if (escort) {
         // Keep 08 cleanly outside 07's forward landing sightline at all times.
         const yaw = game.link ? Math.atan2(-game.v.x, game.v.z) : 0
-        const reach = game.mega ? 3.8 : game.link ? 2.8 : 2.95
+        const reach = (game.link ? 2.8 : 2.95) + 0.85 * merged
         this.pupil.position.copy(world(game.p))
         this.pupil.position.x -= Math.cos(yaw) * reach
         this.pupil.position.z += Math.sin(yaw) * reach + 1.35
-        this.pupil.position.y += game.mega ? 3.8 : game.link ? 1.15 : 1.95
+        this.pupil.position.y += (game.link ? 1.15 : 1.95) + 1.85 * merged
       }
       this.pupil.position.y += reduced ? 0 : Math.sin(t * 5) * 0.07
       this.pupil.rotation.y = idle ? -0.25 : watching ? 0.65 : Math.PI + Math.atan2(-other.v.x, other.v.z)
@@ -422,6 +488,24 @@ export class Actors {
         !reduced && watching && speech >= 0 && speech < 1
           ? 0.24 * Math.sin(tau * 2 * speech) * Math.sin(Math.PI * speech)
           : 0
+      if (observing) {
+        // A sharp hop, then lean over and track the stragglers. Stay on
+        // the escort side, even when the fall is across the racing line.
+        this.pupil.position.y += 0.56 * shock - 0.29 * worry + 0.39 * skip
+        this.pupil.position.x -= 0.31 * shock + 0.34 * skip
+        this.pupil.rotation.y += (look * 0.46 - 0.45) * worry - 0.52 * joy
+        this.pupil.rotation.x += 0.19 * worry - 0.35 * shock - 0.26 * skip - 0.11
+        this.pupil.rotation.z += (0.32 * shock - 0.27 * worry) * look + 0.38 * skip
+        if (!game.link) {
+          const turn = T.MathUtils.clamp(game.v.x / 12, -1, 1)
+          this.pupil.position.x -= 0.29 * turn
+          this.pupil.rotation.z -= 0.23 * turn
+          this.pupil.rotation.y -= 0.21 * turn
+        }
+        const stretch = 0.18 * shock - 0.13 * worry + 0.1 * skip
+        this.pupil.scale.x *= 1 - 0.55 * stretch
+        this.pupil.scale.y *= 1 + stretch
+      }
     }
     this.pupil.visible =
       !!learner &&

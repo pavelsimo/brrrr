@@ -1290,6 +1290,7 @@ function dialogue() {
   // Only anchor the greeting to the robot while the camera is steady.
   if (game.tick || !chatting) {
     speech.classList.remove('nearby')
+    if (speech.dataset.face !== view.actors.portrait) speech.dataset.face = view.actors.portrait
     return
   }
   const point = view.actors.pupil.position.clone()
