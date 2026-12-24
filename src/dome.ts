@@ -1,3 +1,4 @@
+import { arenaRange } from './atmosphere.ts'
 import { tagMechanisms } from './arena-expression.ts'
 import { arenaLift } from './arena-lift.ts'
 import { counterstrike } from './counterstrike.ts'
@@ -87,7 +88,8 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const m = new T.Matrix4()
   return (g: Game, t: number, preview: boolean, reduced: boolean) => {
     const b = g.boss
-    arena.visible = preview || g.p.z > b.center.z - 120
+    // Wake the entire lift and its approach apron beyond the far plane.
+    arena.visible = preview || g.p.z > b.center.z - arenaRange
     if (!arena.visible) return
     const end = b.defeated
     const flight = b.replyTicks > 0

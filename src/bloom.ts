@@ -1,6 +1,13 @@
 import * as T from 'three'
+import { skies } from './atmosphere.ts'
+import { skyShader, skyUniforms } from './horizon.ts'
 
-const sunrise = new T.Vector3(-0.052, 0.087, -1).normalize()
+// Use the same transmission for the visible sun, its shafts and the city.
+// Clip space depth changes with the camera's near plane during a jump.
+const transmission = `
+  uniform vec2 lens, horizon;
+  float atmosphere(float z){return smoothstep(horizon.x,horizon.y,z);}
+`
 
 // Keep the scene linear through the light pass. Mip levels give a bright strip
 // both a sharp core and a much wider pool of light without a large blur kernel.
@@ -14,7 +21,17 @@ export class Bloom {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   })
-  configure(renderer: T.WebGLRenderer) {
+  private low = false
+  configure(renderer: T.WebGLRenderer, low = false) {
+    // The small buffer needs only colour and depth for the sky transition.
+    // Keep the low path free of HDR, the light pyramid and its sampling.
+    this.low = low
+    this.post.defines = low ? { LOW: 1 } : {}
+    this.post.needsUpdate = true
+    this.sceneTarget.samples = low ? 2 : 4
+    this.sceneTarget.texture.type = T.UnsignedByteType
+    this.sceneTarget.texture.colorSpace = low ? T.SRGBColorSpace : T.NoColorSpace
+    if (low) return
     const gl = renderer.getContext() as WebGL2RenderingContext
     if (!renderer.extensions.has('EXT_color_buffer_float')) return
     const samples: Int32Array = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)
@@ -34,7 +51,8 @@ export class Bloom {
         bloom: { value: this.light.texture },
         pixel: { value: new T.Vector2() },
         lens: { value: new T.Vector2() },
-        sky: { value: new T.Color() },
+        horizon: { value: new T.Vector2() },
+        eye: { value: new T.Vector3() },
         ray: { value: new T.Matrix4() },
         solar: { value: new T.Vector3() },
       },
@@ -44,11 +62,14 @@ export class Bloom {
     })
   }
   pre = this.material(`
+    ${transmission}
     vec4 high(vec2 p){
       vec3 c = texture2D(source,p).rgb;
       // Reuse alpha for the sky visibility pyramid. Closed structures
       // block the sunlight even if they have bright emissive panels.
-      float openSky = step(1.,texture2D(depth,p).r);
+      float d = texture2D(depth,p).r;
+      float openSky = atmosphere(lens.x/(lens.y-d));
+      if(d<1.) c *= 1.-openSky;
       float energy = max(c.r,max(c.g,c.b));
       return vec4(c*smoothstep(.55,1.62,energy)/max(1.,energy*.62),openSky);
     }
@@ -58,8 +79,9 @@ export class Bloom {
     }`)
   post = this.material(`
     uniform mat4 ray;
-    uniform vec2 lens;
-    uniform vec3 sky, solar;
+    uniform vec3 solar, eye;
+    ${transmission}
+    ${skyShader}
     vec3 shafts(float z,vec3 dir,float jitter){
       if(solar.z<=0. || z<11.) return vec3(0.);
       vec2 delta = solar.xy-v;
@@ -76,7 +98,7 @@ export class Bloom {
         sum += textureLod(bloom,uv,1.1+t*1.65).a*window;
       }
       float flare = exp(-abs(delta.y)*135.-radius*4.);
-      return vec3(1.,.36,.137)*reach*sum*(.014+.021*flare)*smoothstep(-.46,.06,dir.y);
+      return radiance*weather.w*reach*sum*(.012+.019*flare)*smoothstep(-.46,.06,dir.y);
     }
     vec3 diffusion(float level){
       vec2 d = pixel*exp2(level)*.73;
@@ -98,25 +120,48 @@ export class Bloom {
       vec3 c = texture2D(source,v).rgb;
       float depthHere = texture2D(depth,v).r;
       float z = lens.x/(lens.y-depthHere);
+      #ifdef LOW
+      vec3 light = vec3(0.);
+      #else
       vec2 d = pixel * clamp(16./z,.7,2.5);
       float ao = crease(z,d*vec2(1.,0.))+crease(z,d*vec2(0.,1.))
                 +crease(z,d*vec2(1.7,-1.7))+crease(z,d*vec2(1.7,1.7));
       c *= 1.-.087*ao;
       vec3 light = diffusion(0.)*.154 + diffusion(1.3)*.108
                  + diffusion(2.6)*.091 + diffusion(4.)*.066;
+      #endif
       vec3 dir = normalize((ray*vec4(v*2.-1.,1.,1.)).xyz);
       float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float dusk = smoothstep(21.,87.,z);
       float valley = smoothstep(9.,36.,-dir.y*z);
-      float sun = max(dot(dir,normalize(vec3(-.15,.135,-1.))),0.);
-      vec3 haze = mix(vec3(.013,.031,.13), sky, .40) * (.48 + 1.05*smoothstep(-.55,.14,dir.y))
-                 + vec3(.49,.117,.062)*pow(sun,29.)
-                 + vec3(.005,.047,.12)*smoothstep(.12,.79,dir.x);
-      haze += vec3(.006,.026,.067)*valley;
-      // Attenuate the glow along with its source. Otherwise distant
-      // strip lights and pickups still shine through the intervening air.
-      float falloff = depthHere < 1. ? min(.93,dusk*.88+valley*.49) : 0.;
-      c = mix(c+light,haze,falloff) + shafts(z,dir,noise);
+      float sun = max(dot(dir,daylight),0.);
+      vec3 haze = (air*.64+vec3(.004,.012,.041)) * (.56 + .76*smoothstep(-.55,.14,dir.y))
+                 + radiance*weather.w*.37*pow(sun,32.)
+                 + vec3(.005,.027,.065)*smoothstep(.12,.79,dir.x);
+      haze += vec3(.002,.011,.036)*valley;
+      // Beyond the last legible platform, dissolve the entire silhouette
+      // into the same cloud, star or skyline that will be revealed. Keep
+      // foreground effects against open sky intact.
+      float openSky = atmosphere(z);
+      if(depthHere<1.){
+        float falloff = min(.94,dusk*.84+valley*.47);
+        c = mix(c,haze,falloff);
+        light *= 1.-falloff*(1.-openSky);
+      } else {
+        // The MSAA colour resolve may contain a sliver of a building even
+        // when the chosen depth sample landed on sky. Match its neighbours'
+        // transmission at that edge. Leave unobstructed sky and FX alone.
+        vec2 s = vec2(pixel.x,0.)*.25;
+        vec2 t = vec2(0.,pixel.y)*.25;
+        float nearest = min(min(texture2D(depth,v+s).r, texture2D(depth,v-s).r),
+                            min(texture2D(depth,v+t).r, texture2D(depth,v-t).r));
+        openSky = nearest<1. ? atmosphere(lens.x/(lens.y-nearest)) : 0.;
+      }
+      if(openSky>0.) c = mix(c,skyAt(dir,eye),openSky);
+      #ifdef LOW
+      gl_FragColor = vec4(c,1.);
+      #else
+      c += light + shafts(z,dir,noise);
 
       // Bloom in scene light, then roll off the highlights. A soft toe keeps
       // detail in navy enamel without lifting the black of robot visors.
@@ -127,9 +172,16 @@ export class Bloom {
       c = c*(1.67*c+.108) / (c*(1.56*c+.67)+.13);
       c = mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.055);
       gl_FragColor = vec4(max(vec3(.002,.003,.009),c),1.);
+      #endif
       #include <colorspace_fragment>
       gl_FragColor.rgb += (noise-.5)/255.;
     }`)
+  private weather = skyUniforms(skies.hopper)
+  setSky(weather: typeof this.weather) {
+    if (weather === this.weather) return
+    this.weather = weather
+    Object.assign(this.post.uniforms, weather)
+  }
   draw(
     r: T.WebGLRenderer,
     scene: T.Scene,
@@ -138,23 +190,30 @@ export class Bloom {
     h = r.domElement.height,
   ) {
     this.sceneTarget.setSize(w, h)
-    this.light.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
     r.setRenderTarget(this.sceneTarget)
     r.render(scene, camera)
     // Both passes overwrite every pixel and never touch depth.
     const clear = r.autoClear
     r.autoClear = false
-    this.quad.material = this.pre
-    this.pre.uniforms.pixel.value.set(4 / w, 4 / h)
-    r.setRenderTarget(this.light)
-    r.render(this.quad, this.camera)
-    this.quad.material = this.post
-    const u = this.post.uniforms
-    u.pixel.value.set(4 / w, 4 / h)
-    u.sky.value.copy(scene.fog!.color)
     const scale = camera.far / (camera.far - camera.near)
+    const limit = camera.far - 6
+    const u = this.post.uniforms
     u.lens.value.set(camera.near * scale, scale)
-    const sun = u.solar.value.copy(sunrise).transformDirection(camera.matrixWorldInverse)
+    u.horizon.value.set(limit * 0.57, limit)
+    u.pixel.value.set(4 / w, 4 / h)
+    if (!this.low) {
+      this.light.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
+      this.quad.material = this.pre
+      const pre = this.pre.uniforms
+      pre.lens.value.copy(u.lens.value)
+      pre.horizon.value.copy(u.horizon.value)
+      pre.pixel.value.copy(u.pixel.value)
+      r.setRenderTarget(this.light)
+      r.render(this.quad, this.camera)
+    }
+    this.quad.material = this.post
+    u.eye.value.setFromMatrixPosition(camera.matrixWorld)
+    const sun = u.solar.value.copy(this.weather.daylight.value).transformDirection(camera.matrixWorldInverse)
     const forward = -sun.z
     if (forward > 0) sun.applyMatrix4(camera.projectionMatrix).multiplyScalar(0.5).addScalar(0.5)
     sun.z = forward

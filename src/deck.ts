@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Sky } from './atmosphere.ts'
 import { grating, machineLight } from './grating.ts'
 import { shaftLights } from './turbines.ts'
 import { box, metal, localLights } from './geometry.ts'
@@ -15,8 +16,13 @@ const amber = new T.Color(0xff9834)
 const gold = new T.Color(0xffc33e)
 const alarm = new T.Color()
 const blue = new T.Color(0x20dcff)
-export function deckTime(flow: number) {
+const deckSun = { value: new T.Vector4() }
+export function deckTime(flow: number, sky: Sky) {
   clock.value = flow
+  const { r, g, b } = sky.radiance.value
+  const power = 0.38 + 0.62 * sky.weather.value.w
+  const sun = sky.daylight.value
+  deckSun.value.set(r * power, g * power, b * power, sun.x / -sun.z)
 }
 
 export function updateDeckLights(hero: T.Group, coins: T.Group[], actors: Actors, threats: Threats) {
@@ -77,16 +83,16 @@ export const grain = brushedMetal()
 // Stretch the solar image along the grain. The broader lobe on a rough
 // plate is dimmer and bluer than on a freshly polished one.
 const reflectedSky = `
+  uniform vec4 deckSun;
   vec3 horizonGlint(vec2 slope, float polish, float satin) {
     float reach = smoothstep(.75,2.52,slope.y);
-    float across = slope.x-.052*slope.y+polish*.35;
+    float across = slope.x+deckSun.w*slope.y+polish*.35;
     float blur = .19+.34*satin;
     float light = blur*blur/(across*across+blur*blur);
     float warm = .058/(.058+across*across);
     float rail = abs(slope.x)-.76;
     float bar = .019/(.019+rail*rail);
-    vec3 sunset = vec3(.18,.059,.022)*light*(1.-satin*.63)
-      + vec3(.126,.047,.024)*warm*warm;
+    vec3 sunset = deckSun.rgb*(.18*light*(1.-satin*.63)+.126*warm*warm);
     return (sunset + vec3(.017,.05,.101)*bar)*reach*max(0.,1.+polish*1.52);
   }
 `
@@ -95,6 +101,7 @@ const reflectedSky = `
 // solid decks and working mechanisms. This runs in the surface pass.
 export function deckReflections(shader: T.WebGLProgramParametersWithUniforms) {
   shaftLights(shader)
+  shader.uniforms.deckSun = deckSun
   shader.uniforms.deckGrain = { value: grain }
   shader.uniforms.deckLights = { value: sources }
   shader.uniforms.deckColors = { value: colors }
@@ -356,7 +363,7 @@ enamel.onBeforeCompile = (shader, renderer) => {
           (.041/(1.+margin*margin)+.082/(1.+margin*margin*18.));
       float occlusion;
       gleam += contacts(vDeck,slope,polish,occlusion);
-      // Strip reflections grazing both shoulders and a long copper
+      // Strip reflections grazing both shoulders and a long sunlit
       // streak where the sun glances down the street between buildings.
       gleam += horizonGlint(slope,polish,satin);
       totalEmissiveRadiance += gleam*middle*(.78+.54*satin+polish*1.8)*(1.-joint)*(1.-chamfer*.77);

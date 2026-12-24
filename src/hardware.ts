@@ -207,7 +207,7 @@ export class Hardware {
   constructor(game: Game, model: T.Object3D) {
     const c = game.course,
       root = this.root
-    this.atmosphere = horizon(root, c)
+    this.atmosphere = horizon(root, c, game.level)
     if (c.pulses) this.ticks.push(pulseArt(root, game, plaque))
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)

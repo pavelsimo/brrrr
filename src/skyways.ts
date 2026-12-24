@@ -73,6 +73,9 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   const paint = metal(ice ? 0x146ba5 : forge ? 0x7d2827 : climb ? 0x355346 : 0x9b2365, 0.36, 0.33)
   const iceGlass = ice ? prismPaint(0x146ba5) : paint
   const towers = metal(ice ? 0x21406d : forge ? 0x452a39 : climb ? 0x234a52 : 0x422055)
+  // The climb looks down on the roofs. Diffuse the sun there so the
+  // unplayable tower tops never shine like the next brushed landing.
+  if (climb) towers.roughness = 0.78
   // Only the piston gauges and playable rails need full-strength strips.
   const dim = climb ? bright(0xa6c094, 0.22) : forge ? bright(0xd2815d, 0.24) : bright(c.color, 0.43),
     accent = bright(ice ? 0xada6ff : forge ? 0xf9ca60 : climb ? 0x43f8e6 : 0x9d8aff, 1.38)

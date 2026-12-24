@@ -45,6 +45,7 @@ import { Actors, pickupScale } from './actors.ts'
 import type { Level } from './levels.ts'
 import type { Student } from './student.ts'
 import { Bloom } from './bloom.ts'
+import { skies, farPlane } from './atmosphere.ts'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -226,7 +227,7 @@ export class View {
   scene = new T.Scene()
   bloom = new Bloom()
   tower04 = bright(0xffad48)
-  camera = new T.PerspectiveCamera(49, 1, 0.08, 160)
+  camera = new T.PerspectiveCamera(49, 1, 0.08, farPlane)
   baseFov = 49
   chase = 0
   bank = 0
@@ -646,8 +647,9 @@ export class View {
     )
   }
   resize(low: boolean) {
-    if (low && !this.low) {
+    if (low !== this.low) {
       this.bloom.sceneTarget.dispose()
+      this.bloom.configure(this.renderer, low)
       this.bloom.light.dispose()
       this.mirrorBloom.sceneTarget.dispose()
       this.mirrorBloom.light.dispose()
@@ -770,22 +772,9 @@ export class View {
       this.scene.add(art.root)
     }
     for (const [id, world] of this.worlds) world.root.visible = id === g.level
-    const sky = {
-      hopper: 0x20385d,
-      volta: 0x134751,
-      ampere: 0x173b6a,
-      blackwell: 0x402357,
-      kepler: 0x185397,
-      maxwell: 0x642834,
-      pascal: 0x175357,
-      turing: 0x511c55,
-      tesla: 0x293856,
-      fermi: 0x104548,
-      ada: 0x482561,
-      rubin: 0x1d3858,
-    }[g.level]
-    ;(this.scene.background as T.Color).setHex(sky)
-    this.scene.fog!.color.setHex(g.hopper ? 0x253e59 : sky)
+    const sky = skies[g.level]
+    ;(this.scene.background as T.Color).copy(sky.air.value)
+    this.scene.fog!.color.copy(sky.air.value)
     const lifts = art?.lifts ?? [this.board.shuttle]
     lifts.forEach((m, i) => {
       const s = g.lifts[i]
@@ -812,8 +801,10 @@ export class View {
     if (tube && hw.tunnelShell?.parent && g.p.z >= tube.end && g.p.z < tube.end + 18) {
       hw.tunnelShell.parent.visible = this.releaseTime >= 0 && -this.camera.position.z < tube.end + 0.5
     }
-    hw.atmosphere(flow)
-    deckTime(flow)
+    const weather = hw.atmosphere(flow, settings.low)
+    this.bloom.setSky(weather)
+    this.mirrorBloom.setSky(weather)
+    deckTime(flow, sky)
     const t = g.tick / HZ
     const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
     if (g.mega) this.blockEnd = g.encounters.until / HZ
@@ -1067,7 +1058,7 @@ export class View {
       const radius = moving ? 1 + 0.2 * Math.sin(clock * 24) + 0.5 * m.takeoff : 1
       this.nozzle.scale.set(radius, 1, radius)
     }
-    this.lighting.update(p, g.tunnel?.tube)
+    this.lighting.update(p, sky, g.tunnel?.tube)
     this.glow.position.copy(p)
     this.glow.position.y += 0.35
     this.glow.color.setHex(g.tight > 0.55 ? mint : amber)
@@ -1949,11 +1940,8 @@ export class View {
     // actor. Update visible branches parent-first, including newly shown ones.
     this.scene.traverseVisible((object) => object.updateWorldMatrix(false, false, true))
     this.threats.frameWall(camera)
-    if (this.low) this.renderer.render(this.scene, camera)
-    else {
-      updateDeckLights(this.hero, this.coins, this.actors, this.threats)
-      this.bloom.draw(this.renderer, this.scene, camera)
-      if (this.mirrored) this.reflect()
-    }
+    if (!this.low) updateDeckLights(this.hero, this.coins, this.actors, this.threats)
+    this.bloom.draw(this.renderer, this.scene, camera)
+    if (this.mirrored) this.reflect()
   }
 }
