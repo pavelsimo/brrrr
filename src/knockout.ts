@@ -134,9 +134,11 @@ function recoil(root: T.Group, parts: Map<string, T.Object3D>, f: Foe, time: num
     case 'scoreboard': {
       // The breech leaves the stand first. The barrel kicks skyward.
       const head = parts.get('scoreboard_head')!
-      head.position.y += snap * 0.38
-      head.rotation.x = -snap * 0.14 - loose * 1.44
-      head.rotation.z = -side * loose * 0.86
+      const returned = f.strike!.move === 'return'
+      head.position.y += snap * (returned ? 0.68 : 0.38)
+      head.rotation.y *= 1 - snap
+      head.rotation.x = head.rotation.x * (1 - snap) - snap * 0.14 + loose * (returned ? -2.52 : 1.44)
+      head.rotation.z = head.rotation.z * (1 - snap) - side * loose * (returned ? 0.86 : 2.45)
       drop(root, parts.get('scoreboard_base')!, time, h, -side * 4.7, 7.6)
       break
     }
@@ -218,7 +220,7 @@ export class Knockouts {
         this.eyes(parts.get('divergence_body')!, 1.17, 0.401, 0.88, 0.435)
         break
       case 'scoreboard':
-        this.eyes(parts.get('scoreboard_head')!, 0.026, 1.129, 0.63)
+        this.eyes(parts.get('scoreboard_head')!, 0, 0.07, 0.82)
         break
       case 'leak':
         for (const s of both) this.eyes(parts.get('leak_dome')!, 0.833, 0.808, 0.47, 0, s * 0.32)

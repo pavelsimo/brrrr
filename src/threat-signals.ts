@@ -344,3 +344,71 @@ export function strikeMarks() {
   mesh.renderOrder = 2
   return mesh
 }
+
+// A dashed sight runs along the actual bore. The last glint and the open
+// pressure ring face the camera so the cube remains readable at release.
+export function cannonSignals(capacity: number) {
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(),
+    new T.ShaderMaterial({
+      transparent: true,
+      side: T.DoubleSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 cue;
+        varying vec2 at;
+        void main(){
+          cue = instanceColor;
+          at = uv*2.-1.;
+          vec4 eye = modelViewMatrix*instanceMatrix[3];
+          if (cue.x < .5) {
+            vec3 travel = mat3(modelViewMatrix)*instanceMatrix[2].xyz;
+            vec3 across = cross(eye.xyz,travel);
+            across /= max(length(across),.001);
+            eye.xyz += travel*uv.x + across*at.y*.168;
+            at.x = uv.x;
+          } else {
+            eye.xy += position.xy*instanceMatrix[0].x;
+          }
+          gl_Position = projectionMatrix*eye;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 cue;
+        varying vec2 at;
+        void main(){
+          float t = cue.y;
+          float d = length(at);
+          vec3 hot = vec3(1.6,.084,.013);
+          vec3 sun = vec3(2.,1.24,.42);
+          if(cue.x < .5) {
+            float y = abs(at.y);
+            float dash = abs(fract(7.*at.x - cue.z*2.35)-.5);
+            float line = (1.-smoothstep(.2,.52,y))*(1.-smoothstep(.29,.38,dash));
+            float alpha = (.59*(1.-smoothstep(.42,.95,y))+.41*line)*(1.-smoothstep(.79,1.,at.x));
+            vec3 signal = mix(vec3(.39,.004,.014),hot,1.-smoothstep(.25,.68,y));
+            gl_FragColor = vec4(mix(signal,sun,line*.85),alpha*t);
+          } else if(cue.x < 1.5) {
+            vec2 q = abs(at);
+            float arm = min(q.y + q.x*.032, q.x + q.y*.081);
+            float glint = (1.-smoothstep(.011,.053,arm))*(1.-smoothstep(.28,1.,d));
+            float fire = (1.-smoothstep(.0,.48,d))*(.36+.44*t);
+            gl_FragColor = vec4(mix(hot,sun,glint),cue.z*min(1.,fire+glint*t));
+          } else {
+            float radius = .28+.67*(1.-(1.-t)*(1.-t));
+            float edge = 1.-smoothstep(.006,.072,abs(d-radius));
+            float spoke = pow(abs(cos(atan(at.y,at.x)*5.)),12.)*smoothstep(.27,.53,d);
+            gl_FragColor = vec4(mix(hot,sun,edge),cue.z*(1.-t)*max(edge,spoke*(1.-smoothstep(.54,.94,d))));
+          }
+          #include <colorspace_fragment>
+        }
+      `,
+    }),
+    capacity,
+  )
+  mesh.frustumCulled = false
+  mesh.material.forceSinglePass = true
+  mesh.visible = false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  return mesh
+}

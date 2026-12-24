@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { ArmourBatch } from './armour-batch.ts'
 import { HZ } from './course.ts'
 import { diveTicks, diveWindup, type Foe } from './foes.ts'
 import type { Game } from './sim.ts'
@@ -79,10 +80,8 @@ function formUp(g: Game, f: Foe, at: T.Vector3, age: number, reduced: boolean) {
 // The squad shares one baked armour material. Each active flyer uses a
 // body and two hinged parts. The snapper has a tracking eye as well.
 export class CacheMisses {
-  private rig: T.BatchedMesh
+  private rig: ArmourBatch
   private flyers = 0
-  private used = 0
-  private active = 0
   private eyes = new T.InstancedMesh(
     new T.BoxGeometry(0.255, 0.159, 0.04),
     new T.MeshBasicMaterial({ fog: false }),
@@ -101,20 +100,7 @@ export class CacheMisses {
   private batches: T.InstancedMesh[]
 
   constructor(root: T.Group, parts: T.BufferGeometry[], material: T.Material) {
-    const rig = new T.BatchedMesh(
-      capacity * 4,
-      parts.reduce((n, p) => n + p.attributes.position.count, 0),
-      parts.reduce((n, p) => n + p.index!.count, 0),
-      material,
-    )
-    for (const p of parts) rig.addGeometry(p)
-    for (let i = 0; i < capacity * 4; i++) rig.setVisibleAt(rig.addInstance(0), false)
-    // Let the batch cull individual parts. Its combined bounds move every frame.
-    rig.frustumCulled = false
-    rig.sortObjects = false
-    rig.visible = false
-    root.add(rig)
-    this.rig = rig
+    this.rig = new ArmourBatch(root, parts, material, capacity * 4)
     this.batches = [this.eyes, this.signals]
     for (const mesh of this.batches) {
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -125,21 +111,12 @@ export class CacheMisses {
 
   begin() {
     this.flyers = 0
-    this.used = 0
+    this.rig.begin()
     for (const mesh of this.batches) mesh.count = 0
   }
 
-  private place(id: number, matrix: T.Matrix4) {
-    const i = this.used++
-    if (i >= this.active) this.rig.setVisibleAt(i, true)
-    if (this.rig.getGeometryIdAt(i) !== id) this.rig.setGeometryIdAt(i, id)
-    this.rig.setMatrixAt(i, matrix)
-  }
-
   finish() {
-    for (let i = this.used; i < this.active; i++) this.rig.setVisibleAt(i, false)
-    this.active = this.used
-    this.rig.visible = this.used > 0
+    this.rig.finish()
     for (const mesh of this.batches) {
       mesh.visible = mesh.count > 0
       if (!mesh.visible) continue
@@ -265,7 +242,7 @@ export class CacheMisses {
     }
     pose.makeRotationFromEuler(rotation.set(pitch, yaw, bank, 'YXZ'))
     pose.scale(scale.set(size * (1 - squash * 0.55), size * (1 + squash), size)).setPosition(at)
-    this.place(rank * 2, pose)
+    this.rig.place(rank * 2, pose)
 
     const jets = diving && !f.dead && !low && !reduced && plunge > 0 && pull < 1
     if (jets) {
@@ -281,7 +258,7 @@ export class CacheMisses {
     if (rank === 1 && !f.dead) {
       part.makeScale(1 + 0.18 * lean, (1 - 0.55 * lean) * (1 - blink * 0.84), 1)
       part.setPosition(-0.078 * Math.tanh(p.x - g.p.x) * (1 - lean), 0.09, 0.509)
-      this.place(6, part.premultiply(pose))
+      this.rig.place(6, part.premultiply(pose))
     }
     for (const s of sides) {
       if (jets) {
@@ -320,7 +297,7 @@ export class CacheMisses {
         part.multiply(this.temp.makeRotationZ(lift))
         part.setPosition(s * (captain ? 0.52 : 0.417), captain ? 0.15 : 0, -0.023).premultiply(pose)
       }
-      this.place(rank * 2 + 1, part)
+      this.rig.place(rank * 2 + 1, part)
       if (rank === 1) {
         if (!f.dead) continue
         part.makeRotationZ(s * 0.79).scale(scale.set(1.81, 0.64, 1))

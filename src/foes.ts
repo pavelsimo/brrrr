@@ -21,6 +21,7 @@ type State = 'idle' | 'windup' | 'charge' | 'stun' | 'open'
 
 export const windup = 54
 export const reload = 168
+export const packetReturnSpeed = 34
 export const stunned = 120
 export const tapWindow = 24
 export const popRadius = 4.8
@@ -65,6 +66,11 @@ export class Foe {
   seen = -1
   passed = false
   flight?: Flight
+  // Keep the launch direction for recoil, even if the player immediately
+  // reflects the packet or steps inside the gun's minimum range.
+  shot?: { tick: number; velocity: Point }
+  // An interrupted charge folds up without producing a muzzle flash.
+  cancelled?: { tick: number; age: number }
   constructor(spec: FoeSpec) {
     this.spec = spec
     this.kind = spec.kind
@@ -130,6 +136,21 @@ function swarm(spec: FoeSpec): Foe[] {
   })
 }
 export const spawn = (spec: FoeSpec) => (spec.kind === 'miss' ? swarm(spec) : [new Foe(spec)])
+
+// Both the sight and the live packet lead the runner by half a flight.
+export function packetVelocity(g: Game, p: Point, out: Point) {
+  const speed = 16
+  const dx = g.p.x - p.x,
+    dz = g.p.z - p.z
+  const lead = (0.5 * Math.max(0.01, Math.hypot(dx, dz))) / speed
+  const tx = dx + g.v.x * lead,
+    tz = dz + g.v.z * lead
+  const n = Math.max(0.01, Math.hypot(tx, tz))
+  out.x = (tx / n) * speed
+  out.y = ((g.p.y + 0.8 - p.y - 1.3) * speed) / n
+  out.z = (tz / n) * speed
+  return out
+}
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 function ease(n: number) {
@@ -246,6 +267,7 @@ export class Foes {
       if (f.dead || Math.abs(f.p.z - g.anchor.z) > 45) continue
       Object.assign(f.p, { x: f.spec.x, y: f.spec.y, z: f.spec.z })
       if (f.flight) f.dir = { x: 0, z: -1 }
+      f.shot = f.cancelled = undefined
       f.seen = -1
       f.passed = false
       f.set('idle', g.tick)
@@ -380,20 +402,19 @@ export class Foes {
       case 'scoreboard': {
         f.dir = { x: dx / d, z: dz / d }
         if (!level || d < 3.5 || d > 34 || (!arena && dz > 0 && !f.spec.wave)) {
+          if (age > 1) f.cancelled = { tick: g.tick, age }
           f.since = g.tick
           break
         }
         if (age < reload) break
         f.since = g.tick
-        const speed = 16
-        // Lead the shot by half a flight. Holding course is not enough.
-        const lead = (0.5 * d) / speed
-        const tx = dx + g.v.x * lead,
-          tz = dz + g.v.z * lead
-        const n = Math.max(0.01, Math.hypot(tx, tz))
+        // A gate guard can walk during this tick. Aim from the same pre-step
+        // position as the range check, and emit the packet at its new position.
+        const velocity = packetVelocity(g, f.previous, { x: 0, y: 0, z: 0 })
+        f.shot = { tick: g.tick, velocity }
         this.packets.push({
           p: { x: p.x, y: p.y + 1.3, z: p.z },
-          v: { x: (tx / n) * speed, y: ((g.p.y + 0.8 - p.y - 1.3) * speed) / n, z: (tz / n) * speed },
+          v: velocity,
           owner: f,
           returned: false,
           born: g.tick,
@@ -598,7 +619,7 @@ export class Foes {
           this.kill(g, target, true, 'return')
           return false
         }
-        const s = 34 / d
+        const s = packetReturnSpeed / d
         q.v = { x: x * s, y: y * s, z: z * s }
       }
       p.x += q.v.x * dt

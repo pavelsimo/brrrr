@@ -4,13 +4,14 @@ import { deckMachines } from './deck-machines.ts'
 import { arenaFloor } from './arena-floor.ts'
 import { add, amber, box, black, bright, halo, hoop, mint, steel, world } from './geometry.ts'
 import { lightSurfaces } from './lighting.ts'
-import { reload, windup, type Foe, type FoeKind } from './foes.ts'
+import { windup, type Foe, type FoeKind } from './foes.ts'
 import { coreRadius, cores, openTicks } from './panic.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
-import { armour, finish, flightParts, hazardPaint } from './malware.ts'
+import { armour, finish, flightParts, hazardPaint, turretParts } from './malware.ts'
 import { CacheMisses } from './cache-misses.ts'
+import { Gun, Scoreboards } from './scoreboard.ts'
 import { Knockouts } from './knockout.ts'
 import { aimMaterial, tetherMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
 
@@ -96,12 +97,12 @@ function sculpt(source: T.Object3D): T.Group {
   return out
 }
 
-const families = ['interrupt', 'scoreboard', 'divergence', 'leak', 'conflict', 'core', 'packet']
+const families = ['interrupt', 'divergence', 'leak', 'conflict', 'core', 'packet']
 type Model = {
   root: T.Group
   parts: Map<string, T.Object3D>
   body: T.Group
-  charge: { value: number }
+  gun?: Gun
   airborne: boolean
   joints: { part: T.Object3D; rest: T.Matrix4 }[]
 }
@@ -130,6 +131,7 @@ export class Threats {
   private pool = new Map<FoeKind, Model[]>()
   private wakes = new PacketWakes()
   private misses!: CacheMisses
+  private guns!: Scoreboards
   private packets: T.Group[] = []
 
   // Only live, ground-based enemies cast contact shadows. Both halves of a
@@ -180,8 +182,9 @@ export class Threats {
 
   load(asset: T.Group) {
     for (const name of families) this.models.set(name, sculpt(asset.getObjectByName(name)!))
-    const parts = flightParts().map((source) => (sculpt(source).children[0] as T.Mesh).geometry)
-    this.misses = new CacheMisses(this.root, parts, shell)
+    const bakePart = (source: T.Group) => (sculpt(source).children[0] as T.Mesh).geometry
+    this.misses = new CacheMisses(this.root, flightParts().map(bakePart), shell)
+    this.guns = new Scoreboards(this.root, turretParts().map(bakePart), shell, pools.scoreboard)
     for (const kind of Object.keys(pools) as (keyof typeof pools)[]) {
       const size = kind === 'divergence' ? pools[kind] * 2 : pools[kind]
       this.pool.set(
@@ -230,7 +233,8 @@ export class Threats {
   }
 
   private make(name: string): Model {
-    const body = this.models.get(name)!.clone()
+    const gun = name === 'scoreboard' ? new Gun() : undefined
+    const body = gun?.body ?? this.models.get(name)!.clone()
     body.position.set(0, 0, 0)
     const root = add(this.root, new T.Group())
     root.add(body)
@@ -240,20 +244,13 @@ export class Threats {
       if (o.name) parts.set(o.name, o)
       if (/head$|petal\d$/.test(o.name)) o.rotation.reorder('YXZ')
     })
-    const charge = { value: -1 }
-    if (name === 'scoreboard') {
-      const paint = hazardPaint(charge)
-      parts.get('scoreboard_head')!.traverse((part) => {
-        if (part instanceof T.Mesh) part.material = paint
-      })
-    }
     const joints = body.children
       .filter((part) => moving.test(part.name))
       .map((part) => {
         part.updateMatrix()
         return { part, rest: part.matrix.clone() }
       })
-    return { root, parts, body, charge, joints, airborne: false }
+    return { root, parts, body, gun, joints, airborne: false }
   }
 
   private pose(g: Game, f: Foe, model: Model, t: number, reduced: boolean) {
@@ -268,8 +265,10 @@ export class Threats {
     if (g.boss.lift) root.position.y += g.boss.elevation(f.p.x - g.boss.center.x, f.p.z - g.boss.center.z)
     root.rotation.y = Math.atan2(f.dir.x, -f.dir.z)
     const age = (f.dead ? f.burstAt : g.tick) - f.since
-    // Pop in from the floor when a wave is summoned.
-    const born = reduced || f.seen < 0 ? 1 : ease(g.tick - f.seen, -1, 26)
+    // Only fresh summons rise out of the floor. A sentry already on the
+    // course must stay full size when its AI wakes up.
+    const born =
+      reduced || g.course.foes.includes(f.spec) ? 1 : f.seen < 0 ? 0 : ease(g.tick - f.seen, -1, 26)
     const size = f.size * born
     body.rotation.set(0, 0, 0)
     body.position.set(0, 0, 0)
@@ -295,16 +294,10 @@ export class Threats {
         } else body.position.y = 0.04 * bob
         break
       }
-      case 'scoreboard': {
-        const head = parts.get('scoreboard_head')!
-        const u = Math.min(1, age / reload)
-        model.charge.value = Math.floor(u * 7) - 1
-        head.rotation.x = T.MathUtils.clamp((f.p.y - g.p.y) * 0.028, -0.22, 0.22) + 0.032 * bob
-        head.position.z = -0.35 * (1 - ease(age, 0, 20))
-        const swell = 1 + 0.12 * ease(u, 0.75, 1)
-        head.scale.setScalar(swell)
+      case 'scoreboard':
+        root.rotation.y = 0
+        model.gun!.pose(g, f, reduced)
         break
-      }
       case 'divergence':
         parts.get('divergence_body')!.rotation.z = bob * 0.045
         break
@@ -348,6 +341,7 @@ export class Threats {
     const { list, packets } = g.encounters.foes
     this.wakes.update(packets, reduced, g.tick)
     this.misses.begin()
+    this.guns.begin()
     this.knockouts.begin()
     this.struck.length = 0
     for (const f of list) {
@@ -364,23 +358,30 @@ export class Threats {
       }
       if (f.kind === 'divergence') {
         const w = f.gap(g.tick)
+        const tether = this.tethers[tethers]
+        if (!tether) continue
         for (const side of twins) {
-          const model = take('divergence')
-          if (!model) break
+          const model = take('divergence')!
           this.pose(g, f, model, t, reduced)
           model.root.position.x += side * w
           model.parts.get('divergence_coil')!.rotation.y = reduced ? 0 : t * 7 * side
+          if (side > 0) {
+            // Keep the beam attached during a summon and on a raised floor.
+            const size = model.root.scale.y
+            tether.position.copy(model.root.position)
+            tether.position.x = f.p.x
+            tether.position.y += 0.55 * size
+            tether.scale.set(2 * w, ease(size, 0.25, 0.9), 1)
+          }
         }
-        const tether = this.tethers[tethers++]
-        if (tether) {
-          tether.position.copy(world(f.p))
-          tether.position.y += 0.55
-          tether.scale.set(2 * w, 1, 1)
-        }
+        tethers++
         continue
       }
       const model = take(f.kind)
-      if (model) this.pose(g, f, model, t, reduced)
+      if (model) {
+        this.pose(g, f, model, t, reduced)
+        if (model.gun) this.guns.draw(model.gun, reduced, low)
+      }
       if (f.kind === 'interrupt' && f.state === 'windup' && aims < this.aims.length) {
         const aim = this.aims[aims++]
         const u = Math.min(1, (g.tick - f.since) / windup)
@@ -404,8 +405,10 @@ export class Threats {
         this.pose(g, f, model, f.burstAt / HZ, reduced)
         if (pair) model.root.position.x += side * f.gap(f.burstAt)
         this.knockouts.draw(g, f, model.root, model.parts, glow[f.kind], side, reduced, low)
+        if (model.gun && model.root.visible) this.guns.draw(model.gun, reduced, low)
       }
     }
+    this.guns.finish()
     this.knockouts.finish()
     for (const [kind, models] of this.pool)
       models.forEach((model, i) => i >= (used.get(kind) ?? 0) && (model.root.visible = false))
