@@ -1,6 +1,7 @@
 import { arenaPoint } from './arena.ts'
 import { HZ, dist, on, type Point } from './course.ts'
 import type { Game } from './sim.ts'
+import { section, under } from './slides.ts'
 
 // Six kinds of trouble, each answered by a different move.
 // interrupt   Preempts your lane. Sidestep it, stomp it, or tap Gather to flip it.
@@ -8,11 +9,14 @@ import type { Game } from './sim.ts'
 // divergence  Two halves of one branch joined by a tether. Jump it or stomp either half.
 // leak        Grows while you ignore it. A stomp splits it into two small ones.
 // conflict    Hides behind a riot shield. Warp Pop it, or stomp twice.
-// miss        A swarm of cache misses. A spread warp sweeps them up.
+// miss        A squadron dives in three beats. Dodge the mark or spread to sweep.
 export type FoeKind = 'interrupt' | 'scoreboard' | 'divergence' | 'leak' | 'conflict' | 'miss'
 export type FoeSpec = Point & { kind: FoeKind; wave?: string; span?: number; size?: number }
 export type SyncSpec = Point & { id: string; width: number }
 export type Packet = { p: Point; v: Point; owner?: Foe; returned: boolean; born: number }
+// A frozen contact point for the renderer. The player can cover a platform
+// in the time it takes a defeated enemy to come down.
+export type Strike = Point & { move: 'smash' | 'stomp' | 'parry' | 'return' | 'crash' }
 type State = 'idle' | 'windup' | 'charge' | 'stun' | 'open'
 
 export const windup = 54
@@ -21,6 +25,9 @@ export const stunned = 120
 export const tapWindow = 24
 export const popRadius = 4.8
 export const giant = 1.4
+export const diveWindup = 70
+export const diveTicks = 44
+const wingDelay = 18
 const dt = 1 / HZ
 const body: Record<FoeKind, [radius: number, height: number]> = {
   interrupt: [1.2, 1.5],
@@ -48,6 +55,7 @@ export class Foe {
   previous: Point
   burstAt = -1
   crashed = false
+  strike?: Strike
   caught = 0
   state: State = 'idle'
   since = 0
@@ -56,6 +64,7 @@ export class Foe {
   size: number
   seen = -1
   passed = false
+  flight?: Flight
   constructor(spec: FoeSpec) {
     this.spec = spec
     this.kind = spec.kind
@@ -83,18 +92,137 @@ export class Foe {
   }
 }
 
+// The captain breaks first, then the two pairs in its wake. Slots stay
+// distinct even if a member is picked off before the others launch.
+type Flight = {
+  origin: Point
+  slot: number
+  start: Point
+  peak: Point
+  mark: Point
+  slope: number
+  side: number
+  launched: number
+  delay: number
+  gate?: SyncSpec
+}
 function swarm(spec: FoeSpec): Foe[] {
-  return Array.from({ length: 5 }, (_, i) => {
-    const a = (i * Math.PI * 2) / 5
-    return new Foe({
+  return [0, -1, 1, -2, 2].map((slot) => {
+    const rank = Math.abs(slot)
+    const f = new Foe({
       ...spec,
-      x: spec.x + 1.7 * Math.sin(a),
-      y: spec.y + 1 + 0.35 * (i % 3),
-      z: spec.z + 1.7 * Math.cos(a),
+      x: spec.x + (spec.wave ? 1.95 : 2.45) * slot,
+      y: spec.y + (rank === 1 ? 1.35 : 2),
+      z: spec.z - 1.6 + rank * 1.75,
     })
+    f.flight = {
+      origin: spec,
+      slot,
+      start: { ...f.p },
+      peak: { ...f.p },
+      mark: { ...f.p },
+      slope: 0,
+      side: 1,
+      launched: -1,
+      delay: 0,
+    }
+    return f
   })
 }
 export const spawn = (spec: FoeSpec) => (spec.kind === 'miss' ? swarm(spec) : [new Foe(spec)])
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+function ease(n: number) {
+  const u = clamp(n, 0, 1)
+  return u * u * (3 - 2 * u)
+}
+
+// Pick a point once, before the tell. On split routes snap the captain's
+// strike to the inside of a landing pad, never paint a target in the gap.
+function lockDive(g: Game, f: Foe, arena: boolean) {
+  const flight = f.flight!
+  const { origin, slot, start, peak, mark } = flight
+  const rank = Math.abs(slot)
+  const gate = flight.gate
+  // Two squadrons guarding one gate make a pincer, leaving the middle
+  // readable. The delayed wing arrives after the other captain has passed.
+  const flank =
+    gate &&
+    flight.launched === g.tick &&
+    g.course.foes.some((q) => q.wave === gate.id && q.kind === 'miss' && q.x !== origin.x)
+      ? Math.sign(origin.x - gate.x)
+      : 0
+  flight.delay = rank * wingDelay + (flank < 0 ? 26 : 0)
+  const lead = (diveWindup + diveTicks + flight.delay) * dt
+  let x = g.p.x + clamp(g.v.x * 0.26, -1.5, 1.5)
+  if (gate && flank) x = clamp(x, gate.x - 5, gate.x + 5) + flank * 2.6
+  x += slot * (flank ? 1.39 : 1.72)
+  const z =
+    g.p.z + (arena ? clamp(g.v.z * 0.25, -2, 2) : clamp(g.v.z * lead, 0, 18 + rank * 2 + (flank < 0 ? 3 : 0)))
+  Object.assign(start, f.p)
+  Object.assign(mark, { x, y: origin.y, z })
+  flight.slope = 0
+  if (arena) {
+    const c = g.boss.center
+    // Two simultaneous summons should not put two sights on the same spot.
+    if (
+      !slot &&
+      g.encounters.foes.list.some(
+        (q) =>
+          q !== f &&
+          !q.dead &&
+          q.flight?.slot === 0 &&
+          q.state === 'windup' &&
+          dist(q.flight.mark, mark) < 2.6,
+      )
+    )
+      x += x > c.x ? -3.2 : 3.2
+    const q = arenaPoint(x - c.x, z - c.z, f.radius)
+    mark.x = c.x + q.x
+    mark.z = c.z + q.z
+  } else {
+    const chute = under(g.course.slides, z)
+    if (chute) {
+      const strip = section(chute, z)
+      mark.y = strip.y
+      if (!slot) {
+        const w = Math.max(0, chute.width / 2 - 1.15)
+        mark.x = clamp(x, strip.x - w, strip.x + w)
+        flight.slope = Math.atan(section(chute, z + 0.5).y - section(chute, z - 0.5).y)
+      }
+    } else if (!slot) {
+      let nearest = Infinity
+      for (const deck of g.tops) {
+        if (!deck.w || Math.abs(deck.y - origin.y) > 4) continue
+        const w = Math.max(0, deck.w / 2 - 1.1)
+        const d = Math.max(0, deck.d! / 2 - 1.1)
+        const tx = clamp(x, deck.x - w, deck.x + w)
+        const tz = clamp(z, deck.z - d, deck.z + d)
+        const cost = (tx - x) ** 2 + (tz - z) ** 2
+        if (cost >= nearest) continue
+        nearest = cost
+        Object.assign(mark, { x: tx, y: deck.y, z: tz })
+      }
+    }
+  }
+  if (gate) {
+    // Keep the outside wing off the posts and the dive in front of the net.
+    const span = gate.width / 2 - 1.4
+    mark.x = clamp(mark.x, gate.x - span, gate.x + span)
+    mark.z = Math.min(mark.z, gate.z - 1.6)
+  }
+  const side = Math.sign(slot || flank || mark.x - origin.x) || 1
+  flight.side = side
+  peak.x = slot
+    ? mark.x * 0.45 + (origin.x + 2.05 * slot) * 0.55
+    : start.x + (mark.x - start.x) * 0.28 + side * 2.35
+  peak.z = start.z + (mark.z - start.z) * 0.27
+  peak.y = Math.max(origin.y, mark.y) + (slot ? 1.2 + 0.52 * rank : 5.1)
+  const d = Math.max(0.01, dist(peak, mark))
+  f.dir.x = (mark.x - peak.x) / d
+  f.dir.z = (mark.z - peak.z) / d
+  f.set('windup', g.tick)
+}
 
 export class Foes {
   list: Foe[]
@@ -117,6 +245,7 @@ export class Foes {
     for (const f of this.list) {
       if (f.dead || Math.abs(f.p.z - g.anchor.z) > 45) continue
       Object.assign(f.p, { x: f.spec.x, y: f.spec.y, z: f.spec.z })
+      if (f.flight) f.dir = { x: 0, z: -1 }
       f.seen = -1
       f.passed = false
       f.set('idle', g.tick)
@@ -126,10 +255,12 @@ export class Foes {
   private tapped(g: Game) {
     return g.boss.active ? g.boss.deflecting : g.tick - g.tapAt < tapWindow
   }
-  kill(g: Game, f: Foe, clean = true) {
+  kill(g: Game, f: Foe, clean = true, move: Strike['move'] | undefined = clean ? 'smash' : undefined) {
     if (f.dead) return
     f.burstAt = g.tick
     f.crashed = !clean
+    if (f.flight) f.flight.side = Math.sign(f.p.x - g.p.x) || f.flight.side
+    else if (move) f.strike = { ...g.p, move }
     if (!clean) return
     g.encounters.smashed++
     // Every beaten enemy frees a thread it was holding.
@@ -293,27 +424,64 @@ export class Foes {
         }
         break
       }
-      case 'miss': {
-        const life = g.tick - f.seen
-        if (!level || d > 20) {
-          f.seen = g.tick
-          break
-        }
-        if (life > 7 * HZ) {
-          this.kill(g, f, false)
-          break
-        }
-        // Each drone keeps its own approach so the swarm arrives as a fan.
-        const wobble = Math.sin(life * 0.045 + f.spec.x * 3 + f.spec.z)
-        const k = 1 / Math.max(1, d)
-        f.dir = { x: dx * k, z: dz * k }
-        const speed = 7.5 * Math.min(1, life / 40)
-        p.x += (dx * k * speed + 2.6 * wobble) * dt
-        p.z += dz * k * speed * dt
-        p.y += (g.p.y + 0.8 - p.y) * dt * 2.4
-        if (arena) this.contain(g, f)
+      case 'miss':
+        this.dive(g, f, arena)
         break
+    }
+  }
+  private dive(g: Game, f: Foe, arena: boolean) {
+    const { p } = f
+    const flight = f.flight!
+    const { origin, start, peak, mark } = flight
+    if (f.state === 'idle') {
+      if (!arena && (dist(origin, g.p) > 23 || Math.abs(origin.y - g.p.y) > 7)) return
+      flight.launched = g.tick
+      if (f.spec.wave) flight.gate = g.course.syncs.find((s) => s.id === f.spec.wave)
+      lockDive(g, f, arena)
+    }
+    if (g.tick - flight.launched > 7 * HZ) {
+      this.kill(g, f, false)
+      return
+    }
+    const age = g.tick - f.since
+    const gate = flight.gate
+    if (f.state === 'windup') {
+      const u = (age - flight.delay) / diveWindup
+      const up = ease(u / 0.68)
+      p.x = start.x + (peak.x - start.x) * up
+      p.y = start.y + (peak.y - start.y) * up + 0.38 * Math.sin(Math.PI * ease(u))
+      p.z = start.z + (peak.z - start.z) * up
+      if (u >= 1) f.set('charge', g.tick)
+    } else if (f.state === 'charge') {
+      // Accelerate out of the hang, then carry straight through the mark.
+      // No tracking a late sidestep or a jumping target.
+      const u = Math.min(1, age / diveTicks)
+      const plunge = u * (0.38 + 0.62 * u)
+      const through = clamp((age - diveTicks) / 30, 0, 1)
+      const travel = 4 * through * (2 - through)
+      p.x = peak.x + (mark.x - peak.x) * plunge + f.dir.x * travel
+      p.z = peak.z + (mark.z - peak.z) * plunge + f.dir.z * travel
+      p.y = peak.y + (mark.y + 1.35 - peak.y) * ease(u) + 1.45 * through * through
+      if (through === 1) {
+        Object.assign(start, p)
+        f.set('stun', g.tick)
       }
+    } else {
+      // Loop back into view at a barrier. Never make the runner turn
+      // around to find a straggler parked behind the camera.
+      if (gate) {
+        const u = ease(age / 52)
+        p.z = start.z + (gate.z - 2.5 - start.z) * u
+        p.x = start.x + (mark.x - start.x) * u + flight.side * 2 * Math.sin(Math.PI * u)
+        p.y = start.y - 1.15 * u + 1.9 * Math.sin(Math.PI * u)
+      }
+      // Regroup for another pass if the runner has stayed to fight.
+      if (age >= (gate ? 52 : 42) && (arena || gate || p.z >= g.p.z - 1)) lockDive(g, f, arena)
+    }
+    if (arena) this.contain(g, f)
+    if (gate) {
+      if (p.z > gate.z - 3) p.x = clamp(p.x, gate.x - gate.width / 2 + 1.3, gate.x + gate.width / 2 - 1.3)
+      p.z = Math.min(p.z, gate.z - 1.6)
     }
   }
   private touch(g: Game, f: Foe, from: Point) {
@@ -331,9 +499,9 @@ export class Foes {
       const low = p.y + 0.8 - f.p.y
       if (Math.abs(low) > 1.9) return
       // The wings of a wide warp do the work. A tight pack leaves 07 exposed.
-      const swept = g.tight < 0.4 && g.lanes >= 8 && Math.abs(dx) < 4.2 && dz > -2.3 && dz < 2.7
+      const swept = g.tight < 0.4 && g.lanes >= 8 && Math.abs(dx) < 4.2 && dz > -1.15 && dz < 2.7
       if (swept || ((g.armored || g.clone) && d < 2)) this.kill(g, f)
-      else if (d < 1.15) {
+      else if (f.state === 'charge' && d < 1.15) {
         if (this.tapped(g)) this.kill(g, f)
         else {
           this.hurt(g, 1)
@@ -352,7 +520,7 @@ export class Foes {
       f.size <= giant
     ) {
       g.emit('parry')
-      this.kill(g, f)
+      this.kill(g, f, true, 'parry')
       return
     }
     if (d >= reach || p.y > top + 0.1 || p.y < f.p.y - 1.6) return
@@ -368,7 +536,7 @@ export class Foes {
         return
       }
       const split = f.kind === 'leak' && (f.spec.size ?? 1) >= 0.8
-      this.kill(g, f)
+      this.kill(g, f, true, 'stomp')
       if (split)
         for (const side of [-1, 1]) {
           const next = { x: f.p.x + side * 1.5, y: f.p.y, z: f.p.z + 0.6 }
@@ -386,7 +554,7 @@ export class Foes {
         g.v.z = d > 0.05 ? dz * k * 9 : -9
       }
       this.hurt(g, f.kind === 'conflict' ? 2 : 4)
-      if (!stays) this.kill(g, f, false)
+      if (!stays) this.kill(g, f, false, 'crash')
     }
   }
   private pair(g: Game, f: Foe, from: Point) {
@@ -399,11 +567,11 @@ export class Foes {
       if (g.v.y < 0 && from.y >= top - 0.35) {
         p.y = top + 0.12
         g.launch(9.4)
-        this.kill(g, f)
+        this.kill(g, f, true, 'stomp')
       } else if (g.armored || g.clone) this.kill(g, f)
       else {
         this.hurt(g, 4)
-        this.kill(g, f, false)
+        this.kill(g, f, false, 'crash')
       }
       return
     }
@@ -427,7 +595,7 @@ export class Foes {
           z = target.p.z - p.z
         const d = Math.hypot(x, y, z)
         if (d < 1 || target.dead) {
-          this.kill(g, target)
+          this.kill(g, target, true, 'return')
           return false
         }
         const s = 34 / d

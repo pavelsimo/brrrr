@@ -149,3 +149,184 @@ export class PacketWakes {
     mesh.instanceColor!.needsUpdate = true
   }
 }
+
+// A single transparent pass for the captain's sight, the dive wakes and
+// contact flashes. instanceColor carries the shape, progress and intensity.
+export function diveSignals(capacity: number) {
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      vertexShader: `
+        varying vec2 at;
+        varying vec3 cue;
+        void main() {
+          cue = instanceColor;
+          at = uv*2.-1.;
+          vec4 eye = modelViewMatrix*instanceMatrix[3];
+          if (cue.x < .5) {
+            // Strike ring sits on the surface.
+            eye = modelViewMatrix*instanceMatrix*vec4(position,1.);
+          } else if (cue.x < 2.5) {
+            // Sight and jet wakes are foreshortened ribbons in world space.
+            vec3 path = mat3(modelViewMatrix)*instanceMatrix[2].xyz;
+            vec3 across = cross(eye.xyz,path);
+            across /= max(length(across),.001);
+            eye.xyz += across*at.y*instanceMatrix[0].x + path*uv.x;
+            at.x = uv.x;
+          } else {
+            // The flash faces the camera, right at the contact point.
+            eye.xy += position.xy * instanceMatrix[0].x;
+          }
+          gl_Position = projectionMatrix*eye;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 at;
+        varying vec3 cue;
+        void main() {
+          float u = cue.y;
+          float d = length(at);
+          float a = atan(at.y,at.x);
+          float alpha;
+          vec3 pink = vec3(1.7,.009,.12);
+          vec3 sun = vec3(2.6,.93,.12);
+          vec3 light = vec3(2.8,2.1,1.3);
+          vec3 ink;
+          if (cue.x < .5) {
+            float aa = clamp(fwidth(d),.01,.1);
+            float rim = 1.-smoothstep(.043,.043+aa,abs(d-.66));
+            float arc = (1.-smoothstep(.045,.045+aa,abs(d-(.97-.31*u))))
+              *smoothstep(-.4,.15,cos(a*4.));
+            vec2 q = abs(at);
+            float teeth = step(.58,max(q.x,q.y))*step(max(q.x,q.y),.85)
+              *step(min(q.x,q.y),.68*(max(q.x,q.y)-.57));
+            float point = 1.-smoothstep(.09,.09+aa,d);
+            ink = mix(pink,sun,max(arc,teeth)*(.45+.55*u)) + point*light;
+            alpha = .17*(1.-smoothstep(.52,.67,d)) + max(max(rim,arc),max(point,teeth));
+          } else if (cue.x < 1.5) {
+            float y = abs(at.y);
+            float dash = smoothstep(.3,.55,fract(7.*at.x - u*2.));
+            ink = mix(pink,sun,dash);
+            alpha = (1.-smoothstep(.32,1.,y))*(.2+.63*dash);
+          } else if (cue.x < 2.5) {
+            float w = 1.-at.x;
+            float y = abs(at.y);
+            float core = 1.-smoothstep(.03,.38*w+.04,y);
+            alpha = (core+.65*max(0.,1.-y))*w;
+            ink = mix(mix(pink,sun,u),light,core*.86);
+          } else {
+            float star = .37+.48*pow(abs(cos(a*3.+.34)),9.);
+            float slash = 1.-smoothstep(star-.06,star+.02,d);
+            float ring = 1.-smoothstep(.014,.079,abs(d-.41-.49*u));
+            ink = mix(vec3(.16,2.6,2.),sun,slash) + light*max(0.,1.-2.*d);
+            alpha = max(slash*(1.-u),ring*.9)*(1.-u*u);
+          }
+          gl_FragColor = vec4(ink,clamp(alpha*cue.z,0.,1.));
+          #include <colorspace_fragment>
+        }`,
+    }),
+    capacity,
+  )
+  mesh.material.forceSinglePass = true
+  mesh.frustumCulled = false
+  mesh.renderOrder = 2
+  return mesh
+}
+
+// A shared sheet for hit shapes. The first column holds width, the second
+// holds age or a world-space tail vector, and the third selects the cutout.
+export function strikeMarks() {
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      vertexShader: `
+        varying vec2 at;
+        varying vec3 tint;
+        varying float shape, age;
+        void main(){
+          vec4 eye = modelViewMatrix * instanceMatrix[3];
+          float width = instanceMatrix[0].x;
+          age = instanceMatrix[1].y;
+          shape = instanceMatrix[2].z;
+          tint = instanceColor;
+          at = 2.*uv-1.;
+          if (instanceMatrix[0].w > 2.5) {
+            shape = instanceMatrix[0].w;
+            eye = modelViewMatrix * vec4((instanceMatrix*vec4(position,1.)).xyz,1.);
+          } else if (shape > .5 && shape < 1.5) {
+            vec3 path = mat3(modelViewMatrix)*instanceMatrix[1].xyz;
+            vec3 across = cross(eye.xyz,path);
+            float len = max(.001,length(across));
+            eye.xyz += path*uv.x + across*(width*at.y/len);
+            at.x = uv.x;
+          } else {
+            eye.xy += position.xy * width;
+          }
+          gl_Position = projectionMatrix*eye;
+        }`,
+      fragmentShader: `
+        varying vec2 at;
+        varying vec3 tint;
+        varying float shape, age;
+        void main(){
+          vec3 paper = vec3(3.2,2.7,1.9);
+          vec3 ink = tint*1.52;
+          float alpha;
+          if (shape < .5) {
+            // Uneven spokes peel off the rim, leaving the victim exposed.
+            float r = length(at);
+            float a = atan(at.y,at.x);
+            float edge = .27 + .48*age;
+            float ray = max(pow(abs(cos(a*3.+.54)),16.),.68*pow(abs(cos(a*5.-.8)),26.));
+            float outR = .34 + .62*ray + .25*age*(1.-ray);
+            float splash = (1.-smoothstep(outR-.03,outR,r))*smoothstep(.10+.66*age,.2+.66*age,r);
+            float band = abs(edge-r);
+            float cut = smoothstep(-.8,.15,sin(3.*a+age*3.1));
+            float arc = (1.-smoothstep(.032,.065,band))*cut;
+            ink = mix(ink,paper,max(splash*(1.-smoothstep(.12,.65,r)),arc*step(band,.013)*.7));
+            alpha = max(splash,arc)*(1.-age*age);
+          } else if (shape < 1.5) {
+            // One thick stroke with a thin parallel cut along each edge.
+            float w = 1.-at.x;
+            float d = abs(at.y-.23*at.x*w)/max(w,.035);
+            float core = 1.-smoothstep(.23,.44,d);
+            float sides = 1.-smoothstep(.042,.145,abs(d-.79));
+            ink = mix(ink,paper,core*.53);
+            alpha = (core+sides*.88+.32*max(0.,1.-d))*sqrt(w);
+          } else if (shape < 2.5) {
+            float a = age*2.9;
+            vec2 p = abs(mat2(cos(a),sin(a),-sin(a),cos(a))*at);
+            float star = min(p.x,p.y)*2.9 + max(p.x,p.y)*.65;
+            ink = mix(paper,ink,smoothstep(.1,.45,star));
+            alpha = (1.-smoothstep(.51,.61,star+.51*age*age))*(1.-age*age);
+          } else {
+            vec2 p = abs(at);
+            float mask = length(p);
+            if (shape < 3.5) {
+              mask = length(max(p*vec2(2.,1.)-vec2(1.38,.38),vec2(0.)))+.38;
+              p.x = abs(p.x*2.-.96);
+            }
+            float d = max(abs(p.x-p.y)*.71,max(p.x,p.y)-.35);
+            float aa = clamp(fwidth(d)*.5,.04,.22);
+            float crossEye = 1.-smoothstep(.2-aa,.2+aa,d);
+            ink = mix(vec3(.015,.006,.034),1.85*ink,crossEye);
+            alpha = 1.-smoothstep(.9,1.,mask);
+          }
+          gl_FragColor = vec4(ink,clamp(alpha,0.,1.));
+          #include <colorspace_fragment>
+        }`,
+    }),
+    48,
+  )
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.material.forceSinglePass = true
+  mesh.frustumCulled = mesh.visible = false
+  mesh.renderOrder = 2
+  return mesh
+}

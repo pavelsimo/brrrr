@@ -9,7 +9,9 @@ import { coreRadius, cores, openTicks } from './panic.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
-import { armour, finish, hazardPaint } from './malware.ts'
+import { armour, finish, flightShell, flightVane, hazardPaint } from './malware.ts'
+import { CacheMisses } from './cache-misses.ts'
+import { Knockouts } from './knockout.ts'
 import { aimMaterial, tetherMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
 
 const shell = hazardPaint()
@@ -48,7 +50,7 @@ function merge(parts: T.BufferGeometry[]) {
 
 // Rebuild a loaded model with one mesh per moving part. Pivots survive.
 const moving =
-  /^(interrupt_(body|wheels)|scoreboard_(base|head)|divergence_(body|coil)|leak_(dome|base)|conflict_(body|shield[LR])|miss_(body|rotor)|core_(shell|heart|petal\d)|packet_body|wall_(head|jaw|fan[LR]))$/
+  /^(interrupt_(body|wheels)|scoreboard_(base|head)|divergence_(body|coil)|leak_(dome|base)|conflict_(body|shield[LR])|core_(shell|heart|petal\d)|packet_body|wall_(head|jaw|fan[LR]))$/
 function sculpt(source: T.Object3D): T.Group {
   armour(source)
   const out = new T.Group()
@@ -94,15 +96,21 @@ function sculpt(source: T.Object3D): T.Group {
   return out
 }
 
-const families = ['interrupt', 'scoreboard', 'divergence', 'leak', 'conflict', 'miss', 'core', 'packet']
-type Model = { root: T.Group; parts: Map<string, T.Object3D>; body: T.Group; charge: { value: number } }
-const pools: Record<FoeKind, number> = {
+const families = ['interrupt', 'scoreboard', 'divergence', 'leak', 'conflict', 'core', 'packet']
+type Model = {
+  root: T.Group
+  parts: Map<string, T.Object3D>
+  body: T.Group
+  charge: { value: number }
+  airborne: boolean
+  joints: { part: T.Object3D; rest: T.Matrix4 }[]
+}
+const pools = {
   interrupt: 5,
   scoreboard: 4,
   divergence: 4,
   leak: 8,
   conflict: 3,
-  miss: 15,
 }
 const glow: Record<FoeKind, number> = {
   interrupt: 0xff4a28,
@@ -113,23 +121,22 @@ const glow: Record<FoeKind, number> = {
   miss: 0xff62b4,
 }
 const ease = T.MathUtils.smoothstep
-const m = new T.Matrix4()
-const v = new T.Vector3()
-const spin = new T.Euler()
+const twins = [-1, 1]
+const solo = [0]
 
 export class Threats {
   root = new T.Group()
   private models = new Map<string, T.Group>()
   private pool = new Map<FoeKind, Model[]>()
   private wakes = new PacketWakes()
+  private misses!: CacheMisses
   private packets: T.Group[] = []
 
   // Only live, ground-based enemies cast contact shadows. Both halves of a
   // Divergence pair have independent world transforms in the pool.
   deckEmitters(emit: (obj: T.Group, color: number) => void) {
     for (const [kind, models] of this.pool) {
-      if (kind === 'miss') continue
-      for (const model of models) if (model.root.visible) emit(model.root, glow[kind])
+      for (const model of models) if (model.root.visible && !model.airborne) emit(model.root, glow[kind])
     }
   }
   private tethers: T.Mesh[] = []
@@ -146,11 +153,8 @@ export class Threats {
   private returnLight = bright(amber)
   private returnRing = hoop(this.arena, this.returnLight, 1.65, 0.12, 0.2)
   private aims: T.Mesh[] = []
-  private shards = new T.InstancedMesh(
-    new T.OctahedronGeometry(0.23),
-    new T.MeshStandardMaterial({ roughness: 0.22, metalness: 0.44 }),
-    240,
-  )
+  private knockouts = new Knockouts()
+  private struck: Foe[] = []
   private field = new T.ShaderMaterial({
     uniforms: { clock: { value: 0 }, open: { value: 0 } },
     transparent: true,
@@ -171,20 +175,23 @@ export class Threats {
   })
   constructor(scene: T.Scene) {
     scene.add(this.root)
-    this.root.add(this.arena, this.shards, this.wakes.mesh)
-    this.shards.frustumCulled = false
-    this.shards.count = 0
+    this.root.add(this.arena, this.knockouts.mesh, this.wakes.mesh)
   }
 
   load(asset: T.Group) {
     for (const name of families) this.models.set(name, sculpt(asset.getObjectByName(name)!))
-    for (const kind of Object.keys(pools) as FoeKind[]) {
+    this.misses = new CacheMisses(
+      this.root,
+      sculpt(flightShell()).children[0] as T.Mesh,
+      sculpt(flightVane()).children[0] as T.Mesh,
+    )
+    for (const kind of Object.keys(pools) as (keyof typeof pools)[]) {
       const size = kind === 'divergence' ? pools[kind] * 2 : pools[kind]
       this.pool.set(
         kind,
         Array.from({ length: size }, () => {
           const model = this.make(kind)
-          if (kind !== 'miss') halo(model.body, glow[kind], 3.6, 0.12, 0, 0.8)
+          halo(model.body, glow[kind], 3.6, 0.12, 0, 0.8)
           return model
         }),
       )
@@ -243,16 +250,27 @@ export class Threats {
         if (part instanceof T.Mesh) part.material = paint
       })
     }
-    return { root, parts, body, charge }
+    const joints = body.children
+      .filter((part) => moving.test(part.name))
+      .map((part) => {
+        part.updateMatrix()
+        return { part, rest: part.matrix.clone() }
+      })
+    return { root, parts, body, charge, joints, airborne: false }
   }
 
   private pose(g: Game, f: Foe, model: Model, t: number, reduced: boolean) {
     const { root, parts, body } = model
+    if (model.airborne) {
+      root.rotation.set(0, 0, 0, 'YXZ')
+      for (const { part, rest } of model.joints) rest.decompose(part.position, part.quaternion, part.scale)
+    }
+    model.airborne = f.dead
     root.visible = true
     root.position.copy(world(f.p))
     if (g.boss.lift) root.position.y += g.boss.elevation(f.p.x - g.boss.center.x, f.p.z - g.boss.center.z)
     root.rotation.y = Math.atan2(f.dir.x, -f.dir.z)
-    const age = g.tick - f.since
+    const age = (f.dead ? f.burstAt : g.tick) - f.since
     // Pop in from the floor when a wave is summoned.
     const born = reduced || f.seen < 0 ? 1 : ease(g.tick - f.seen, -1, 26)
     const size = f.size * born
@@ -262,6 +280,7 @@ export class Threats {
     switch (f.kind) {
       case 'interrupt': {
         const wheels = parts.get('interrupt_wheels')!
+        wheels.rotation.x = 0
         if (f.state === 'windup') {
           // Paw the ground and lean back, then lower the horns.
           const u = Math.min(1, age / windup)
@@ -273,8 +292,9 @@ export class Threats {
           body.rotation.x = 0.13
           wheels.rotation.x = reduced ? 0 : t * 48
         } else if (f.state === 'stun') {
-          body.rotation.z = reduced ? 0.16 : 0.16 * Math.sin(t * 9)
+          body.rotation.z = reduced ? 0.16 : 0.24 * Math.sin(t * 9)
           body.rotation.y = reduced ? 0 : 0.3 * Math.sin(t * 5)
+          if (!reduced) wheels.rotation.x = 6 * ease(age, 0, 40)
         } else body.position.y = 0.04 * bob
         break
       }
@@ -298,20 +318,23 @@ export class Threats {
         break
       }
       case 'conflict': {
-        const a = f.state === 'open' ? 1.7 * ease(age, 0, 12) * (1 - ease(age, 100, 120)) : 0
+        const recoil = reduced ? 0 : 0.65 * Math.sin(age * 0.17) * (1 - ease(age, 6, 32))
+        const a = f.state === 'open' ? (1.7 + recoil) * ease(age, 0, 12) * (1 - ease(age, 100, 120)) : 0
         parts.get('conflict_shieldL')!.rotation.y = -a
         parts.get('conflict_shieldR')!.rotation.y = a
         body.position.y = 0.05 * Math.abs(bob)
         break
       }
-      case 'miss':
-        parts.get('miss_rotor')!.rotation.y = reduced ? 0 : t * 38
-        body.rotation.x = 0.16 + bob * 0.06
-        body.rotation.z = 0.24 * bob
-        body.position.y = 0.056 * bob
-        break
     }
     root.scale.setScalar(size)
+    if (!f.dead && (f.state === 'open' || f.state === 'stun')) {
+      // The first hit can open the armour without destroying the enemy.
+      if (!reduced) {
+        const press = 0.46 * (1 - ease(age, 3, 13)) - 0.17 * ease(age, 3, 13) * (1 - ease(age, 13, 27))
+        root.scale.set(1 + press * 0.52, 1 - press, 1 + press * 0.31).multiplyScalar(size)
+      }
+      this.knockouts.dazed(f, parts)
+    }
   }
 
   update(g: Game, t: number, reduced: boolean, air: T.Color, low = false) {
@@ -324,40 +347,27 @@ export class Threats {
       return this.pool.get(kind)![n]
     }
     let tethers = 0,
-      aims = 0,
-      sparks = 0
+      aims = 0
     const { list, packets } = g.encounters.foes
     this.wakes.update(packets, reduced, g.tick)
-    const tint = new T.Color()
+    this.misses.begin()
+    this.knockouts.begin()
+    this.struck.length = 0
     for (const f of list) {
       const ahead = f.p.z - g.p.z
       if (ahead > 95 || ahead < -24) continue
+      if (f.kind === 'miss') {
+        this.misses.draw(g, f, reduced, low)
+        continue
+      }
       if (f.dead) {
-        // Burst into the threads and scrap it was made of.
-        const age = (g.tick - f.burstAt) / HZ
-        if (age < 0.7 && !reduced) {
-          const n = f.kind === 'miss' ? 6 : 16
-          for (let i = 0; i < n && sparks < 240; i++) {
-            const a = i * 2.4,
-              speed = 3 + (i % 5) * 1.5
-            const y = 0.8 + (4 + (i % 4) * 1.4) * age - 13 * age * age
-            const k = f.size * (1 - age / 0.7)
-            // Cool fragments tumble among streaks of hot material.
-            const hot = !f.crashed && i % 3 !== 0
-            tint.setHex(hot ? glow[f.kind] : i % 2 ? 0xb4cdec : 0x394659)
-            if (hot) tint.multiplyScalar(2.6)
-            m.makeRotationFromEuler(spin.set(age * 11 + i, a + age * 9, a))
-              .scale(v.set(0.52 * k, k * (hot ? 2.45 : 1.28), k * (hot ? 0.35 : 1)))
-              .setPosition(f.p.x + Math.sin(a) * speed * age, f.p.y + y, -f.p.z + Math.cos(a) * speed * age)
-            this.shards.setMatrixAt(sparks, m)
-            this.shards.setColorAt(sparks++, tint)
-          }
-        }
+        if (f.strike && g.tick - f.burstAt < HZ * (reduced ? 0.21 : low || g.boss.active ? 0.49 : 0.72))
+          this.struck.push(f)
         continue
       }
       if (f.kind === 'divergence') {
         const w = f.gap(g.tick)
-        for (const side of [-1, 1]) {
+        for (const side of twins) {
           const model = take('divergence')
           if (!model) break
           this.pose(g, f, model, t, reduced)
@@ -383,15 +393,27 @@ export class Threats {
         aim.scale.set(1.9 * f.size, 1, 22 * ease(u, 0, 0.8))
       }
     }
+    this.misses.finish()
+    // Active threats get first pick. Use only idle rigs for the follow-through.
+    let budget = low ? 2 : 4
+    for (const f of this.struck) {
+      const pair = f.kind === 'divergence'
+      const sides = pair ? twins : solo
+      if (sides.length > budget || (used.get(f.kind) ?? 0) + sides.length > this.pool.get(f.kind)!.length)
+        continue
+      budget -= sides.length
+      for (const side of sides) {
+        const model = take(f.kind)!
+        this.pose(g, f, model, f.burstAt / HZ, reduced)
+        if (pair) model.root.position.x += side * f.gap(f.burstAt)
+        this.knockouts.draw(g, f, model.root, model.parts, glow[f.kind], side, reduced, low)
+      }
+    }
+    this.knockouts.finish()
     for (const [kind, models] of this.pool)
       models.forEach((model, i) => i >= (used.get(kind) ?? 0) && (model.root.visible = false))
     this.tethers.forEach((q, i) => (q.visible = i < tethers))
     this.aims.forEach((q, i) => (q.visible = i < aims))
-    this.shards.count = sparks
-    if (sparks) {
-      this.shards.instanceMatrix.needsUpdate = true
-      if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true
-    }
     this.packets.forEach((q, i) => {
       const p = packets[i]
       q.visible = !!p

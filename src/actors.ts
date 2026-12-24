@@ -3,6 +3,7 @@ import { faceplate } from './livery.ts'
 import { pickups as catalog } from './pickups.ts'
 import { spark, WeaponView } from './weapon-view.ts'
 import { impact } from './boss-effects.ts'
+import { throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
 import { slot } from './sim.ts'
 import { courses, type Power } from './levels.ts'
@@ -413,6 +414,7 @@ export class Actors {
     return u
   }
   shards = new T.InstancedMesh(new T.OctahedronGeometry(0.168), eyes, 12 * this.bots.length)
+  low = false
   private crashes = new T.Group()
   private impacts: { root: T.Group; play: ReturnType<typeof impact> }[] = []
   private weapons: WeaponView
@@ -558,14 +560,22 @@ export class Actors {
     this.bots.forEach((pair, i) => {
       const bot = enc.bots[i]
       pair.forEach(({ g, cargo, fan }, n) => {
-        g.visible = !!bot && !bot.dead && Number(bot.spec.kind === 'collector') === n
+        g.visible =
+          !!bot &&
+          (!bot.dead || (!!bot.strike && game.tick - bot.burstAt < 0.72 * HZ)) &&
+          Number(bot.spec.kind === 'collector') === n
         if (!g.visible) return
         g.position.copy(world(bot.p))
-        g.rotation.z = reduced ? 0 : Math.sin(t * 6 + i) * 0.08
-        g.rotation.y = Math.atan2(game.p.x - bot.p.x, bot.p.z - game.p.z) * 0.62
+        g.rotation.set(
+          0,
+          Math.atan2(game.p.x - bot.p.x, bot.p.z - game.p.z) * 0.62,
+          reduced ? 0 : Math.sin(t * 6 + i) * 0.08,
+          'XYZ',
+        )
         cargo.visible = !!bot.caught
         fan.rotation.z = reduced ? 0 : -t * (bot.caught ? 12 : 7)
-        if (!reduced && n === 0) {
+        if (bot.dead) throwPatrol(g, bot, game.tick, reduced, this.low)
+        else if (!reduced && n === 0) {
           // Anticipate the spring launch and compress on return. The top
           // of the shell stays within a few centimeters of its stomp plane.
           const phase = t * 4.6 + bot.spec.z

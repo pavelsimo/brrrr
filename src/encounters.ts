@@ -3,7 +3,7 @@ import { Hazards } from './hazards.ts'
 import { HZ, dist, type Surface, type Point } from './course.ts'
 import type { Course, EnemySpec, Power } from './levels.ts'
 import { scatter } from './rescue.ts'
-import { Foes, type Foe } from './foes.ts'
+import { Foes, type Foe, type Strike } from './foes.ts'
 import type { Game } from './sim.ts'
 
 export class Bot {
@@ -13,6 +13,7 @@ export class Bot {
   caught = 0
   burstAt = -1
   crashed = false
+  strike?: Strike
   get dead() {
     return this.burstAt >= 0
   }
@@ -102,7 +103,7 @@ export class Encounters {
         if (tick === 0) Object.assign(bot.previous, bot.p)
       }
   }
-  smash(g: Game, bot: Bot | Foe) {
+  smash(g: Game, bot: Bot | Foe, stomp = false) {
     if (bot.dead) return
     if (!(bot instanceof Bot)) {
       // A bolt only staggers something as big as a boss.
@@ -111,6 +112,7 @@ export class Encounters {
       return
     }
     bot.burstAt = g.tick
+    bot.strike = { ...g.p, move: stomp ? 'stomp' : 'smash' }
     this.smashed++
     const saved = g.join(bot.caught)
     bot.caught = 0
@@ -121,6 +123,7 @@ export class Encounters {
     // A collision destroys the bot without awarding a smash or a clean link.
     bot.burstAt = g.tick
     bot.crashed = true
+    bot.strike = { ...g.p, move: 'crash' }
     // Feel the impact even with just 07 left. Keep airborne jumps reachable.
     if (g.ground && !g.overclock) {
       g.v.x *= 0.3
@@ -203,7 +206,7 @@ export class Encounters {
       const ram = g.armored && d < 2.55 && p.y >= q.y - 1.6 && p.y <= top + 0.4
       if (stomp || ram || ((g.armored || g.clone) && touching)) {
         if (g.clone && !stomp) this.hazards.shieldHit = g.tick
-        this.smash(g, bot)
+        this.smash(g, bot, stomp)
         if (stomp && !g.armored && !g.ride && !g.glide && !g.overclock && g.rail < 0) {
           p.y = top
           g.launch(8.7)
