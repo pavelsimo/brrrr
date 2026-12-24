@@ -13,7 +13,7 @@ export function linkage(
 ) {
   const cat = level === 'ampere'
   const siege = level === 'blackwell'
-  if (!cat && !siege && level !== 'maxwell' && level !== 'pascal') return () => {}
+  if (!cat && !siege && level !== 'pascal') return () => {}
   const rig = new T.InstancedMesh(
     new T.CylinderGeometry(1, 1, 1, 10),
     new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.48, flatShading: true }),
@@ -27,7 +27,7 @@ export function linkage(
   const pinA = new T.Vector3(),
     pinB = new T.Vector3()
   const metal = new T.Color(0x302a4b)
-  const jacket = new T.Color(cat ? 0x7432d8 : siege ? 0x482b62 : level === 'maxwell' ? 0xb22325 : 0x148b91)
+  const jacket = new T.Color(cat ? 0x7432d8 : siege ? 0x482b62 : 0x148b91)
   const gold = new T.Color(cat ? 0xd4d8ff : 0xffae33)
   const silver = new T.Color(0xb7bed1)
   const light = new T.Color(cat ? 0x39fffc : siege ? 0xff285e : 0xffe235).multiplyScalar(2.4)

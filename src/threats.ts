@@ -351,6 +351,8 @@ export class Threats {
     for (const f of list) {
       const ahead = f.p.z - g.p.z
       if (ahead > 95 || ahead < -24) continue
+      // Overheat himself is the stampede collider's rig and warning.
+      if (g.level === 'maxwell' && g.boss.active && g.boss.panic?.foes.includes(f)) continue
       if (f.kind === 'miss') {
         this.misses.draw(g, f, reduced, low)
         continue

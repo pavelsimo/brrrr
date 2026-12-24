@@ -407,7 +407,7 @@ export class Slipstream {
   }
 }
 
-export function locatorIcon(numbered: boolean) {
+function locatorIcon() {
   const icon = document.createElement('canvas')
   icon.width = icon.height = 128
   const ctx = icon.getContext('2d')!
@@ -430,19 +430,10 @@ export function locatorIcon(numbered: boolean) {
   ctx.strokeStyle = '#10172a'
   ctx.lineWidth = 7
   ctx.beginPath()
-  if (numbered) {
-    ctx.roundRect(40, 47, 17, 29, 5)
-    ctx.moveTo(67, 47)
-    ctx.lineTo(87, 47)
-    ctx.lineTo(74, 79)
-  } else {
-    // A lip passing across the chassis must never print a second "07".
-    for (const y of [44, 61]) {
-      ctx.moveTo(43, y)
-      ctx.lineTo(64, y + 14)
-      ctx.lineTo(85, y)
-    }
-  }
+  ctx.roundRect(40, 47, 17, 29, 5)
+  ctx.moveTo(67, 47)
+  ctx.lineTo(87, 47)
+  ctx.lineTo(74, 79)
   ctx.stroke()
   const map = new T.CanvasTexture(icon)
   map.colorSpace = T.SRGBColorSpace
@@ -454,7 +445,7 @@ export function locatorIcon(numbered: boolean) {
 export function bossLocator() {
   const sprite = new T.Sprite(
     new T.SpriteMaterial({
-      map: locatorIcon(true),
+      map: locatorIcon(),
       fog: false,
       depthWrite: false,
       depthFunc: T.GreaterDepth,
@@ -467,6 +458,115 @@ export function bossLocator() {
   return sprite
 }
 
+// In the pilot's silhouette, reopen a fraction of the foreground depth
+// samples. The deck remains continuous across the descending chassis.
+export function fallWindow() {
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: { size: { value: 1 }, falling: { value: false } },
+      depthFunc: T.GreaterDepth,
+      alphaToCoverage: true,
+      vertexShader: `
+        uniform float size;
+        varying vec2 offset;
+        void main(){
+          offset = position.xy * 1.68;
+          vec4 eye = modelViewMatrix * vec4(0.,0.,0.,1.);
+          eye.xy += offset * size;
+          eye.xyz *= 1. - 1.1 * size / min(eye.z, -0.1);
+          gl_Position = projectionMatrix * eye;
+        }`,
+      fragmentShader: `
+        uniform bool falling;
+        varying vec2 offset;
+        void main(){
+          float body = 1.-smoothstep(.85,1.49,length(offset));
+          float line = step(1.,mod(floor(gl_FragCoord.y),4.));
+          // A downward tick distinguishes a fall from a successful catch.
+          float bar = abs(offset.y + 1.34 - .5*abs(offset.x));
+          float down = falling ? 1.-smoothstep(.055,.105,max(bar,abs(offset.x)-.35)) : 0.;
+          float coverage = max(down,body * (.32+.43*line));
+          if (coverage < .02) discard;
+          gl_FragColor = vec4(mix(vec3(.007,.019,.057),vec3(1.,.32,.055),down),coverage);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  )
+  mesh.frustumCulled = false
+  mesh.renderOrder = 12
+  mesh.visible = false
+  return mesh
+}
+
+// Keep the centre on the actual forecast. When the shot lines up with
+// the pilot, open the two sides just enough to read around the hull.
+export function landingGuide() {
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(4, 4).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      uniforms: {
+        pilot: { value: new T.Vector3() },
+        ink: { value: new T.Color() },
+        miss: { value: false },
+        lock: { value: 0 },
+      },
+      // Write the forecast depth even over a void, so the far-distance
+      // fog pass won't erase the half of an X that hangs off the lip.
+      alphaToCoverage: true,
+      depthFunc: T.AlwaysDepth,
+      vertexShader: `
+        uniform vec3 pilot;
+        uniform float lock;
+        uniform bool miss;
+        varying vec2 local;
+        varying float overlap;
+        void main(){
+          vec3 at = (viewMatrix * vec4(pilot,1.)).xyz;
+          vec3 target = (modelViewMatrix * vec4(0.,0.,0.,1.)).xyz;
+          float scale = target.z / min(at.z,-.1);
+          vec2 delta = target.xy / max(.1,scale) - at.xy;
+          overlap = 1. - smoothstep(.48,1.54,length(delta*vec2(.88,1.09)));
+          local = position.xz;
+          vec2 stretch = 1. + (miss ? vec2(.0,.32) : vec2(.44,.16)) * overlap;
+          vec2 pad = local * stretch * clamp(scale,.93,1.28) * (1.-.26*lock*(1.-overlap));
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pad.x,0.,pad.y,1.);
+        }`,
+      fragmentShader: `
+        uniform vec3 ink;
+        uniform bool miss;
+        varying vec2 local;
+        varying float overlap;
+        void main(){
+          vec2 p = abs(local);
+          float d;
+          if (miss) {
+            // Part the X into two inward arrows as the pilot crosses it.
+            p.x = max(0.,p.x-.9*overlap);
+            vec2 crossbar = vec2(p.x+p.y,abs(p.x-p.y))*.7071;
+            d = max(max(crossbar.x-.91,crossbar.y-.124),.9*overlap-abs(local.x)-.08);
+          } else {
+            float radius = length(p);
+            float arc = max(abs(radius-.86)-.076,max(.15-p.y,.15+.46*overlap-p.x));
+            // Inward ticks remain visible either side of the battery
+            // until the final frames of the approach.
+            float tick = max(abs(p.x-1.06-.65*p.y)-.075,p.y-.21);
+            d = min(min(arc,radius-.132+.22*overlap),tick+.16*(1.-overlap));
+          }
+          float aa = clamp(.58*fwidth(d),.005,.06);
+          float alpha = 1.-smoothstep(.064-aa,.064+aa,d);
+          if (alpha < .01) discard;
+          vec3 color = mix(ink,vec3(.003,.011,.036),smoothstep(-aa,aa,d));
+          gl_FragColor = vec4(color,alpha);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  )
+  mesh.renderOrder = 14
+  mesh.visible = false
+  return mesh
+}
+
 // The shield copies and companion packs are holograms, so the floor and
 // the player's real formation remain visible through each projected body.
 export function holograms() {
@@ -475,16 +575,22 @@ export function holograms() {
     new T.ShaderMaterial({
       depthWrite: false,
       transparent: true,
-      uniforms: { copies: { value: 0 } },
+      uniforms: { copies: { value: 0 }, pilot: { value: new T.Vector3() } },
       vertexShader: `
         uniform float copies;
+        uniform vec3 pilot;
         varying vec3 local,tint;
-        varying float edge, streak;
+        varying float edge, streak, visibility;
         void main(){
           local = position/vec3(.197,.1625,.161);
           tint = instanceColor;
           streak = step(copies,float(gl_InstanceID));
           vec4 eye = modelViewMatrix*instanceMatrix*vec4(position,1.);
+          // Project onto the pilot's plane. Clear just the holograms
+          // between the lens and the chassis, even on a banked turn.
+          vec3 at = (viewMatrix*vec4(pilot,1.)).xyz;
+          float gap = length(eye.xy * (at.z / min(-.1,eye.z)) - at.xy);
+          visibility = 1. - smoothstep(.05,.5,eye.z-at.z) * (1.-smoothstep(.65,1.5,gap));
           vec3 n = normalMatrix*normal;
           edge = pow(1.-clamp(dot(n,-normalize(eye.xyz)),0.,1.),1.8);
           gl_Position = projectionMatrix*eye;
@@ -492,7 +598,7 @@ export function holograms() {
       `,
       fragmentShader: `
         varying vec3 local,tint;
-        varying float edge, streak;
+        varying float edge, streak, visibility;
         void main(){
           vec3 p = abs(local);
           float panel = smoothstep(.83,.96,p.z)*(1.-smoothstep(.48,.63,p.y));
@@ -502,6 +608,7 @@ export function holograms() {
           vec3 col = tint*(shade+crown*.87+edge*2.+eyes*1.65)+eyes*.61;
           float alpha = min(.91,.42+.45*edge+.41*eyes+.13*crown);
           gl_FragColor = mix(vec4(col,alpha),vec4(tint,.71),streak);
+          gl_FragColor.a *= visibility;
           #include <colorspace_fragment>
         }
       `,

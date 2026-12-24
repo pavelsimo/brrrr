@@ -18,6 +18,7 @@ import {
   tau,
 } from './geometry.ts'
 import { accents } from './arena-deck.ts'
+import { liftSupport } from './board.ts'
 import type { Game } from './sim.ts'
 
 // A scrim filters the bright shafts in the course beyond the arena.
@@ -50,7 +51,10 @@ function scrim(arena: T.Group, color: number) {
         float falloff=exp(-abs(p.y-6.)*.11);
         float beam=exp(-abs(x-14.)*.74)+.35*exp(-abs(x-16.)*3.);
         mist += (tone*.19+vec3(.025,.037,.09))*beam*falloff;
-        gl_FragColor=vec4(mist,.88*opacity);
+        // This transparent scrim has no depth in the atmospheric pass.
+        // Fade it locally on approach so it cannot cut a hole in the sky.
+        float distanceToEye = 1./gl_FragCoord.w;
+        gl_FragColor=vec4(mist,.88*opacity*(1.-smoothstep(27.,62.,distanceToEye)));
         #include <colorspace_fragment>
       }`,
   })
@@ -91,6 +95,7 @@ export function scenery(arena: T.Group, game: Game) {
     }
     // Recess the plinth behind the vertical face of each machine.
     box(base, black, 8.4, 15, 3.2, 0, -6, -2.4)
+    liftSupport(base, game.course.arena.y, secondary)
     for (let i = 0; i < 5; i++) {
       box(base, paint, 8.7, 0.74, 3.5, 0, -4 - i * 1.6, -2.26)
       box(base, secondary, 6.65, 0.12, 0.1, 0, -4.5 - i * 1.6, -0.62)

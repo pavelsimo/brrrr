@@ -1,111 +1,13 @@
+import { contact, release } from './arena-joints.ts'
+import { machineRig } from './arena-machines.ts'
 import * as T from 'three'
-import { beamStart, type Boss } from './boss.ts'
+import { beamStart } from './boss.ts'
 import { followThrough } from './arena-linkage.ts'
 import type { Game } from './sim.ts'
 import type { Level } from './levels.ts'
 
 const rise = T.MathUtils.smoothstep
 const pulse = (t: number, a: number, b: number, c: number, d: number) => rise(t, a, b) * (1 - rise(t, c, d))
-
-// Sample the support hull once in bind space. Tight points matter here:
-// the bounding box of an outstretched feather would stop the wing midair.
-function support(node: T.Object3D) {
-  const tips: T.Vector3[] = []
-  const v = new T.Vector3()
-  if (node instanceof T.Mesh) {
-    const points = node.geometry.getAttribute('position')
-    const seen = new Set<number>()
-    for (let i = 0; i < 27; i++) {
-      const x = (i % 3) - 1,
-        y = (Math.floor(i / 3) % 3) - 1,
-        z = Math.floor(i / 9) - 1
-      let best = -Infinity,
-        index = 0
-      for (let j = 0; j < points.count; j++) {
-        const d = points.getX(j) * x + points.getY(j) * y + points.getZ(j) * z
-        if (d > best) {
-          best = d
-          index = j
-        }
-      }
-      if (!seen.has(index)) tips.push(v.fromBufferAttribute(points, index).clone())
-      seen.add(index)
-    }
-  }
-  return tips
-}
-
-function contact(node: T.Object3D) {
-  const own = support(node)
-  const children = node.children.filter((c) => c instanceof T.Mesh).map((c) => ({ c, tips: support(c) }))
-  const matrix = new T.Matrix4(),
-    local = new T.Matrix4(),
-    inverse = new T.Matrix4()
-  const v = new T.Vector3(),
-    up = new T.Vector3()
-  function depth(b: Boss, points: T.Vector3[], m: T.Matrix4) {
-    let push = -Infinity
-    for (const point of points) {
-      v.copy(point).applyMatrix4(m)
-      if (v.y < 1.72 - push) push = Math.max(push, 0.12 + b.elevation(v.x, -v.z) - v.y)
-    }
-    return push
-  }
-  return (b: Boss, parent: T.Matrix4, plant = 0) => {
-    node.updateMatrix()
-    matrix.multiplyMatrices(parent, node.matrix)
-    let push = depth(b, own, matrix)
-    for (const { c, tips } of children) {
-      if (!c.visible) continue
-      c.updateMatrix()
-      local.multiplyMatrices(matrix, c.matrix)
-      push = Math.max(push, depth(b, tips, local))
-    }
-    const dy = Math.max(-plant, push)
-    if (dy) node.position.addScaledVector(up.setFromMatrixColumn(inverse.copy(parent).invert(), 1), dy)
-  }
-}
-
-// A pauldron, a pincer and a fan of flight feathers have different pivots.
-// Save the socket in arena space at impact, then let the armor fly free.
-function release(fx: T.Group, guard: T.Mesh, s: number) {
-  const shell = guard.clone()
-  const clear = contact(shell)
-  const ground = new T.Matrix4()
-  fx.add(shell)
-  shell.visible = false
-  const p = new T.Vector3(),
-    q = new T.Quaternion(),
-    k = new T.Vector3(),
-    m = new T.Matrix4()
-  let owner: Boss | undefined,
-    at = -1
-  return (b: Boss, threshold: number, still: boolean) => {
-    const age = b.contactAge
-    const broken = b.damage > threshold || (b.damage === threshold && age >= 0)
-    shell.visible = broken && !still && b.damage === threshold && age < 65
-    if (!shell.visible) {
-      owner = undefined
-      return
-    }
-    if (owner !== b || at !== b.lastHit) {
-      owner = b
-      at = b.lastHit
-      guard.updateWorldMatrix(true, false)
-      m.copy(fx.parent!.matrixWorld).invert().multiply(guard.matrixWorld).decompose(p, q, k)
-    }
-    const u = age / 65
-    shell.position.copy(p)
-    shell.position.x += s * u * 10
-    shell.position.y += u * (11 - 15 * u)
-    shell.position.z += u * 2
-    shell.quaternion.copy(q)
-    shell.rotateZ(-s * u * 4.5)
-    shell.rotateX(u * 3.1)
-    shell.scale.copy(k).multiplyScalar(1 - rise(u, 0.38, 1))
-    clear(b, ground)
-  }
-}
 
 export function performanceRig(
   arena: T.Group,
@@ -139,6 +41,8 @@ export function performanceRig(
   }
   const pieces = frame.children.slice() as T.Mesh[]
   for (const mesh of pieces) mesh.material = steel
+  if (level === 'maxwell' || level === 'rubin' || level === 'tesla')
+    return machineRig(fx, core, head, wings, frame, pieces, level)
   const part = (name: string) => frame.getObjectByName(level + name) as T.Mesh
   const chest = part('Chest')
   const beak = part('Beak')
@@ -171,6 +75,10 @@ export function performanceRig(
     inverse = new T.Matrix4()
   const fist = new T.Vector3(),
     backward = new T.Vector3()
+  const upright = new T.Quaternion(),
+    pitch = new T.Euler()
+  const origin = new T.Vector3(),
+    span = new T.Vector3()
   const blend = followThrough([core, head, ...wings])
   return (g: Game, time: number, still: boolean, back: T.Group) => {
     const b = g.boss,
@@ -245,9 +153,9 @@ export function performanceRig(
         const wind = power * pull,
           drive = power * strike
         wing.position.set(
-          s * (2.03 + 0.51 * wind + 0.63 * drive + 1.07 * open + 0.88 * hit),
+          s * (2.03 + 0.51 * wind + 0.63 * drive + 1.07 * open + 0.88 * hit + 1.56 * fall),
           -0.72 + 1.34 * wind - 2.42 * drive - 0.59 * hit - 2.1 * fall,
-          0.28 - 1.29 * wind + 2.15 * drive + 0.7 * hit + 0.53 * stagger,
+          0.28 - 1.29 * wind + 2.15 * drive + 0.7 * hit + 0.53 * stagger - 1.21 * fall,
         )
         wing.rotation.set(
           -0.46 * wind + 0.56 * drive - 0.47 * hit + 0.63 * fall,
@@ -344,18 +252,24 @@ export function performanceRig(
       if (!still) core.rotation.z += fall * 1.48
     }
     blend(b, still)
-    if (!press && !bird) {
-      const flat = 1 - rise(core.rotation.x, -1.54, -0.48)
-      frame.rotation.x = flat * 1.57
-      // Tuck the lock behind the visor before the sweep hits the
-      // deck. Otherwise the foot stops push its badge over the eye.
-      const tuck = (1 - rise(core.position.y, 2.5, 5.2)) * (1 - flat)
-      frame.position.set(0, flat * 2.15, flat * 3.7 - 2.32 * tuck)
-      frame.scale.setScalar(1 - flat * 0.32)
-      for (const { foot, s } of arms) foot.rotation.x = flat * (-0.86 + 0.25 * s * breathe)
-    }
     core.updateMatrix()
-    frame.updateMatrix()
+    if (!press && !bird) {
+      // The visor rolls independently over a grounded chassis. Use
+      // an upright world frame so the deck stops can't lever either
+      // boot or the key plate through the visor during a recovery.
+      const flat = 1 - rise(core.rotation.x, -1.54, -0.48)
+      const low = 1 - rise(core.position.y, 1.8, 5.25)
+      const tuck = Math.max(flat, low)
+      origin.copy(core.position)
+      origin.z -= 1.33 + tuck * 2.85
+      origin.y = Math.max(core.position.y, 2.48)
+      span.setScalar(core.scale.x * (0.95 - 0.4 * tuck))
+      upright.setFromEuler(pitch.set(0, core.rotation.y * 0.64, 0.09 * Math.sin(core.rotation.z)))
+      frame.matrixAutoUpdate = false
+      frame.matrix.compose(origin, upright, span).premultiply(inverse.copy(core.matrix).invert())
+      frame.matrixWorldNeedsUpdate = true
+      for (const { foot, s } of arms) foot.rotation.x = flat * (-0.86 + 0.25 * s * breathe)
+    } else frame.updateMatrix()
     lower.multiplyMatrices(core.matrix, frame.matrix)
     legs(b, lower)
     for (const { s, wing, ankle, wrist, shed } of arms) {

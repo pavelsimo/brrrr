@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { skies, type Sky } from './atmosphere.ts'
 import { add, batch, box, metal, localLights } from './geometry.ts'
 import type { Course } from './levels.ts'
 
@@ -35,9 +36,15 @@ export function prismPaint(color: number) {
 
 // Circuit boards seen edge-on. Address the window grid in world units so
 // independent blocks, their setbacks and antenna housings share a floor pitch.
-export function facade(tint: number, clock = { value: 0 }) {
+export function facade(tint: number, clock = { value: 0 }, sky = skies.hopper) {
   return new T.ShaderMaterial({
-    uniforms: { tint: { value: new T.Color(tint) }, clock },
+    uniforms: {
+      tint: { value: new T.Color(tint) },
+      clock,
+      daylight: sky.daylight,
+      radiance: sky.radiance,
+      fogTint: sky.air,
+    },
     vertexShader: `
       varying vec3 point, side;
       void main(){
@@ -48,7 +55,7 @@ export function facade(tint: number, clock = { value: 0 }) {
     `,
     fragmentShader: `
       varying vec3 point, side;
-      uniform vec3 tint;
+      uniform vec3 tint, daylight, radiance, fogTint;
       uniform float clock;
       float hash(vec2 p) {
         vec3 q = fract(p.xyx*vec3(.1031,.103,.0973));
@@ -76,8 +83,8 @@ export function facade(tint: number, clock = { value: 0 }) {
         float row = hash(vec2(bay.x,cell.y));
         float n = hash(cell);
         float current = cos(clock*.046+cell.x*.24+row*23.);
-        vec3 cold = mix(vec3(.05,.46,1.),tint,.1);
-        vec3 warm = vec3(1.,.303,.082);
+        vec3 cold = mix(vec3(.05,.46,1.),tint,.19);
+        vec3 warm = mix(vec3(1.,.303,.082),radiance,.51);
         vec3 windows = mix(cold,warm,step(.67,section));
         float powered = smoothstep(.91,1.01,n+.37*row+.038*current);
         float detail = 1.-smoothstep(.15,.83,max(pixel.x,pixel.y));
@@ -92,8 +99,8 @@ export function facade(tint: number, clock = { value: 0 }) {
         body += roof*(vec3(.011,.026,.057)+.08*cold*trace);
         float floorFog = smoothstep(-1.,15.,-point.y);
         float air = smoothstep(25.,89.,distance(point,cameraPosition));
-        body += vec3(.021,.008,.036)*air+vec3(.002,.021,.063)*floorFog;
-        body += vec3(.21,.036,.014)*air*pow(max(0.,dot(dir,normalize(vec3(-.18,.13,-1.)))),12.);
+        body += fogTint*(.21*air+.31*floorFog);
+        body += radiance*.15*air*pow(max(0.,dot(dir,daylight)),12.);
         gl_FragColor = vec4(body,1.);
         #include <colorspace_fragment>
       }
@@ -158,10 +165,10 @@ function traffic(root: T.Group, length: number, clock: { value: number }) {
 
 // Short substations below the course and a second district above the
 // outer wall. Reserve the central canyon for the lanes and their effects.
-export function district(root: T.Group, course: Course, clock: { value: number }) {
+export function district(root: T.Group, course: Course, clock: { value: number }, sky: Sky) {
   const length = course.finish + 23
   const blocks = add(root, new T.Group())
-  const shell = facade(course.color, clock)
+  const shell = facade(course.color, clock, sky)
   const dispatch = course.terrain.find((s) => s.id === 'dispatch')!
   let seed = course.color
   function random() {

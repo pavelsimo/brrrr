@@ -163,6 +163,29 @@ function trestle(group: T.Group, s: Surface) {
   for (let n = 0; n < 4; n++) box(group, steel, core + 0.39, 0.21, depth + 0.4, x, y - 4.45 - 1.6 * n, z)
 }
 
+// Viewed from the lift, the feet of the two motor housings are ten
+// metres overhead. Carry them down to the valley on open steel frames.
+// The gap between the two rails leaves the distant city visible.
+export function liftSupport(group: T.Group, height: number, strip: T.Material) {
+  const top = -13.5
+  const span = Math.max(34, height + 6)
+  box(group, steel, 8.67, 0.53, 3.46, 0, top, -2.4)
+  box(group, black, 6.4, 1.3, 2.92, 0, top - 0.82, -2.4)
+  for (const side of [-1, 1]) {
+    const brace = box(group, steel, 0.66, 4.3, 1.37, side * 2.95, top - 1.76, -2.45)
+    brace.rotation.z = -side * 0.53
+    const y = top - span * 0.5
+    box(group, black, 1.17, span, 2.5, side * 1.78, y, -2.42)
+    box(group, steel, 0.69, span, 0.49, side * 1.78, y, -1.13)
+    box(group, strip, 0.135, 9.2, 0.08, side * 1.78, top - 6, -0.86)
+  }
+  for (let i = 0; i < 7; i++) {
+    const y = top - 3.65 - i * 4.25
+    box(group, steel, 4.97, 0.43, 2.97, 0, y, -2.29)
+    box(group, black, 0.43, 5.37, 0.65, 0, y - 2.12, -1.65).rotation.z = i % 2 ? 0.7 : -0.7
+  }
+}
+
 export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level?: Level) {
   const w = s.w!,
     d = s.d!,

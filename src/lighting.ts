@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Sky } from './atmosphere.ts'
 import { bank, center, edge, openings, type Tunnel } from './tunnel.ts'
 
 // Bake the warm horizon and luminous strips on the two banks of the canyon
@@ -60,7 +61,9 @@ export class RaceLighting {
   private sun = new T.DirectionalLight(daylight, 2.7)
   private rim = new T.DirectionalLight(cityEdge, 2.2)
   private reflection = new T.Color()
+  private scene: T.Scene
   constructor(scene: T.Scene, renderer: T.WebGLRenderer) {
+    this.scene = scene
     scene.environment = cityReflections(renderer)
     scene.environmentIntensity = 0.39
     renderer.shadowMap.type = T.PCFShadowMap
@@ -79,12 +82,17 @@ export class RaceLighting {
     scene.add(light, light.target, bounce, this.rim, new T.HemisphereLight(0xffeeff, 0x689afb, 0.34))
   }
 
-  update(p: T.Vector3, tube?: Tunnel) {
+  update(p: T.Vector3, sky: Sky, tube?: Tunnel) {
     this.sun.target.position.set(p.x, p.y, p.z - 5)
-    this.sun.position.set(p.x - 16, p.y + 16, p.z - 26)
-    this.sun.color.copy(daylight)
-    this.sun.intensity = 2.7
-    this.rim.color.copy(cityEdge)
+    // Swing the baked sky on the brushed surfaces with the sun. Reuse
+    // the single filtered environment even when courses change mid-frame.
+    const solar = sky.daylight.value
+    this.scene.environmentRotation.y = -0.25 - Math.atan2(solar.x, -solar.z)
+    this.scene.environmentIntensity = 0.29 + 0.1 * sky.weather.value.w
+    this.sun.position.set(p.x + solar.x * 63, p.y + 16, p.z - 26)
+    this.sun.color.copy(daylight).lerp(sky.radiance.value, 0.64)
+    this.sun.intensity = 2.26 + 0.44 * sky.weather.value.w
+    this.rim.color.copy(cityEdge).lerp(sky.band.value, 0.29)
     this.rim.intensity = 2.2
     this.rim.position.set(10, 2, -6)
     if (!tube) return

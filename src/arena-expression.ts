@@ -39,6 +39,21 @@ export function tagMechanisms(model: T.Object3D, level: Level) {
     if (material === level + ' glow' || material === 'Hot pixel' || material === 'Lens') return lens
     return 0
   }
+  if (level === 'tesla') {
+    // Replace the narrow LEDs with individual round instrument lenses.
+    const mask = model.getObjectByName('teslaHead')!
+    for (const node of mask.children.slice()) {
+      if (!(node instanceof T.Mesh)) continue
+      if (/Pulse|Sightline/.test(node.name)) mask.remove(node)
+      if (/Surge[ _]eye/.test(node.name)) {
+        node.geometry = new T.SphereGeometry(0.61, 16, 10)
+        node.scale.set(1.13, 1, 0.34)
+        node.rotation.set(0, 0, 0)
+        node.position.y = 0
+      }
+      if (node.name.includes('Brow')) node.position.y = 0.79
+    }
+  }
   for (const part of model.children) {
     const head = part.name === level + 'Head'
     for (const mesh of part.children) {
@@ -154,6 +169,8 @@ export function articulate(level: Level) {
 
 export function paintMechanisms(level: Level) {
   const pupil = {
+    tesla: 'length(vec2(p.x*1.14,p.y*.89))',
+    rubin: 'length(p)+.036*cos(5.*atan(p.y,p.x+.00001))',
     ampere: 'abs(p.x)*1.24+abs(p.y)*.59',
     blackwell: 'max(abs(p.x),abs(p.y))',
     maxwell: 'abs(p.x+.32*p.y)+.64*abs(p.y)',

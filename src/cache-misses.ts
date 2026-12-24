@@ -155,7 +155,7 @@ export class CacheMisses {
     const lean = diving ? 1 - pull : ease(wind, 0.58, 0.98)
     const cock = reduced ? 0 : Math.sin(Math.PI * ease(wind, 0, 0.85))
     const roll = 0.11 * bob * (1 - lean) - side * (0.53 * cock - 0.16 * lean)
-    const born = !reduced && g.boss.active && f.seen >= 0 ? ease(g.tick - f.seen, -1, 20) : 1
+    const born = !reduced && g.boss.active ? (f.seen < 0 ? 0 : ease(g.tick - f.seen, -1, 20)) : 1
     // Keep the boss, floor lanes and sockets visible between two summons.
     const bodyScale = g.boss.active ? (captain ? 1.23 : 0.82) : captain ? 1.57 : rank === 1 ? 1.11 : 1.08
     let size = f.size * bodyScale * born * (1 - ease(ahead, 26, 43))
