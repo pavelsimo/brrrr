@@ -1660,6 +1660,14 @@ body.brrrr:not(:has(dialog[open]))::before {
     display: none;
   }
 }
+@media (min-height: 481px) and (min-width: 981px) {
+  /* Use the gap between the course name and the timer. */
+  #wall {
+    left: 42%;
+    top: 12px;
+    width: min(300px, 24vw);
+  }
+}
 @media (max-height: 480px) {
   #wall {
     top: 8px;

@@ -1,16 +1,20 @@
 import { HZ, type Point } from './course.ts'
+import type { Beam } from './hazards.ts'
 import type { Game } from './sim.ts'
+
+// Which intake reaches through a break in the road. Zero is a double bite.
+export type Grip = { z: number; side: number }
+export type ChaseSpec = Point & { end: number; speed: number; grips: Grip[]; terminal: Beam }
+const head = 22
 
 // The Memory Wall: compute outruns bandwidth, so the wall is always gaining.
 // Base running speed loses ground. Clean landings and Warp Pops pull away.
-export type ChaseSpec = Point & { end: number; speed: number }
-const head = 22
-
 export class Chase {
   active?: ChaseSpec
   z = 0
   caught = -999
   started = -999
+  shortedAt = -999
   private done = new Set<ChaseSpec>()
 
   gap(g: Game) {
@@ -29,9 +33,12 @@ export class Chase {
       this.active = next
       this.z = next.z - head
       this.started = g.tick
+      this.shortedAt = -999
       g.emit('chase')
     }
-    const { end, speed } = this.active!
+    const { end, speed, terminal } = this.active!
+    // Keep the claw release on the hit tick even when replaying at low FPS.
+    if (this.shortedAt < 0 && g.encounters.hazards.tripped.has(terminal)) this.shortedAt = g.tick
     if (g.p.z >= end && g.ground) {
       this.done.add(this.active!)
       this.active = undefined

@@ -8,7 +8,8 @@ import { windup, type Foe, type FoeKind } from './foes.ts'
 import { coreRadius, cores, openTicks } from './panic.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
-import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
+import { memoryWall, driveWall, scanRails, clawParts } from './memory-wall.ts'
+import { WallClaws } from './wall-claws.ts'
 import { armour, finish, flightParts, hazardPaint, turretParts } from './malware.ts'
 import { CacheMisses } from './cache-misses.ts'
 import { Gun, Scoreboards } from './scoreboard.ts'
@@ -144,6 +145,8 @@ export class Threats {
   private tethers: T.Mesh[] = []
   private cores: (Model & { ring: T.Mesh; light: T.MeshBasicMaterial })[] = []
   private wall!: Model
+  private claws!: WallClaws
+  wallSurge = 0
   private scanners = add(this.root, new T.Group())
   private rails = scanRails(this.scanners)
   private ball!: T.Group
@@ -228,6 +231,7 @@ export class Threats {
     })
     this.models.set('wall', sculpt(memoryWall()))
     this.wall = this.make('wall')
+    this.claws = new WallClaws(this.root, clawParts().map(bakePart), shell)
     this.scanners.visible = false
     lightSurfaces(this.root, true)
   }
@@ -448,7 +452,7 @@ export class Threats {
     for (const q of this.decks.values()) q.root.visible = q === decks && !g.boss.active
     if (decks?.root.visible) decks.update(g, reduced ? 0 : t, air)
 
-    this.chase(g, t, reduced)
+    this.chase(g, t, reduced, low)
     this.fight(g, t, reduced, low)
   }
 
@@ -465,15 +469,16 @@ export class Threats {
     return { root, field, posts }
   }
 
-  private chase(g: Game, t: number, reduced: boolean) {
+  private chase(g: Game, t: number, reduced: boolean, low: boolean) {
     const { active } = g.chase
     const { root, parts } = this.wall
     root.visible = this.scanners.visible = !!active
+    this.claws.update(g, reduced, low)
     if (!active) return
     root.position.set(active.x, active.y, -g.chase.z)
     this.scanners.position.copy(root.position)
     root.rotation.y = this.scanners.rotation.y = Math.PI
-    driveWall(g, parts, this.rails, t, reduced)
+    this.wallSurge = driveWall(g, parts, this.rails, t, reduced, this.claws)
   }
 
   // The main camera can fall behind the intake. Keep the solid hull out of

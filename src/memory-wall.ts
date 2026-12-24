@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { add, box, drum, tau } from './geometry.ts'
 import type { Game } from './sim.ts'
+import type { WallClaws } from './wall-claws.ts'
 
 // These are bake inputs. Use the same finishes as the smaller malware rigs.
 function coat(name: string, color: number) {
@@ -445,6 +446,161 @@ export function memoryWall() {
   return rig
 }
 
+// Both faces of a shear are finished. Rolling it half a turn around its
+// long axis gives the lower blade without a negative instance transform.
+export function clawParts() {
+  const blade = new T.Group()
+  panel(
+    blade,
+    gunmetal,
+    [
+      [-0.46, 0.1],
+      [1.32, 0.23],
+      [2.93, 0.4],
+      [4.23, 0.26],
+      [3.53, 1.12],
+      [2.04, 1.48],
+      [0.25, 1.08],
+      [-0.63, 0.54],
+    ],
+    -0.65,
+    1.3,
+    0.09,
+  )
+  // The distal hook and the teeth each have a separate cutting edge.
+  panel(
+    blade,
+    ivory,
+    [
+      [2.79, 0.7],
+      [3.72, 0.79],
+      [4.68, 0.06],
+      [4.33, 0.07],
+      [3.64, 0.36],
+      [3.04, 0.32],
+    ],
+    -0.52,
+    1.04,
+    0.046,
+  )
+  for (let i = 0; i < 3; i++) {
+    const x = 1.52 + i * 0.63
+    panel(
+      blade,
+      ivory,
+      [
+        [x - 0.26, 0.5],
+        [x, 0.05],
+        [x + 0.13, 0.05],
+        [x + 0.26, 0.5],
+      ],
+      -0.47,
+      0.94,
+      0.036,
+    )
+  }
+  // Red carapace, inset gold die contacts and a hot edge that reads
+  // against the sky even when the arm is fully extended.
+  panel(
+    blade,
+    enamel,
+    [
+      [-0.59, 0.49],
+      [1.33, 0.48],
+      [2.95, 0.7],
+      [3.94, 0.61],
+      [3.51, 1.18],
+      [2.31, 1.65],
+      [0.46, 1.33],
+    ],
+    -0.82,
+    1.64,
+    0.1,
+  )
+  for (const side of [-1, 1]) {
+    const face = add(blade, new T.Group())
+    face.scale.z = side
+    panel(
+      face,
+      amber,
+      [
+        [0.8, 0.52],
+        [2.83, 0.76],
+        [3.71, 0.69],
+        [3.27, 0.94],
+        [0.81, 0.7],
+      ],
+      0.926,
+      0.042,
+      0.016,
+    )
+    panel(
+      face,
+      gold,
+      [
+        [2.24, 1.65],
+        [3.56, 1.18],
+        [3.88, 0.78],
+        [3.44, 1.02],
+        [2.25, 1.46],
+      ],
+      0.928,
+      0.05,
+      0.02,
+    )
+    for (let i = 0; i < 3; i++) {
+      const x = 1.17 + i * 0.35
+      box(face, black, 0.22, 0.43, 0.08, x, 1.08 + i * 0.076, 0.93).rotation.z = -0.4
+      box(face, i === 2 ? flare : gold, 0.11, 0.31, 0.06, x, 1.08 + i * 0.076, 0.98).rotation.z = -0.4
+    }
+  }
+  const wrist = new T.Group()
+  hub(wrist, oxblood, 1.29, 1.96, 0, 10)
+  for (const side of [-1, 1]) {
+    const cap = add(wrist, new T.Group())
+    cap.scale.z = side
+    hub(cap, gunmetal, 1.16, 0.22, 1.03, 12)
+    hub(cap, steel, 1, 0.11, 1.17, 12)
+    hub(cap, enamel, 0.89, 0.13, 1.26, 12)
+    hub(cap, black, 0.72, 0.12, 1.35, 12)
+    hub(cap, hot, 0.58, 0.12, 1.41, 12)
+    hub(cap, amber, 0.42, 0.1, 1.48, 8)
+    hub(cap, flare, 0.28, 0.1, 1.54, 6)
+    for (let i = 0; i < 6; i++) {
+      const a = (i * tau) / 6
+      box(cap, gold, 0.22, 0.14, 0.1, 1.04 * Math.sin(a), 1.04 * Math.cos(a), 1.22).rotation.z = -a
+    }
+  }
+  const elbow = new T.Group()
+  hub(elbow, gunmetal, 1.04, 1.84, 0, 8)
+  hub(elbow, enamel, 1.13, 1.23, -0.17, 8)
+  hub(elbow, gold, 1.07, 0.19, 0.56, 8)
+  hub(elbow, steel, 0.76, 0.26, 0.88, 8)
+  hub(elbow, black, 0.6, 0.16, 1, 8)
+  hub(elbow, amber, 0.41, 0.1, 1.11, 6)
+  const boom = new T.Group()
+  hub(boom, gunmetal, 0.57, 1, 0, 10)
+  for (const s of [-1, 1]) {
+    box(boom, oxblood, 0.27, 0.78, 1, s * 0.47)
+    box(boom, hot, 0.08, 0.17, 1, s * 0.63)
+  }
+  box(boom, amber, 0.17, 0.09, 1, 0, 0.56)
+  const piston = new T.Group()
+  hub(piston, steel, 0.55, 1, 0, 8)
+  for (let i = 0; i < 4; i++) {
+    hub(piston, gunmetal, 0.69, 0.16, i * 0.25 - 0.38, 10)
+    hub(piston, i === 3 ? amber : enamel, 0.72, 0.052, i * 0.25 - 0.328, 10)
+  }
+  const spark = new T.Group()
+  add(spark, new T.Mesh(new T.OctahedronGeometry(1), flare))
+  const sleeve = new T.Group()
+  hub(sleeve, gunmetal, 0.82, 1.18, 0, 10)
+  hub(sleeve, enamel, 0.91, 0.74, 0.12, 10)
+  hub(sleeve, gold, 0.94, 0.16, -0.31, 10)
+  hub(sleeve, amber, 0.89, 0.15, 0.54, 10)
+  return [blade, wrist, elbow, boom, piston, spark, sleeve]
+}
+
 // Keep the scan lines outside the widest road. They can overtake the
 // chase camera without masking the next landing.
 export function scanRails(parent: T.Group) {
@@ -480,18 +636,27 @@ export function driveWall(
   rails: ReturnType<typeof scanRails>,
   time: number,
   reduced: boolean,
+  claws: WallClaws,
 ) {
   const pressure = 1 - T.MathUtils.smoothstep(g.chase.gap(g), 2, 19)
   const t = reduced ? 0 : time
   rails.time.value = t
-  rails.pressure.value = pressure
+  rails.pressure.value = reduced ? pressure : Math.max(pressure, claws.wind)
   const head = parts.get('wall_head')!
   const jaw = parts.get('wall_jaw')!
   // Snap shut at contact, then release during the simulation's stagger.
   const strike = 1 - T.MathUtils.smoothstep(g.tick - g.chase.caught, 3, 22)
-  const bite = reduced ? 0 : Math.max(strike, Math.pow(0.5 + 0.5 * Math.sin(t * 5.7), 3))
-  head.position.y = 0.12 + 0.08 * Math.sin(t * 3) - bite * 0.19
-  jaw.position.y = 0.12 + 0.08 * Math.sin(t * 3) + bite * (0.45 + 0.19 * pressure)
+  const wind = reduced ? 0 : claws.wind
+  const bite = reduced
+    ? 0
+    : Math.max(strike, claws.surge, pressure * Math.pow(0.5 + 0.5 * Math.sin(t * 5.7), 3))
+  const bob = 0.12 + 0.08 * Math.sin(t * 3)
+  const hull = parts.get('wall')!
+  hull.rotation.z = reduced ? 0 : -0.084 * claws.lean
+  hull.position.z = 1.65 * bite - 0.78 * wind
+  head.position.y = bob + wind * 0.47 - bite * 0.26
+  jaw.position.y = bob - wind * 0.61 + bite * 0.61
   parts.get('wall_fanL')!.rotation.z = -t * 3.2
   parts.get('wall_fanR')!.rotation.z = t * 3.2
+  return bite
 }

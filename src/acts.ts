@@ -196,6 +196,7 @@ export function stageAct({ kind, tier = 1, flip = false, foes = [] }: Act, c: La
     }
     // The memory wall. Outrun it or lose threads to the intake.
     case 'chase': {
+      const first = c.terrain.length
       road(0, 8, 34, 13)
       block(-3.5, 22, 1.6)
       block(3.5, 28, 1.6)
@@ -215,8 +216,16 @@ export function stageAct({ kind, tier = 1, flip = false, foes = [] }: Act, c: La
       if (tier > 2) foe('divergence', 0, 121, 0, { span: 1.2 })
       road(0, 129, 148, 13)
       item('cache', 0, 131)
-      beam(0, 141, 12, 60)
-      c.chases.push({ ...at(0, 6), end: o.z + 151, speed: 12.2 + tier * 0.7 })
+      const terminal = { ...at(0, 141), width: 12, phase: 60 }
+      c.beams.push(terminal)
+      // Strike across the open space between decks, from the side the
+      // runner is leaving. The last jump gets both arms at once.
+      const grips = [s, -s, tier === 1 ? s : 0, -s, 0].map((side, i) => {
+        const deck = c.terrain[first + i]
+        const next = c.terrain[first + i + 1]
+        return { side, z: (deck.z + deck.d! / 2 + next.z - next.d! / 2) / 2 }
+      })
+      c.chases.push({ ...at(0, 6), end: o.z + 151, speed: 12.2 + tier * 0.7, grips, terminal })
       return { length: 156, rise: 0 }
     }
     // A warp barrier. The gate opens once the whole wave is done.

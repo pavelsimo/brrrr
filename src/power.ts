@@ -240,6 +240,8 @@ export class Circuitry {
         // The moving decks reach 14 units off center at full travel.
         // Clear their whole sweep, including Turing's expanded pads.
         let edge = game.lifts.some((s) => Math.abs(s.z - z) < 11) ? 16.5 : 12.4
+        // Leave room for the Memory Wall's telescoping arms and outboard elbows.
+        if (c.chases.some((q) => z + 30 >= q.z && z <= q.end)) edge = Math.max(edge, 17)
         if (c.slides?.some((s) => s.z < z + 6 && s.end > z - 2)) edge = Math.max(edge, 14)
         // Keep both posts outside the copper sleeve, including its
         // widened mouths and the round seats around the switch gates.

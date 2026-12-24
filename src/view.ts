@@ -858,7 +858,10 @@ export class View {
       const { active, z } = g.chase
       const gap = g.chase.gap(g)
       const distance = Math.max(14, gap + 2)
-      const height = 9.7 + 5.7 * T.MathUtils.smoothstep(gap, 1, 32)
+      const height = Math.max(
+        8,
+        8.6 + 5.6 * T.MathUtils.smoothstep(gap, 3, 29) - 4.65 * this.threats.wallSurge,
+      )
       // Exclude the jumping player and foreground trails from the lens.
       this.mirror.near = Math.max(6, distance - 11)
       this.mirror.fov = T.MathUtils.radToDeg(2 * Math.atan(height / (2 * distance)))
@@ -1833,10 +1836,11 @@ export class View {
     const r = this.renderer
     // Matches #wall in style.css.
     const short = innerHeight <= 480
-    const w = Math.min(420, innerWidth * (short ? 0.27 : 0.4)),
+    const header = !short && innerWidth > 980
+    const w = header ? Math.min(300, innerWidth * 0.24) : Math.min(420, innerWidth * (short ? 0.27 : 0.4)),
       h = w / this.mirror.aspect
-    const x = innerWidth * (short ? 0.4 : 0.5) - w / 2,
-      y = innerHeight - h - (short ? 8 : 74)
+    const x = innerWidth * (header ? 0.42 : short ? 0.4 : 0.5) - w / 2,
+      y = innerHeight - h - (header ? 12 : short ? 8 : 74)
     this.mirror.updateMatrixWorld()
     this.threats.frameWall(this.mirror)
     r.setViewport(x, y, w, h)
