@@ -1408,7 +1408,6 @@ body:has(#reduced:checked) .screen *::after {
     }
     #looks button img,
     #guide,
-    #toast,
     #effect > div {
       animation: cue-in 0.18s ease-out backwards;
     }

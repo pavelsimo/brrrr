@@ -1,5 +1,5 @@
 /* Keep the last frame in view, including when a course tour is paused. */
-body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #toast, #session, #intro, #rush) {
+body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #session, #intro, #rush) {
   visibility: hidden;
 }
 #pauseMenu {

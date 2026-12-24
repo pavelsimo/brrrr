@@ -5,12 +5,12 @@ import type { Game } from './sim.ts'
 // Name each new threat after the hardware idea behind it, and say how to beat
 // it. Lines stop once 07 has shown the counter twice.
 export const foeNames: Record<FoeKind, [name: string, counter: string]> = {
-  interrupt: ['Interrupt', 'Sidestep the charge, or stomp it'],
-  scoreboard: ['Scoreboard', 'Tap {gather} to return its packet'],
-  divergence: ['Divergence', 'Jump the tether, or stomp one side'],
+  interrupt: ['Interrupt', 'Sidestep or stomp'],
+  scoreboard: ['Scoreboard', 'Tap {gather} to reflect'],
+  divergence: ['Divergence', 'Jump the tether or stomp'],
   leak: ['Memory Leak', 'Stomp it before it grows'],
-  conflict: ['Bank Conflict', 'Warp Pop the shield, or stomp twice'],
-  miss: ['Cache Misses', 'Stay spread to sweep them up'],
+  conflict: ['Bank Conflict', 'Warp Pop or stomp twice'],
+  miss: ['Cache Misses', 'Spread to sweep them up'],
 }
 
 export function briefing(g: Game, gather: string): [string, string] | undefined {
@@ -21,13 +21,12 @@ export function briefing(g: Game, gather: string): [string, string] | undefined 
     const m = s.mech!
     const front = s.z - s.d! / 2 - p.z
     if (m.kind !== 'mask' || front > 9 || front < -s.d! + 2) continue
-    if (masked(m.when, g.gathering ? 1 : 0))
-      return [
-        gather,
-        m.when === 'gather'
-          ? 'Gather · Mint decks need a tight warp'
-          : 'Spread · Pink decks need a wide warp',
-      ]
+    if (masked(m.when, g.gathering ? 1 : 0)) {
+      const action = m.when === 'gather' ? 'Gather' : 'Spread'
+      const deck = m.when === 'gather' ? 'mint decks' : 'pink decks'
+      if (gather === 'Gather') return [action, 'For ' + deck]
+      return [gather, action + ' for ' + deck]
+    }
     if (front < -2) return
   }
   const { foes } = g.encounters
@@ -56,6 +55,6 @@ export function briefing(g: Game, gather: string): [string, string] | undefined 
     const front = s.z - s.d! / 2 - p.z
     if (front > 11 || front < 0) continue
     if (s.mech!.kind === 'bank') return ['Memory banks', 'Land on the bank that’s lit']
-    if (s.mech!.kind === 'cache') return ['Cache lines', 'Keep moving · They evict after one use']
+    if (s.mech!.kind === 'cache') return ['Cache lines', 'One use · Keep moving']
   }
 }

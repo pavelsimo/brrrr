@@ -139,7 +139,6 @@
       </div>
     </header>
     <aside id="comms" aria-label="Teammate">
-      <div id="coach" hidden><kbd id="cueKey"></kbd> <span id="cueLine"></span></div>
       <div id="tracker" class="panel">
         <div class="gridtitle"><strong>GRID</strong><span id="gridBest">2 BLOCKS</span></div>
         <div class="track"><b id="lead">07</b><span id="playerStatus"></span></div>
@@ -153,13 +152,6 @@
         <button id="plan" hidden></button>
       </div>
     </aside>
-    <div id="speech" role="status" aria-atomic="true" hidden>
-      <div class="bubble">
-        <img src="./previews/pupil.webp" alt="" />
-        <b>08</b>
-        <span id="remark"></span>
-      </div>
-    </div>
     <div id="split" hidden></div>
     <div id="effect" hidden>
       <div id="powerTimer">
@@ -192,11 +184,8 @@
       </span>
       <b id="wallGap"></b>
     </div>
-    <div id="toast" role="status" hidden></div>
-
     <footer>
       <div class="panel warp">
-        <b id="gain" role="status" hidden></b>
         <div id="grid" aria-hidden="true"></div>
         <div
           id="coherence"
@@ -208,7 +197,10 @@
           aria-valuenow="0"
           hidden
         ></div>
-        <div><strong id="lanes">4</strong><span> / 32</span><small id="state">Threads</small></div>
+        <div>
+          <strong id="lanes">4</strong><b id="gain" role="status" hidden></b><span> / 32</span>
+          <small id="state">Threads</small>
+        </div>
       </div>
       <div class="panel controls" id="controls"></div>
       <section id="guide" hidden role="status" aria-atomic="true">
@@ -219,6 +211,27 @@
           <span id="guideTip"></span>
         </div>
       </section>
+      <div id="radio" role="status" aria-atomic="true" hidden>
+        <div id="speech" hidden>
+          <div class="portrait">
+            <img src="./previews/pupil.webp" alt="" />
+            <b>08</b>
+          </div>
+          <span id="remark"></span>
+        </div>
+        <div id="coach" hidden>
+          <kbd id="cueKey"></kbd>
+          <span id="cueLine"></span>
+        </div>
+        <div id="toast" hidden>
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path class="spark" d="M24 1 4 22h12l-3 17 23-24H23z" />
+            <path class="danger" fill-rule="evenodd" d="M20 2 39 36H1zm-3 12 1 11h4l1-11zm1 14v4h4v-4z" />
+            <path class="star" d="m20 1 5 12 14 2-10 9 2 14-11-7-12 7 3-14-10-9 13-2z" />
+          </svg>
+          <div><strong id="callTitle"></strong> <small id="callDetail"></small></div>
+        </div>
+      </div>
       <div id="chain" hidden role="group" aria-label="Clean chain">
         <svg class="pin" viewBox="0 0 88 64" aria-hidden="true">
           <use href="#pinWings" />

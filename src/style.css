@@ -116,8 +116,7 @@ footer {
   font: 700 22px/1 var(--display);
   letter-spacing: 0.07em;
 }
-.panel,
-#toast {
+.panel {
   background: var(--glass);
   border: 1px solid var(--rim);
   box-shadow:
@@ -168,7 +167,6 @@ kbd {
   background: linear-gradient(#35496b, #182543);
   color: white;
 }
-#toast,
 #session {
   position: fixed;
   z-index: 2;
@@ -285,14 +283,6 @@ kbd {
 }
 #grid .out {
   background: #d4584e;
-}
-#toast {
-  top: max(11%, calc(var(--pad) + 56px));
-  font-size: 17px;
-  color: var(--gold);
-}
-#toast.loss {
-  color: #ff927c;
 }
 #session {
   top: 0;
@@ -569,7 +559,7 @@ kbd {
   }
 }
 
-.touring :is(.clock, #comms, footer, #session, #toast, #effect) {
+.touring :is(.clock, #comms, footer, #session, #effect) {
   display: none;
 }
 #intro {
@@ -769,12 +759,6 @@ body:has(#boss:not([hidden])) .location {
   background: #513448;
   box-shadow: none;
 }
-#toast.combat {
-  top: auto;
-  bottom: var(--pad);
-  font-size: 14px;
-  padding: 5px 10px;
-}
 @media (max-height: 480px) {
   #rush.battle {
     top: 4px;
@@ -841,16 +825,28 @@ body:has(#boss:not([hidden])) .location {
 .warp {
   position: relative;
 }
+/* A change belongs to its counter, including rescues and capped pickups. */
 #gain {
-  font: italic 900 26px/1 var(--display);
-  color: var(--gold);
-  text-transform: uppercase;
-  text-shadow:
-    0 3px 1px #041128,
-    0 0 12px #02061b;
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 10px;
+  display: inline-block;
+  vertical-align: 0.15em;
+  padding: 0.1em 0.33em 0.13em;
+  margin-left: 0.32em;
+  color: #14142a;
+  background: linear-gradient(165deg, #fff4aa, #ffc341 74%);
+  border-radius: 0.13em;
+  transform: skew(-7deg);
+  box-shadow: 0 2px #c46a0c;
+  font: italic 900 clamp(15px, 1.4vw, 23px)/1 var(--display);
+}
+#gain.lost {
+  color: white;
+  background: #d82c4c;
+  box-shadow: 0 2px #8d1230;
+}
+#gain:not([hidden]) + span {
+  display: none;
+}
+.warp > div:last-child {
   white-space: nowrap;
 }
 /* A dark inset means open. Gold and a check together mean collected. */
@@ -997,18 +993,6 @@ body:has(#boss:not([hidden])) .location {
     display: none;
   }
 }
-#toast.approach:not(.combat) {
-  top: auto;
-  bottom: var(--pad);
-  font: italic 900 clamp(18px, 2vw, 29px)/1 var(--display);
-  text-transform: uppercase;
-}
-@media (max-width: 700px) {
-  #toast.approach:not(.combat) {
-    bottom: 80px;
-    white-space: nowrap;
-  }
-}
 .running .clock strong {
   font-size: clamp(23px, 2.7vw, 42px);
 }
@@ -1097,12 +1081,6 @@ body:has(#boss:not([hidden])) .location {
   background: var(--gold);
   box-shadow: 0 0 6px #ffbd4599;
 }
-#toast.perfect {
-  color: var(--mint);
-  font: italic 900 clamp(18px, 3.3vmin, 32px)/1.1 var(--display);
-  text-transform: uppercase;
-  border-color: var(--gold);
-}
 #effect > div {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -1165,14 +1143,6 @@ body:has(#boss:not([hidden])) .location {
 #grid .risk {
   background: #ffb631;
   box-shadow: 0 0 5px #ff992b90;
-}
-@media (max-height: 550px) {
-  #toast.inTunnel {
-    top: calc(var(--pad) + 56px);
-    padding: 6px 10px;
-    font-size: 13px;
-    max-width: max(130px, calc(100vw - 350px));
-  }
 }
 
 /* Thermal pressure. The two notches mark 0.75 s and the final 0.7 s of a 5 s charge. */
@@ -1321,9 +1291,6 @@ body.brrrr:not(:has(dialog[open]))::before {
     radial-gradient(ellipse 10% 70% at right, #ff4d9d4a, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(:has(#reduced:checked)) :is(#gain, #payout) {
-    animation: ignite 0.18s ease-out;
-  }
   body:not(:has(#reduced:checked)).brrrr::before {
     animation: surge 0.8s ease-out;
   }
@@ -1442,7 +1409,7 @@ body.brrrr:not(:has(dialog[open]))::before {
     bottom: calc(100% + 10px);
     right: 0;
   }
-  body:not(.touch) :is(#speech:not(.nearby), #rush:not(.battle), #toast.approach:not(.combat)) {
+  body:not(.touch) #rush:not(.battle) {
     bottom: 120px;
   }
   .record span {
@@ -1490,8 +1457,7 @@ body.brrrr:not(:has(dialog[open]))::before {
 .warp:has(#coherence:not([hidden])) {
   --edge-light: var(--signal);
 }
-/* Thin tracer strips stay behind the gain message and thermal gauge.
-   Keep the outer box open, as gain text extends above the meter. */
+/* Thin tracer strips stay behind the readouts and thermal gauge. */
 :is(.warp, .record, .velocity)::before {
   content: '';
   position: absolute;
@@ -1586,14 +1552,8 @@ body.brrrr:not(:has(dialog[open]))::before {
   .running .location {
     white-space: nowrap;
   }
-  body:not(.touch):has(#speech:not([hidden])) #gain {
-    display: none;
-  }
   body:not(.touch) #effect {
     top: calc(var(--pad) + 115px);
-  }
-  body:not(.touch):has(#effect:not([hidden])) #toast:not(.combat) {
-    top: calc(var(--pad) + 170px);
   }
 }
 
@@ -1700,22 +1660,11 @@ body.brrrr:not(:has(dialog[open]))::before {
     display: none;
   }
 }
-.chased #toast:not(.combat) {
-  top: calc(74px + min(420px, 40vw) / 3.2 + 19px);
-}
 @media (max-height: 480px) {
   #wall {
     top: 8px;
     left: 40%;
     width: min(420px, 27vw);
-  }
-  body:has(#wall:not([hidden])) #toast:not(.combat) {
-    top: calc(8px + min(420px, 27vw) / 3.2 + 16px);
-  }
-  .touch:has(#wall:not([hidden])) #chain {
-    top: auto;
-    bottom: calc(var(--edge) + var(--stick) + 10px);
-    left: var(--pad);
   }
   body:has(#wall:not([hidden])) #comms {
     top: max(72px, 26px + 8.44vw);
@@ -1752,9 +1701,6 @@ body.brrrr:not(:has(dialog[open]))::before {
   }
   body:has(#wall:not([hidden])) #effect {
     top: calc(var(--below-mirror) + 52px);
-  }
-  body:has(#wall:not([hidden])) #toast:not(.combat) {
-    top: calc(var(--below-mirror) + 107px);
   }
 }
 #health i.panic {

@@ -37,7 +37,12 @@ const storage = new Storage(),
   audio = new Audio(),
   clock = new Clock()
 let companion = new Companion()
+const radio = el('radio')
+const coaching = el('coach')
+const notice = el('toast')
 const speech = el('speech')
+let lastRemark = ''
+let quietUntil = 0
 const result = el('result') as HTMLDialogElement
 const selector = el('courses') as HTMLDialogElement
 const title = el('title') as HTMLDialogElement
@@ -45,6 +50,7 @@ let splits = new Splits(0)
 let splitUntil = 0
 let chain = new Chain()
 let gainUntil = 0
+let gainAmount = 0
 let game = new Game(levels[0], { bossIntro: true }),
   student = new Student(levels[0], storage.plan),
   grid = new Grid(game, student),
@@ -254,6 +260,9 @@ function restart(course?: Level, guided = !course && !!tutorial) {
   storage.level = level
   demo = new Demonstration()
   companion = new Companion(!course)
+  lastRemark = ''
+  quietUntil = 0
+  radio.hidden = true
   speech.hidden = true
   view.actors.speakingAt = -Infinity
   student = new Student(level, tutorial ? undefined : storage.plan, student)
@@ -685,6 +694,9 @@ function hudText(id: string, value: string) {
   const node = el(id)
   if (node.textContent !== value) node.textContent = value
 }
+function hudVisible(node: HTMLElement, visible: boolean) {
+  if (node.hidden === visible) node.hidden = !visible
+}
 function updateCoherence() {
   const { remaining, stage, popReady, overheat } = game.coherence
   const meter = el('coherence')
@@ -735,11 +747,11 @@ function updatePowerTimer() {
   timer.style.setProperty('--remaining', (100 * left) / ticks + '%')
   hudText('powerName', name)
   hudText('powerTime', (Math.ceil((10 * left) / HZ) / 10).toFixed(1) + 's')
-  el('powerHint').hidden = !settings.hints || game.boss.active
+  el('powerHint').hidden = !settings.hints || game.boss.active || !!game.tunnel
   hudText('powerHint', hint)
 }
 function hud() {
-  el('payout').hidden = game.tick >= payoutUntil
+  hudVisible(el('payout'), game.tick < payoutUntil)
   document.body.classList.toggle('running', !!game.tick || !!tutorial)
   if (tutorial) {
     const [n, key, action, tip] = tutorial.prompt(
@@ -760,7 +772,7 @@ function hud() {
   const e = game.encounters,
     other = student.game
   const powered = !!e.effect
-  el('gain').hidden = game.tick >= gainUntil || (device === 'touch' && powered)
+  hudVisible(el('gain'), game.tick < gainUntil)
   el('chain').hidden = !chain.count
   el('split').hidden = game.tick >= splitUntil || !settings.ghost || powered || game.boss.active
   hudText('time', (game.tick / HZ).toFixed(2).padStart(5, '0'))
@@ -826,6 +838,7 @@ function hud() {
   document.body.classList.toggle('brrrr', !!pipe || game.flow > 0.65 || game.warpPopBoost > 0)
   // Give one cue at a time. An optional target should never displace a landing cue.
   let tip
+  let caption = false
   if (settings.hints && !tutorial && !intro && !boss.active && !game.ascending && !fork && !run) {
     const flight = game.glideHint
     const pad = game.splitRoute?.pad
@@ -837,20 +850,26 @@ function hud() {
       pad.z - game.p.z < 12 &&
       pad.z - game.p.z > -2.2 &&
       game.p.x < pad.x + 6
-    )
+    ) {
       tip = onSplitPad(game) ? [launch, 'Warp Split'] : ['← Warp Split', launch + ' on twin arrows']
-    else if (flight && (game.glide || flight.startsWith('Gather')))
+      caption = tip[0] !== launch
+    } else if (flight && (game.glide || flight.startsWith('Gather'))) {
+      caption = true
       tip = [
         game.glide && game.glide.next === game.glide.gates.length - 1
           ? 'Then ' + jumpKey + ' to roll'
           : 'Glider',
         game.glide ? flight : flight.replace('Gather + Jump', launch),
       ]
-    else {
+    } else {
       tip = briefing(game, gatherKey)
+      caption = !!tip && tip[0] !== gatherKey && tip[0] !== 'Spread'
       if (!tip && !storage.best)
         tip = coach(game, device !== 'keyboard', jumpKey, gatherKey, device === 'touch')
-      if (!tip && !game.ride && !game.glide && game.breakers.hint) tip = ['Breaker', game.breakers.hint]
+      if (!tip && !game.ride && !game.glide && game.breakers.hint) {
+        tip = ['Breaker', game.breakers.hint]
+        caption = true
+      }
     }
   }
   const chased = !!game.chase.active
@@ -865,10 +884,19 @@ function hud() {
     mirror.style.setProperty('--proximity', Math.max(0, 100 - Math.round(gap * 4)) + '%')
   }
   document.body.classList.toggle('chased', chased)
-  el('coach').hidden = !tip
+  hudVisible(coaching, !!tip)
   if (tip) {
-    hudText('cueKey', tip[0])
+    // Never replay an old pickup or impact over the next landing.
+    toastUntil = 0
+    coaching.classList.toggle('captioned', caption || tip[0].length > 9)
     hudText('cueLine', tip[1])
+    const key = el('cueKey')
+    if (key.textContent !== tip[0]) {
+      key.textContent = tip[0]
+      const arrow = tip[0].length === 1 ? '→↓←↑'.indexOf(tip[0]) : -1
+      key.classList.toggle('arrow', arrow >= 0)
+      if (arrow >= 0) key.style.setProperty('--turn', arrow * 90 + 'deg')
+    }
   }
   el('controls').hidden =
     !!tutorial ||
@@ -962,18 +990,16 @@ function hud() {
     hudText('rushNext', next ? 'Next ' + preview + cues[next.opening] : 'Last gate')
     el('rushMeter').style.width = (100 * (game.p.z - last)) / (wall.z - last) + '%'
   }
-  el('toast').classList.toggle('inTunnel', !!run)
-  el('toast').classList.toggle('combat', boss.active)
-  const toast = el('toast')
-  const urgent = toast.classList.contains('loss') || toast.classList.contains('perfect')
-  toast.hidden = !!tutorial || game.finished || game.tick >= toastUntil || (!!tip && !urgent)
-  if (urgent && !toast.hidden) el('coach').hidden = true
+  hudVisible(notice, !tutorial && !game.finished && game.tick < toastUntil)
+  radio.classList.toggle('routing', !!wall || !!game.split)
 }
 function message(type: string, value: number) {
+  // Keep the boss's timing cue and the tunnel steering prompt in charge.
+  if ((game.boss.active || game.tunnel || game.split) && (type === 'warpPop' || type === 'shuffle')) return
   const dropped = game.loose.some((q) => q.tick === game.tick)
   switch (type) {
     case 'warpPop':
-      return 'WARP POP! · Speed Surge'
+      return 'Warp Pop! · Speed surge'
     case 'overheat':
       return 'Overheated · Cooling down'
     case 'parry':
@@ -1009,7 +1035,7 @@ function message(type: string, value: number) {
     case 'coalesce':
       if (game.breakers.targets.some((q) => q.kind === 'eye' && q.hit >= 0 && game.tick - q.hit < 36))
         return 'Stomp! + Perfect Gather'
-      return 'Perfect Gather · Coalesced!'
+      return 'Perfect Gather!'
     case 'splitMiss':
       return 'Missed pair · Slowed'
     case 'rejoin':
@@ -1018,8 +1044,8 @@ function message(type: string, value: number) {
       if (game.tunnel?.tube.name === 'InfiniBand') return 'InfiniBand · Gold boosts speed'
       return settings.hints
         ? device !== 'keyboard'
-          ? 'Steer with the left stick'
-          : 'Hold WASD or arrows to steer'
+          ? 'Left stick · Steer'
+          : 'Steer · WASD or arrows'
         : undefined
     case 'shuffle':
       return 'Warp Shuffle ' + (value % 2 ? '→' : '←') + ' Lane ' + String(value).padStart(2, '0')
@@ -1030,7 +1056,7 @@ function message(type: string, value: number) {
     case 'shield':
       return 'Impact blocked'
     case 'crash':
-      return value ? 'Impact −' + threads(value) + (dropped ? ' · Grab them!' : '') : 'Impact'
+      return dropped ? 'Impact! · Grab loose threads' : 'Impact!'
     case 'exit':
       return 'Transfer complete · ' + value + ' / ' + game.course.tunnel!.walls.length
     case 'rail':
@@ -1057,30 +1083,49 @@ function message(type: string, value: number) {
     case 'slipstream':
       return 'CUDA Stream!'
     case 'heat':
-      return 'Thermal Throttle −' + value
+      return 'Thermal throttle · Slowed'
     case 'unlock':
       return 'Mutex broken!'
     case 'smash':
       return value ? 'Rescued ' + threads(value) : undefined
     case 'snatch':
-      return 'Captured ' + threads(value)
+      return 'Captured! · Stomp to rescue'
     case 'hit':
-      if (!value) return dropped ? 'Threads loose · Grab them!' : 'Impact!'
-      return 'Bot hit −' + threads(value) + (dropped ? ' · Grab them!' : '')
+      return dropped ? 'Threads loose · Grab them!' : 'Impact!'
     case 'loss':
       return game.coherence.remaining === 0
-        ? 'Decoupled −1 · Spread out!'
-        : '−' + threads(value) + (dropped ? ' · Grab them!' : '')
+        ? 'Decoupled · Spread out!'
+        : dropped
+          ? 'Threads loose · Grab them!'
+          : undefined
     case 'recover':
-      return value ? 'Fell −' + value + (dropped ? ' · Grab them back!' : '') : 'Back in play'
-    case 'regroup':
-      return 'Regrouped +' + threads(value)
+      return dropped ? 'Back in play · Grab loose threads' : 'Back in play'
     case 'checkpoint':
       return game.anchor.id === 'dispatch'
         ? 'Overclock · Ride the purple halfpipe'
         : game.anchor.z === game.course.arena.z - 20
           ? 'Board the lift · ' + game.boss.spec.name
           : undefined
+  }
+}
+// Wake, rescue and regroup can land within a few ticks of each other. Show
+// the actual change beside the counter, even when the last pickup was capped.
+function showThreadChange(delta: number) {
+  const badge = el('gain')
+  const sameBurst = gainUntil - game.tick > HZ / 2 && Math.sign(gainAmount) === Math.sign(delta)
+  gainAmount = sameBurst ? gainAmount + delta : delta
+  gainUntil = game.tick + HZ * 0.85
+  badge.classList.toggle('lost', delta < 0)
+  badge.textContent = (delta > 0 ? '+' : '−') + Math.abs(gainAmount)
+  badge.setAttribute('aria-label', threads(Math.abs(gainAmount)) + (delta > 0 ? ' gained' : ' lost'))
+  if (!settings.reduced && !settings.low) {
+    badge.animate([{ scale: '1.23' }, { scale: '1' }], { duration: 180, easing: 'ease-out' })
+    if (delta > 0)
+      for (const [i, lamp] of lights.slice(game.lanes - delta, game.lanes).entries())
+        lamp.animate([{ transform: 'scale(1.7)', background: 'white' }, { transform: 'scale(1)' }], {
+          duration: 220,
+          delay: i * 22,
+        })
   }
 }
 function step(input: Input) {
@@ -1109,7 +1154,9 @@ function step(input: Input) {
     splitUntil = game.tick + 2 * HZ
   }
   view.trail.record(game.p.x)
+  const priorLanes = game.lanes
   game.step(action)
+  if (game.lanes !== priorLanes) showThreadChange(game.lanes - priorLanes)
   if (tutorial) {
     if (tutorial.stage === 'dome') view.signal('recover', game.tick / HZ, game.p.z)
     tutorial.update(game)
@@ -1148,12 +1195,12 @@ function step(input: Input) {
       shop.balance()
       const label = el('payout')
       label.textContent = '+' + gain
-      label.style.color = '#' + gems[value].color.toString(16).padStart(6, '0')
-      payoutUntil = game.tick + HZ
-      if (!settings.reduced)
-        label.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 260 })
+      label.style.setProperty('--gem', '#' + gems[value].color.toString(16).padStart(6, '0'))
+      payoutUntil = game.tick + HZ * 0.75
+      if (!settings.reduced && !settings.low)
+        label.animate([{ scale: '1.22' }, { scale: '1' }], { duration: 180, easing: 'ease-out' })
     }
-    if (type === 'coalesce' && !settings.reduced) {
+    if (type === 'coalesce' && !settings.reduced && !settings.low) {
       lights.forEach((lamp, i) =>
         lamp.animate(
           [
@@ -1164,27 +1211,7 @@ function step(input: Input) {
         ),
       )
     }
-    if (type === 'wake') {
-      const gain = el('gain')
-      gain.textContent =
-        value === 8 ? '×2 · +8 threads' : game.lanes === 32 ? 'Full warp!' : '+' + threads(value)
-      gainUntil = game.tick + 100
-      if (!settings.reduced) {
-        gain.animate(
-          [
-            { transform: 'translateY(12px) scale(.8)' },
-            { transform: 'translateY(-3px) scale(1.12)', offset: 0.38 },
-            { transform: 'none' },
-          ],
-          { duration: 280, easing: 'ease-out' },
-        )
-        for (const [i, lamp] of lights.slice(game.lanes - value, game.lanes).entries())
-          lamp.animate([{ transform: 'scale(2)', background: 'white' }, { transform: 'scale(1)' }], {
-            duration: 280,
-            delay: i * 40,
-          })
-      }
-    } else if (['loss', 'crash', 'snatch', 'hit', 'heat', 'recover'].includes(type)) gainUntil = 0
+    if (type === 'regroup' && notice.classList.contains('loss')) toastUntil = 0
     if (type === 'dome' || type === 'clear') syncMusic()
     if (!settings.reduced) {
       if (type === 'strike') hitstop = Math.max(hitstop, 0.055)
@@ -1201,54 +1228,67 @@ function step(input: Input) {
     const toast = message(type, value)
     if (
       toast &&
+      !(type === 'shuffle' && game.tick < toastUntil) &&
       (type === 'loss' || !game.events.some((e) => e.type === 'loss')) &&
       (type !== 'checkpoint' ||
         !game.events.some(
           (e) => ['dock', 'busy', 'unlock', 'heat'].includes(e.type) || Object.hasOwn(pickups, e.type),
         ))
     ) {
-      el('toast').classList.toggle(
-        'approach',
-        type === 'checkpoint' && game.anchor.z === game.course.arena.z - 20,
-      )
-      el('toast').classList.toggle(
+      notice.classList.toggle(
         'perfect',
-        type === 'coalesce' || type === 'launchRamp' || type === 'outrun' || type === 'sync',
+        ['coalesce', 'launchRamp', 'outrun', 'sync', 'clear', 'breaker'].includes(type),
       )
-      el('toast').textContent = toast
-      el('toast').classList.toggle(
+      const [headline, detail] = toast.split(' · ')
+      hudText('callTitle', headline)
+      hudText('callDetail', detail ?? '')
+      notice.classList.toggle(
         'loss',
-        ['hit', 'snatch', 'loss', 'heat', 'busy', 'crash', 'chase', 'panic', 'overdrive'].includes(type),
+        [
+          'hit',
+          'snatch',
+          'loss',
+          'heat',
+          'busy',
+          'crash',
+          'chase',
+          'panic',
+          'overdrive',
+          'overheat',
+          'decoy',
+          'miss',
+          'splitMiss',
+        ].includes(type),
       )
       toastUntil = game.tick + (type === 'crash' ? 45 : type === 'peerCopy' || type === 'shuffle' ? 68 : 105)
     }
   }
 }
-// Only anchor the greeting to the robot while the camera is steady. During
-// play, keep the line still, even if 08 takes another route or leaves the shot.
+// 08 gives one instruction at a time. Don't restart a line or its chirp
+// after it has given way to a jump, a hazard or a reward.
 function dialogue() {
   const line =
     settings.dialogue && !intro && !tutorial && !game.finished && companion.message(game, student.racing)
-  if (!line) {
-    speech.hidden = true
-    return
-  }
-  if (speech.hidden || el('remark').textContent !== line) {
+  const remark = el('remark')
+  if (!line) lastRemark = ''
+  // Don't squeeze half a word of banter into a gap between two instructions.
+  const busy = !coaching.hidden || !notice.hidden
+  if (busy) quietUntil = game.tick + HZ * 0.35
+  const chatting =
+    !!line &&
+    !busy &&
+    (!settings.hints || (game.tick >= quietUntil && (line !== lastRemark || !remark.hidden)))
+  hudVisible(speech, chatting || (!coaching.hidden && settings.dialogue))
+  hudVisible(remark, chatting)
+  hudVisible(radio, chatting || busy)
+  if (chatting && line !== lastRemark) {
+    lastRemark = line
     hudText('remark', line)
-    speech.hidden = false
     audio.chirp()
     view.actors.speakingAt = game.tick
-    if (!settings.reduced)
-      speech.firstElementChild!.animate(
-        [
-          { opacity: 0.4, transform: 'scale(.86)' },
-          { transform: 'scale(1.035)', offset: 0.65 },
-          { transform: 'none' },
-        ],
-        { duration: 190, easing: 'ease-out' },
-      )
   }
-  if (game.tick) {
+  // Only anchor the greeting to the robot while the camera is steady.
+  if (game.tick || !chatting) {
     speech.classList.remove('nearby')
     return
   }
@@ -1258,8 +1298,8 @@ function dialogue() {
   const nearby = Math.abs(point.x) < 0.8 && Math.abs(point.y) < 0.45 && point.z < 1
   speech.classList.toggle('nearby', nearby)
   if (nearby) {
-    speech.style.setProperty('--speaker-x', (1 + point.x) * 50 + 'vw')
-    speech.style.setProperty('--speaker-y', (1 - point.y) * 50 + '%')
+    radio.style.setProperty('--speaker-x', (1 + point.x) * 50 + 'vw')
+    radio.style.setProperty('--speaker-y', (1 - point.y) * 50 + '%')
   }
 }
 let time = 0

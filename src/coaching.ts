@@ -26,7 +26,7 @@ function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
   const next = ahead.reduce((a, b) => (off(b) < off(a) ? b : a))
   if (off(next) > 0.4) {
     const right = next.x > p.x
-    return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', 'Line up with the next deck']
+    return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', right ? 'Steer right' : 'Steer left']
   }
   const gap = next.z - (next.w ? next.d! / 2 : next.r) - lip
   if (gap < 0.6 && next.y - s.y < 0.1) return
@@ -70,7 +70,7 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     if (g.nextBank?.side === -1) return [left, 'Lean left for the gold shortcut']
   }
   // The forecast knows which threads miss the next landing.
-  if (!ground && !g.gathering && g.landingVote?.risk) return [gather, 'Tap to pull everyone in']
+  if (!ground && !g.gathering && g.landingVote?.risk) return [gather, 'Pull the crew in']
   if (!g.hopper || p.z > 80) return edge(g, pad, jump, touch)
   if (g.railExit && g.anchor.id === 'dispatch') return [forward, 'Straight ahead for a speed boost']
   if (g.rail >= 0 || g.railExit) {
@@ -102,9 +102,9 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
   if (ground === 'deck' || ground === 'spindle' || (!ground && p.z > 7 && p.z < 11 && p.y > 1.8)) {
     if (p.x > 3) return [(pad ? '→' : 'D') + ' + ' + jump, 'Jump to the pink pads']
     // On the spring approach, turning before z=9 misses the near end.
-    if (p.z < 9.4) return [forward, 'Get ready to turn left']
+    if (p.z < 9.4) return [forward, touch ? 'Left turn ahead' : 'Get ready to turn left']
     if (p.z > 16.8 && g.v.x >= 0) return [pad ? '↓' : 'S', 'Move back toward the mint rail']
-    return [pad ? '←' : 'A', 'Turn left onto the mint rail']
+    return [pad ? '←' : 'A', touch ? 'Take the mint rail' : 'Turn left onto the mint rail']
   }
   if (p.z < 7 && p.y >= 0 && p.x > -5 && p.x < 4) return [forward, 'Hold through the rings']
   if (p.z > 42 && p.z < 80 && p.x > -7 && p.y >= 13) {
@@ -112,7 +112,7 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
       // A late first jump leaves little runway. Cue the next tap as soon
       // as the jump buffer can carry it through the predicted landing.
       if (g.coyote) return [jump, 'Jump now']
-      if (!g.gathering) return [gather, 'Tap to pull everyone in']
+      if (!g.gathering) return [gather, 'Pull the crew in']
       const vote = g.landingVote
       if (
         vote &&
