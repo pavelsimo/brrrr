@@ -99,7 +99,10 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     core.visible = back.visible = b.active
     charge(b, reduced)
     const progress = b.active ? appear(b.introAge + b.age, reduced) : 0
-    iris(b.center.z - g.p.z, b.clear ? 1 : progress, t, reduced)
+    // Swing the lock clear of the lift before the lens reaches the rim.
+    // Finish folding it into the guardian as the first plates arrive.
+    const unlock = 0.18 * T.MathUtils.smoothstep(g.liftAge, 14, 58)
+    iris(b.center.z - g.p.z, b.clear ? 1 : T.MathUtils.lerp(unlock, 1, progress), t, reduced)
     back.scale.setScalar(T.MathUtils.smoothstep(progress, 0, 0.88))
     back.position.x = 0
     shield.material = windup ? hot : neon

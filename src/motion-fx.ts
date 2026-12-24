@@ -22,6 +22,7 @@ export class Exhaust {
   }))
   private previous = -1
   private next = 0
+  private reach = 1
   private power = new Float32Array(samples)
   private tint = new T.Color()
   private axis = new T.Vector3()
@@ -59,9 +60,12 @@ export class Exhaust {
     this.mesh.visible = false
     this.previous = -1
   }
-  update(fins: T.Object3D, camera: T.Camera, t: number, thrust: number, tint: number) {
+  update(fins: T.Object3D, camera: T.Camera, t: number, thrust: number, tint: number, reach = 1) {
     fins.updateWorldMatrix(true, false)
     const reset = this.previous < 0 || t < this.previous || t - this.previous > 0.15
+    // Let new samples fill the longer plume on exit. Expanding it faster
+    // than the sampling rate would bring the old bend back into view.
+    this.reach = reset ? reach : Math.min(reach, this.reach + (t - this.previous) * 2.5)
     // Store power at emission. Cutting the motors lets the old plume drift
     // away, and re-ignition can't relight a vertical ribbon above the deck.
     if (reset) {
@@ -89,7 +93,7 @@ export class Exhaust {
       this.across.setFromMatrixColumn(camera.matrixWorld, 0)
       for (let j = 0; j < samples; j++) {
         const power = this.power[j]
-        const count = 8 + Math.min(1, power) * 11
+        const count = (8 + Math.min(1, power) * 11) * this.reach
         const fade = Math.max(0, 1 - j / count) * T.MathUtils.smoothstep(power, 0, 0.46)
         const a = points[Math.max(0, j - 1)]
         const b = points[Math.min(samples - 1, j + 1)]

@@ -304,24 +304,42 @@ export function accelerators(root: T.Group, rails: Rail[]) {
       const spin = i === 1 ? 1 : i === 5 ? -1 : 0
       if (!spin && i % 2 === 0) unit.rotateY(Math.PI)
       unit.updateMatrix()
-      return { rail, s, base: unit.matrix, spin }
+      return { rail, center: unit.position, base: unit.matrix, spin, bypass: false }
     })
   })
   const rotation = new T.Matrix4()
   const transform = new T.Matrix4()
-  return (g: Game, hidden: boolean) => {
+  const opened = new T.Matrix4()
+  const scale = new T.Vector3()
+  const sight = new T.Vector3()
+  const delta = new T.Vector3()
+  return (g: Game, hidden: boolean, eye: T.Vector3, p: T.Vector3) => {
+    sight.subVectors(eye, p).normalize()
     if (!hidden)
-      for (const { rail, s, base, spin } of stations) {
-        // Show the bank during the approach. Hide passed units and keep the
-        // high overview and manual exits free of foreground geometry.
-        const ahead = rail.path[0].z - g.p.z
-        if (g.link === rail ? g.rail - s >= 12 : ahead < 0 || ahead > 90) continue
+      for (const station of stations) {
+        const { rail, center, base, spin } = station
+        // A rider can jump past the entrance and rejoin halfway down.
+        // Keep each motor present until the chase camera has passed it.
+        const ahead = p.z - center.z
+        if (ahead > 4 || p.z > -rail.path[0].z) station.bypass = false
+        if (ahead < -18 || ahead > 90) continue
+        // A rider above a skipped gate comes down through its roof. Dock
+        // that gate below the rail and keep it there through the catch.
+        if (ahead <= 4 && !g.ground && g.link !== rail && p.y > center.y + 1.2) station.bypass = true
+        const dock = station.bypass ? 1 - T.MathUtils.smoothstep(ahead, -1.2, 4) : 0
+        // The rotor opens out behind 07. Measure along the sightline so
+        // that an oblique pass and a dive have the same clear aperture.
+        const past = delta.subVectors(center, p).dot(sight)
+        const open = T.MathUtils.smoothstep(past, -1.6, 8)
+        const size = T.MathUtils.lerp(1 + open * 1.48, 0.6, dock)
+        opened.copy(base).scale(scale.set(size, size, 1))
+        opened.elements[13] -= 9 * dock
         if (spin) {
-          housings.place(base)
+          housings.place(opened)
           wheels.place(
-            transform.multiplyMatrices(base, rotation.makeRotationZ(((spin * g.tick) / HZ) * 2.48)),
+            transform.multiplyMatrices(opened, rotation.makeRotationZ(((spin * g.tick) / HZ) * 2.48)),
           )
-        } else fins.place(base)
+        } else fins.place(opened)
       }
     fins.finish()
     housings.finish()

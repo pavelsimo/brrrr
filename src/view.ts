@@ -11,11 +11,19 @@ import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
 import { BreakerView } from './breaker-view.ts'
 import { routeFrame } from './route-camera.ts'
-import { arenaRadius, liftTicks } from './arena.ts'
+import { arenaRadius } from './arena.ts'
 import { battleCamera } from './battle-camera.ts'
 import { Exhaust, Touchdown, Slipstream, bossLocator, locatorIcon } from './motion-fx.ts'
 import { accelerators } from './rail-view.ts'
-import { fallClearance, landingMotion, railShot, railTransfer, tunnelCamera } from './motion-camera.ts'
+import {
+  fallClearance,
+  landingMotion,
+  liftShot,
+  railApproach,
+  railShot,
+  railTransfer,
+  tunnelCamera,
+} from './motion-camera.ts'
 import { pose, follower, ThreadTrail } from './motion.ts'
 import { ThreadReactions } from './thread-motion.ts'
 import { threadCasing } from './thread-geometry.ts'
@@ -186,6 +194,7 @@ export class View {
   bank = 0
   motors?: ReturnType<typeof accelerators>
   previousRail?: Game['link']
+  runout?: Game['link']
   transferTime = -99
   perfectTime = -99
   lighting: RaceLighting
@@ -637,7 +646,7 @@ export class View {
       this.trail.clear()
       this.exhaust.clear()
       this.touchdown.clear()
-      this.previousRail = undefined
+      this.previousRail = this.runout = undefined
       this.transferTime = this.perfectTime = -99
       this.resetCamera = true
       this.chase = this.bank = this.steering = this.idle = this.face = this.yaw = this.pitch = 0
@@ -742,10 +751,6 @@ export class View {
     }[g.level]
     ;(this.scene.background as T.Color).setHex(sky)
     this.scene.fog!.color.setHex(g.hopper ? 0x253e59 : sky)
-    if (art && g.level === 'rubin') {
-      this.motors ??= accelerators(art.root, g.course.rails)
-      this.motors(g, settings.reduced || settings.low || Math.cos(this.yaw) < 0.94)
-    }
     const lifts = art?.lifts ?? [this.board.shuttle]
     lifts.forEach((m, i) => {
       const s = g.lifts[i]
@@ -840,8 +845,11 @@ export class View {
     this.sparks.update(t, moving && !settings.low)
     if (this.previousRail && g.ground === this.previousRail.to.id) {
       this.transferTime = this.landTime = t
+      this.runout = this.previousRail
       this.impact = 1.15
     }
+    if (g.link && g.link !== this.previousRail) this.exhaust.clear()
+    if (g.link || t - this.transferTime > 0.5) this.runout = undefined
     this.previousRail = g.link
     const transfer = moving ? railTransfer(t - this.transferTime) : 0
     const falling = !g.ground && !rail && !g.tunnel && !g.glide && !g.boss.active
@@ -1424,6 +1432,9 @@ export class View {
               : (g.tight > 0.55 && !rail) || g.boostUntil > g.tick
                 ? mint
                 : amber,
+        // A boosted U-turn can put the oldest samples back in front of
+        // the rider. Limit the visible plume to one camera arm.
+        g.link ? Math.min(1, (g.mega ? 14 : 19) / g.railSpeed) : 1,
       )
     } else this.exhaust.clear()
     if (moving && !g.tunnel && t - this.landTime < 0.48) {
@@ -1437,16 +1448,19 @@ export class View {
       )
     } else this.touchdown.clear()
 
-    const runout =
-      moving && g.ground && g.course.rails.find((r) => r.to.id === g.ground && g.p.z < r.path.at(-1)!.z + 10)
-    const shot =
-      moving && g.link
-        ? railShot(g.link.path, g.rail)
-        : runout
-          ? railShot(runout.path, runout.path.at(-1)!.s + g.p.z - runout.path.at(-1)!.z)
-          : undefined
-    if (shot && g.mega) shot.offset.multiplyScalar(1.29)
-    const chase = (shot?.weight ?? 0) * (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.05, 0.9))
+    const shot = !moving
+      ? undefined
+      : g.link
+        ? railShot(g.link.path, g.rail, g.mega)
+        : this.runout
+          ? railShot(this.runout.path, this.runout.path.at(-1)!.s + (t - this.transferTime) * 20, g.mega)
+          : falling
+            ? railApproach(g.course.rails, g.p, g.v, g.mega, g.detach / HZ)
+            : undefined
+    // A ground-level sidestep can still catch a rail halfway along with
+    // no airborne approach. Give the arm time to leave the high overview.
+    const request = (shot?.weight ?? 0) * (1 - T.MathUtils.smoothstep(Math.abs(this.yaw), 0.05, 0.9))
+    const chase = this.resetCamera ? request : Math.min(request, this.chase + 5 * dt)
     const soaring = g.glide
       ? T.MathUtils.smoothstep(g.glide.u, 0, 0.12) * (1 - T.MathUtils.smoothstep(g.glide.u, 0.82, 1))
       : 0
@@ -1478,6 +1492,10 @@ export class View {
     this.camera.near = g.boss.active ? (g.boss.charging && moving ? 1.5 : 7) : 0.08
     this.camera.fov += (nextFov - this.camera.fov) * (this.resetCamera || !moving ? 1 : mix(8))
     this.camera.updateProjectionMatrix()
+    const motors =
+      art && g.level === 'rubin' ? (this.motors ??= accelerators(art.root, g.course.rails)) : undefined
+    const hideMotors = settings.reduced || settings.low || Math.cos(this.yaw) < 0.94
+    if (g.ascending || g.boss.active || g.tunnel) motors?.(g, true, this.camera.position, p)
     if (g.tunnel) {
       tunnelCamera(this.camera, p, g.tunnel.tube, settings.reduced)
       this.resetCamera = false
@@ -1524,6 +1542,9 @@ export class View {
         moving ? slope * 0.135 - look * 0.24 : 0,
         weight,
       )
+      // The halfpipe vaults the next switchback. Keep the same line of
+      // gates in view through the fork and the dive onto the lower deck.
+      motors?.(g, hideMotors, this.camera.position, p)
       this.focus.copy(p)
       this.resetCamera = false
       this.draw()
@@ -1531,16 +1552,10 @@ export class View {
     }
     if (g.ascending) {
       this.yaw = this.pitch = 0
-      const lift = settings.reduced ? 0 : Math.sin((Math.PI * g.liftAge) / liftTicks)
-      const reveal = T.MathUtils.smoothstep(g.liftAge, 84, liftTicks)
-      const center = g.course.arena.x
-      this.aim.set(
-        center + (p.x - center) * 0.7 + 3.2 * lift,
-        p.y + 9.5 - 4.1 * lift - 2.5 * reveal,
-        p.z + 12 - 2 * lift,
-      )
-      this.camera.position.lerp(this.aim, this.resetCamera ? 1 : mix(12))
-      this.camera.lookAt((center + p.x) / 2, p.y + 1.3 + 1.7 * reveal, p.z - 4 - 4 * reveal)
+      const { eye, aim } = liftShot(p, g.boss.center, g.liftAge, settings.reduced)
+      const lock = T.MathUtils.smoothstep(g.liftAge, 0, 28)
+      this.camera.position.lerp(eye, this.resetCamera ? 1 : T.MathUtils.lerp(mix(12), 1, lock))
+      this.camera.lookAt(aim)
       this.focus.copy(p)
       this.resetCamera = false
       this.draw()
@@ -1648,7 +1663,7 @@ export class View {
       pos.distanceTo(this.camera.position) > 20
     )
       this.camera.position.copy(pos)
-    else this.camera.position.lerp(pos, mix(below ? 22 : 14 + chase * 9))
+    else this.camera.position.lerp(pos, T.MathUtils.lerp(mix(below ? 22 : 14), mix(50), chase))
     // Glide through the spring on the way to the bypass. Trim the foreground
     // during the descent so the spring can't eclipse the falling formation.
     if (below) {
@@ -1681,13 +1696,13 @@ export class View {
       }
     this.camera.rotation.order = 'YXZ'
     const snap = this.resetCamera || !moving
-    this.chase += (chase - this.chase) * (snap ? 1 : mix(16))
+    this.chase += (chase - this.chase) * (snap || chase > this.chase ? 1 : mix(24))
     this.bank +=
       ((shot?.turn ?? 0) * chase + (moving ? (g.glide?.bank ?? 0) * soaring * 0.14 : 0) - this.bank) *
-      (snap ? 1 : mix(8))
+      (snap ? 1 : mix(13))
     const toHero = p.clone().sub(this.camera.position)
     const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))
-    const heading = Math.atan2(toHero.x, -toHero.z) + 0.095 * this.bank
+    const heading = Math.atan2(toHero.x, -toHero.z) + 0.14 * this.bank
     this.camera.rotation.y = -T.MathUtils.lerp(this.yaw - reveal * 0.12, heading, this.chase)
     this.camera.rotation.z = this.bank * 0.149
     const target = T.MathUtils.lerp(offset, angle + 0.28, this.chase) + this.pitch
@@ -1710,6 +1725,7 @@ export class View {
       )
       if (this.camera.near > 0.08) this.camera.updateProjectionMatrix()
     }
+    motors?.(g, hideMotors, this.camera.position, p)
     this.draw(intro?.cameraFor(this.camera))
   }
   // A rear-view strip under the header while the Memory Wall is on.

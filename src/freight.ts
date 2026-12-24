@@ -56,13 +56,16 @@ export function express(root: T.Group) {
     }
     if (g.link && g.rail >= 0 && g.link !== launched) {
       launched = g.link
-      start = g.tick - (g.rail * HZ) / launched.speed
+      // Start offscreen even when a shortcut joins partway down the line.
+      // Backdating the crossing can spawn a carriage between 07 and the eye.
+      start = g.tick
       const up = launched.to.y > launched.from.y
       const mid = launched.path[Math.floor(launched.path.length * 0.48)]
       train.position.set(0, mid.y + (up ? 7.65 : -6.75), -mid.z)
       train.rotation.y = mid.x < 0 ? Math.PI : 0
       const high = launched.path[Math.floor(launched.path.length * 0.91)]
-      inbound.position.set(0, high.y + 6.95, -high.z)
+      // Leave headroom for the chase arm as it rises over the landing deck.
+      inbound.position.set(0, Math.max(high.y + 6.95, launched.to.y + 10.4), -high.z)
       inbound.rotation.y = train.rotation.y + Math.PI
     }
     if (!launched) return

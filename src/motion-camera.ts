@@ -1,5 +1,6 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
-import { railAt, type Rail, type Surface } from './course.ts'
+import { liftTicks } from './arena.ts'
+import { gravity, railAt, type Point, type Rail, type Surface } from './course.ts'
 import { center, type Tunnel } from './tunnel.ts'
 
 // On the way down the motors coast. The carriage bottoms out first, then
@@ -71,24 +72,86 @@ export function fallClearance(
   return Math.max(0, Math.min(depth - pack, clearance))
 }
 
-// Sight along a chord, not the instantaneous tangent. The camera cuts inside
-// tight bends, leaving the rider enough room to cross the frame.
-export function railShot(path: Rail['path'], s: number) {
+// Ride at car speed through the shaft. Move inside the two guide columns
+// before pulling back onto the opening mark of the arena camera.
+export function liftShot(p: Vector3, center: { x: number; z: number }, age: number, reduced: boolean) {
+  const { lerp, smoothstep } = MathUtils
+  const drive = reduced ? 0 : Math.sin(Math.PI * smoothstep(age, 0, liftTicks))
+  const reveal = smoothstep(age, 43, liftTicks)
+  const side = p.x - center.x
+  const sweep = 3.2 * drive * (1 - smoothstep(Math.abs(side), 0, 6))
+  const eye = new Vector3(
+    center.x + (side * (0.8 - drive * 0.45) + sweep) * (1 - reveal),
+    p.y + lerp(8.7 - 5.2 * drive, 7, reveal),
+    lerp(p.z + 12 - drive * 2.2, 24 - center.z, reveal),
+  )
+  const aim = new Vector3(
+    lerp(p.x, center.x, reveal),
+    p.y + lerp(1.3, 4, reveal),
+    lerp(p.z - 4, -center.z - 7, reveal),
+  )
+  return { eye, aim }
+}
+
+// A jump can join a rail halfway through a switchback. Find the closest
+// crossing of the descending arc and start turning while 07 is in the air.
+export function railApproach(rails: Rail[], p: Point, v: Point, mega: boolean, lockout = 0) {
+  if (!rails.length || v.z <= 0 || lockout >= 0.46) return
+  const fall = gravity * 1.24
+  // On rising rails a jump can reconnect just after its apex.
+  const apex = Math.max(0, v.y / gravity)
+  const top = p.y + v.y * apex * 0.5
+  const vy = Math.min(0, v.y)
+  let best = 0
+  let catchAt = 0
+  let link: Rail | undefined
+  for (const rail of rails) {
+    const path = rail.path
+    if (p.z > path.at(-1)!.z || p.z + v.z * 0.46 < path[0].z) continue
+    for (const q of path) {
+      if (q.y > top + 1.2 || q.z < p.z - 1) continue
+      const time = apex + (vy + Math.sqrt(vy * vy + 2 * fall * Math.max(0, top - q.y))) / fall
+      if (time >= 0.46) continue
+      const miss = Math.hypot(
+        p.x + v.x * time - q.x,
+        p.z + v.z * time - q.z,
+        Math.max(0, q.y - top) * 2.5,
+        Math.max(0, lockout - time) * v.z,
+      )
+      const weight = (1 - MathUtils.smoothstep(time, 0.015, 0.46)) * (1 - MathUtils.smoothstep(miss, 0.8, 3))
+      if (weight > best) {
+        best = weight
+        catchAt = q.s
+        link = rail
+      }
+    }
+  }
+  if (!link) return
+  const shot = railShot(link.path, catchAt, mega)
+  shot.weight *= best
+  return shot
+}
+
+// Guide the eye through the bore on a shorter chord than the rider.
+// Lead the bend, then climb out over the rail before the deck arrives.
+export function railShot(path: Rail['path'], s: number, mega = false) {
   const end = path.at(-1)!.s
   const p = railAt(s, path)
-  const behind = railAt(Math.max(0, s - 6.2), path)
-  const ahead = railAt(Math.min(end, s + 5), path)
+  const behind = railAt(Math.max(0, s - 5.6), path)
+  const ahead = railAt(Math.min(end, s + 6.4), path)
   const heading = Math.atan2(ahead.x - behind.x, ahead.z - behind.z)
   const from = Math.atan2(p.x - behind.x, p.z - behind.z)
   const to = Math.atan2(ahead.x - p.x, ahead.z - p.z)
   const turn = MathUtils.clamp(to - from, -1.35, 1.35)
-  const slope = (ahead.y - behind.y) / 11.2
-  // The straight extension lets the low shot run out onto the landing deck.
-  const exit = MathUtils.smoothstep(end - s, -1, 7)
-  const angle = MathUtils.lerp(from, heading, 0.39) * exit
-  const reach = 6.55
-  const dive = MathUtils.smoothstep(s, 1, 10) * MathUtils.smoothstep(end - s, 2, 9)
-  const lift = MathUtils.lerp(3.1 - slope * 4.65, Math.max(0.18, behind.y - p.y + 1.72), dive)
+  const exit = MathUtils.smoothstep(end - s, 0, 9)
+  const angle = MathUtils.lerp(from, heading, 0.67) * exit
+  const bend = MathUtils.smoothstep(Math.abs(turn), 0.15, 1.3) * exit
+  // The wide arm for the enlarged chassis would sweep the outside fins.
+  // Both sizes pass the apex on the same line.
+  const reach = 6.95 - bend * 1.08 + (mega ? 1.5 * (1 - MathUtils.smoothstep(bend, 0, 0.74)) : 0)
+  const track = railAt(Math.max(0, s - reach), path)
+  const dive = MathUtils.smoothstep(s, 0, 8) * MathUtils.smoothstep(end - s, 0, 10)
+  const lift = MathUtils.lerp(4.4, Math.max(0.15, track.y - p.y + (mega ? 2.85 : 2.18)), dive)
   return {
     offset: new Vector3(-Math.sin(angle) * reach, lift, Math.cos(angle) * reach),
     weight: MathUtils.smoothstep(s, 0, 6) * (1 - MathUtils.smoothstep(s, end + 1, end + 10)),
