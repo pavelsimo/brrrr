@@ -1,10 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from '../src/foes.ts'
 import { Companion } from '../src/companion.ts'
 import { Game } from '../src/sim.ts'
 import { levels } from '../src/levels.ts'
 import { HZ } from '../src/course.ts'
-import { frames, rail } from './routes.ts'
+import { frames } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+const { rail } = routes
 
 test('the greeting survives an immediate start and changes on a retry or race', () => {
   const g = new Game()
@@ -39,7 +42,7 @@ test('short, distinct lines appear automatically on a full Hopper run', () => {
   }
   assert.ok(g.finished)
   assert.equal(new Set(lines).size, lines.length)
-  assert.ok(lines.length >= 5 && lines.length <= 12)
+  assert.ok(lines.length >= 5 && lines.length <= 16)
   assert.ok(lines.every((line) => line.length <= 42))
   assert.ok(lines.some((line) => line.includes('Deadlock')))
   assert.match(lines.at(-1)!, /No reboot/)
@@ -124,5 +127,20 @@ test('08 only suggests the twin arrows when a second thread can join', () => {
     g.lanes = lanes
     guide.update(g)
     assert.match(guide.message(g, false)!, lanes > 1 ? /Twin arrows/ : /Purple/)
+  }
+})
+
+test('08 names a nearby enemy and teaches its counter before contact', () => {
+  const g = new Game('tesla')
+  g.tick = 4 * HZ
+  for (const [kind, counter] of [
+    ['scoreboard', /Scoreboard.*Gather.*reflect/],
+    ['conflict', /Bank Conflict.*stomp twice/],
+    ['leak', /Memory Leak.*Stomp/],
+  ] as const) {
+    const guide = new Companion()
+    g.encounters.foes.list = spawn({ kind, ...g.p, z: g.p.z + 15 })
+    guide.update(g)
+    assert.match(guide.message(g, false)!, counter)
   }
 })

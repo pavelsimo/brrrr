@@ -119,7 +119,7 @@
   justify-items: center;
   gap: clamp(12px, 2.3vh, 32px);
 }
-#start,
+#adventure,
 #load {
   width: max(196px, 64%);
   min-height: clamp(44px, calc(5.4 * var(--unit)), 110px);
@@ -143,46 +143,62 @@
   transform: skew(-20deg);
   animation: scanning 1.25s linear infinite;
 }
-#start {
-  padding-inline: 12px;
+#adventure {
   white-space: nowrap;
-  gap: 0.36em;
   touch-action: manipulation;
   letter-spacing: 0.04em;
 }
-#start svg {
+#adventure svg {
   flex: none;
   width: 1.12em;
   height: 1.12em;
 }
-#startKeys {
-  display: flex;
-  align-items: center;
-  gap: 0.48em;
-  color: #d3ddff;
-  font-size: clamp(11px, calc(1.06 * var(--unit)), 22px);
-  text-shadow: 0 2px 4px #010519;
+#title .prompt button {
+  position: relative;
+  width: max(210px, 71%);
+  gap: 0.4em;
+  justify-content: flex-start;
+  padding-inline: min(8%, calc(3.4 * var(--unit)));
 }
-#startKeys svg {
-  width: 1.7em;
-  height: 1.5em;
-  margin-left: 0.7em;
+#title .prompt kbd {
+  margin-left: auto;
+  font:
+    600 clamp(11px, calc(1.05 * var(--unit)), 20px)/1.2 'Space Grotesk',
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  transform: skew(9deg);
 }
-#startKeys .keyboard {
-  margin-left: 0;
-  stroke-width: 1.8;
+#title #adventure kbd {
+  background: #48240024;
+  border-color: #36140470;
+  color: #0c1937;
+  box-shadow: 0 2px #36140470;
 }
-#startKeys kbd {
-  font-size: inherit;
-  background: #0c1937da;
+#title #start {
+  font-size: clamp(20px, calc(2.28 * var(--unit)), 46px);
+  min-height: clamp(41px, calc(4.6 * var(--unit)), 92px);
+  background:
+    linear-gradient(118deg, #6aefff25 23%, transparent 23.5%), linear-gradient(#1b5b95, #123862 52%, #102445);
+  color: #dcfcff;
+  border: 1px solid #6be6ff;
+  box-shadow:
+    inset 0 1px #fff5,
+    0 3px #105d90,
+    0 6px 12px #020e25;
+  text-shadow: 0 2px #07122e;
 }
-#load:not([hidden]) ~ #startKeys {
-  visibility: hidden;
+#title #start svg {
+  color: #76f3ff;
+  width: 1.1em;
+  height: 1.1em;
 }
-/* Keep the logo still when the tutorial key replaces this spacer. */
+.touch #title .prompt button {
+  justify-content: center;
+}
 .prompt:has(#load:not([hidden]))::after {
   content: '';
-  min-height: clamp(40px, calc(3.8 * var(--unit)), 80px);
+  min-height: clamp(90px, calc(9 * var(--unit)), 180px);
 }
 /* Let all of 08 stay in frame on tablets, and fade into the sky above the art. */
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
@@ -191,9 +207,8 @@
     background-position: 72% center;
     mask: linear-gradient(transparent, black 10% 88%, transparent) center / 100% 63vw no-repeat;
   }
-  #title #start,
-  #title #tutorial {
-    width: max(172px, 56%);
+  #title .prompt button {
+    width: max(210px, 65%);
   }
   #title .lockup {
     margin-left: -0.75vw;
@@ -219,17 +234,14 @@
     width: min(100%, 460px);
     align-self: center;
   }
-  #title #start,
-  #title #tutorial,
+  #title .prompt button,
   #title #load {
-    width: clamp(196px, 68%, 312px);
+    width: clamp(218px, 80%, 372px);
   }
-  #title #start {
+  #title #adventure {
     font-size: clamp(22px, calc(2.7 * var(--unit)), 34px);
   }
-  #startKeys {
-    font-size: clamp(12px, 1.55vh, 20px);
-  }
+
   #title::before {
     background-size: auto min(70vh, 108vw);
     background-position: 90% 50%;
@@ -243,11 +255,10 @@
   #title .lockup {
     margin-left: -1vw;
   }
-  #title #start,
-  #title #tutorial {
-    width: clamp(156px, 28vw, 190px);
+  #title .prompt button {
+    width: clamp(174px, 31vw, 210px);
   }
-  #title #start {
+  #title #adventure {
     font-size: 19px;
   }
   #titleShop {
@@ -261,15 +272,18 @@
     font-size: 9px;
     letter-spacing: 0.19em;
   }
-  #startKeys {
-    gap: 4px;
+  #title .prompt button {
+    padding-inline: 6%;
+    min-width: 174px;
   }
-  #startKeys kbd {
+  #title .prompt kbd {
     padding: 2px 3px;
+  }
+  #title .prompt {
+    gap: 10px;
   }
 }
 body:has(#shop[open], #courses[open]) #title .wordmark::before,
-body:has(#shop[open], #courses[open]) #title #start svg,
 body:has(#shop[open], #courses[open]) #title::before,
 body:has(#shop[open], #courses[open]) #title #gameTitle .logo::after {
   animation-play-state: paused;
@@ -284,14 +298,6 @@ body:has(#shop[open], #courses[open]) #title #gameTitle .logo::after {
 }
 #title:not(.still) .wordmark {
   animation: arrive 0.48s cubic-bezier(0.16, 0.88, 0.25, 1.12) backwards;
-}
-#title:not(.still) #start svg {
-  animation: beckon 1.5s ease-in-out infinite;
-}
-@keyframes beckon {
-  50% {
-    translate: 18% 0;
-  }
 }
 @keyframes scanning {
   to {

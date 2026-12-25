@@ -8,7 +8,7 @@ import { runout, section, type Slide } from './slides.ts'
 import { type Level, courses } from './levels.ts'
 
 // Strips share their sampling with collision and have continuous outside edges.
-function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
+export function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
   const n = (s.end - s.z) * 2,
     lip = n - runout * 2,
     w = s.width / 2
@@ -39,7 +39,10 @@ function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold
     strip(steel, x * 0.54 - 0.06, x * 0.54 + 0.06, 0.018)
   }
   for (let i = 1; i < lip; i += 4) {
-    strip(black, -w + 0.22, w - 0.22, 0.012, i, i + 1)
+    for (const side of [-1, 1]) {
+      const center = side * (w - 0.58)
+      strip(black, center - 0.28, center + 0.28, 0.02, i, i + 1)
+    }
     if (i % 12 === 1) {
       for (const sign of [-1, 1]) {
         const p = samples[i]
@@ -71,6 +74,30 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
     forge = level === 'maxwell',
     climb = level === 'pascal'
   const paint = metal(ice ? 0x146ba5 : forge ? 0x7d2827 : climb ? 0x355346 : 0x9b2365, 0.36, 0.33)
+  if (level === 'turing') {
+    paint.roughness = 0.21
+    const light = paint.onBeforeCompile
+    paint.onBeforeCompile = (shader, renderer) => {
+      light.call(paint, shader, renderer)
+      shader.vertexShader =
+        'varying vec3 road;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nroad=position;')
+      shader.fragmentShader =
+        'varying vec3 road;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        vec2 grid=road.xz*vec2(1.7,.32);
+        grid.x+=.12*sin(grid.y*3.);
+        vec2 lines=abs(fract(grid)-.5);
+        float trace=1.-smoothstep(.012,.012+fwidth(grid.x),lines.x);
+        float pad=1.-smoothstep(.065,.105,length(lines));
+        diffuseColor.rgb*=.78+.22*sin(road.z*39.);
+        diffuseColor.rgb+=vec3(.34,.094,.18)*(trace+pad);
+      `,
+        )
+    }
+  }
   const iceGlass = ice ? prismPaint(0x146ba5) : paint
   const towers = metal(ice ? 0x21406d : forge ? 0x452a39 : climb ? 0x234a52 : 0x422055)
   // The climb looks down on the roofs. Diffuse the sun there so the
@@ -82,7 +109,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
   const end = c.terrain.find((s) => s.id === 'dispatch')!
   const base = (z: number) =>
     z > end.z ? end.y : climb ? z * 0.303 : forge ? z * 0.056 : c.terrain[0].y * (1 - z / end.z)
-  for (const s of c.slides ?? []) ribbon(g, s, paint, light, gold)
+  for (const s of c.slides ?? []) if (!s.id.endsWith('Chute')) ribbon(g, s, iceGlass, light, gold)
   for (const [i, lift] of c.lifts(0).entries()) {
     const { x, y, z } = lift
     if (climb) {
@@ -137,7 +164,7 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
           -z,
         )
         crystal.rotation.z = sign * (0.1 + 0.2 * Math.sin(j))
-        drum(g, towers, 3.8, h + 10, 0, 8).position.set(x, (h - 22) / 2, -z)
+        drum(g, towers, 3.8, h + 10, 0, 32).position.set(x, (h - 22) / 2, -z)
         for (let k = 0; k < 4; k++)
           hoop(g, k % 2 ? dim : accent, 4, 0.09).position.set(x, h - 9 - k * 0.68, -z)
       } else if (forge) {

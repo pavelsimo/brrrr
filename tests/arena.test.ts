@@ -63,7 +63,7 @@ test('every final checkpoint leads to a protected ascent and exactly one boss en
     assert.equal(g.boss.phase, 1)
     assert.equal(g.boss.deflecting, false)
     assert.equal(g.buffer, 0)
-    assert.ok(g.hopper || g.boss.volley.length > 0, level)
+    assert.ok(g.boss.volley.length <= 1, level)
     g.step()
     assert.equal(g.tick, dock + 1)
     assert.equal(g.boss.age, 2)
@@ -88,7 +88,7 @@ test('the expanded flanks and rear are playable and still within reach of volley
     [-15, 0],
     [0, -15],
   ]) {
-    const g = duel('kepler', x, z)
+    const g = duel('tesla', x, z)
     g.step()
     const { center, volley } = g.boss
     assert.deepEqual([volley[0].x, volley[0].z], [x, z])
@@ -173,7 +173,8 @@ test('Arc Flash can be caught and returned after a miss by a solo player in both
     for (let t = 0; t < 18 * HZ && !b.switching && !b.defeated; t += 24) {
       const gather = !!b.attempts && !b.resting && b.cue(g).action !== 'Spread to fire'
       for (let j = 0; j < 24; j++) {
-        g.step({ gather })
+        const dx = b.boltLane + b.center.x - g.p.x
+        g.step({ gather, x: Math.abs(dx) < 0.7 ? 0 : Math.sign(dx) })
         if (g.events.some((e) => e.type === 'catch')) caught++
       }
     }

@@ -1,3 +1,4 @@
+import { railArt } from './rail-view.ts'
 import { pulseArt } from './pulse-view.ts'
 import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
@@ -18,6 +19,7 @@ import {
   metal,
   bright,
   halo,
+  shade,
   batch,
   hoop,
   drum,
@@ -177,10 +179,10 @@ function lock(g: T.Group, index: number) {
   }
 }
 
-function blocker() {
+function blocker(contrast: boolean) {
   const block = new T.Group()
-  const red = bright(0xff284f, 1.65)
-  const enamel = metal(0xb52042, 0.3)
+  const red = bright(contrast ? 0xffe471 : 0xff284f, 1.65)
+  const enamel = metal(contrast ? 0x182444 : 0xb52042, 0.3)
   box(block, black, 2.12, 0.56, 1.42, 0, 0.09, 0, 0.12)
   box(block, enamel, 1.97, 3, 1.28, 0, 1.67, 0, 0.17)
   box(block, black, 1.62, 1.63, 0.15, 0, 1.86, 0.62, 0.07)
@@ -211,6 +213,11 @@ export class Hardware {
     if (c.pulses) this.ticks.push(pulseArt(root, game, plaque))
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game)
+    if (game.hopper) {
+      const railGroup = add(root, new T.Group())
+      for (const rail of c.rails) railArt(railGroup, rail)
+      batch(railGroup, 'course')
+    }
     for (const floor of c.matrices.values()) this.ticks.push(matrixArt(root, floor))
     if (game.banks.size) this.ticks.push(bankMarkers(root, game))
     const mint = c.terrain.find((s) => s.id === 'uniform0')!
@@ -367,8 +374,8 @@ export class Hardware {
       batch(rot)
       for (const side of [-1, 1]) {
         const x = side * radius
-        box(g, steel, 0.36, 1.95, 0.49, x, 0.84, -1, 0.1)
-        box(g, ring, 0.18, 1.22, 0.13, x, 0.88, -0.75)
+        box(g, steel, 0.55, 0.08, 1.95, x, 0.04, -1)
+        box(g, ring, 0.23, 0.04, 1.62, x, 0.09, -1)
       }
       batch(g)
       const sign = plaque(g, 'SM ' + d.id, d.id === '33' ? 3.3 : 4.1, '#fff6b8', 0, 3.55, -1.62)
@@ -443,8 +450,20 @@ export class Hardware {
         )
       })
     }
+    const shadow = new T.MeshBasicMaterial({
+      map: shade,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      color: 0x030618,
+    })
+    function contact(parent: T.Group, w: number, d: number) {
+      const foot = add(parent, new T.Mesh(new T.PlaneGeometry(w, d), shadow), 0, 0.095)
+      foot.rotation.x = -Math.PI / 2
+    }
     if (c.blockers?.length) {
-      const prototype = blocker()
+      const prototype = blocker(game.level === 'turing')
+      contact(prototype, 4.7, 3.8)
       for (const q of c.blockers) {
         const rail = add(root, new T.Group(), 0, q.y, -q.z)
         const block = add(rail, prototype.clone())
@@ -462,6 +481,7 @@ export class Hardware {
     game.encounters.hazards.locks.forEach((q, i) => {
       const m = add(root, new T.Group(), q.x, q.y, -q.z)
       this.ticks.push(lock(m, i))
+      contact(m, 7, 3.5)
     })
     game.encounters.hazards.heat.forEach((q) => {
       const g = add(root, new T.Group(), q.x, q.y, -q.z)
@@ -486,8 +506,9 @@ export class Hardware {
     })
     if (game.level === 'ampere') {
       for (const [i, lift] of game.lifts.entries()) {
-        if (!lift.id.startsWith('carrier')) continue
-        const end = c.terrain.find((q) => q.id === (i ? 'merge' : 'sync'))!
+        const ferry = lift.id.startsWith('k0xf')
+        if (!ferry && !lift.id.startsWith('carrier')) continue
+        const end = c.terrain.find((q) => q.id === (ferry ? 'hub0' : i ? 'merge' : 'sync'))!
         const stream = add(root, new T.Group())
         for (let j = 0; j < 15; j++) {
           const a = j / 15
@@ -506,7 +527,7 @@ export class Hardware {
         batch(stream)
         this.ticks.push((g) => {
           const p = g.lifts[i]
-          stream.visible = g.p.z < p.z + 4
+          stream.visible = g.p.z < p.z + 4 && (!ferry || g.ground === lift.id)
           stream.position.copy(world(p))
           stream.rotation.y = -Math.atan2(end.x - p.x, end.z - 3 - p.z)
         })

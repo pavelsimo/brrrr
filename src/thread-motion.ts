@@ -237,8 +237,6 @@ export class ThreadReactions {
     f.open = lerp(f.open, 1.34 - 1.17 * flinch, look)
     f.flick += side * (1.24 * flinch - 0.78 * catchUp)
     f.jet = Math.max(f.jet, catchUp)
-    f.arms += reach * (1.48 * flinch + 0.48 * look)
-    f.swing -= side * reach * (0.87 * flinch - 0.96 * catchUp)
   }
 
   // Only the threads passing close to a patrol bank away. Leave the slot
@@ -263,8 +261,6 @@ export class ThreadReactions {
     f.pitch -= 0.25 * response
     f.yaw += 0.36 * lean
     f.gaze = lean
-    f.arms += 0.85 * response
-    f.swing -= 1.14 * lean
     f.cheer = lerp(f.cheer, -1, response)
   }
 
@@ -282,9 +278,6 @@ export class ThreadReactions {
     f.pitch -= 0.46 * startle
     f.yaw += side * 0.67 * look
     f.gaze += side * look
-    // Reach after the lost pilot with the near hand before banking home.
-    f.arms = lerp(f.arms, 1.1, look)
-    f.swing = lerp(f.swing, -side * 1.03, look)
     // Let the landing rebound travel across the pack without a victory
     // grin on the far side while the near side is still in trouble.
     const relief = smoothstep((g.tick - this.tick) / HZ, 0.39, 0.55)

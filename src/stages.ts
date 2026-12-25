@@ -2,7 +2,7 @@ import { deckFace, housing, inlay } from './deck.ts'
 import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
 import { pulseCity } from './pulse-view.ts'
 import { railArt, skyline } from './rail-view.ts'
-import { skyway } from './skyways.ts'
+import { ribbon, skyway } from './skyways.ts'
 import * as T from 'three'
 import { barrierArt, guide, slab } from './board.ts'
 import { courses, type Level } from './levels.ts'
@@ -129,7 +129,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
     g = add(root, new T.Group())
   const volta = level === 'volta',
     ampere = level === 'ampere'
-  const extra = !!course.slides || level === 'maxwell' || level === 'pascal'
+  const extra = level === 'kepler' || level === 'turing' || level === 'maxwell' || level === 'pascal'
   const neon = bright(course.color, 1.3),
     low = bright(course.color, 0.19)
   low.color.lerp(new T.Color(0x415678), 0.26)
@@ -137,6 +137,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
   const gold = bright(amber, 1.45)
   const paint = metal(volta ? 0x106758 : ampere ? 0x17507d : 0x492472, 0.35, 0.42)
   const lit = bright(course.color, 0.65)
+  const ivory = metal(0xe4cfa8, 0.18, 0.24)
   const towers = metal(level === 'rubin' ? 0x123353 : volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
   // Build each well into the trench. The fixed guard shares the static
   // metal batches so the moving parts never need a cutout shader.
@@ -163,6 +164,15 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
         !course.rails.some((link) => link.from === s)
       )
         guide(g, s, course.terrain, z + 1, neon, flights.find((path) => path.from === s)?.pad.z)
+      if (level === 'fermi' && /^k3x[0-7]$/.test(s.id)) {
+        // An octave of inlaid keys, with the playable key picked out in gold.
+        const key = Number(s.id.slice(-1))
+        for (let n = 0; n < 8; n++) {
+          const tx = x + (n - 3.5) * 0.93
+          box(g, n === key ? gold : ivory, 0.87, 0.054, 3.8, tx, y + 0.07, -z + 1.25)
+          if ([0, 1, 3, 4, 5].includes(n)) box(g, black, 0.53, 0.13, 2.1, tx + 0.46, y + 0.135, -z + 0.44)
+        }
+      }
       if (s.w >= 10 && !supported) {
         const h = y + 16
         housing(g, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
@@ -226,8 +236,36 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
   const barriers = barrierArt(root, course.gates)
   const length = course.finish + 42
   box(g, black, 90, 1, length, 0, -16, -length / 2 + 12)
-  for (let i = -26; i <= 26; i++) {
-    box(g, i % 5 ? steel : low, 0.24, 0.14, length, i, -15, -length / 2 + 12)
+  // Copper traces step around banks of memory below the running deck.
+  // Keep the entire circuit below all playable routes and recovery paths.
+  for (let bank = 0; bank < length; bank += 32) {
+    const shift = bank % 64 ? 1 : -1
+    for (const side of [-1, 1]) {
+      const x = side * 7.8
+      box(g, steel, 4.6, 0.48, 6, x, -15.27, -bank - 8)
+      box(g, black, 4.1, 0.38, 5.4, x, -14.9, -bank - 8)
+      for (let pin = -2; pin <= 2; pin++) {
+        box(g, copper, 5.25, 0.25, 0.45, x, -15.13, -bank - 8 + pin)
+      }
+      for (let i = 0; i < 6; i++) {
+        const line = i % 3 ? steel : low
+        const a = side * (1.4 + i * 0.52)
+        const b = a + shift * side * 1.3
+        box(g, line, 0.2, 0.11, 15, a, -15.2, -bank - 7.5)
+        box(g, line, 0.2, 0.11, Math.hypot(1.3, 2), (a + b) * 0.5, -15.2, -bank - 16).rotation.y =
+          -Math.atan2(b - a, 2)
+        box(g, line, 0.2, 0.11, 13, b, -15.2, -bank - 23.5)
+        box(g, line, 0.2, 0.11, Math.hypot(1.3, 2), (a + b) * 0.5, -15.2, -bank - 31).rotation.y = Math.atan2(
+          b - a,
+          2,
+        )
+      }
+    }
+  }
+  for (const slide of course.slides ?? []) {
+    if (!slide.id.endsWith('Chute')) continue
+    const rich = slide.id === 'goldChute'
+    ribbon(g, slide, metal(rich ? 0x934115 : 0x106758), rich ? gold : bright(0x44ffcc, 1.5), gold)
   }
   for (const rail of course.rails) railArt(g, rail)
   if (extra || level === 'rubin' || course.pulses) {
@@ -285,10 +323,22 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
             drum(g, low, 0.84, 0.17, 0, 16).position.set(pipe.position.x, top - 3 - n * 3.5, -z)
         }
       } else {
-        box(g, black, 5, top + 20, 5, x, (top - 20) / 2, -z, 0.28)
-        for (let j = 0; j < 5; j++)
-          box(g, j % 3 ? paint : lit, 0.19, top + 16, 0.24, x - 2.47 * sign, (top - 17) / 2, -z + j - 2)
-        for (let j = 0; j < 4; j++) box(g, j === 1 ? accent : steel, 5.17, 0.23, 5.17, x, top - 1 - j, -z)
+        // Blackwell's memory stacks follow the road. Break the long walls
+        // into recessed service bays with contacts, handles and status lamps.
+        const deck = course.terrain.reduce((a, b) => (Math.abs(a.z - z) < Math.abs(b.z - z) ? a : b))
+        const cap = deck.y + 6 + 4 * Math.sin(i * 0.68)
+        const tx = x - 2.52 * sign
+        box(g, towers, 5, cap + 20, 5.75, x, (cap - 20) / 2, -z)
+        for (let j = 0; j < 4; j++) {
+          const y = cap - 3 - j * 6.4
+          box(g, steel, 0.48, 6.12, 5.46, tx, y, -z)
+          box(g, black, 0.65, 4.7, 4.54, tx, y, -z)
+          for (const d of [-1, 1]) {
+            box(g, copper, 0.87, 0.42, 3.25, tx, y + d * 1.83, -z)
+            box(g, lit, 0.78, 0.28, 1.9, tx, y + d * 1.11, -z + 0.62)
+          }
+          box(g, paint, 0.94, 2.68, 0.78, tx, y, -z - 1.42)
+        }
       }
     }
   }

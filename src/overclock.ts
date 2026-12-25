@@ -1,5 +1,6 @@
 import { HZ, speed, type Point, type Surface } from './course.ts'
 import { approach } from './landing.ts'
+import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
 
 const clamp = (x: number, limit: number) => Math.min(limit, Math.max(-limit, x))
@@ -16,6 +17,7 @@ export class Overclock {
   readonly start: number
   readonly side: number
   readonly lip = 64
+  readonly style: 'carve' | 'sweep' | 'slalom' | 'rollers'
   readonly strips
   private paid = new Set<number>()
   hits = new Set<number>()
@@ -27,19 +29,39 @@ export class Overclock {
   boostTick = -Infinity
   flight?: { from: Point; start: number; duration: number; lift: number }
 
-  constructor(g: Game) {
+  constructor(g: { level: Level; course: { terrain: Surface[] } }) {
+    this.style = (
+      {
+        tesla: 'carve',
+        hopper: 'carve',
+        volta: 'sweep',
+        ampere: 'slalom',
+        kepler: 'rollers',
+        rubin: 'sweep',
+        fermi: 'rollers',
+        maxwell: 'slalom',
+        pascal: 'carve',
+        turing: 'rollers',
+        blackwell: 'sweep',
+        ada: 'slalom',
+      } as const
+    )[g.level]
     this.entry = g.course.terrain.find((s) => s.id === 'mask0')!
     this.exit = g.course.terrain.find((s) => s.id === 'join1')!
     this.start = this.entry.z - this.entry.d! / 2
     this.side = Math.sign(this.entry.x - this.exit.x)
+    const first = this.style === 'slalom' ? -this.side : this.side
+    const second = this.style === 'sweep' ? first : -first
     this.strips = [
       { start: 3, end: 9, x: -this.side * 0.9, half: 2.45 },
-      { start: 17, end: 26, x: this.side * 3.75, half: 1.65 },
-      { start: 39, end: 49, x: -this.side * 3.75, half: 1.65 },
+      { start: 17, end: 26, x: first * 3.75, half: 1.65 },
+      { start: 39, end: 49, x: second * 3.75, half: 1.65 },
       { start: 57, end: 63.5, x: 0, half: 2.85 },
     ]
   }
   center(d: number) {
+    if (this.style === 'sweep') return this.entry.x + this.side * 9 * Math.sin((Math.PI * d) / this.lip) ** 2
+    if (this.style === 'slalom') return this.entry.x + this.side * 2.8 * Math.sin((Math.PI * d) / 16)
     return (
       this.entry.x + this.side * (5.1 * ease(d, 6, 23) - 12 * ease(d, 23, 46) + 5.4 * ease(d, 46, this.lip))
     )
@@ -49,7 +71,8 @@ export class Overclock {
     const roll = this.side * Math.sin(((d - 11) * Math.PI) / 23)
     const wall = 0.042 * x ** 2 + 0.0031 * x ** 4 + 0.24 * roll * x
     const ramp = 3.1 * (Math.max(0, d - 56) / 8) ** 2
-    return this.entry.y + 11 * ease(d, 9, 40) + wall * bow + ramp
+    const rollers = this.style === 'rollers' && d < 56 ? 2.9 * Math.sin((Math.PI * d) / 28) ** 2 : 0
+    return this.entry.y + rollers + 11 * ease(d, 9, 40) + wall * bow + ramp
   }
   bank(d: number, x: number) {
     return Math.atan((this.floor(d, x + 0.05) - this.floor(d, x - 0.05)) * 10)
@@ -95,7 +118,10 @@ export class Overclock {
 
     const d = old.z - this.start
     const rush = g.tick - this.boostTick < HZ * 0.45
-    this.pace = approach(this.pace, 19 + 3 * this.hits.size + (rush ? 5 : 0), 16 / HZ)
+    // Missing the high banks bleeds speed. The mint route is faster than coasting.
+    const misses = this.strips.filter((strip, i) => strip.end < d && !this.hits.has(i)).length
+    const target = misses ? Math.max(6, 14 - 5 * misses) : 19 + 3 * this.hits.size
+    this.pace = approach(this.pace, target + (rush ? 5 : 0), 26 / HZ)
     const next = Math.min(this.lip, d + this.pace / HZ)
     const bank = this.bank(d, this.offset)
     if (jump && !this.air) {

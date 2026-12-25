@@ -6,7 +6,9 @@ import { Storage } from '../src/save.ts'
 import { Demonstration, Student } from '../src/student.ts'
 import { HZ } from '../src/course.ts'
 import { runningSpeed } from '../src/landing.ts'
-import { rail, pads, frames, blackwell, right, core, volta, ampere, tunnel } from './routes.ts'
+import { frames, volta, ampere } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+const { rail, pads, blackwell, right, core, tunnel } = routes
 
 function run(game: Game, script: string, grid?: Grid) {
   const events = new Set<string>(),
@@ -45,10 +47,12 @@ test('Different launchers overlap, a busy one adds transfer latency without reti
     const team = grid.resolve()!
     assert.equal(a.tick, solo)
     assert.equal(team.lanes, 64)
-    assert.equal(b.game.tick, 5724)
-    assert.equal(team.ticks, 5724 + delay)
+    assert.equal(b.game.tick, frames(rail).length)
+    assert.equal(team.ticks, Math.max(solo, frames(rail).length + delay))
     assert.equal(team.blocks[1].delay, delay)
-    assert.equal(storage.submitGrid(team), !delay)
+    const previous = storage.grids.hopper
+    assert.equal(storage.submitGrid(team), !previous || team.ticks < previous.ticks)
+    assert.equal(storage.submitGrid(team), false)
     assert.deepEqual(readGrid(JSON.stringify(team)), team)
   }
   assert.equal(readGrid('{"blocks":[]}'), undefined)
@@ -60,10 +64,13 @@ test('training another SM preserves the first plan, and switching uses the selec
   storage.teach(run(new Game(), pads).demo)
   storage.teach(run(new Game(), tunnel).demo)
   assert.equal(storage.paths.hopper.size, 3)
+  assert.equal(storage.plan?.sm, '02')
+  storage.choosePlan('04')
   assert.equal(storage.plan?.sm, '04')
+  assert.equal(storage.plan?.ticks, frames(tunnel).length)
   storage.choosePlan('02')
   assert.equal(storage.plan?.sm, '02')
-  assert.equal(storage.plan?.ticks, 5724)
+  assert.equal(storage.plan?.ticks, frames(rail).length)
 })
 test('Blackwell runs 3 independently trained routes and keeps two distinct record tables', () => {
   const storage = new Storage()
@@ -84,7 +91,7 @@ test('Blackwell runs 3 independently trained routes and keeps two distinct recor
     ['33', '31', '32'],
   )
   assert.equal(score.lanes, 96)
-  assert.equal(score.ticks, 5457)
+  assert.equal(score.ticks, Math.max(...[right, core, blackwell].map((s) => frames(s).length)))
   assert.ok(storage.submitGrid(score))
   assert.equal(storage.grids.blackwell?.lanes, 64)
   assert.equal(storage.trio?.lanes, 96)
@@ -95,13 +102,15 @@ test('Hopper launch and Ampere stream are opt-in assisted jumps with safe landin
   assert.equal(a.ground, '04')
   assert.equal(a.lanes, 28)
   const b = new Game('ampere')
-  assert.ok(run(b, ampere.split(',').slice(0, 8).join(',') + ',130 wg').events.has('slipstream'))
+  assert.ok(
+    run(b, ampere.split(',').slice(0, 6).join(',') + ',45 wdj,27 wdg,135 wg').events.has('slipstream'),
+  )
   assert.equal(b.ground, 'sync')
   assert.equal(b.lanes, 20)
 })
 test('a gathered landing charges shared memory once and protects only four lanes', () => {
   const g = new Game('blackwell')
-  run(g, '329 w,50 wj,31 wg')
+  run(g, '310 w,28 wj,60 wg')
   assert.equal(g.shared, 4)
   const before = g.lanes
   g.checkFormation(() => false)
@@ -144,7 +153,7 @@ test('a clone breaks the deadlock on contact', () => {
   const h = new Game()
   const played = run(h, tunnel)
   assert.ok(played.events.has('clone') && played.events.has('unlock'))
-  assert.ok(h.encounters.hazards.locks[0].broken)
+  assert.ok(h.encounters.hazards.locks.some((lock) => lock.broken))
 })
 test('thermal throttle hits once per burst, and Warp Boost returns to normal pace with ring momentum', () => {
   const g = new Game('blackwell')

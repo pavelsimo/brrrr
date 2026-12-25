@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { coach } from '../src/coaching.ts'
 import { Game, type Input } from '../src/sim.ts'
+import { briefing } from '../src/briefing.ts'
+import { spawn } from '../src/foes.ts'
 import { frames, rail } from './routes.ts'
 
 test('first-run cues follow the spring, rail and actual landing zone', () => {
@@ -15,7 +17,7 @@ test('first-run cues follow the spring, rail and actual landing zone', () => {
     if (g.tick === 340) assert.equal(key(), 'A')
     if (g.tick === 360) assert.equal(key(), 'D')
     if (g.tick === 800) assert.equal(key(), 'W')
-    if (g.tick === 1290) assert.equal(key(), 'W')
+    if (g.tick === 1290) assert.equal(key(), 'Z')
     if (g.tick === 1330) assert.equal(key(), 'Z')
     if (g.tick === 1360) {
       assert.equal(key(), 'C')
@@ -52,7 +54,7 @@ test('the mint turn and both gap cues allow delayed responses', () => {
     waitFor('Hold on landing', {})
     run(44, {})
     waitFor('Get ready for the gap', forward)
-    waitFor('Jump now', forward)
+    waitFor('Jump ahead', forward)
     run(jump, forward)
     g.step({ z: 1, jump: true })
     run(32, forward)
@@ -71,5 +73,57 @@ test('the turn cue excludes both unsafe extremes', () => {
   for (let i = 1; i <= 260; i++) {
     g.step({ z: 1 })
     if (i === 160 || i === 260) assert.notEqual(coach(g, false, 'Z', 'C')?.[0], 'A')
+  }
+})
+
+for (const [level, id, from, next] of [
+  ['pascal', 'winch', 'join0', 'winch2'],
+  ['pascal', 'hoist', 'spillway', 'hoist2'],
+  ['volta', 'coilC', 'join0', 'coilD'],
+  ['blackwell', 'orbitC', 'hub1', null],
+  ['turing', 'overtake', 'hub1', null],
+] as const) {
+  test(level + ' runs onto ' + id + ' and previews the bounce during the launch', () => {
+    const g = new Game(level)
+    const drum = g.course.terrain.find((s) => s.id === id)!
+    const hub = g.course.terrain.find((s) => s.id === from)!
+    g.tick = 100
+    g.ground = from
+    g.anchor = { ...hub }
+    g.p = { x: drum.x, y: hub.y, z: hub.z + hub.d! / 2 - 2 }
+    g.v.z = 12.2
+    assert.deepEqual(coach(g, false, 'Z', 'C'), ['W', 'Run onto the coil'])
+    for (let i = 0; i < 50 && !g.flight; i++) g.step({ z: 1 })
+    assert.equal(g.flight, 25)
+    const vote = g.landingVote
+    assert.ok(vote)
+    if (!next) return
+    assert.ok(!vote.miss)
+    assert.equal(vote.surface?.id, next)
+    for (let i = 0; i < vote.ticks; i++) g.step({ z: 1 })
+    assert.equal(g.p.z, vote.z)
+    assert.equal(g.encounters.effect, 'cache')
+    assert.ok(g.events.some((e) => e.type === 'spring'))
+  })
+}
+
+test('a swarm on a narrow deck does not tell 07 to spread', () => {
+  const g = new Game('hopper')
+  const deck = g.course.terrain.find((s) => s.mech?.kind === 'cache' && s.w! < 8)!
+  g.tick = 100
+  g.ground = deck.id
+  g.p = { ...deck }
+  g.encounters.foes.list = spawn({ kind: 'miss', x: deck.x, z: deck.z + 3, y: deck.y })
+  assert.equal(briefing(g, 'C')?.[1], 'Gather for the narrow landing')
+})
+
+test('Volta keeps the blue spark instructions visible on the approach to a launch coil', () => {
+  const g = new Game('volta')
+  for (let i = 0; i < 383; i++) {
+    g.step({ z: 1, jump: i === 120 || i === 259, gather: i >= 259 })
+    if (i !== 299 && i !== 382) continue
+    assert.equal(g.breakers.hint, i === 299 ? 'Gather to catch the blue spark' : 'Spread to fire')
+    assert.equal(briefing(g, 'C'), undefined)
+    assert.equal(coach(g, false, 'Z', 'C'), undefined)
   }
 })

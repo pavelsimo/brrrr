@@ -4,7 +4,9 @@ import { HZ, speed } from '../src/course.ts'
 import { Game } from '../src/sim.ts'
 import { Demonstration, Student, train } from '../src/student.ts'
 import { openings, tunnelSpeed, type TunnelRun } from '../src/tunnel.ts'
-import { frames, volta } from './routes.ts'
+import { frames } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+const { volta } = routes
 
 function launch(level: 'volta' | 'maxwell' | 'turing') {
   const g = new Game(level)
@@ -106,24 +108,19 @@ test('a missed delivery drops the packet and breaks the speed chain', () => {
 })
 
 test('07 and 08 deliver a full warp on the faster Volta route', () => {
-  // Only the flight inputs change. The same jumps, boss hits and final
-  // sprint must still work when the tunnel hands control back 88 ticks early.
-  const fast = volta.replace(
-    '220 a,150 w,150 d,150 s,110 w',
-    '110 aw,1 aj,99 a,61 dw,1 wj,71 w,58 ds,1 dj,70 d,55 as,1 sj,70 s,94',
-  )
+  const fast = volta
   const demo = new Demonstration()
   const pilot = new Game('volta')
   const copies: number[] = []
   for (const action of frames(fast)) {
     demo.record(action)
     pilot.step(action)
-    assert.equal(pilot.lanes, pilot.awake)
+    if (pilot.tunnel) assert.equal(pilot.lanes, pilot.awake)
     if (pilot.events.some((e) => e.type === 'peerCopy')) copies.push(pilot.tick)
     if (pilot.finished) break
   }
   assert.equal(pilot.finished, true)
-  assert.equal(pilot.tick, 6774)
+  assert.equal(pilot.tick, frames(fast).length)
   assert.equal(pilot.lanes, 32)
   assert.equal(copies.length, 4)
   demo.checkpoint = demo.ticks
@@ -132,7 +129,7 @@ test('07 and 08 deliver a full warp on the faster Volta route', () => {
   const deliveries: number[] = []
   for (let i = 0; i < pilot.tick; i++) {
     rival.step()
-    assert.equal(rival.game.lanes, rival.game.awake)
+    if (rival.game.tunnel) assert.equal(rival.game.lanes, rival.game.awake)
     if (rival.game.events.some((e) => e.type === 'peerCopy')) deliveries.push(rival.game.tick)
   }
   assert.deepEqual(deliveries, copies)

@@ -77,7 +77,7 @@
 }
 
 /* Match the metallic cut in the logo without changing text metrics. */
-:is(#pickerTitle, #introName, #pauseTitle, #settingsTitle, #shopTitle, #verdict) {
+:is(#clusterTitle, #pickerTitle, #introName, #pauseTitle, #settingsTitle, #shopTitle, #verdict) {
   color: transparent;
   background: linear-gradient(176deg, #fff 39%, #dff7ff 50%, #a9d8ff 51%, #fff 80%);
   background-clip: text;
@@ -139,8 +139,8 @@
   border: 0;
 }
 /* Checker flags dissolve into the face of each launch key. */
-:is(#start, #play)::before,
-:is(#start, #play)::after {
+:is(#adventure, #play, #deploy)::before,
+:is(#adventure, #play, #deploy)::after {
   content: '';
   position: absolute;
   top: 3px;
@@ -152,15 +152,15 @@
   mask: linear-gradient(90deg, black, transparent);
   transition: opacity 0.16s ease-out;
 }
-:is(#start, #play)::before {
+:is(#adventure, #play, #deploy)::before {
   left: 1px;
 }
-:is(#start, #play)::after {
+:is(#adventure, #play, #deploy)::after {
   right: 1px;
   scale: -1 1;
 }
-:is(#start, #play):hover::before,
-:is(#start, #play):hover::after {
+:is(#adventure, #play, #deploy):hover::before,
+:is(#adventure, #play, #deploy):hover::after {
   opacity: 0.28;
 }
 .screen .launch:hover,
@@ -209,9 +209,7 @@
 .pickerTop button {
   pointer-events: auto;
 }
-.pickerTop .logo {
-  font-size: clamp(28px, 3vw, 54px);
-}
+#closeMap,
 #back {
   width: 44px;
   height: 44px;
@@ -570,9 +568,6 @@
   }
 }
 @media (max-width: 960px), (max-height: 560px) {
-  .pickerTop .logo {
-    display: none;
-  }
   #courseTutorial {
     margin-left: 0;
   }
@@ -858,6 +853,17 @@
     0 13px 0 #24415f,
     0 23px 0 #071425;
   border-radius: 50%;
+}
+#finishLook {
+  position: absolute;
+  width: 116%;
+  left: -8%;
+  bottom: 13%;
+  transform: scaleY(-1);
+  filter: drop-shadow(0 10px 24px #0006);
+}
+#finishLook:not([hidden]) ~ img {
+  display: none;
 }
 .runner,
 .pupil {
@@ -1439,4 +1445,20 @@ body:has(#reduced:checked) .screen *::after {
   to {
     opacity: 0.28;
   }
+}
+
+#gridNote:not(:empty) {
+  margin-block: 0.5em;
+  font: 600 clamp(13px, 1.8vmin, 19px)/1.3 var(--display);
+  color: #b7eeff;
+}
+
+#result.completed {
+  --chip: #ffd05c !important;
+  background:
+    radial-gradient(ellipse at 29% 42%, #9f4f1b6b, transparent 58%),
+    linear-gradient(125deg, #061227ed, #200d37ee);
+}
+#result.completed #gridNote {
+  color: #ffe49e;
 }

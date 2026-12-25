@@ -7,8 +7,8 @@
   display: block;
 }
 .touch {
-  --stick: clamp(112px, 34vmin, 164px);
-  --edge: max(clamp(20px, 6vmin, 40px), env(safe-area-inset-bottom));
+  --stick: calc(clamp(112px, 34vmin, 164px) * var(--controlSize, 1));
+  --edge: calc(max(clamp(20px, 6vmin, 40px), env(safe-area-inset-bottom)) + var(--controlHeight, 0px));
   --side: max(var(--pad), 5vmin);
   -webkit-user-select: none;
   user-select: none;
@@ -162,11 +162,8 @@
     0 3px 8px #07172988;
 }
 
-.touch :is(#startKeys, .screen kbd, #skipKey, #controls, .record) {
+.touch :is(.screen kbd, #skipKey, #controls, .record) {
   display: none;
-}
-.touch #tutorial {
-  justify-content: center;
 }
 .touch .warp {
   position: fixed;
@@ -237,7 +234,8 @@
 }
 @media (max-height: 480px), (max-width: 520px) and (max-height: 690px) {
   .touch #guideTip {
-    display: none;
+    display: block;
+    font-size: 11px;
   }
   .touch #guide strong {
     font-size: 15px;
@@ -257,7 +255,7 @@
   }
   /* Keep the two course objectives on one row above the race. */
   .touch #chain {
-    top: calc(var(--below-mirror, var(--pad) + 56px) + 6px);
+    top: calc(var(--below-wall, var(--pad) + 56px) + 6px);
     bottom: auto;
   }
   .touch:has(#boss:not([hidden])) #chain,
@@ -282,7 +280,7 @@
 /* Leave a strip of road between the runner and 08 on short phones. */
 @media (orientation: portrait) and (max-height: 700px) {
   .touch {
-    --stick: clamp(98px, 17.5vh, 34vw);
+    --stick: calc(clamp(98px, 17.5vh, 34vw) * var(--controlSize, 1));
   }
 }
 
@@ -486,7 +484,7 @@
 }
 @media (max-height: 680px) and (orientation: landscape) {
   .touch {
-    --stick: clamp(105px, min(30vmin, 21vw), 138px);
+    --stick: calc(clamp(105px, min(30vmin, 21vw), 138px) * var(--controlSize, 1));
   }
   /* The entire bottom lane between the thumbs is reserved for 08. */
   body.touch .velocity {
@@ -536,7 +534,7 @@
   .touch .velocity small {
     font-size: 12px;
   }
-  .touch #tutorial {
+  .touch #title .prompt #tutorial {
     min-height: 44px;
   }
 }
@@ -575,4 +573,45 @@
   .touch .velocity svg {
     display: none;
   }
+}
+.touch.leftHanded #stick {
+  left: auto;
+  right: max(var(--side), env(safe-area-inset-right));
+}
+.touch.leftHanded #touchControls button {
+  right: auto;
+  left: max(var(--side), env(safe-area-inset-left));
+}
+.touch.leftHanded #touchControls #gather {
+  margin-right: 0;
+  margin-left: calc(var(--stick) * 0.7);
+}
+.touch button {
+  min-height: 44px;
+}
+dialog {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .touch:has(#boss:not([hidden])) #chain {
+    top: auto;
+    bottom: calc(var(--edge) + var(--stick) + 10px);
+    left: auto;
+    right: var(--pad);
+    transform: none;
+  }
+  .touch #bossName {
+    white-space: nowrap;
+    font-size: clamp(17px, 2.4vw, 25px);
+  }
+  .touch #result .more button {
+    min-height: 44px;
+  }
+}
+
+.touch.chased #jump,
+.touch.chased #gather {
+  visibility: hidden;
 }

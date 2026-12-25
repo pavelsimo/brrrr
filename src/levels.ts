@@ -403,7 +403,7 @@ const layouts: Record<Level, Course> = {
     pads: ['coilA', 'coilB', 'coilC', 'coilD'],
     finish: 191,
     checkpoints: ['bank', 'sync', 'bus', 'merge', 'peak', 'sprint'],
-    gates: [gate(0, 64, 9.5), gate(0, 131, 18.5), gate(0, 173, 28.5, 3.2)],
+    gates: [gate(0, 64, 9.5), gate(0, 173, 28.5, 3.2)],
     rings: [
       lane(0, 5, 0),
       lane(0, 11, 0),

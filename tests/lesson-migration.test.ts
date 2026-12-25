@@ -1,8 +1,11 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { courses, levels } from '../src/levels.ts'
 import { Storage } from '../src/save.ts'
 import { Demonstration, readLesson, Student } from '../src/student.ts'
-import { blackwell, frames, rail } from './routes.ts'
+import { frames } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+const { blackwell, rail } = routes
 
 function saves(t: TestContext) {
   const values = new Map<string, string>()
@@ -23,8 +26,8 @@ function saves(t: TestContext) {
 
 function legacy(script: string, sm?: string) {
   const demo = new Demonstration()
-  for (const input of frames(script)) demo.record({ ...input, brake: false })
-  return { chunks: demo.chunks, sm, version: 7, reached: 1, ticks: 1, lanes: 1, passed: true }
+  for (const input of frames(script)) demo.record(input)
+  return { chunks: demo.chunks, sm, layout: 20, version: 7, reached: 1, ticks: 1, lanes: 1, passed: true }
 }
 
 const hopper = 'brrrr.student.hopper.acts1'
@@ -69,7 +72,7 @@ test('a legacy demonstration and its SM copy validate once and retain their gene
   assert.equal(first.plan?.passed, true)
   assert.equal(first.plan?.sm, '02')
   assert.equal(first.plan?.lanes, 32)
-  assert.equal(first.plan?.ticks, 5724)
+  assert.equal(first.plan?.ticks, frames(rail).length)
   assert.equal(first.plan?.version, 7)
   assert.equal(first.paths.hopper.get('02')?.version, 4)
   assert.equal(step.mock.callCount(), first.plan?.ticks)
@@ -161,4 +164,104 @@ test('the three-act course keeps its records separate from the previous Blackwel
   assert.ok(storage.submit(run))
   assert.equal(values.get(key), original)
   assert.deepEqual(new Storage().records.blackwell, run)
+})
+
+test('Adventure saves only consecutive clears, including Free Play records', (t) => {
+  const values = saves(t)
+  const practice = new Storage()
+  practice.level = 'tesla'
+  practice.submit({ ticks: 4, lanes: 32, trace: [0, 0, 0] })
+  assert.equal(new Storage().adventureClears, 1)
+  for (const [i, level] of levels.entries()) {
+    if (!i) continue
+    const storage = new Storage()
+    assert.equal(storage.adventureClears, i)
+    assert.deepEqual(
+      levels.filter((id) => storage.canPlay(id)),
+      levels.slice(0, i + 1),
+    )
+    storage.clearAdventure(levels[(i + 1) % levels.length])
+    assert.equal(storage.adventureClears, i)
+    storage.clearAdventure(level)
+    storage.clearAdventure(level)
+    assert.equal(storage.adventureClears, i + 1)
+  }
+  assert.equal(new Storage().adventureClears, levels.length)
+  for (const broken of ['oops', '-1', '1.5', '13']) {
+    values.set('brrrr.adventure.cleared', broken)
+    assert.equal(new Storage().adventureClears, 1)
+  }
+})
+
+test('unselected courses do not replay legacy lessons on startup', (t) => {
+  const values = saves(t)
+  const key = 'brrrr.student.blackwell.acts1'
+  values.set(key, JSON.stringify(legacy('100 w', '32')))
+  const step = t.mock.method(Student.prototype, 'step')
+  const storage = new Storage()
+  assert.equal(Boolean(storage.plan), false)
+  assert.equal(step.mock.callCount(), 0)
+  storage.level = 'blackwell'
+  assert.equal(storage.plan?.passed, false)
+  assert.ok(step.mock.callCount() > 0)
+})
+
+test('a stale tab keeps better records, Adventure clears and earned crystals', (t) => {
+  saves(t)
+  const first = new Storage(),
+    stale = new Storage()
+  first.level = stale.level = 'tesla'
+  const fast = { ticks: 8, lanes: 32, trace: [0, 0, 0] }
+  first.submit(fast, 12)
+  const score = first.highScore
+  const grid = (ticks: number) => ({
+    ticks,
+    lanes: 64,
+    blocks: ['91', '92'].map((sm) => ({ sm, lanes: 32, ticks, delay: 0 })),
+  })
+  first.submitGrid(grid(8))
+  first.level = 'hopper'
+  first.submit(fast)
+  const initial = first.wallet.earn(1)
+  first.saveWallet()
+  assert.equal(stale.submit({ ...fast, ticks: 16, trace: [0, 0, 0, 325, 21000, 1750] }), false)
+  assert.equal(stale.submitGrid(grid(16)), false)
+  stale.refreshWallet()
+  const extra = stale.wallet.earn(0)
+  stale.saveWallet()
+  const saved = new Storage()
+  saved.level = 'tesla'
+  assert.equal(saved.highScore, score)
+  assert.deepEqual(saved.best, fast)
+  assert.deepEqual(saved.grids.tesla, grid(8))
+  assert.equal(saved.wallet.balance, initial + extra)
+  assert.equal(saved.adventureClears, 2)
+})
+
+test('the winning demonstration also serves as its dock recording without a second copy', (t) => {
+  const values = saves(t)
+  const demo = new Demonstration()
+  for (const input of frames(rail)) demo.record(input)
+  demo.checkpoint = demo.ticks
+  assert.ok(new Storage().teach(demo)?.passed)
+  assert.ok(values.has(hopper))
+  assert.equal(values.has(hopper + '.02'), false)
+  assert.equal(new Storage().paths.hopper.get('02')?.passed, true)
+})
+
+test('a longer fork keeps old records but races the best trace on the new layout', (t) => {
+  const values = saves(t)
+  const end = courses.ada.finish * 100
+  const old = { ticks: 8, lanes: 32, trace: [0, end - 6000, 0] }
+  values.set('brrrr.warp.best.ada.acts1', JSON.stringify(old))
+  const storage = new Storage()
+  storage.level = 'ada'
+  assert.equal(storage.ghost, undefined)
+  const fresh = { ticks: 16, lanes: 32, trace: [0, 0, 0, 0, end - 25, 0] }
+  storage.submit(fresh)
+  const reload = new Storage()
+  reload.level = 'ada'
+  assert.deepEqual(reload.best, old)
+  assert.deepEqual(reload.ghost, fresh)
+  assert.ok(reload.full.has('ada'))
 })

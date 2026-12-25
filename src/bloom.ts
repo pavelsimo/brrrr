@@ -14,6 +14,7 @@ const transmission = `
 export class Bloom {
   sceneTarget = new T.WebGLRenderTarget(1, 1, {
     samples: 4,
+    storeMultisampledDepthBuffer: false,
     depthTexture: new T.DepthTexture(1, 1),
   })
   light = new T.WebGLRenderTarget(1, 1, {
@@ -21,19 +22,30 @@ export class Bloom {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   })
+  private glow = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
   private low = false
   configure(renderer: T.WebGLRenderer, low = false) {
     // The small buffer needs only colour and depth for the sky transition.
     // Keep the low path free of HDR, the light pyramid and its sampling.
     this.low = low
+    if (low) this.glow.dispose()
     this.post.defines = low ? { LOW: 1 } : {}
     this.post.needsUpdate = true
     this.sceneTarget.samples = low ? 2 : 4
+    this.sceneTarget.texture.format = T.RGBAFormat
     this.sceneTarget.texture.type = T.UnsignedByteType
     this.sceneTarget.texture.colorSpace = low ? T.SRGBColorSpace : T.NoColorSpace
     if (low) return
     const gl = renderer.getContext() as WebGL2RenderingContext
     if (!renderer.extensions.has('EXT_color_buffer_float')) return
+    // Bloom reads RGB only. Prefer packed HDR when the device can
+    // resolve it with the same sample count as the normal scene.
+    const packed: Int32Array = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES)
+    if (packed?.includes(4)) {
+      this.sceneTarget.texture.format = T.RGBFormat
+      this.sceneTarget.texture.type = T.UnsignedInt101111Type
+      return
+    }
     const samples: Int32Array = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)
     if (!samples.length) return
     this.sceneTarget.samples = Math.min(4, samples[0])
@@ -49,6 +61,7 @@ export class Bloom {
         source: { value: this.sceneTarget.texture },
         depth: { value: this.sceneTarget.depthTexture },
         bloom: { value: this.light.texture },
+        glow: { value: this.glow.texture },
         pixel: { value: new T.Vector2() },
         lens: { value: new T.Vector2() },
         horizon: { value: new T.Vector2() },
@@ -77,17 +90,17 @@ export class Bloom {
       vec2 d = pixel*.25;
       gl_FragColor = .25*(high(v+d)+high(v-d)+high(v+vec2(d.x,-d.y))+high(v+vec2(-d.x,d.y)));
     }`)
-  post = this.material(`
+  private scatter = this.material(`
     uniform mat4 ray;
     uniform vec3 solar, eye;
     ${transmission}
-    ${skyShader}
-    vec3 shafts(float z,vec3 dir,float jitter){
-      if(solar.z<=0. || z<11.) return vec3(0.);
+
+    float shafts(float z,vec3 dir,float jitter){
+      if(solar.z<=0. || z<11.) return 0.;
       vec2 delta = solar.xy-v;
       float radius = length(delta*vec2(pixel.y/pixel.x,1.));
       float reach = (1.-smoothstep(.09,.68,radius))*smoothstep(11.,45.,z);
-      if(reach<=0.) return vec3(0.);
+      if(reach<=0.) return 0.;
       // Integrate the visible arc between the fragment and the sun.
       // Widen the footprint toward the light to hide discrete samples.
       float sum = 0.;
@@ -98,7 +111,7 @@ export class Bloom {
         sum += textureLod(bloom,uv,1.1+t*1.65).a*window;
       }
       float flare = exp(-abs(delta.y)*135.-radius*4.);
-      return radiance*weather.w*reach*sum*(.012+.019*flare)*smoothstep(-.46,.06,dir.y);
+      return reach*sum*(.012+.019*flare)*smoothstep(-.46,.06,dir.y);
     }
     vec3 diffusion(float level){
       vec2 d = pixel*exp2(level)*.73;
@@ -106,6 +119,20 @@ export class Bloom {
       return .25*(textureLod(bloom,v+d,level).rgb + textureLod(bloom,v-d,level).rgb
                 + textureLod(bloom,v+e,level).rgb + textureLod(bloom,v-e,level).rgb);
     }
+    void main(){
+      float z = lens.x/(lens.y-texture2D(depth,v).r);
+      vec3 dir = normalize((ray*vec4(v*2.-1.,1.,1.)).xyz);
+      float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      vec3 light = diffusion(0.)*.154 + diffusion(1.3)*.108
+                 + diffusion(2.6)*.091 + diffusion(4.)*.066;
+      gl_FragColor = vec4(light,shafts(z,dir,noise));
+    }`)
+  post = this.material(`
+    uniform mat4 ray;
+    uniform vec3 eye;
+    uniform sampler2D glow;
+    ${transmission}
+    ${skyShader}
     float distanceAt(vec2 uv){
       return lens.x/(lens.y - texture2D(depth,uv).r);
     }
@@ -127,8 +154,8 @@ export class Bloom {
       float ao = crease(z,d*vec2(1.,0.))+crease(z,d*vec2(0.,1.))
                 +crease(z,d*vec2(1.7,-1.7))+crease(z,d*vec2(1.7,1.7));
       c *= 1.-.087*ao;
-      vec3 light = diffusion(0.)*.154 + diffusion(1.3)*.108
-                 + diffusion(2.6)*.091 + diffusion(4.)*.066;
+      vec4 scattered = texture2D(glow,v);
+      vec3 light = scattered.rgb;
       #endif
       vec3 dir = normalize((ray*vec4(v*2.-1.,1.,1.)).xyz);
       float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -161,7 +188,7 @@ export class Bloom {
       #ifdef LOW
       gl_FragColor = vec4(c,1.);
       #else
-      c += light + shafts(z,dir,noise);
+      c += light + radiance*weather.w*scattered.a;
 
       // Bloom in scene light, then roll off the highlights. A soft toe keeps
       // detail in navy enamel without lifting the black of robot visors.
@@ -192,6 +219,13 @@ export class Bloom {
     this.sceneTarget.setSize(w, h)
     r.setRenderTarget(this.sceneTarget)
     r.render(scene, camera)
+    // Three r187 leaves the multisample draw FBO bound after resolving
+    // both attachments. Never invalidate the texture-backed resolve target
+    // (including the multisampled-render-to-texture extension path).
+    const gl = r.getContext() as WebGL2RenderingContext
+    const target = r.properties.get(this.sceneTarget) as { __webglMultisampledFramebuffer?: WebGLFramebuffer }
+    if (this.sceneTarget.samples && target.__webglMultisampledFramebuffer)
+      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT])
     // Both passes overwrite every pixel and never touch depth.
     const clear = r.autoClear
     r.autoClear = false
@@ -211,13 +245,23 @@ export class Bloom {
       r.setRenderTarget(this.light)
       r.render(this.quad, this.camera)
     }
-    this.quad.material = this.post
     u.eye.value.setFromMatrixPosition(camera.matrixWorld)
     const sun = u.solar.value.copy(this.weather.daylight.value).transformDirection(camera.matrixWorldInverse)
     const forward = -sun.z
     if (forward > 0) sun.applyMatrix4(camera.projectionMatrix).multiplyScalar(0.5).addScalar(0.5)
     sun.z = forward
     u.ray.value.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse)
+    if (!this.low) {
+      // Keep geometry, edge darkening and the sky at full resolution.
+      // Only upsample the smooth light field and solar visibility.
+      this.glow.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
+      const scatter = this.scatter.uniforms
+      for (const name of ['pixel', 'horizon', 'lens', 'ray', 'solar']) scatter[name] = u[name]
+      this.quad.material = this.scatter
+      r.setRenderTarget(this.glow)
+      r.render(this.quad, this.camera)
+    }
+    this.quad.material = this.post
     r.setRenderTarget(null)
     r.render(this.quad, this.camera)
     r.autoClear = clear

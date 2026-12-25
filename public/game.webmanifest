@@ -1,0 +1,12 @@
+{
+  "name": "BRRRR",
+  "short_name": "BRRRR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#051026",
+  "theme_color": "#051026",
+  "icons": [
+    { "src": "game.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

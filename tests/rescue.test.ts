@@ -125,7 +125,7 @@ test('the crown moves to a different moth between visits and replays the same wa
   assert.equal(order(9001), order(9001))
 })
 
-test('wing pads ignore a Gather held over from the last landing', () => {
+test('wing pads accept both a fresh and a held Gather', () => {
   for (const tap of [false, true]) {
     const g = full()
     g.p = { ...g.paths[0].pad }
@@ -135,7 +135,7 @@ test('wing pads ignore a Gather held over from the last landing', () => {
     if (tap) g.step({})
     g.step({ gather: true })
     g.step({ gather: true, jump: true })
-    assert.equal(!!g.glide, tap)
+    assert.equal(!!g.glide, true)
   }
 })
 
@@ -150,7 +150,7 @@ test('jump advice appears before a gap on every course with one, and only near t
       g.v = { x: 0, y: 0, z: 12 }
       const tip = coach(g, false, 'Z', 'C')
       if (tip?.[0] === 'Z') tips.add(tip[1])
-      g.p.z -= 8
+      g.p.z -= 20
       if (s.d! > 12) assert.notEqual(coach(g, false, 'Z', 'C')?.[0], 'Z')
     }
     assert.ok(tips.size > 0, level)
@@ -161,9 +161,9 @@ test('ranks reward a full pack, then speed, and name the next step', () => {
   assert.deepEqual(grade('hopper', 50 * HZ, 32), { rank: 'S', goal: '' })
   assert.equal(grade('hopper', 62 * HZ, 2).rank, 'D')
   assert.equal(grade('hopper', 50 * HZ, 24).goal, '2 more threads for an A')
-  assert.equal(grade('hopper', 60 * HZ, 32).rank, 'A')
-  assert.match(grade('hopper', 60 * HZ, 32).goal, /^10\.0\ds faster for an S$/)
-  assert.equal(grade('hopper', 60 * HZ, 31).goal, '1 more thread and a faster run for an S')
+  assert.equal(grade('hopper', 86 * HZ, 32).rank, 'A')
+  assert.match(grade('hopper', 86 * HZ, 32).goal, /^10\.0\ds faster for an S$/)
+  assert.equal(grade('hopper', 86 * HZ, 31).goal, '1 more thread and a faster run for an S')
 })
 
 test('short checkpoints leave a reachable rescue after a fall', () => {

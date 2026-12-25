@@ -135,7 +135,5 @@ export function follower(
     cheer: Math.max(hop, bounce * 0.88),
     flick: 0.42 * rush - 0.74 * m.bank + 0.65 * side * contact,
     jet: 0,
-    arms: (0.18 + 0.14 * rush + 0.58 * contact + 1.78 * bounce + 2.24 * hop) * (1 - 0.68 * gathered),
-    swing: (0.26 * wave + 0.28 * m.bank + 0.4 * side * bounce) * (1 - 0.68 * gathered),
   }
 }

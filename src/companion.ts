@@ -1,7 +1,8 @@
 import { HZ } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
-import { styles, type Style } from './panic.ts'
+import type { Style } from './panic.ts'
+import { foeNames } from './briefing.ts'
 
 const greetings: Record<Level, string> = {
   hopper: 'Hey, 07! Let’s wake the crew!',
@@ -12,8 +13,8 @@ const greetings: Record<Level, string> = {
   maxwell: 'We’re hopping freight trains!',
   pascal: 'Those pistons go all the way up!',
   turing: 'The pads grow. Watch their edges!',
-  tesla: 'Rings wake four of us!',
-  fermi: 'Spread on gold. All keys at once!',
+  tesla: 'Mirage cut the power. Rings wake four!',
+  fermi: 'Play all three moving keys!',
   ada: 'Gather goes left. Spread goes right!',
   rubin: 'Spot the gold rail on the left?',
 }
@@ -22,33 +23,65 @@ const greetings: Record<Level, string> = {
 // still handles split-second cues, so 08 can talk about the bigger pattern.
 const bosses: Record<Level, [string, string, string]> = {
   hopper: [
-    'Deadlock! Can we just reboot?',
+    'Deadlock! Stomp the cyan eye!',
     'See the eye flash cyan?',
     'Jump before the slam. Stomp the eye!',
   ],
-  volta: ['That orb is coming right at us!', 'I bet we can catch it.', 'Gather to catch. Spread to fire!'],
+  volta: [
+    'Gather the orb. Spread to fire!',
+    'Gather as the orb reaches us!',
+    'Gather to catch. Spread to fire!',
+  ],
   ampere: [
-    'We’re going to need bigger feet.',
+    'Take pink and ram the fists!',
     'The pink Thread Block comes back!',
     'Grab pink. Sprint into a fist!',
   ],
   blackwell: [
-    'Uh, 07? We’re the target.',
+    'Lure the beam to a gold tower!',
     'It tracks us onto the towers!',
     'Stand by gold. Run when it locks red!',
   ],
-  kepler: ['I left my skates at home.', 'Blue crystals look safe to me.', 'Gather and skate through blue!'],
+  kepler: [
+    'Gather and skate through blue ice!',
+    'Stay gathered and keep moving!',
+    'Gather and skate through blue!',
+  ],
   maxwell: [
-    'Is it getting hot in here?',
+    'Jump the red firewall as it reaches us!',
     'That wall sweeps across the deck!',
     'Jump just before the wall hits!',
   ],
-  pascal: ['How do we get up there?', 'That piston reaches the eye!', 'Ride the piston. Steer forward!'],
-  turing: ['Three moths. One crown.', 'Keep your eye on the crown.', 'Track it through the swap, then jump!'],
-  tesla: ['One socket for all of us?', 'Stay inside the mint ring.', 'Gather and hold still in mint!'],
-  fermi: ['Race you to the gold key!', 'It needs a running start.', 'Spread and sprint through gold!'],
-  ada: ['Two colors. Two tricks.', 'Check the height of the prism.', 'Jump for gold. Gather for mint!'],
-  rubin: ['Those hoops are aiming at us!', 'Gold hoops are up high.', 'Line up. Jump as gold reaches you!'],
+  pascal: [
+    'Ride the piston into the eye!',
+    'That piston reaches the eye!',
+    'Ride the piston. Steer forward!',
+  ],
+  turing: [
+    'Jump at the moth with the mint badge!',
+    'Keep your eye on the crown.',
+    'Track it through the swap, then jump!',
+  ],
+  tesla: [
+    'Gather inside mint until it fills!',
+    'Stay inside the mint ring.',
+    'Gather and hold still in mint!',
+  ],
+  fermi: [
+    'Spread and sprint through gold keys!',
+    'It needs a running start.',
+    'Spread and sprint through gold!',
+  ],
+  ada: [
+    'Mirage! Jump for gold. Gather for mint!',
+    'Jump high or gather on the ground!',
+    'Jump for gold. Gather for mint!',
+  ],
+  rubin: [
+    'Jump through gold. Gather for mint!',
+    'Gold hoops are up high.',
+    'Line up. Jump as gold reaches you!',
+  ],
 }
 
 function tactic(g: Game, direct: boolean) {
@@ -70,16 +103,14 @@ const panics: Record<Style, string> = {
   wave: 'It called for backup! Clear them out!',
   stampede: 'Let that bull hit the cores for us!',
   rally: 'Gather on amber. Spread after each hit!',
-  breakpoints: 'Stomp the core when it turns mint!',
+  breakpoints: 'Stomp or Warp Pop when it turns mint!',
 }
 
 const reactions: Record<string, string> = {
-  chase: 'The Memory Wall! Run, run, run!',
+  chase: 'Follow the rings. Just steer!',
   outrun: 'Ha! Compute wins this time!',
-  ambush: 'A barrier! Nobody leaves till we’re done.',
   sync: 'Everyone’s arrived. Barrier’s down!',
   sidestep: 'Smooth! It never touched you.',
-  warpPop: 'WARP POP! Feel that surge!',
   overheat: 'Whoa, too hot! Spread before redline!',
   recover: 'I’m still with you, 07.',
   regroup: 'There you are! I counted twice.',
@@ -98,7 +129,12 @@ const reactions: Record<string, string> = {
 export class Companion {
   private seen = new Set<string>()
   private until = 0
+  private expires = 0
+  defer(g: Game) {
+    if (this.until > g.tick && this.until < this.expires && !g.boss.active) this.until++
+  }
   private line = ''
+  private style?: Style
   private misses = 0
   private hits = 0
   private attempts = 0
@@ -112,28 +148,71 @@ export class Companion {
   private say(g: Game, id: string, line: string) {
     this.seen.add(id)
     this.line = line
+    this.expires = g.tick + HZ * 5
     this.until = g.tick + Math.round(HZ * (line.length > 30 ? 3 : 2.5))
+  }
+
+  private enemy(g: Game) {
+    let closest = 21
+    let advice
+    for (const f of g.encounters.foes.list) {
+      if (f.dead || Math.abs(f.p.y - g.p.y) > 4 || (!g.boss.active && f.p.z < g.p.z - 2)) continue
+      const d = Math.hypot(f.p.x - g.p.x, f.p.z - g.p.z)
+      if (d >= closest) continue
+      closest = d
+      advice = f.kind
+    }
+    if (!advice || this.seen.has(advice)) return
+    const [name, move] = foeNames[advice]
+    this.say(
+      g,
+      advice,
+      advice === 'miss' ? 'Warp Pop can clear the swarm!' : name + '! ' + move.replace('{gather}', 'Gather'),
+    )
   }
 
   update(g: Game) {
     const b = g.boss
     if (b.defeated) {
       if (!this.seen.has('win') && b.contactAge >= 0)
-        this.say(g, 'win', g.hopper ? 'We did it! No reboot!' : 'We did it, 07! To the gate!')
+        this.say(
+          g,
+          'win',
+          g.hopper
+            ? 'We did it! No reboot!'
+            : g.level === 'ada'
+              ? 'Mirage is down! The cities are safe!'
+              : 'We did it, 07! To the gate!',
+        )
       return
     }
     if (b.active) {
       for (const { type } of g.events) {
-        if (type === 'panic') this.say(g, type, panics[styles[g.level]])
         if (type === 'overdrive') {
           this.hits = b.hits
           this.attempts = b.attempts
           this.misses = 0
           this.lastProgress = b.age
-          this.say(g, type, 'It’s overclocking! Finish it, 07!')
+          this.say(g, type, tactic(g, true))
         }
       }
-      if (b.act === 2) return
+      if (b.act === 2) {
+        const panic = b.panic!
+        if (panic.style !== this.style && !panic.done) {
+          this.style = panic.style
+          const key = 'panic-' + this.style
+          this.until = 0
+          if (!this.seen.has(key))
+            this.say(
+              g,
+              key,
+              g.hammer && this.style === 'wave'
+                ? 'Gather till gold. Spread for a hammer!'
+                : panics[this.style],
+            )
+        } else if (panic.style === 'wave' && g.tick >= this.until) this.enemy(g)
+        return
+      }
       if (b.charging || this.hits !== b.hits) {
         this.hits = b.hits
         this.misses = 0
@@ -157,6 +236,8 @@ export class Companion {
     // Leave room to read, then a short silence. Drop incidental reactions
     // instead of queuing up out-of-date advice after a busy stretch.
     if (g.tick < 2 * HZ || (this.until && g.tick < this.until + HZ * 1.5)) return
+    if (!g.chase.active) this.enemy(g)
+    if (this.until > g.tick) return
     for (const { type } of g.events) {
       if (this.seen.has(type)) continue
       let line = reactions[type]
@@ -186,7 +267,11 @@ export class Companion {
         'fork',
         g.splitRoute && !g.splitUsed && g.lanes > 1
           ? 'Twin arrows on the left! Let’s split!'
-          : 'Purple halfpipe! Ride the gold strips!',
+          : g.halfpipe.style === 'slalom'
+            ? 'Dodge the bots! Cross between strips.'
+            : g.halfpipe.style === 'sweep'
+              ? 'Stay on the gold bank past the bot!'
+              : 'Purple halfpipe! Ride the gold strips!',
       )
   }
 

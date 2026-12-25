@@ -26,7 +26,7 @@ test('a trailing pilot reaches over the lip and braces only after getting across
   const front = land(1, 9, -4.3)
   const rear = land(31, 9, -6)
   assert.ok(front.f.stretch < -0.22 && front.y < 0.45)
-  assert.ok(rear.f.cheer < 0 && rear.y > 0.8 && rear.f.arms > 0.9)
+  assert.ok(rear.f.cheer < 0 && rear.y > 0.8)
   assert.equal(rear.f.stretch, flight(31).stretch)
   assert.ok(land(1, 30, -2.5).f.cheer > 0.6)
   assert.ok(land(31, 30, -5.01).f.cheer < 0)

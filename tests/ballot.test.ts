@@ -89,7 +89,7 @@ test('the preview includes the remaining shuffle motion and stays off during spr
     if (g.ground === 'bus' && g.p.z >= 51) break
   }
   assert.equal(g.ground, 'bus')
-  for (const i of frames('35 awj,1 wdj')) g.step(i)
+  for (const i of frames('35 awj,1 wdjb')) g.step(i)
   assert.ok(g.shuffle)
   g.step({ z: 1 })
   checkTouchdown(g, { z: 1 })

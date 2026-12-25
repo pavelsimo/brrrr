@@ -415,3 +415,35 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
     background-color: #04091988;
   }
 }
+#titleSettings {
+  position: absolute;
+  top: var(--pad);
+  left: var(--pad);
+  z-index: 2;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: var(--glass);
+  color: white;
+  border: 1px solid #61cfff80;
+}
+#preferences input[type='range'] {
+  accent-color: var(--mint);
+  width: 42%;
+}
+#keyError,
+#saveWarning {
+  color: #ffd27c;
+}
+
+#fullScreen {
+  background: var(--glass);
+  color: white;
+  border: 1px solid #61cfff80;
+  min-height: 44px;
+  padding: 8px 16px;
+  justify-self: start;
+}
+.pauseActions #pauseShop span {
+  margin-left: auto;
+  color: var(--mint);
+}

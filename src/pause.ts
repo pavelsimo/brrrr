@@ -18,7 +18,7 @@ function gameTips(game: Game) {
       : 'In NVLink, aim for mint. Hold both directions for diagonal gates. For a boost, fly diagonally into gold, then tap Jump (Boost on touchscreens) before the gate. Two peer copies fill shared memory.'
   const tips = [
     ...course.tips,
-    'Warp Shuffle once per jump. Stay spread, steer sideways and tap Jump again in the air. More threads give you more reach.',
+    'Warp Shuffle once per jump. Stay spread, steer sideways, hold Brake and tap Jump. On touch, steer lightly to brake.',
     'Gather to pull the team in. Spread when the meter turns gold for a Warp Pop speed boost and shockwave!',
     'Collect crystals inside the gold rings. Open the shop to upgrade your magnet or dress up your crew.',
     'Each gold ring wakes four threads. Earn TFLOPS from speed, full warp, Clean Chains and Warp Pops.',
@@ -78,6 +78,7 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
   let messages: string[] = []
   let index = 0
   let elapsed = 0
+  let standalone = false
   let rebinding: Action | null = null
 
   function tip(delta: number) {
@@ -107,6 +108,7 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
     const button = document.createElement('button')
     button.id = 'bind-' + key
     button.onclick = () => {
+      el('keyError').textContent = ''
       rebinding = key
       bindings()
     }
@@ -130,17 +132,20 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
     if (menu.open) el(open ? 'settingsBack' : 'settings').focus()
   }
 
-  function open(game: Game) {
+  function open(game: Game, settingsOnly = false) {
+    standalone = settingsOnly
     el('pausedCourse').textContent = game.course.name
     el('pausedRoute').textContent = game.boss.active ? game.boss.spec.name : game.course.title
     messages = gameTips(game)
     index = 0
     tip(0)
-    showSettings(false)
+    showSettings(standalone)
     menu.showModal()
+    if (standalone) el('settingsBack').focus()
   }
   function back() {
-    if (home.hidden) showSettings(false)
+    if (standalone) menu.close()
+    else if (home.hidden) showSettings(false)
     else resume()
   }
   el('settings').onclick = () => showSettings(true)
@@ -155,7 +160,7 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
       (home.hidden ? preferences : home).querySelectorAll<HTMLElement>(
         home.hidden ? 'button, input' : '.pauseActions button',
       ),
-    )
+    ).filter((item) => item.getClientRects().length)
     const current = items.indexOf(document.activeElement as HTMLElement)
     items[current < 0 ? 0 : (current + delta + items.length) % items.length].focus()
   }
@@ -174,7 +179,8 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
         if (existing) keys[existing] = keys[rebinding]
         keys[rebinding] = code
         storage.writeSettings()
-      }
+      } else if (code !== 'Escape')
+        el('keyError').textContent = display(code, keys) + ' is reserved. Choose another key.'
       rebinding = null
       bindings()
       controls()
@@ -199,7 +205,17 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
   function gamepad(pressed: (index: number) => boolean) {
     if (pressed(1)) back()
     else if (pressed(12) || pressed(13)) move(pressed(12) ? -1 : 1)
-    else if (pressed(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
+    else if (
+      (pressed(14) || pressed(15)) &&
+      document.activeElement instanceof HTMLInputElement &&
+      document.activeElement.type === 'range'
+    ) {
+      const input = document.activeElement
+      if (pressed(14)) input.stepDown(5)
+      else input.stepUp(5)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    } else if (pressed(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
     else if (!home.hidden) {
       if (pressed(3)) el('restart').click()
       if (pressed(14) || pressed(15)) tip(pressed(14) ? -1 : 1)

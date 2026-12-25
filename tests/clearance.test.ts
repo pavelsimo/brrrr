@@ -61,7 +61,7 @@ test('the lift keeps the pilot on screen and arrives at the opening arena shot',
           if (reduced && !x) assert.equal(eye.x, center.x)
           if (age === liftTicks) {
             assert.deepEqual(eye.toArray(), [center.x, height + 7, 24 - center.z])
-            assert.deepEqual(aim.toArray(), [center.x, height + 4, -center.z - 7])
+            assert.deepEqual(aim.toArray(), [center.x, height + 1.65, -center.z - 1])
           }
         }
       }

@@ -474,7 +474,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       break
     case 'race':
       road('race', 0, 8, 40, 5)
-      item('clone', 0, 16)
+      item('clone', -7, 10)
       block(0, 21, 1)
       lock(0, 30)
       pulse('photoFinish', -9, 24, 0, 0)

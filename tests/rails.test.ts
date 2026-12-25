@@ -18,30 +18,31 @@ test('rail sampling follows distance through a bend and preserves endpoint behav
 })
 
 test('Rubin rides all four switchbacks without steering and saves each new floor', () => {
-  const g = new Game('rubin')
   const landings = []
-  // Mirror the recorded route through the east dock.
-  for (const action of frames(rubin)) {
-    const link = g.link
-    const previous = g.p.y
-    if (link) g.step()
-    else g.step(g.anchor.id === 'roof' ? { ...action, x: -action.x } : action)
-    if (link) {
+  for (const link of new Game('rubin').course.rails.filter((r) =>
+    ['runway', 'ridge', 'launch', 'join0'].includes(r.from.id),
+  )) {
+    const g = new Game('rubin')
+    g.ground = link.from.id
+    g.anchor = { ...link.from }
+    g.p = { ...link.from }
+    g.lanes = g.awake = 32
+    for (let i = 0; i < 130 && !g.link; i++) g.step({ z: 1 })
+    assert.equal(g.link, link)
+    while (g.link) {
+      const previous = g.p.y
+      g.step()
+      assert.ok(g.tick < 900)
       assert.ok((g.p.y - previous) * (link.to.y - link.from.y) >= 0)
-      if (!g.link) {
-        assert.equal(g.ground, link.to.id)
-        assert.equal(g.anchor.id, link.to.id)
-        assert.equal(g.p.y, link.to.y)
-        landings.push(g.p.y)
-      }
+      assert.ok(!g.events.some((e) => e.type === 'recover'))
     }
-    assert.ok(!g.events.some((e) => e.type === 'recover'))
-    if (g.finished) break
+    assert.equal(g.ground, link.to.id)
+    assert.equal(g.anchor.id, link.to.id)
+    assert.equal(g.p.y, link.to.y)
+    assert.equal(g.lanes, 32)
+    landings.push(g.p.y)
   }
   assert.deepEqual(landings, [18, 2, 25, 7])
-  assert.equal(g.dock, '82')
-  assert.ok(g.finished)
-  assert.equal(g.lanes, 32)
 })
 
 test('jumping off late in a drop can reach the lower deck before recovery', () => {

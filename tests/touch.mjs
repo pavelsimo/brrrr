@@ -39,7 +39,31 @@ try {
   const tick = () => page.evaluate(() => window.advance())
   const pressed = () => page.locator('#touchControls .pressed').evaluateAll((nodes) => nodes.map((n) => n.id))
   const time = () => page.locator('#time').textContent()
-  await tap('#start')
+  await tap('#adventure')
+  await page.locator('#mapLoading').waitFor({ state: 'hidden', timeout: 45000 })
+  await send('touchStart', await point('#fabric', 1, 0.7))
+  await send('touchMove', await point('#fabric', 1, 0.2))
+  await send('touchEnd')
+  assert.ok(await page.locator('#cluster').isVisible())
+  assert.equal(await page.locator('#nodeName').textContent(), '02 · Hopper')
+  assert.ok(await page.locator('#deploy').isDisabled())
+  await tap('#deploy')
+  assert.ok(await page.locator('#cluster').isVisible())
+  await send('touchStart', await point('#fabric', 1, 0.2))
+  await send('touchMove', await point('#fabric', 1, 0.7))
+  await send('touchEnd')
+  assert.equal(await page.locator('#nodeName').textContent(), '01 · Tesla')
+  await tap('#deploy')
+  await tap('#skip')
+  await tick()
+  await tap('#choose')
+  assert.ok(await page.locator('#cluster').isVisible())
+  await tap('#toFree')
+  assert.ok(await page.locator('#freePlay').isVisible())
+  await tap('#back')
+  await tap('#choose')
+  assert.ok(await page.locator('#cluster').isVisible())
+  await tap('#toFree')
   await tap('#nextCourse') // Tesla → Hopper
   await tap('#play')
   await tap('#skip')
@@ -105,6 +129,12 @@ try {
   const up = { ...cap, y: cap.y - 50, x: cap.x + 7 }
   await send('touchStart', cap, await point('#jump', 2))
   await send('touchMove', up, await point('#gather', 2))
+  // Chromium coalesces the two fingers' pointer events separately.
+  // Wait for delivery before stepping the manually controlled clock.
+  await page.waitForFunction(() => !document.querySelector('#jump').classList.contains('pressed'), null, {
+    polling: 10,
+    timeout: 3000,
+  })
   await tick()
   assert.deepEqual(await pressed(), ['stick', 'gather'])
   assert.match(await page.locator('#stick i').evaluate((n) => n.style.transform), /^translate\(0px, -/)
@@ -136,7 +166,7 @@ try {
     }, frames)
   await send('touchStart', forward)
   await advance(15)
-  for (const frames of [17, 42]) {
+  for (const frames of [17, 36]) {
     await send('touchEnd')
     await send('touchStart', forward, jumpButton)
     await advance(frames)
@@ -151,7 +181,7 @@ try {
   await send('touchStart', gold, await point('#jump', 2))
   await tick()
   assert.equal(await page.locator('#jumpLabel').textContent(), 'Armed')
-  await advance(12)
+  await advance(13)
   assert.match(await page.locator('#toast').textContent(), /Peer copy/)
   await send('touchEnd')
   // Wrap past Hopper and Tesla and redirect the first prism while airborne.

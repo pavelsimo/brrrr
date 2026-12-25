@@ -1,5 +1,5 @@
 import { Wallet } from './crystals.ts'
-import { medals } from './medals.ts'
+import { medals, tflops } from './medals.ts'
 import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
 import { courses, levels, type Level } from './levels.ts'
 import { center } from './tunnel.ts'
@@ -15,6 +15,14 @@ import {
 import { throughput, sampleInterval, type Run } from './sim.ts'
 export const defaults = {
   muted: false,
+  volume: 100,
+  musicVolume: 80,
+  effectsVolume: 100,
+  leftHanded: false,
+  vibration: true,
+  sensitivity: 100,
+  controlSize: 100,
+  controlHeight: 0,
   music: true,
   low: false,
   reduced: false,
@@ -26,6 +34,8 @@ export const defaults = {
 }
 export type Settings = typeof defaults
 export const switches = [
+  'leftHanded',
+  'vibration',
   'low',
   'reduced',
   'muted',
@@ -35,6 +45,15 @@ export const switches = [
   'ghost',
   'holdGather',
 ] as const
+export const sliders = [
+  'volume',
+  'musicVolume',
+  'effectsVolume',
+  'sensitivity',
+  'controlSize',
+  'controlHeight',
+] as const
+const adventureKey = 'brrrr.adventure.cleared'
 const prefs = 'brrrr.warp.settings',
   key = 'brrrr.warp.best'
 
@@ -91,13 +110,65 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
 // previous layout keys intact so an older build can still use them.
 const layout = (level: Level) => level + '.acts1'
 const recordKey = (level: Level) => key + '.' + layout(level)
+// The split slides moved the finish. Keep earlier records for medals and
+// progression, but race a trace that actually reaches the new gate.
+const forkKey = (level: Level) => recordKey(level) + '.spillway'
+function shortRoute(level: Level, run: Run) {
+  return (
+    run.trace.at(-2)! < (courses[level].finish - 10) * 100 && courses[level].checkpoints.includes('spillway')
+  )
+}
 const modelKey = (level: Level) => 'brrrr.student.' + layout(level)
 const trioKey = 'brrrr.grid.' + layout('blackwell') + '.trio'
 export class Storage {
   level: Level = 'hopper'
+  private cleared = 0
+  get adventureClears() {
+    return this.cleared
+  }
+  canPlay(level: Level) {
+    return levels.indexOf(level) <= this.cleared
+  }
+  clearAdventure(level: Level) {
+    const saved = this.number(adventureKey)
+    if (saved <= levels.length) this.cleared = Math.max(this.cleared, saved)
+    if (level !== levels[this.cleared]) return
+    this.cleared++
+    while (this.cleared < levels.length && this.records[levels[this.cleared]]) this.cleared++
+    this.write(adventureKey, this.cleared)
+  }
+  private number(key: string) {
+    try {
+      const n = Number(localStorage.getItem(key))
+      if (Number.isSafeInteger(n) && n > 0) return n
+    } catch {
+      this.sessionOnly = true
+    }
+    return 0
+  }
+  scores: Partial<Record<Level, number>> = {}
+  get highScore() {
+    return this.scores[this.level] ?? 0
+  }
   records: Partial<Record<Level, Run>> = {}
   lessons: Partial<Record<Level, Lesson>> = {}
-  paths = Object.fromEntries(levels.map((id) => [id, new Map<string, Lesson>()])) as Record<
+  private loaded = new Set<Level>()
+  // Revalidating an obsolete recording simulates an entire playthrough.
+  // Leave the other courses on disk until they are selected.
+  private ensureLessons(level: Level) {
+    if (this.loaded.has(level)) return
+    this.loaded.add(level)
+    try {
+      this.loadLessons(level)
+    } catch {
+      this.sessionOnly = true
+    }
+  }
+  get paths() {
+    this.ensureLessons(this.level)
+    return this.routes
+  }
+  private routes = Object.fromEntries(levels.map((id) => [id, new Map<string, Lesson>()])) as Record<
     Level,
     Map<string, Lesson>
   >
@@ -117,6 +188,7 @@ export class Storage {
     return entries[(i + 1) % entries.length]
   }
   get plan() {
+    this.ensureLessons(this.level)
     const sm = this.plans[this.level]
     return (sm ? this.paths[this.level].get(sm) : undefined) ?? this.lessons[this.level]
   }
@@ -132,54 +204,97 @@ export class Storage {
     this.write('brrrr.plan.' + layout(this.level), sm)
   }
   submitGrid(run: GridRun) {
-    if (run.blocks.length === 3) {
-      if (!betterGrid(run, this.trio)) return false
-      this.trio = run
-      this.write(trioKey, run)
-      return true
+    const trio = run.blocks.length === 3
+    const key = trio ? trioKey : 'brrrr.grid.' + layout(this.level)
+    let best = trio ? this.trio : this.grids[this.level]
+    try {
+      const other = readGrid(localStorage.getItem(key))
+      if (other && betterGrid(other, best)) best = other
+    } catch {
+      this.sessionOnly = true
     }
-    if (!betterGrid(run, this.grids[this.level])) return false
-    this.grids[this.level] = run
-    this.write('brrrr.grid.' + layout(this.level), run)
-    return true
+    const improved = betterGrid(run, best)
+    if (improved) {
+      best = run
+      this.write(key, run)
+    }
+    if (trio) this.trio = best
+    else this.grids[this.level] = best
+    return improved
+  }
+  private forkGhosts: Partial<Record<Level, Run>> = {}
+  get ghost() {
+    return this.best && shortRoute(this.level, this.best) ? this.forkGhosts[this.level] : this.best
   }
   get best() {
     return this.records[this.level]
   }
   teach(demo: Demonstration) {
-    const previous = this.lessons[this.level]
     const candidate = train(this.level, undefined, demo)
-    if (!candidate) return previous
-    candidate.version = (previous?.version ?? 0) + 1
-    const routes = this.paths[this.level]
-    const sm = candidate.sm
-    if (sm && candidate.passed) {
-      const old = routes.get(sm)
-      if (!old || candidate.lanes / candidate.ticks > old.lanes / old.ticks) {
-        routes.set(sm, candidate)
-        this.write(modelKey(this.level) + '.' + sm, candidate)
+    return candidate ? this.keepLesson(this.level, candidate) : this.lessons[this.level]
+  }
+
+  keepLesson(level: Level, candidate: Lesson) {
+    const model = modelKey(level)
+    this.ensureLessons(level)
+    const routes = this.routes[level]
+    // Another tab can finish while the worker is validating this run.
+    const current = (key: string, local?: Lesson) => {
+      try {
+        const saved = readLesson(localStorage.getItem(key))
+        if (saved && currentLesson(saved)) return stronger(local, saved)
+      } catch {
+        this.sessionOnly = true
       }
+      return local
     }
+    const previous = current(model, this.lessons[level])
+    candidate.version = (previous?.version ?? 0) + 1
     const next = stronger(previous, candidate)
-    if (next !== previous) {
-      this.lessons[this.level] = next
-      this.write(modelKey(this.level), next)
+    const remember = (lesson: Lesson) => {
+      if (!lesson.passed || !lesson.sm) return
+      const key = model + '.' + lesson.sm
+      const old = current(key, routes.get(lesson.sm))
+      const best = stronger(old, lesson)
+      routes.set(lesson.sm, best)
+      // The main slot is itself a route, so only store other docks separately.
+      if (next.sm !== lesson.sm && best === lesson) this.write(key, lesson)
     }
+    if (previous) remember(previous)
+    remember(candidate)
+    this.lessons[level] = next
+    if (next !== previous) this.write(model, next)
     return next
   }
   sessionOnly = false
 
   wallet = new Wallet()
+  refreshWallet() {
+    if (this.sessionOnly) return
+    try {
+      const raw = localStorage.getItem('brrrr.crystals')
+      if (raw) Object.assign(this.wallet, Wallet.load(raw))
+    } catch {
+      this.sessionOnly = true
+    }
+  }
   saveWallet() {
     this.write('brrrr.crystals', this.wallet)
   }
   settings = structuredClone(defaults)
   constructor() {
     try {
+      this.settings.reduced =
+        typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+      const cleared = Number(localStorage.getItem(adventureKey))
+      if (Number.isInteger(cleared) && cleared > 0 && cleared <= levels.length) this.cleared = cleared
       this.wallet = Wallet.load(localStorage.getItem('brrrr.crystals'))
       this.trio = readGrid(localStorage.getItem(trioKey))
       for (const level of levels) {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)), level)
+        const bestRun = this.records[level]
+        if (bestRun && shortRoute(level, bestRun))
+          this.forkGhosts[level] = decode(localStorage.getItem(forkKey(level)))
         this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))
         const high = Number(localStorage.getItem('brrrr.chain.' + layout(level)))
         if (Number.isSafeInteger(high) && high > 0) this.chains[level] = high
@@ -190,10 +305,18 @@ export class Storage {
           this.full.add(level)
         const ticks = Number(localStorage.getItem('brrrr.fastest.' + layout(level)))
         this.fastest[level] = Number.isSafeInteger(ticks) && ticks > 0 ? ticks : this.records[level]?.ticks
-        this.loadLessons(level)
+        const best = this.records[level]
+        const score = this.number('brrrr.score.' + layout(level))
+        if (score || best)
+          this.scores[level] = score || tflops(level, best!.ticks, best!.lanes, this.chains[level])
       }
+      while (this.cleared < levels.length && this.records[levels[this.cleared]]) this.cleared++
       const saved = localStorage.getItem(prefs)
       const p = JSON.parse(saved ?? localStorage.getItem('brrrr.settings') ?? '{}')
+      for (const k of sliders) {
+        const [min, max] = k === 'controlSize' ? [80, 120] : k === 'sensitivity' ? [50, 150] : [0, 100]
+        if (Number.isFinite(p[k])) this.settings[k] = Math.min(max, Math.max(min, p[k]))
+      }
       for (const k of switches) if (typeof p[k] === 'boolean') this.settings[k] = p[k]
       for (const k of Object.keys(defaults.keys) as (keyof Settings['keys'])[])
         if (typeof p.keys?.[k] === 'string' && saved) this.settings.keys[k] = p.keys[k]
@@ -229,14 +352,14 @@ export class Storage {
     for (const dock of docks[level]) {
       const lesson = load(model + '.' + dock.id)
       if (lesson?.passed && lesson.sm === dock.id) {
-        this.paths[level].set(dock.id, lesson)
+        this.routes[level].set(dock.id, lesson)
         best = stronger(best, lesson)
       }
       if (plan === JSON.stringify(dock.id)) this.plans[level] = dock.id
     }
     // A legacy save may only have one demonstration, without any SM slots.
     if (saved?.passed && saved.sm) {
-      this.paths[level].set(saved.sm, stronger(this.paths[level].get(saved.sm), saved))
+      this.routes[level].set(saved.sm, stronger(this.routes[level].get(saved.sm), saved))
     }
     this.lessons[level] = best
   }
@@ -247,7 +370,25 @@ export class Storage {
       this.sessionOnly = true
     }
   }
-  submit(r: Run, chain = 0) {
+  submit(r: Run, chain = 0, pops = 0) {
+    // The ghost competes on throughput. The displayed record is the best
+    // single score, never a mixture of stats from several runs.
+    const level = this.level
+    const suffix = layout(level)
+    const points = tflops(level, r.ticks, r.lanes, chain, pops)
+    const scoreKey = 'brrrr.score.' + suffix
+    const bestPoints = Math.max(this.highScore, this.number(scoreKey))
+    this.scores[level] = Math.max(bestPoints, points)
+    if (points > bestPoints) this.write(scoreKey, points)
+    this.chains[level] = Math.max(this.chains[level] ?? 0, this.number('brrrr.chain.' + suffix))
+    const time = this.number('brrrr.fastest.' + suffix)
+    if (time) this.fastest[level] = Math.min(this.fastest[level] ?? Infinity, time)
+    try {
+      const other = decode(localStorage.getItem(recordKey(level)), level)
+      if (other && (!this.best || throughput(other) > throughput(this.best))) this.records[level] = other
+    } catch {
+      this.sessionOnly = true
+    }
     if (chain > (this.chains[this.level] ?? 0)) {
       this.chains[this.level] = chain
       this.write('brrrr.chain.' + layout(this.level), chain)
@@ -262,8 +403,19 @@ export class Storage {
       this.fastest[this.level] = r.ticks
       this.write('brrrr.fastest.' + layout(this.level), r.ticks)
     }
-    if (this.best && throughput(r) <= throughput(this.best)) return false
+    if (this.best && throughput(r) <= throughput(this.best)) {
+      if (shortRoute(level, this.best) && !shortRoute(level, r)) {
+        const previous = this.forkGhosts[level]
+        if (!previous || throughput(r) > throughput(previous)) {
+          this.forkGhosts[level] = r
+          this.write(forkKey(level), r)
+        }
+      }
+      this.clearAdventure(level)
+      return false
+    }
     this.records[this.level] = r
+    this.clearAdventure(level)
     try {
       const record = courses[this.level].tunnel?.name === 'NVLink' ? { ...r, nvlink: 2 } : r
       window.localStorage.setItem(recordKey(this.level), JSON.stringify(record))

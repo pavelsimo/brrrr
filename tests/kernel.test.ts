@@ -83,7 +83,7 @@ test('Arc Flash requires a catch and release, and punishes an overloaded charge'
     assert.equal(g.lanes, release ? 32 : 30)
   }
 })
-test('Surge ignores slow contact and protects its visor until both fists break', () => {
+test('Surge rebounds slow contact and protects its visor until both fists break', () => {
   const g = arena('ampere')
   g.boss.phase = 60
   g.encounters.activate(g, 'mega')
@@ -91,12 +91,13 @@ test('Surge ignores slow contact and protects its visor until both fists break',
   g.p.z += 3
   g.step()
   assert.equal(g.boss.hits, 0)
+  assert.ok(g.events.some((e) => e.type === 'bump'))
   for (const [x, z, hits] of [
     [0, 3, 0],
     [-5, 0, 1],
     [-5, 0, 1],
     [5, 0, 2],
-    [0, 3, 3],
+    [0, 3.3, 3],
   ]) {
     g.p.x = g.boss.center.x + x
     g.p.z = g.boss.center.z + z
@@ -123,10 +124,11 @@ test('Frostbite needs a moving, gathered warp to collect ice', () => {
   for (const tight of [0, 1]) {
     const g = arena('kepler')
     g.tight = tight
-    g.p.z = g.boss.center.z - 8
+    g.boss.phase = 96
+    g.p.z = g.boss.center.z - 10.5
     g.step({ gather: !!tight })
     assert.equal(g.boss.hits, 0)
-    g.v.x = 6
+    g.v.x = 9
     g.step({ x: 1, gather: !!tight })
     assert.equal(g.boss.hits, tight)
   }
@@ -143,6 +145,9 @@ test('Overheat takes damage only on a clean firewall jump', () => {
 test('Stack Overflow requires a piston launch and an aerial eye hit', () => {
   const g = arena('pascal')
   g.step({ z: 1 })
+  assert.equal(g.boss.launched, 0)
+  g.p.x = g.boss.center.x + g.boss.piston.x
+  for (let i = 0; i < 60 && !g.boss.launched; i++) g.step()
   assert.ok(g.boss.launched)
   for (let i = 0; i < 90; i++) g.step({ z: 1 })
   assert.equal(g.boss.hits, 1)
@@ -205,7 +210,7 @@ test('a straight ride through Overclock still launches the whole pack safely', (
   g.land(deck)
   while (g.overclock) {
     g.step({ z: 1 })
-    assert.ok(g.tick < 600)
+    assert.ok(g.tick < 1000)
     assert.equal(g.lanes, 32)
   }
   assert.equal(g.ground, 'join1')

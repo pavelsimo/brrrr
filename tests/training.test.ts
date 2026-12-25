@@ -221,3 +221,22 @@ test('Thread Block protects the entire team and smashes on contact for four seco
   g.checkFormation(() => false)
   assert.equal(g.lanes, 1)
 })
+
+test('a slow retry does not time out while the demonstration is still in progress', () => {
+  const d = new Demonstration()
+  const g = new Game('pascal')
+  const apply = (i: Input) => {
+    g.step(i)
+    d.record(i)
+  }
+  for (let i = 0; i < 350 && !g.recoveries; i++) apply({ x: 1 })
+  assert.equal(g.recoveries, 1)
+  for (let i = 0; i < 22 * HZ; i++) apply({})
+  for (let i = 0; i < 40; i++) apply({ z: 1 })
+  d.checkpoint = d.ticks
+  const lesson = train(g.level, undefined, d)!
+  const rival = new Student(g.level, lesson)
+  for (let i = 0; i < d.ticks; i++) rival.step()
+  assert.equal(rival.game.tick, g.tick)
+  assert.deepEqual(rival.game.p, g.p)
+})

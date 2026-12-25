@@ -14,39 +14,25 @@
   letter-spacing: normal;
   background: #163252;
 }
-#tutorial {
-  width: max(196px, 64%);
+#title .prompt #tutorial {
+  justify-content: center;
+  background: #05142bb0;
+  border: 0;
+  width: auto;
   min-height: clamp(40px, calc(3.8 * var(--unit)), 80px);
-  background:
-    linear-gradient(114deg, transparent 10%, #74faff0f 10.3% 29%, transparent 29.3%),
-    linear-gradient(175deg, #145370f7, #092540f7 44%, #05172ef7);
+  padding: 6px 16px;
   color: #a7faff;
-  border-radius: 2px;
-  box-shadow:
-    inset 0 1px #efffff26,
-    0 4px 12px #020d267a;
-  border-color: #78ebffbb;
-  justify-content: space-between;
+  gap: 0.6em;
 }
-#tutorial span {
-  display: flex;
-  gap: 0.45em;
-  align-items: center;
+#title .prompt #tutorial:is(:hover, :focus-visible) {
+  background: #15355a;
+  color: white;
 }
 #tutorial svg {
   width: 1em;
   height: 1em;
   color: #64f6ff;
   transform: skew(7deg);
-}
-@media (max-width: 720px) and (orientation: landscape) {
-  #tutorial svg {
-    display: none;
-  }
-  #tutorial {
-    padding-inline: 5px;
-    gap: 5px;
-  }
 }
 @media (min-width: 961px) and (min-height: 561px) {
   #courseTutorial {
@@ -126,15 +112,11 @@
   .guided:has(#boss:not([hidden])) .warp {
     display: none;
   }
-  #tutorial {
+  #title .prompt #tutorial {
     min-height: 36px;
     padding-block: 4px;
   }
   #title .prompt {
     gap: 12px;
   }
-}
-#tutorial:is(:focus-visible, :hover) {
-  background: #12485a;
-  color: white;
 }

@@ -46,7 +46,7 @@ function chase(g: Game, choose: () => { x: number; z: number; gather?: boolean; 
 }
 
 test('a missed piston launch gives another chance without awarding a free hit', () => {
-  const g = arena('pascal', 1, 0, -3)
+  const g = arena('pascal', 1, -4, -3)
   let launches = 0
   for (let t = 0; t < 2 * HZ && launches < 2; t++) {
     g.step()
@@ -63,7 +63,7 @@ for (const act of [1, 3] as const) {
     for (const x of [-1, 0, 1])
       for (const z of [-1, 0, 1]) {
         if (!x && !z) continue
-        const g = arena('pascal', act, (act === 3 ? 5 : 0) - x * 6, -3 - z * 6)
+        const g = arena('pascal', act, (act === 3 ? 5 : -4) - x * 6, -3 - z * 6)
         const b = g.boss
         const before = b.hits
         for (let i = 0; i < HZ && !b.launched; i++) g.step({ x, z })

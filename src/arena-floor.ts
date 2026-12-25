@@ -229,6 +229,8 @@ export function machining(level: Level) {
     vec3 ember=vec3(1.,.21,.025);
     col=mix(col,col*.36+heatColor*(.18+.45*warn+.23*pattern),driven*min(1.,heat*4.));
     col+=driven*heatColor*charge*(brightEdge*1.6+chevron*.64+.28*pulse)*step(.001,heat);
+    float hatch = smoothstep(.64,.74,fract((p.x+p.y)*.65));
+    col=mix(col,vec3(1.,.92,.68),hatch*driven*.52*min(1.,heat*4.));
     col+=driven*live*(ember*(.4+1.05*pattern)+vec3(.42,.18,.033)*ribs);
     // A cold return stroke marks the route left behind by a hit.
     col+=press.w*driven*fill*(.088+.38*brightEdge+.15*pattern);

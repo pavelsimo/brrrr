@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { HZ, type Point } from './course.ts'
-import type { Waypoint } from './levels.ts'
+import { levels, type Waypoint } from './levels.ts'
 import { Game } from './sim.ts'
 
 // Ramp speed up and down over the first and last fifths of the tour.
@@ -25,7 +25,7 @@ export class Flythrough {
     const { course } = game
     this.preview = new Game(game.level)
     this.startBots = game.encounters.bots.map((bot) => bot.p)
-    this.seconds = course.flythrough.seconds
+    this.seconds = Math.min(5.5, course.flythrough.seconds * 0.65)
     const landmarks = [...course.terrain, ...this.preview.lifts]
     const shots: Waypoint[] = [{ at: 'dispatch', side: -4 }, ...course.flythrough.via]
     for (const { at, side = 0, height = 9, back = 15 } of shots) {
@@ -37,6 +37,9 @@ export class Flythrough {
     this.advance(0)
   }
 
+  get opening() {
+    return Math.min(1.35, this.seconds * 0.16)
+  }
   get progress() {
     return Math.min(1, this.elapsed / this.seconds)
   }
@@ -65,8 +68,23 @@ export class Flythrough {
       this.direction.points.push(chase.getWorldDirection(new Vector3()))
     }
     const camera = this.camera.copy(chase, false)
+    if (this.elapsed < this.opening) {
+      // A low reverse shot across the crew, then a cut to the route.
+      const id = levels.indexOf(this.preview.level)
+      const u = this.elapsed / this.opening
+      const { x, y, z } = this.preview.p
+      const side = id % 2 ? 1 : -1
+      camera.position.set(
+        x + side * (2.9 + 0.32 * (id % 3) - 3.4 * u),
+        y + 1.25 + (id % 4) * 0.43 + 0.64 * u,
+        -z - 4.6 - 0.42 * (id % 3) + u,
+      )
+      camera.lookAt(x, y + 0.8, -z)
+      return camera
+    }
+    const progress = (this.elapsed - this.opening) / (this.seconds - this.opening)
     // Share an arc-length parameter so short gaps between landmarks don't slow the shot down.
-    const t = this.path.getUtoTmapping(distanceFraction(this.progress), 0)
+    const t = this.path.getUtoTmapping(distanceFraction(Math.min(1, progress)), 0)
     this.path.getPoint(t, camera.position)
     camera.lookAt(this.direction.getPoint(t).add(camera.position))
     // Look past overhead struts and bank gently into the moving skyline.

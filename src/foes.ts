@@ -29,6 +29,9 @@ export const giant = 1.4
 export const diveWindup = 70
 export const diveTicks = 44
 const wingDelay = 18
+function sound(g: Game, type: string, source: Point) {
+  g.events.push({ type, value: 0, source: { ...source } })
+}
 const dt = 1 / HZ
 const body: Record<FoeKind, [radius: number, height: number]> = {
   interrupt: [1.2, 1.5],
@@ -137,12 +140,16 @@ function swarm(spec: FoeSpec): Foe[] {
 }
 export const spawn = (spec: FoeSpec) => (spec.kind === 'miss' ? swarm(spec) : [new Foe(spec)])
 
-// Both the sight and the live packet lead the runner by half a flight.
+// Solve the intercept at constant horizontal velocity for both the sight and the live packet.
 export function packetVelocity(g: Game, p: Point, out: Point) {
   const speed = 16
   const dx = g.p.x - p.x,
     dz = g.p.z - p.z
-  const lead = (0.5 * Math.max(0.01, Math.hypot(dx, dz))) / speed
+  const a = speed ** 2 - g.v.x ** 2 - g.v.z ** 2
+  const dot = dx * g.v.x + dz * g.v.z
+  const r2 = dx * dx + dz * dz
+  const divisor = Math.sqrt(Math.max(0, dot * dot + a * r2)) - dot
+  const lead = divisor > 0 ? Math.min(2, r2 / divisor) : 0
   const tx = dx + g.v.x * lead,
     tz = dz + g.v.z * lead
   const n = Math.max(0.01, Math.hypot(tx, tz))
@@ -202,7 +209,7 @@ function lockDive(g: Game, f: Foe, arena: boolean) {
     mark.x = c.x + q.x
     mark.z = c.z + q.z
   } else {
-    const chute = under(g.course.slides, z)
+    const chute = under(g.course.slides, z, x)
     if (chute) {
       const strip = section(chute, z)
       mark.y = strip.y
@@ -299,12 +306,20 @@ export class Foes {
       g.emit('shield')
       return true
     }
+    if (g.boss.active && g.boss.blockWithCrew(g)) return true
     g.emit(type, g.lose(amount))
     return true
   }
   pop(g: Game) {
     for (const f of [...this.list]) {
-      const reach = f.kind === 'divergence' ? popRadius + f.gap(g.tick) : popRadius
+      // After a prolonged fight, one deliberate Warp Pop can reach a
+      // straggler anywhere in this room.
+      const gate = f.spec.wave && g.course.syncs.find((s) => s.id === f.spec.wave)
+      if (gate && Math.abs(g.p.z - gate.z) < 28 && g.tick - (this.armed.get(gate.id) ?? g.tick) > 14 * HZ) {
+        this.kill(g, f)
+        continue
+      }
+      const reach = (g.hammer ? 8 : popRadius) + (f.kind === 'divergence' ? f.gap(g.tick) : 0)
       if (f.dead || dist(g.p, f.p) > reach || Math.abs(g.p.y - f.p.y) > 3) continue
       if (f.size > giant && f.kind === 'interrupt') f.set('stun', g.tick)
       else this.kill(g, f)
@@ -371,9 +386,9 @@ export class Foes {
       case 'interrupt': {
         if (f.state === 'idle') {
           f.dir = { x: dx / d, z: dz / d }
-          if (level && (arena ? age > 40 : dz < -3 && dz > -24 && Math.abs(dx) < 9)) {
+          if (level && (arena ? age > 40 : f.spec.wave ? d < 24 : dz < -3 && dz > -24 && Math.abs(dx) < 9)) {
             f.set('windup', g.tick)
-            g.emit('warning')
+            sound(g, 'warning', p)
           }
         } else if (f.state === 'windup') {
           // Aim until the last moment, then commit. A late sidestep wins.
@@ -419,7 +434,7 @@ export class Foes {
           returned: false,
           born: g.tick,
         })
-        g.emit('packet')
+        sound(g, 'packet', p)
         break
       }
       case 'divergence':
@@ -427,8 +442,8 @@ export class Foes {
         break
       case 'leak': {
         const small = (f.spec.size ?? 1) < 0.8
-        if (!small) f.size = Math.min(1.75, 0.8 + ((g.tick - f.seen) / HZ) * 0.17)
-        if (level && d < 26) this.walk(g, f, small ? 3.3 : arena ? 2.7 : 1.8, arena)
+        if (!small) f.size = Math.min(1.75, 0.9 + ((g.tick - f.seen) / HZ) * 0.34)
+        if (level && d < 26) this.walk(g, f, small ? 8.5 : arena ? 2.7 : 1.8, arena)
         break
       }
       case 'conflict': {
@@ -436,7 +451,22 @@ export class Foes {
           if (age > stunned) f.set('idle', g.tick)
           break
         }
-        if (arena) this.walk(g, f, 2.4, true)
+        if (f.state === 'windup') {
+          if (age >= 78) f.set('charge', g.tick)
+          break
+        }
+        if (f.state === 'charge') {
+          if (age >= 26) f.set('open', g.tick)
+          else this.walk(g, f, 15, arena)
+          break
+        }
+        if (level && d < 6 && age > 28) {
+          f.dir = { x: dx / d, z: dz / d }
+          f.set('windup', g.tick)
+          sound(g, 'warning', p)
+          break
+        }
+        if (arena || (level && d < 10)) this.walk(g, f, 2.4, arena)
         else if (level) {
           const span = f.spec.span ?? 3
           const target = Math.max(f.spec.x - span, Math.min(f.spec.x + span, g.p.x))
@@ -520,13 +550,16 @@ export class Foes {
       const low = p.y + 0.8 - f.p.y
       if (Math.abs(low) > 1.9) return
       // The wings of a wide warp do the work. A tight pack leaves 07 exposed.
-      const swept = g.tight < 0.4 && g.lanes >= 8 && Math.abs(dx) < 4.2 && dz > -1.15 && dz < 2.7
+      // A head-on dive can punch through a sprinting formation. Sidestep,
+      // brake to sweep, or catch the leader with Gather.
+      const diving = f.flight?.slot === 0 && g.currentSpeed > 8 && Math.abs(dx) < 1.15
+      const swept = !diving && g.tight < 0.4 && g.lanes >= 8 && Math.abs(dx) < 4.2 && dz > -1.15 && dz < 2.7
       if (swept || ((g.armored || g.clone) && d < 2)) this.kill(g, f)
       else if (f.state === 'charge' && d < 1.15) {
         if (this.tapped(g)) this.kill(g, f)
         else {
-          this.hurt(g, 1)
-          this.kill(g, f, false)
+          this.hurt(g, diving ? 3 : 1)
+          this.kill(g, f, false, 'crash')
         }
       }
       return
@@ -540,7 +573,7 @@ export class Foes {
       this.tapped(g) &&
       f.size <= giant
     ) {
-      g.emit('parry')
+      sound(g, 'parry', f.p)
       this.kill(g, f, true, 'parry')
       return
     }
@@ -560,7 +593,7 @@ export class Foes {
       this.kill(g, f, true, 'stomp')
       if (split)
         for (const side of [-1, 1]) {
-          const next = { x: f.p.x + side * 1.5, y: f.p.y, z: f.p.z + 0.6 }
+          const next = { x: f.p.x + side * 1.5, y: f.p.y, z: f.p.z + (g.boss.active ? 0.6 : 3.8) }
           if (g.boss.active || this.supported(g, next)) this.add({ ...f.spec, ...next, size: 0.62 })
         }
     } else if (g.clone) this.kill(g, f)
@@ -574,7 +607,13 @@ export class Foes {
         g.v.x = dx * k * 9
         g.v.z = d > 0.05 ? dz * k * 9 : -9
       }
-      this.hurt(g, f.kind === 'conflict' ? 2 : 4)
+      if (
+        this.hurt(
+          g,
+          f.kind === 'conflict' && f.state !== 'charge' ? 2 : f.kind === 'leak' ? Math.ceil(3 * f.size) : 4,
+        )
+      )
+        f.passed = true
       if (!stays) this.kill(g, f, false, 'crash')
     }
   }
@@ -630,7 +669,7 @@ export class Foes {
       if (this.tapped(g)) {
         q.returned = true
         q.born = g.tick
-        g.emit('parry')
+        sound(g, 'parry', p)
         return true
       }
       this.hurt(g, 3, 'crash')
@@ -647,16 +686,18 @@ export class Foes {
         this.armed.set(s.id, g.tick)
         g.emit('ambush')
       }
-      const left = this.list.some((f) => !f.dead && f.spec.wave === s.id)
-      const start = this.armed.get(s.id)
-      const late = start !== undefined && g.tick - start > 14 * HZ
-      if (!left || late) {
+      const wave = this.list.filter((f) => f.spec.wave === s.id)
+      let left = wave.some((f) => !f.dead)
+      // A room cannot be won by letting every attacker crash. Keep one
+      // opponent in reach, even if the whole first wave went over the edge.
+      if (!left && wave.length && wave.every((f) => f.crashed)) {
+        this.add({ kind: 'interrupt', x: s.x, y: s.y, z: s.z - 9, wave: s.id })
+        left = true
+      }
+      if (!left) {
         this.opened.set(s.id, g.tick)
-        for (const f of this.list) if (f.spec.wave === s.id) this.kill(g, f, false)
-        if (!left) {
-          g.shared = Math.max(4, g.shared)
-          g.wake(8)
-        }
+        g.shared = Math.max(4, g.shared)
+        g.wake(8)
         g.emit('sync')
       } else if (from.z <= s.z - 0.6 && g.p.z > s.z - 0.7) {
         g.p.z = s.z - 0.7

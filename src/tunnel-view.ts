@@ -597,6 +597,8 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
     }
   }
   batch(shell, 'faces')
+  // Fill the tunnel depth before drawing any exterior geometry.
+  shell.renderOrder = -3
   // Bend every longitudinal strip and rib at its own depth. All sides
   // share the same samples so bends have continuous seams.
   for (const part of shell.children) {

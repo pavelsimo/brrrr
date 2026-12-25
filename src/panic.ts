@@ -23,24 +23,25 @@ export const styles: Record<Level, Style> = {
   blackwell: 'stampede',
   ada: 'rally',
 }
+// Each guardian teaches one counter first, then combines it with others.
+const changes: Partial<Record<Level, [Style, Style]>> = {
+  hopper: ['breakpoints', 'stampede'],
+  rubin: ['stampede', 'rally'],
+  kepler: ['breakpoints', 'wave'],
+  fermi: ['rally', 'breakpoints'],
+  pascal: ['stampede', 'breakpoints'],
+  turing: ['wave', 'rally'],
+  blackwell: ['rally', 'stampede'],
+  ada: ['breakpoints', 'wave'],
+}
 const waves: Partial<Record<Level, FoeKind[][]>> = {
-  tesla: [['interrupt'], ['interrupt', 'scoreboard'], ['interrupt', 'leak', 'interrupt']],
-  kepler: [
-    ['miss', 'interrupt'],
-    ['leak', 'miss'],
-    ['leak', 'divergence', 'miss'],
-  ],
+  tesla: [['interrupt'], ['interrupt', 'scoreboard'], ['leak']],
+  kepler: [['miss', 'interrupt'], ['leak', 'miss'], ['divergence']],
   pascal: [
     ['scoreboard', 'scoreboard'],
     ['conflict', 'leak'],
-    ['conflict', 'scoreboard', 'interrupt'],
+    ['conflict', 'interrupt'],
   ],
-}
-// Reinforcements keep the pop rooms moving.
-const escorts: Partial<Record<Level, FoeKind[]>> = {
-  ampere: ['interrupt', 'leak', 'interrupt'],
-  fermi: ['miss', 'divergence', 'miss'],
-  turing: ['divergence', 'scoreboard', 'interrupt'],
 }
 export const cores = [
   { x: -8, z: -3 },
@@ -49,9 +50,9 @@ export const cores = [
 ]
 export const coreRadius = 1.5
 const contact = 1.7
-export const rallyParryTicks = 40
+export const rallyParryTicks = 54
 // A breakpoint core unlocks its petals after a short boot.
-export const openTicks = 190
+export const openTicks = 115
 export type Ball = {
   x: number
   y: number
@@ -63,7 +64,9 @@ export type Ball = {
 }
 
 export class Panic {
-  readonly style: Style
+  get style(): Style {
+    return changes[this.level]?.[Math.min(2, this.progress) - 1] ?? styles[this.level]
+  }
   progress = 0
   // The tick of the last point, used to space out the next challenge.
   scored = 0
@@ -75,15 +78,23 @@ export class Panic {
   // replay that starts after the crash consistent with a live charge.
   readonly tracks: { x: number; z: number; dx: number; dz: number; tick: number; length: number }[] = []
   private spawned = -1
+  private readonly level: Level
   constructor(level: Level) {
-    this.style = styles[level]
+    this.level = level
   }
   get done() {
     return this.progress === 3
   }
   // Which core is powered. The others stay sealed.
   get live() {
-    return this.style === 'breakpoints' && !this.done ? this.progress : -1
+    if (this.style !== 'breakpoints' || this.done) return -1
+    // Fermi moves across the keyboard. Turing starts at the back and
+    // crosses diagonally, one core at a time.
+    if (this.level === 'hopper' || this.level === 'pascal')
+      return cores.findIndex((_, i) => !this.broken.has(i))
+    if (this.level === 'fermi') return [2, 1, 0][this.progress]
+    if (this.level === 'turing') return [1, 0, 2][this.progress]
+    return this.progress
   }
   open(b: Boss) {
     return b.age - Math.max(this.scored, b.actAt) > openTicks
@@ -93,15 +104,29 @@ export class Panic {
     return g.encounters.foes.list.reduce((count, f) => count + Number(!f.dead && f.spec.y >= b.center.y), 0)
   }
   get returns() {
-    return [2, 3, 4][this.progress] ?? 2
+    if (this.level === 'volta') return this.progress === 1 ? 1 : 2
+    if (this.level === 'rubin') return [2, 3, 2][this.progress] ?? 2
+    return this.level === 'ada' ? 3 : 2
   }
   private score(b: Boss, g: Game, x: number, z: number) {
+    const previous = this.style
     this.progress++
     this.scored = b.age
     this.volley = 0
     b.confirm(g, x, z)
-    if (this.done)
-      for (const f of g.encounters.foes.list) if (f.p.y > b.center.y - 1) g.encounters.foes.kill(g, f, false)
+    // Each successful counter rescues a small group from the guardian.
+    if (g.awake > g.lanes) {
+      const rescued = g.join(Math.min(4, g.awake - g.lanes))
+      if (rescued) g.emit('regroup', rescued)
+    }
+    if (this.done || this.style !== previous) {
+      for (const f of g.encounters.foes.list)
+        if (f.spec.y >= b.center.y && !f.dead) g.encounters.foes.kill(g, f, false)
+      g.encounters.foes.packets = []
+      this.foes.length = 0
+      b.actAt = b.age
+      b.plates.stroke = 0
+    }
   }
   private summon(b: Boss, g: Game, kinds: FoeKind[], size?: number) {
     const c = b.center
@@ -122,15 +147,25 @@ export class Panic {
     switch (this.style) {
       case 'wave': {
         if (this.spawned < this.progress) {
-          if (t < 50) break
+          if (t < 26) break
+          this.foes.length = 0
           this.spawned = this.progress
-          this.summon(b, g, waves[b.level]![this.progress])
-        } else if (!this.remaining(b, g)) this.score(b, g, x, z)
+          this.summon(
+            b,
+            g,
+            waves[b.level]?.[this.progress] ??
+              (b.level === 'ada' ? ['divergence', 'interrupt'] : ['miss', 'interrupt']),
+          )
+        } else if (!this.remaining(b, g)) {
+          if (this.foes.some((f) => f.crashed)) {
+            this.foes.length = 0
+            this.summon(b, g, ['interrupt'])
+          } else this.score(b, g, x, z)
+        }
         break
       }
       case 'stampede': {
-        const want = b.level === 'blackwell' && this.progress > 0 ? 2 : 1
-        if (this.foes.filter((f) => !f.dead).length < want && t > 40) this.summon(b, g, ['interrupt'], 1.8)
+        if (!this.foes.some((f) => !f.dead) && t > 22) this.summon(b, g, ['interrupt'], 1.8)
         for (const f of this.foes) {
           if (f.dead || f.state !== 'charge') continue
           if (b.level === 'maxwell') {
@@ -164,13 +199,9 @@ export class Panic {
       }
       case 'breakpoints': {
         const q = cores[this.live]
-        if (this.spawned < this.progress && t > 90) {
-          this.spawned = this.progress
-          this.summon(b, g, [escorts[b.level]![this.progress]])
-        }
         const d = Math.hypot(x - q.x, z - q.z)
         const open = this.open(b)
-        const popped = open && g.warpPopTick === g.tick && d < 5
+        const popped = open && g.warpPopTick === g.tick && d < (g.hammer ? 8 : 5)
         const stomped = open && d < coreRadius + 0.7 && g.v.y < 0 && y < 2.8 && y > 1.9
         if (popped || stomped) {
           this.broken.add(this.live)
@@ -186,7 +217,7 @@ export class Panic {
       }
       case 'rally': {
         if (!this.ball) {
-          if (t < 60 || b.age - this.lastServe < 100) break
+          if (t < 24 || b.age - this.lastServe < 42) break
           this.serve(b)
           g.emit('packet')
           break
@@ -233,11 +264,15 @@ export class Panic {
   lastServe = -999
   private miss(b: Boss) {
     this.ball = undefined
-    this.volley = 0
+    // Keep credited returns when a serve gets through.
     this.lastServe = b.age
   }
   private serve(b: Boss) {
-    this.ball = { x: 0, y: 1.1, z: 7, vx: 0, vz: -1, returned: false, hold: 62 - 3 * this.volley }
+    // Rubin banks serves from alternating rails, Ada sweeps a moving
+    // origin across the net. Aim from that point when the ball is released.
+    const side = (this.progress + this.volley) % 2 ? 1 : -1
+    const x = b.level === 'rubin' ? side * 4 : b.level === 'ada' ? side * (1.5 + this.volley) : 0
+    this.ball = { x, y: 1.1, z: 7, vx: 0, vz: -1, returned: false, hold: 62 - 3 * this.volley }
     this.lastServe = b.age
   }
   private get speed() {
@@ -246,8 +281,8 @@ export class Panic {
   // Lock the line on release. Adding lateral pull to an already aimed
   // serve made diagonal shots sail wide even when 07 stood still.
   private throwAt(b: Boss, ball: Ball, x: number, z: number) {
-    const d = Math.max(1, Math.hypot(x, z - 7))
-    ball.vx = (x / d) * this.speed
+    const d = Math.max(1, Math.hypot(x - ball.x, z - 7))
+    ball.vx = ((x - ball.x) / d) * this.speed
     ball.vz = ((z - 7) / d) * this.speed
     this.lastServe = b.age
   }
@@ -257,7 +292,7 @@ export class Panic {
     const dx = g.p.x - b.center.x - q.x,
       dz = g.p.z - b.center.z - q.z
     // At the net the flight can last just two ticks. Include the windup
-    // so a player reacting to amber has about 0.3s even on the last serve.
+    // so a player reacting to amber has about 0.43s even on the last serve.
     const reach = ((rallyParryTicks - 2 - q.hold) * this.speed) / HZ
     if (q.hold) return Math.hypot(dx, dz) - contact <= reach
     // Once the line is locked, only signal a return within reach.
@@ -297,7 +332,7 @@ export class Panic {
               ? 'Spread to rearm'
               : near
                 ? 'Tap Gather now!'
-                : 'Wait for amber',
+                : 'Watch for the ring at your feet',
           near,
         ]
       }
@@ -321,20 +356,9 @@ const burst = (cycle: number, u: number): FloorState => ({
 
 export function floorState(b: Boss): FloorState | undefined {
   if (!b.floored) return
-  if (b.resting) {
-    const u = b.age - (b.restUntil - restTicks) - 26
-    if (u < 0 || u >= warnTicks + liveTicks) return
-    return burst(b.damage + 7 * b.attempts, u)
-  }
-  const period = b.act === 2 ? 400 : 330
-  // The shield has its own reply. Never resume the normal cycle halfway
-  // through a burst the player couldn't see charging.
-  const t = b.age - Math.max(b.actAt, b.restUntil) - 150
-  if (t < 0) return
-  const cycle = Math.floor(t / period)
-  const u = t % period
-  if (u >= warnTicks + liveTicks) return
-  return burst(cycle, u)
+  const u = b.age - (b.restUntil - restTicks) - 6
+  if (u < 0 || u >= warnTicks + liveTicks) return
+  return burst(b.damage + 7 * b.attempts, u)
 }
 
 // Whether a point of the floor is part of this cycle's burst. Every pattern

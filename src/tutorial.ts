@@ -3,22 +3,14 @@ import type { Game, Input } from './sim.ts'
 // Real-time safe playground tutorial: zero frozen-time midair QTEs.
 // Players feel real momentum, Gather, Warp Pop release boost, and a live stomp.
 export class Tutorial {
-  stage:
-    | 'rings'
-    | 'turn'
-    | 'rail'
-    | 'launch'
-    | 'gather'
-    | 'pop'
-    | 'dome'
-    | 'lift'
-    | 'stomp'
-    | 'finish' = 'rings'
+  stage: 'rings' | 'turn' | 'rail' | 'launch' | 'gather' | 'pop' | 'dome' | 'lift' | 'stomp' | 'finish' =
+    'rings'
   second = false
   popped = false
 
   input(i: Input): Input {
     // Always run in real time — never freeze the player in midair!
+    if (this.stage === 'gather' || this.stage === 'pop') return { ...i, jumpHeld: true }
     if (this.stage === 'lift') return { z: 1 }
     if (this.stage === 'rail') return { x: i.x ?? 0, z: i.z ?? 0 }
     return i
@@ -29,32 +21,51 @@ export class Tutorial {
     if (g.events.some((e) => e.type === 'recover')) {
       g.lanes = Math.max(g.lanes, g.awake)
     }
-    if (g.events.some((e) => e.type === 'warpPop')) {
-      this.popped = true
+    // Recognize the landing itself, including early turns and alternate routes.
+    // The guard rails only act on solid ground. Air control stays live.
+    if (['rings', 'turn', 'rail', 'launch'].includes(this.stage)) {
+      if (g.rail >= 0) this.stage = 'rail'
+      else if (['02', '06', '04'].includes(g.ground) || g.ride) this.stage = 'launch'
+      else if (g.ground === 'bus' || (g.p.z > 40 && g.p.y >= 13)) this.stage = 'gather'
+      else if (g.p.z >= 9.5 && g.p.y > 1.5 && !g.railExit && g.p.z < 25) this.stage = 'turn'
+    }
+    const stop = (z: number) => {
+      if (g.p.z > z) {
+        g.p.z = z
+        g.v.z = Math.min(0, g.v.z)
+      }
     }
     switch (this.stage) {
-      case 'rings':
-        if (g.ground === 'deck' && g.p.z >= 12.5) this.stage = 'turn'
-        break
       case 'turn':
-        if (g.rail >= 0) this.stage = 'rail'
-        else if (g.ground === '02' || g.ground === '06' || g.ground === '04') this.stage = 'launch'
-        break
-      case 'rail':
-        if (g.ground === '02' || g.ground === '04') this.stage = 'launch'
-        break
-      case 'launch':
-        if (g.p.z >= 46) this.stage = 'gather'
+        if (g.ground === 'deck' || g.ground === 'spindle') stop(15)
         break
       case 'gather':
-        if (g.ground === 'link' || g.p.z >= 62) {
+      case 'pop': {
+        if (this.stage === 'pop' && g.events.some((e) => e.type === 'warpPop')) this.popped = true
+        if (this.stage === 'gather' && g.ground === 'link' && g.gathering && g.tight >= 0.8) {
           this.second = true
           this.stage = 'pop'
         }
+        if (this.stage === 'pop' && this.popped && (g.ground === 'link2' || g.p.z >= 73)) {
+          this.stage = 'dome'
+          break
+        }
+        // Repeat a missed exercise from a safe run-up, even if an alternate
+        // route or a long jump skipped its landing.
+        if (
+          g.events.some((e) => e.type === 'recover') ||
+          (g.p.z >= 69 && !this.popped) ||
+          (g.ground === 'link' && this.stage === 'gather')
+        ) {
+          const deck = g.course.terrain.find((s) => s.id === (this.second ? 'link' : 'bus'))!
+          g.anchor = { ...deck }
+          g.recover()
+          this.popped = false
+        }
+        if (g.ground === 'bus') stop(52.5)
+        if (g.ground === 'link') stop(64)
         break
-      case 'pop':
-        if (g.ground === 'link2' || g.p.z >= 73) this.stage = 'dome'
-        break
+      }
       case 'dome': {
         // Warp cleanly to the boss lift with a full 32-thread warp for a one-hit showdown.
         g.lanes = g.awake = 32
@@ -126,7 +137,11 @@ export class Tutorial {
         return [
           5,
           this.popped ? jump : gathered ? spread : pull,
-          this.popped ? 'Warp Pop! Clear the next gap' : 'Spread when the meter turns gold',
+          this.popped
+            ? 'Warp Pop! Clear the next gap'
+            : gathered
+              ? 'Spread when the meter turns gold'
+              : 'Gather until the meter turns gold',
           'A Warp Pop gives you a speed boost and sends out a shockwave.',
         ]
       case 'dome':

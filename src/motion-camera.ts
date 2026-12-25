@@ -104,7 +104,7 @@ export class ChaseLine {
     let slope = 0
     if (enabled) {
       const z = p.z + clamp(v.z * 0.64, 5, 13)
-      const bend = under(g.course.slides, z)
+      const bend = under(g.course.slides, z, p.x)
       if (mark && !mark.miss) side = lerp(side, mark.x - p.x, 0.32)
       if (bend) {
         const next = section(bend, z)
@@ -225,8 +225,8 @@ export function liftShot(p: Vector3, center: { x: number; z: number }, age: numb
   )
   const aim = new Vector3(
     lerp(p.x, center.x, reveal),
-    p.y + lerp(1.3, 4, reveal),
-    lerp(p.z - 4, -center.z - 7, reveal),
+    p.y + lerp(1.3, 1.65, reveal),
+    lerp(p.z - 4, -center.z - 1, reveal),
   )
   return { eye, aim }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { skies, type Sky } from './atmosphere.ts'
 import { add, batch, box, metal, localLights } from './geometry.ts'
+import type { Level } from './levels.ts'
 import type { Course } from './levels.ts'
 
 // A second set of facets beneath the crystal surface catches light
@@ -165,7 +166,24 @@ function traffic(root: T.Group, length: number, clock: { value: number }) {
 
 // Short substations below the course and a second district above the
 // outer wall. Reserve the central canyon for the lanes and their effects.
-export function district(root: T.Group, course: Course, clock: { value: number }, sky: Sky) {
+export function district(root: T.Group, course: Course, clock: { value: number }, sky: Sky, level: Level) {
+  // Outer skyline height, distance between towers, and the tilt of
+  // cooling fins. Keep the low docks clear of the playable platforms.
+  const profiles: Record<Level, [number, number, number]> = {
+    tesla: [0.65, 14, 0],
+    hopper: [1, 9, 0.04],
+    volta: [0.44, 20, 0],
+    ampere: [0.6, 17, -0.22],
+    kepler: [1.6, 17, 0.29],
+    rubin: [1.95, 8, 0],
+    fermi: [1.38, 11, 0],
+    maxwell: [0.82, 14, -0.07],
+    pascal: [0.3, 25, 0],
+    turing: [1.13, 13, 0.18],
+    blackwell: [2, 15, -0.3],
+    ada: [1.55, 18, 0.26],
+  }
+  const [height, pitch, tilt] = profiles[level]
   const length = course.finish + 23
   const blocks = add(root, new T.Group())
   const shell = facade(course.color, clock, sky)
@@ -176,11 +194,27 @@ export function district(root: T.Group, course: Course, clock: { value: number }
     return seed / 4294967296
   }
   for (const sign of [-1, 1]) {
-    for (let z = -4; z < length; z += 8 + random() * 5) {
+    for (let z = -4; z < length; z += pitch + random() * 5) {
       const x = sign * (39 + random() * 5)
       const h = T.MathUtils.lerp(course.terrain[0].y, dispatch.y, T.MathUtils.clamp(z / dispatch.z, 0, 1))
-      const roof = h + 4 + random() * 14
+      const roof = h + (4 + random() * 14) * height
       const w = 4 + random() * 6
+      if (tilt) {
+        const edge = level === 'ada' && sign < 0 ? -tilt : tilt
+        const rise = roof + 16
+        const tower = box(
+          blocks,
+          shell,
+          w,
+          rise / Math.cos(edge),
+          7,
+          x + sign * rise * Math.abs(Math.tan(edge)) * 0.5,
+          (roof - 16) / 2,
+          -z,
+        )
+        tower.rotation.z = sign * edge
+        continue
+      }
       box(blocks, shell, w, roof + 16, 7, x, (roof - 16) / 2, -z)
       box(blocks, shell, w * 0.7, 2, 5, x, roof + 1, -z)
       if (random() > 0.56) {

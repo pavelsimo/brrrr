@@ -212,7 +212,7 @@ export function skyUniforms(sky: Sky) {
 
 export function horizon(root: T.Group, course: Course, level: Level) {
   const uniforms = skyUniforms(skies[level])
-  district(root, course, uniforms.clock, skies[level])
+  district(root, course, uniforms.clock, skies[level], level)
   const sky = new T.Mesh(
     new T.BoxGeometry(2, 2, 2),
     new T.ShaderMaterial({

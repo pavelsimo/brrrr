@@ -1,27 +1,8 @@
 import * as T from 'three'
-import { Arms, Sleeve } from './arms.ts'
 import { halo } from './geometry.ts'
 import { outfits, type Outfit } from './crystals.ts'
 
 const accessory = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.18, roughness: 0.31 })
-
-// Never share the live skeleton with the shop. 07 punches a fist up
-// beside the visor and 08 waves from behind the taller pilot.
-function portrait(robot: T.Group, escort = false) {
-  const copy = robot.clone(false)
-  for (const part of robot.children) if (!(part instanceof Sleeve)) copy.add(part.clone())
-  const arms = new Arms(escort)
-  for (const hand of arms.hands) {
-    if (escort) {
-      if (hand.side > 0) hand.reach(0.19, 0.68, 0.31, 1)
-      else hand.reach(-0.2, -0.29, 0.58, 0.05)
-    } else if (hand.side < 0) hand.reach(0.18, 0.23, 0.73, 0)
-    else hand.reach(0.15, -0.56, 0.18, 0.12)
-    hand.solve()
-  }
-  copy.add(arms.mesh)
-  return copy
-}
 
 // Attach to the local head so hats bank and bounce with the robot.
 function dresser(robot: T.Group, kit: T.Group, pilot = false) {
@@ -29,7 +10,6 @@ function dresser(robot: T.Group, kit: T.Group, pilot = false) {
   hat.scale.setScalar(pilot ? 1 : 0.79)
   hat.position.set(0, pilot ? 0.555 : 1.13, 0.14)
   robot.add(hat)
-  const cuffs = robot.children.find((part) => part instanceof Sleeve)
   const paint = new Map<T.MeshStandardMaterial, number>()
   robot.traverse((o) => {
     if (o instanceof T.Mesh && ['Porcelain', 'Signal orange'].includes(o.material.name))
@@ -37,7 +17,6 @@ function dresser(robot: T.Group, kit: T.Group, pilot = false) {
   })
   return (look: Outfit) => {
     hat.visible = look !== 'Classic'
-    cuffs?.repaint(look === 'Classic' ? undefined : outfits[look].accent)
     if (hat.visible) hat.geometry = (kit.getObjectByName(look) as T.Mesh).geometry
     for (const [material, original] of paint)
       material.color.setHex(
@@ -71,19 +50,19 @@ export function wardrobe(
   const camera = new T.OrthographicCamera(-2, 2, 1.4, -1.4, 0.1, 12)
   camera.position.set(0, 0.48, 6)
   camera.lookAt(0, 0, 0)
-  const hero = portrait(pilot),
-    friend = portrait(pupil, true)
+  const hero = pilot.clone(),
+    friend = pupil.clone()
   // Keep the shop's neutral eyes independent of 08's animated LED buffer.
   friend.traverse((part) => {
     if (part instanceof T.Mesh && part.geometry.attributes.position.usage === T.DynamicDrawUsage)
       part.geometry = part.geometry.clone()
   })
-  hero.position.set(-0.84, -0.14, 0)
+  hero.position.set(-0.74, -0.14, 0)
   hero.rotation.set(0, 0.42, 0)
   hero.scale.setScalar(1.05)
-  friend.position.set(0.97, -0.29, -0.1)
-  friend.rotation.set(0, -0.33, -0.11)
-  friend.scale.setScalar(0.91)
+  friend.position.set(1.13, -0.39, -0.1)
+  friend.rotation.y = -0.33
+  friend.scale.setScalar(0.97)
   // Shop renders bypass the race bloom pass. Give the LEDs a small,
   // local pool of light without another full-screen pass.
   for (const sign of [-1, 1]) {

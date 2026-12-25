@@ -4,7 +4,8 @@ import { Game } from '../src/sim.ts'
 import { onSplitPad } from '../src/warp-split.ts'
 import { Demonstration, Student, train } from '../src/student.ts'
 import { frames, rail } from './routes.ts'
-import { splitRun } from './split-route.ts'
+import { speed } from '../src/course.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
 
 test('Perfect Gather needs a wide takeoff, all 32 threads and an unassisted landing', () => {
   for (const mode of ['clean', 'early', 'late', 'shield', 'partial', 'rescue']) {
@@ -19,7 +20,7 @@ test('Perfect Gather needs a wide takeoff, all 32 threads and an unassisted land
       g.step({
         z: 1,
         jump: i === 0,
-        gather: i >= (mode === 'late' ? 81 : mode === 'early' ? 0 : mode === 'rescue' ? 65 : 46),
+        gather: i >= (mode === 'late' ? 81 : mode === 'early' ? 0 : mode === 'rescue' ? 76 : 46),
       })
       landed.push(...g.events.filter((e) => e.type === 'coalesce' || e.type === 'shared'))
     }
@@ -83,7 +84,7 @@ test('twin gates check both packs, reward clean pairs and rejoin at the checkpoi
     assert.equal(g.anchor.id, 'join0')
     assert.equal(g.ground, 'join0')
     assert.equal(g.branch, undefined)
-    assert.equal(g.v.z, 12)
+    assert.equal(g.v.z, speed)
     times.push(g.tick)
     g.ground = 'dispatch'
     g.p = { ...g.splitRoute!.pad }
@@ -94,7 +95,7 @@ test('twin gates check both packs, reward clean pairs and rejoin at the checkpoi
 test('07 and 08 can finish a full Warp Split run from spawn', () => {
   const g = new Game(),
     demo = new Demonstration()
-  for (const input of frames(splitRun)) {
+  for (const input of frames(routes.splitRun)) {
     demo.record(input)
     g.step(input)
     if (g.finished) break

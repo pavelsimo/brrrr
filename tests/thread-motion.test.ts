@@ -75,7 +75,7 @@ test('rescued threads depart from the last visible ring and arrive at different 
   const pack = new ThreadReactions()
   g.tick = 100
   g.lanes = 4
-  const group = { ...g.p, count: 2, tick: 20, until: 720 }
+  const group = { ...g.p, origin: { ...g.p }, count: 2, tick: 20, until: 720 }
   g.loose = [group]
   const matrices = new Float32Array(62 * 16)
   pack.observe(g, matrices, false)

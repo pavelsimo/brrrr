@@ -99,7 +99,7 @@ export class ThreadLandings {
       if (s.w ? Math.abs(dx) <= s.w * 0.5 && Math.abs(dz) <= s.d! * 0.5 : dx * dx + dz * dz <= s.r * s.r)
         y = s.y
     }
-    const ramp = under(this.slides, z)
+    const ramp = under(this.slides, z, x)
     if (ramp) {
       const floor = section(ramp, z)
       // On a steep slide the rear rank is still up the hill from 07.
@@ -119,7 +119,6 @@ export class ThreadLandings {
     const room = 1 - 0.58 * tight
     f.back -= chase * room * (0.25 + 0.22 * row + 0.18 * bias)
     f.roll += side * chase * (0.21 + 0.19 * bias)
-    f.swing += side * room * 0.75 * chase
   }
 
   // y is the world-space centre of the casing, including the pilot's
@@ -147,7 +146,7 @@ export class ThreadLandings {
     // Let an existing dodge or recoil take precedence over a touchdown.
     const calm = 1 - smoothstep(-f.cheer, 0, 0.54)
     const weight = this.impact * calm
-    // Scramble up, look down, then throw the outside hand out. Waiting
+    // Scramble up, look down, then swing the antenna out. Waiting
     // pilots who never cross the rim fly straight on to the next jump.
     const wait =
       smoothstep(t, 0, 0.06) * (1 - smoothstep(t, 0.31, 0.53)) * (1 - smoothstep(age, -0.07, 0.035))
@@ -163,13 +162,11 @@ export class ThreadLandings {
       f.cheer = lerp(f.cheer, -1, reach)
       f.open = lerp(f.open, 1.23 - 0.48 * flutter, reach)
       f.jet = Math.max(f.jet, reach * (0.69 + 0.29 * flutter))
-      f.arms += reach * (1.34 + 0.34 * bias) * room
-      f.swing += reach * room * 1.12 * flutter
       f.flick += reach * side * (1.2 - 0.83 * flutter)
     }
     if (age <= 0 || age > 0.52) return y
     // Transfer weight only within reach of the deck. The high pilots
-    // in a Gather keep flying, with their own arm and antenna follow-through.
+    // in a Gather keep flying, with their own antenna follow-through.
     const quick = style === 1 || style === 4
     const release = (quick ? 0.052 : 0.105) + 0.042 * pace
     const press = supported
@@ -189,7 +186,6 @@ export class ThreadLandings {
       f.pitch = lerp(f.pitch, -0.31 + 0.09 * bias, press)
       f.roll -= 0.73 * press * Math.sin(f.roll)
       f.open *= 1 - 0.58 * press
-      f.arms += press * 0.87 * room
       f.jet *= 1 - Math.min(1, press)
     }
     y += hop * room
@@ -198,7 +194,7 @@ export class ThreadLandings {
     f.roll -= tilt * hop
     f.pitch -= hop * 0.29
     f.flick += side * (0.93 * press - 1.22 * hop + 0.35 * wave)
-    // An exuberant pair, a one-handed wave, and quieter pilots checking
+    // An exuberant pair, a sideways glance, and quieter pilots checking
     // the stragglers behind them. Don't turn nearby alarm into a grin.
     if (f.cheer >= 0) {
       const joy = style === 2 ? 0 : style === 0 ? 0.37 : 1
@@ -207,8 +203,6 @@ export class ThreadLandings {
       if (style === 2) f.open *= 1 - wave * 0.43
     }
     f.yaw += wave * (style === 2 ? -0.86 * side : bias * 0.55)
-    f.arms += room * wave * (style === 4 ? 2.47 : style === 2 ? 0.29 : 1.21)
-    f.swing += room * wave * (style === 4 ? 0 : side * (style === 1 ? 1.2 : -0.7))
     return y
   }
 }

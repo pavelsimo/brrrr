@@ -61,15 +61,16 @@ test('a late tap turns a firewall back while a long hold still burns', () => {
   }
 })
 
-test('every dome has a marked, finite volley within the playable radius', () => {
+test('a signature uses at most one marked volley and never overlays a precision dodge', () => {
   for (const level of levels) {
     const g = arena(level, 0, -10, 2)
     for (let i = 0; i < (g.hopper ? g.boss.aimTicks : 1); i++) g.step()
-    assert.ok(g.boss.volley.length >= 1 && g.boss.volley.length <= 4, level)
+    const precision = ['hopper', 'rubin', 'pascal', 'turing', 'blackwell', 'kepler'].includes(level)
+    assert.equal(g.boss.volley.length, precision ? 0 : 1, level)
     for (const shot of g.boss.volley) {
       assert.ok(Math.hypot(shot.x, shot.z) <= arenaRadius)
       assert.ok(shot.z <= 5)
-      assert.ok(shot.land - shot.start > parryTicks * 2)
+      assert.ok(shot.land - shot.start >= parryTicks + 12)
     }
   }
 })
@@ -140,11 +141,11 @@ test('a running parry reverses the sweep and launches 07 into the last dive', ()
 
 test('an early press misses, locks the guard briefly and never turns the threat mint', () => {
   const g = arena('volta', 0, -5)
-  for (let i = 0; i < 50; i++) g.step({ gather: i === 49 })
+  for (let i = 0; i < 30; i++) g.step({ gather: i === 29 })
   assert.equal(g.boss.deflecting, true)
   assert.equal(g.boss.covers(g.boss.volley[0]), false)
   assert.match(g.boss.cue(g).action, /amber/)
-  for (let i = 50; i < 83; i++) g.step({ gather: i === 82 })
+  for (let i = 30; i < 83; i++) g.step({ gather: i === 82 })
   assert.equal(g.boss.recharging, true)
   assert.equal(g.boss.deflecting, false)
   assert.equal(g.boss.cue(g).action, 'Too early · Dodge!')
@@ -159,4 +160,22 @@ test('a single tap inside the window still parries', () => {
   for (let i = 0; i < 12; i++) g.step()
   assert.equal(g.lanes, 32)
   assert.equal(g.boss.recharging, false)
+})
+
+test('in front of Arc Flash the catch hint survives the lightning warning', () => {
+  const g = arena('volta', 0, 3)
+  for (let i = 0; i < 100; i++) {
+    g.step()
+    assert.equal(g.boss.cue(g).action, 'Gather to catch')
+  }
+})
+
+test('Blackout gives one order while baiting a shot at a gold tower', () => {
+  const g = arena('blackwell', 0, -6)
+  for (let i = 1; i < 132; i++) {
+    g.step()
+    assert.equal(g.boss.cue(g).action, 'Hold here until lock')
+  }
+  g.step()
+  assert.equal(g.boss.cue(g).action, 'Dodge!')
 })

@@ -1,5 +1,7 @@
 // A search-based player. It plans with copies of the deterministic sim, so a
 // finished run proves a course and its boss can be cleared with real inputs.
+import { towers, lockTick } from '../../src/boss.ts'
+import { cores } from '../../src/panic.ts'
 import { Game, type Input } from '../../src/sim.ts'
 import type { Level } from '../../src/levels.ts'
 
@@ -72,7 +74,7 @@ export type Report = { game: Game; tape: Input[]; marks: { tick: number; at: str
 const value = (g: Game, falls: number) => {
   if (g.finished) return 1e6 - g.tick
   const b = g.boss
-  let v = g.lanes * 1.5
+  let v = g.lanes * (b.active ? 5 : 2.8)
   if (b.active && !b.clear) {
     v +=
       b.damage * 400 -
@@ -80,6 +82,44 @@ const value = (g: Game, falls: number) => {
       (b.panic?.volley ?? 0) * 150 +
       (b.panic?.ball?.returned ? 120 : 0) +
       (b.panic?.foes.filter((f) => f.dead).length ?? 0) * 60
+    // A target may take longer to reach than the search horizon.
+    // Prefer approaches that put the player in position for the next hit.
+    const x = g.p.x - b.center.x,
+      z = g.p.z - b.center.z
+    const distance = (q: { x: number; z: number }) => Math.hypot(x - q.x, z - q.z)
+    const p = b.panic
+    if (b.act === 2 && p && !p.done) {
+      if (p.live >= 0) v += (g.gathering ? 14 : 0) - 10 * distance(cores[p.live])
+      else if (p.style === 'stampede')
+        v -= 7 * Math.min(...cores.filter((_, i) => !p.broken.has(i)).map(distance))
+    } else if (!b.switching && !b.defeated) {
+      if (b.level === 'kepler') {
+        const ice = [0, 2, 4].filter((i) => !b.broken.has(i)).map((i) => distance(b.crystal(i)))
+        v -= Math.min(...ice, 24) * 9
+      }
+      if (b.level === 'ampere') {
+        const target = !g.mega
+          ? [{ x: 0, z: -6 }]
+          : [
+              { x: -5, z: 0 },
+              { x: 5, z: 0 },
+              { x: 0, z: 3.3 },
+            ].filter((_, i) => b.ramTarget(i))
+        v += (g.mega ? 100 : 0) - 8 * Math.min(...target.map(distance), 30)
+      }
+      if (b.level === 'blackwell') {
+        const d = Math.min(...towers.filter((_, i) => !b.broken.has(i)).map(distance))
+        v +=
+          b.phase > lockTick
+            ? (b.targetedTower >= 0 ? 100 : 0) + Math.min(5, distance(b.lock)) * 5
+            : 50 - 8 * d
+      }
+      if (b.level === 'fermi') v -= distance(b.socket) * 11 + (g.gathering ? 30 : 0)
+      if (b.level === 'ada') {
+        v -= distance(b.socket) * 10
+        v += b.socket.high ? (g.p.y > b.center.y + 1.2 ? 16 : 0) : g.gathering ? 18 : 0
+      }
+    }
     v += Math.min(1, b.chargeTicks / 30) * 60 + (b.caught ? 80 : 0) + (b.launched ? 40 : 0)
   } else
     v +=
@@ -117,6 +157,18 @@ export function pilot(
   })
   const depth = 5
   while (!g.finished && g.tick < seconds * 120) {
+    if (g.chase.active) {
+      const row = g.course.rings.find((q) => q.z > g.p.z - 0.6 && q.z < g.chase.active!.end)
+      // Brake laterally just before reaching the ring.
+      const offset = (row?.x ?? g.chase.active.x) - g.p.x - (g.v.x * Math.abs(g.v.x)) / 210
+      play(
+        g,
+        { x: Math.abs(offset) > 0.3 ? Math.sign(offset) : 0, z: 1, jump: false, gather: false, ticks: 4 },
+        tape,
+      )
+      last = []
+      continue
+    }
     if (g.ascending) {
       play(g, { x: 0, z: 1, jump: false, gather: false, ticks: 10 }, tape)
       if (g.boss.entered) marks.push({ tick: g.tick, at: 'BOSS' })

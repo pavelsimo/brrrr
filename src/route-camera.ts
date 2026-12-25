@@ -7,13 +7,13 @@ const crossings: Partial<Record<Level, string>> = {
   volta: 'join0',
   kepler: 'join1',
   rubin: 'join1',
-  turing: 'join6',
+  turing: 'join1',
   pascal: 'join0',
 }
 const starts = new Map(
   Object.entries(crossings).map(([name, id]) => {
     const level = name as Level
-    return [level, courses[level].terrain.find((s) => s.id === id)!]
+    return [level, courses[level].terrain.find((s) => s.id === id)]
   }),
 )
 

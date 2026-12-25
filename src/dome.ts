@@ -1,3 +1,4 @@
+import { motherboard, socket } from './landmarks.ts'
 import { arenaRange } from './atmosphere.ts'
 import { tagMechanisms } from './arena-expression.ts'
 import { arenaLift } from './arena-lift.ts'
@@ -28,7 +29,13 @@ export function circuit(root: T.Group, game: Game) {
     if (game.hopper) {
       const supported = slab(g, s, neon, game.level)
       guide(g, s, c.terrain, s.z + 1, neon)
-      if (!supported) box(g, black, s.w! - 0.7, 28, s.d! - 0.7, s.x, s.y - 15, -s.z)
+      if (!supported && s.id !== 'port') {
+        for (const side of [-1, 1]) {
+          const x = s.x + side * s.w! * 0.34
+          box(g, steel, 1.6, 28, 2, x, s.y - 15, -s.z)
+          box(g, neon, 0.16, 27, 0.12, x, s.y - 15, -s.z + 1)
+        }
+      }
     }
     if (s.id.startsWith('uniform')) {
       const light = cyan
@@ -50,6 +57,7 @@ export function circuit(root: T.Group, game: Game) {
       }
     }
   }
+  motherboard(g, game)
   batch(g, 'course')
   goal(root, c.arena.x, c.finish, c.arena.y)
 }
@@ -58,6 +66,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const c = game.course,
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
+  socket(arena, game)
   const lift = arenaLift(arena, game)
   const debris = aftershock(arena, game)
   const reply = counterstrike(arena, game)

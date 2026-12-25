@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Wallet, gems, prices } from '../src/crystals.ts'
+import { Wallet, gems, prices, outfits } from '../src/crystals.ts'
 import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 
@@ -72,7 +72,7 @@ test('outfits unlock for both groups and save independently', () => {
 test('upgrades respect balance, level caps, and boost every color after loading', () => {
   const wallet = new Wallet()
   assert.ok(!wallet.upgrade('magnet'))
-  wallet.balance = 200
+  wallet.balance = [...prices.bonus, ...prices.magnet].reduce((a, b) => a + b, 0)
   for (const key of ['magnet', 'bonus'] as const) {
     for (const price of prices[key]) {
       const before = wallet.balance
@@ -85,6 +85,14 @@ test('upgrades respect balance, level caps, and boost every color after loading'
   assert.equal(saved.magnet, 3)
   assert.equal(saved.balance, wallet.balance)
   gems.forEach((g, i) => assert.equal(saved.earn(i), g.value + 3))
+})
+
+test('the first outfit is affordable early and the full shop spans a campaign', () => {
+  const cost =
+    Object.values(outfits).reduce((sum, o) => sum + o.price, 0) +
+    [...prices.bonus, ...prices.magnet].reduce((a, b) => a + b, 0)
+  assert.equal(outfits.Kitty.price, 10)
+  assert.ok(cost >= 1200 && cost <= 1800)
 })
 
 test('malformed saves cannot grant locked outfits, invalid balances or levels', () => {

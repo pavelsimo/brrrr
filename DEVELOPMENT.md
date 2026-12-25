@@ -9,6 +9,8 @@ npm run build
 npx playwright install chromium firefox
 npm run smoke
 node tests/touch.mjs
+node tests/offline.mjs
+node tests/course-cache.mjs
 GPU=1 REPLAY=1 npm run smoke
 BROWSER=firefox npm run smoke
 npm run preview
@@ -16,9 +18,25 @@ npm run preview
 
 Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chromium uses software rendering. `REPLAY=1` adds sixteen route demonstrations, SM switching, reload checks, two- and three-block records, course bests and a rematch to the production smoke test. `CAPTURE=1` saves canvas samples under `test-results/`. Run `node tests/perf.mjs` for frame timing on an accelerated desktop.
 
+For GPU time alone, run `node tests/render-budget.mjs` with hardware acceleration and WebGL timer queries. It measures the median of 11 frames after warm-up at 1920 × 1080 and 1440 × 810. The fixed views exclude input, simulation and page layout.
+
 The [touch test](tests/touch.mjs) sends simultaneous Chromium touch contacts and checks course selection.
+The [offline test](tests/offline.mjs) reloads the production build without a network connection and starts Tesla. The [course cache test](tests/course-cache.mjs) revisits courses after eviction and checks that 08 saves a lesson through the training worker on restart.
+
+## Adventure map
+
+[Cluster.blend](art/Cluster.blend) contains the data center backplane, twelve GPU districts and their elevated InfiniBand highway. [The Blender script](art/cluster.py) and [the flight camera](src/skyline.ts) use [station coordinates](src/cluster-layout.json) in east, north, elevation order. Stations are 27 units apart along the east axis. Keep the vertex paint and the axle parents when exporting. Three.js animates the fans, bidirectional data traffic and thread squad. Low graphics disables the shadow pass. Reduced motion holds a still view at each stop.
+
+To regenerate the world with Blender 5.3, save any manual edits separately first. Blender runs Node (tested with Node 26) to read the course order and accent colors from [levels.ts](src/levels.ts). The first command overwrites `art/Cluster.blend`. The game loads the compressed mesh the first time Adventure opens.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/cluster.py
+npx --yes @gltf-transform/cli@4.5.1 meshopt tmp/cluster.glb public/cluster/fabric.glb --quantize-position 16
+```
 
 ## Runtime
+
+The [production build](vite.config.ts) generates a service worker with a content-based cache version. [The worker](src/offline.js) installs the application and course assets, then caches map models and music on demand. An update waits until open pages close before removing the old cache. Use a fresh browser context to check a first visit.
 
 [Landing physics](src/landing.ts) and the held-input preview share a fixed step. A descending shell can catch a rim within 0.4 units. The preview follows moving surfaces, steering, Gather, Warp Shuffle and power pickups for up to two seconds. It recalculates after enemy, lock and heat interactions. [Ballot tests](tests/ballot.test.ts) check the 32-bit mask of exposed lanes before shared memory rescues. [Shuffle tests](tests/shuffle.test.ts) cover lateral travel and eligibility.
 
@@ -48,7 +66,7 @@ Every hit goes through `lose` in [sim.ts](src/sim.ts). It never takes 07 and han
 
 [Warp Split](src/warp-split.ts) runs above Hopper’s fork from dispatch to join0. Both formations use the same steering input and separate according to Gather. The gates in [split-view.ts](src/split-view.ts) use the simulation’s spacing. [Thread tests](tests/threads.test.ts) exercise the route with 07 and 08, missed pairs, Thread Block and the Perfect Gather checks.
 
-Perfect Gather compares the wide formation with the landing surface after resolving hazards. The event triggers sound, lighting and the run tally without changing movement or throughput. The existing `lanes` fields and asset names remain compatible with saved runs and models. Lesson layout 21 replays saved inputs with the current movement rules before a teammate can race. Blackwell stores runs under `.fabric1` so records for the shorter `.dome2` layout remain intact.
+Perfect Gather compares the wide formation with the landing surface after resolving hazards. The event triggers sound, lighting and the run tally without changing movement or throughput. The existing `lanes` fields and asset names remain compatible with saved runs and models. Lesson layout 23 replays older saved inputs when the course is selected. [The training worker](src/training-worker.ts) validates a new run on restart or finish. [The trainer](src/training.ts) queues concurrent requests and falls back to local validation if workers are unavailable.
 
 On Hopper, jumping right from the turntable or forward from an HBM pad guides the pilot toward the next landing. The simulation and landing marker both use `steerAir` in [sim.ts](src/sim.ts). Reversing direction or shuffling cancels the assist. [Route tests](tests/game.test.ts) cover jump timing, braking and Gather.
 
@@ -56,23 +74,23 @@ On Hopper, jumping right from the turntable or forward from an HBM pad guides th
 
 Live games enable `bossIntro` for a one-second GPU power-up at the top of the lift. The dome music and entrance animation start on docking. Only `boss.introAge` advances during the reveal. The race clock, recording and teammates wait until the first combat tick, so existing input logs and medal times stay valid. Reduced motion keeps the same countdown with a fixed camera.
 
-[kernel.ts](src/kernel.ts) extends each layout after any tunnel has been inserted. The original port becomes the dispatch checkpoint. Each section adds 48 units and a checkpoint.
+[kernel.ts](src/kernel.ts) extends each layout after any tunnel has been inserted. The original port becomes the dispatch checkpoint. Section lengths vary. Keep each checkpoint aligned with the previous section’s exit.
 
-[acts.ts](src/acts.ts) adds two set pieces before the last section and two after it. Edit the `acts` table to change a course's order, difficulty tier, mirroring or enemies. [machinery.ts](src/machinery.ts) defines the four working decks as pure functions of the tick, so the landing forecast can ask whether a deck will be solid on arrival. [foes.ts](src/foes.ts) runs the six enemies, their packets and the Sync Barriers. [chase.ts](src/chase.ts) runs the Memory Wall. [threats.ts](src/threats.ts), [deck-machines.ts](src/deck-machines.ts) and [arena-floor.ts](src/arena-floor.ts) draw them. [briefing.ts](src/briefing.ts) names each new threat in the HUD.
+[acts.ts](src/acts.ts) defines the set pieces that surround the course-specific sections. Edit the `acts` table to change a course's order, difficulty tier, mirroring or enemies. [machinery.ts](src/machinery.ts) defines the four working decks as pure functions of the tick, so the landing forecast can ask whether a deck will be solid on arrival. [foes.ts](src/foes.ts) runs the six enemies, their packets and the Sync Barriers. [chase.ts](src/chase.ts) runs the Memory Wall. Its flat runway takes only horizontal input. The overhead camera follows the same start and end coordinates. [threats.ts](src/threats.ts), [deck-machines.ts](src/deck-machines.ts) and [arena-floor.ts](src/arena-floor.ts) draw them. [briefing.ts](src/briefing.ts) names each new threat in the HUD.
 
 A boss fight has three acts. `boss.act` is 1 for the signature fight, 2 for the games in [panic.ts](src/panic.ts) and 3 for Overdrive. `boss.damage` counts progress across all three. Set `boss.staged = false` in a test to run the signature fight alone. [Act tests](tests/acts.test.ts) cover every enemy and deck, and check that each floor pattern leaves safe ground nearby.
 
-[Overclock](src/overclock.ts) handles the purple branch from the entry collider at `mask0` to the landing at `join1`. The [halfpipe mesh](src/overclock-view.ts) samples the same centerline, floor and four boost strips that drive movement. Steering and jumps work at 120 Hz. Each strip pays once per run, even after recovery. [Overclock tests](tests/overclock.test.ts) cover all twelve courses, wall jumps, recovery and the Hopper transfer.
+[Overclock](src/overclock.ts) handles the purple branch from the entry collider at `mask0` to the landing at `join1`. The course selects a carve, sweep, slalom or rollers. [Kernel](src/kernel.ts) places Dropouts on sweeps and slaloms and adds paired slides on six courses. The [halfpipe mesh](src/overclock-view.ts) samples the same centerline, floor and four boost strips that drive movement. Steering and jumps work at 120 Hz. Each strip pays once per run, even after recovery. [Overclock tests](tests/overclock.test.ts) cover all twelve courses, wall jumps, recovery and the Hopper transfer.
 
 [boss.ts](src/boss.ts) runs one fight per block. The twelve fights use different collision and timing rules. [boss-view.ts](src/boss-view.ts) reads the same trajectories and attack phases as the simulation to animate the Blender parts, moving targets and danger zones. [dome.ts](src/dome.ts) renders the arena and the final reduction from 32 partial sums to one. The reduction preserves the number of threads delivered. [Kernel tests](tests/kernel.test.ts) exercise the forks, dome lock, each boss and the reduction.
 
-[Counterplay](src/counterplay.ts) schedules dome volleys. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 27-tick window. An amber rally cue extends it to 40 ticks and an imminent flywheel extends it to 48. If nothing lands in it, `whiffTicks` locks the next press for 48 ticks. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
+[Counterplay](src/counterplay.ts) schedules at most one marked shot per opening during Signature. Floor bursts run only while the boss rests. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 48-tick window, including against a flywheel. An amber rally cue extends it to 54 ticks. A miss locks the next press for 32 ticks after the window closes. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
 
 Rubin’s Helix is built in [boss-view.ts](src/boss-view.ts). [pulse-view.ts](src/pulse-view.ts) builds Short Circuit, Discord and Mirage. For the other eight bosses, the Blender scene contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
 
 ## Editing a course flythrough
 
-Edit `flythrough` beside the course layout in [levels.ts](src/levels.ts), [expansion.ts](src/expansion.ts) or [generations.ts](src/generations.ts). Set `seconds` for the base shot. A tunnel adds two seconds. [Flythrough](src/flythrough.ts) opens on the dispatch checkpoint near the middle of the course and ends at the gameplay camera. List `via` waypoints in order from dispatch toward the start.
+Edit `flythrough` beside the course layout in [levels.ts](src/levels.ts), [expansion.ts](src/expansion.ts) or [generations.ts](src/generations.ts). Set `seconds` for the base shot. A tunnel adds two seconds to that base. Playback uses 65% of the resulting duration, capped at 5.5 seconds. [Flythrough](src/flythrough.ts) opens on the dispatch checkpoint near the middle of the course and ends at the gameplay camera. List `via` waypoints in order from dispatch toward the start.
 
 ```ts
 flythrough: {
@@ -86,7 +104,7 @@ flythrough: {
 
 `at` accepts a terrain or lift ID, resolved at tick zero, or a point in course coordinates. The camera looks toward that landmark from `side` units to the right, `height` above and `back` behind it. Defaults are 0, 9 and 15. Kepler and Turing generate both the bend and exit shots from each slide. Select the course with 1–9, 0, − or = to check framing and clearance after edits.
 
-The camera follows a spline with eased starts and stops. A separate preview animates the lifts and patrols while the race, recording and training clocks stay idle. Run `node --test tests/flythrough.test.ts` to check every path and handoff.
+A short shot of the crew cuts to the route at dispatch. The camera then follows a spline with eased starts and stops. A separate preview animates the lifts and patrols while the race, recording and training clocks stay idle. Run `node --test tests/flythrough.test.ts` to check every path and handoff.
 
 ## Medals and ghost splits
 
@@ -98,17 +116,17 @@ The camera follows a spline with eased starts and stops. A separate preview anim
 
 Run `node tests/student-perf.mjs` to benchmark one recorded route per course. It reports the median of five runs after a warmup. The columns measure total decision time over a race, full lesson validation including both simulations, and teammate setup on a retry with an unchanged lesson. Validation includes decision time.
 
-[student.ts](src/student.ts) builds a nearest-neighbor imitation policy per course. A demonstration stores runs of identical controls, including stick values, camera yaw and buttons. A private simulation reconstructs observations and actions up to the last checkpoint or finish. At each tick the student chooses the closest example for its current support or airborne state. Features include position, velocity, formation, jump state, nearby lifts and enemies, attack phase and held charges. The student's own physics determine the outcome. Its fallback on unseen surfaces is to run forward.
+[student.ts](src/student.ts) builds a nearest-neighbor imitation policy per course. A demonstration stores runs of identical controls, including stick values, camera yaw and buttons. A private simulation reconstructs observations and actions up to the last checkpoint or finish. At each tick the student chooses the closest example for its current support or airborne state. Features include position, velocity, formation, jump state, nearby lifts and enemies, attack phase, recovery count, resting time and held charges. The student's own physics determine the outcome. Its fallback on unseen surfaces is to run forward.
 
-Training runs when the player finishes, restarts or changes course. Validation uses a fresh student, allows five extra seconds and ends after 20 seconds without forward progress on the track or 150 seconds inside a dome. Recording and validation are bounded at seven minutes per run. Pauses and mistakes can change the student's timing or leave it stuck. Keep the best overall demonstration per course, ranked by progress until a clear, then by threads per second. Retain the best clear for each SM separately. Improved models increment that course's version. Until a route passes validation, 08 can switch into observation mode. A validated finisher races independently.
+Training runs when the player finishes, restarts or changes course. Validation uses a fresh student and allows five extra seconds. A stall can end the attempt after 20 seconds without forward progress on the track or 150 seconds in a dome, but only once the student has had the full demonstration time. Recording and validation are bounded at seven minutes per run. Pauses and mistakes can change the student's timing or leave it stuck. Keep the best overall demonstration per course, ranked by progress until a clear, then by threads per second. Retain the best clear for each SM separately. Improved models increment that course's version. Until a route passes validation, 08 can switch into observation mode. A validated finisher races independently.
 
-[save.ts](src/save.ts) writes the best demonstration and validation result to `brrrr.student.<course>`. No server or model download is involved. The optional personal ghost separately stores elapsed ticks, thread count and quantized positions at 15 Hz. Ghosts use `brrrr.warp.best.<course>`. All record, plan and lesson keys use `<level>.dome2` for the course ID. Previous layouts retain their own storage keys. Settings live in `brrrr.warp.settings`. Old practice, campaign and settings keys remain untouched. Unavailable storage falls back to in-memory records.
+[save.ts](src/save.ts) writes the best demonstration and validation result to `brrrr.student.<course>`. No server or model download is involved. The optional personal ghost separately stores elapsed ticks, thread count and quantized positions at 15 Hz. Ghosts use `brrrr.warp.best.<course>`. When an old ghost ends before the new slide route finishes, a `.spillway` suffix keeps a separate ghost until the new run beats the original record. All record, plan and lesson keys use `<level>.acts1` for the course ID. Previous layouts retain their own storage keys. Settings live in `brrrr.warp.settings`. Old practice, campaign and settings keys remain untouched. Unavailable storage falls back to in-memory records.
 
 ## Grid scoring
 
 [grid.ts](src/grid.ts) tracks the first dock of each runner. The competitors use independent simulations. Docking a second block within 180 ticks on the same SM adds the remaining ticks to that block’s delivery. A simultaneous arrival favors 07. The penalty affects grid scoring only. After 07 crosses the gate, any trailing trained runners finish in accelerated simulation. Only a complete team records a grid time. Team time is the maximum of individual finish ticks plus individual delays. Ties favor more delivered threads.
 
-Each successful path has a `brrrr.student.<course>.<sm>` key. Legacy demonstrations without a route are re-evaluated. The selected path uses `brrrr.plan.<course>`. Blackwell assigns a different validated route to 09 when two or more paths exist. Records use `brrrr.fastest.<course>`, `brrrr.grid.<course>` and `brrrr.grid.blackwell.dome2.trio`. [Grid tests](tests/grid.test.ts) exercise scoring, independent models, special jumps and hazards.
+The primary lesson also serves as its dock recording. Additional successful paths use `brrrr.student.<course>.<sm>` keys. Legacy demonstrations without a route are re-evaluated. The selected path uses `brrrr.plan.<course>`. Blackwell assigns a different validated route to 09 when two or more paths exist. Records use `brrrr.fastest.<course>`, `brrrr.grid.<course>` and `brrrr.grid.blackwell.acts1.trio`. [Grid tests](tests/grid.test.ts) exercise scoring, independent models, special jumps and hazards.
 
 ## Reference runs
 
@@ -122,22 +140,24 @@ node tests/pilot/record.ts tesla pascal
 
 Leave out the names to record all twelve. Set `SEEDS=1,2,3` for other attempts.
 
+Run `node tests/pilot/hesitation.ts` for the slower companion check. It tries three seeds per course with an early wrong turn and a pause, then checks whether 08 matches each finish. Pass course names to limit the run.
+
 | Course | Time | Threads |
 | --- | ---: | ---: |
-| Tesla | 76.300 s | 32 |
-| Hopper | 66.625 s | 32 |
-| Volta | 76.625 s | 26 |
-| Ampere | 91.050 s | 32 |
-| Kepler | 62.158 s | 32 |
-| Rubin | 86.775 s | 32 |
-| Fermi | 77.733 s | 4 |
-| Maxwell | 88.658 s | 23 |
-| Pascal | 111.742 s | 25 |
-| Turing | 110.850 s | 32 |
-| Blackwell | 98.175 s | 19 |
-| Ada Lovelace | 80.058 s | 31 |
+| Tesla | 73.958 s | 32 |
+| Hopper | 70.792 s | 32 |
+| Volta | 69.175 s | 32 |
+| Ampere | 63.967 s | 32 |
+| Kepler | 74.842 s | 30 |
+| Rubin | 85.825 s | 32 |
+| Fermi | 72.667 s | 32 |
+| Maxwell | 88.542 s | 32 |
+| Pascal | 111.125 s | 32 |
+| Turing | 95.200 s | 32 |
+| Blackwell | 84.100 s | 32 |
+| Ada Lovelace | 94.075 s | 32 |
 
-The older [input logs](tests/routes.ts) predate the current layouts. Several tests that replay them still fail.
+For alternate routes and dock choices, use the [full input logs](tests/pilot/routes.json) with [recording tests](tests/recordings.test.ts).
 
 ## Asset inventory
 
@@ -155,7 +175,7 @@ The older [input logs](tests/routes.ts) predate the current layouts. Several tes
 | Fonts | Space Grotesk and Barlow Condensed from Fontsource, SIL Open Font License 1.1. |
 | Renderer and decoder | Three.js and meshoptimizer under MIT. Dependency and font notices ship in `public/licenses/`. |
 
-With music enabled, the game loads the selected course’s loop and the shared [boss theme](public/music/boss.ogg). Entering the dome switches to the boss theme until the dome clears. Both loops use the same Web Audio master gain as the effects.
+With music enabled, the game loads the selected course’s loop and the shared [boss theme](public/music/boss.ogg). Entering the dome switches to the boss theme until the dome clears. Music and effects have separate gain controls. The AAC copies in `public/music/*.m4a` provide a fallback on browsers that cannot decode Ogg Vorbis.
 
 To render a track again, run `python art/score.py boss` or substitute a course name for `boss`. Install NumPy, SciPy and FFmpeg with libvorbis first. Omit the track name to render all thirteen.
 
@@ -163,11 +183,15 @@ The game loads the GLBs directly. The Blender scenes and music generator in `art
 
 ## Trailer
 
-[Full Warp](docs/trailer.mp4) opens with a 15-second short made with Baku and Blender 5.3. [Arrival.blend](art/Arrival.blend) contains the animated 07 model, three companions and the Hopper landing scene. The five shots start at frames 1, 106, 196, 301 and 406. Render frames 1–450 at 30 fps in Cycles. The captions, music and sound effects were added in the edit.
+[The 90-second trailer](docs/trailer.mp4) opens on Hopper’s Warp Split. A reverse angle follows the two halves as they reunite, then 07’s eyes fill the screen for the cut to First Contact. The cinematic shots use Blender 5.3 and Cycles at 60 fps. [Overdrive.blend](art/Overdrive.blend) supplies the opening animation at 128 samples. [GPU-World.blend](art/GPU-World.blend) holds the city and closing scene without the camera moves.
 
-The gameplay uses [recorded inputs](tests/routes.ts) from the original nine courses at 60 fps with the HUD hidden. The cut includes two Perfect Gathers, [Warp Split](tests/split-route.ts), a glider roll, Tensor Core, Warp Shield and Megacore. The thread counter follows the simulation across cuts from Hopper to Rubin and back. The edit switches from [Hopper’s theme](public/music/hopper.ogg) to the [boss theme](public/music/boss.ogg) for the fights. The 96-thread finish uses Blackwell’s `core` route for 07 and teammates trained on `blackwell` and `right`.
+For the descent in `Overdrive.blend`, hide the `Accelerating • particle trail` and `Slipstream` objects when rendering frames 392–602. Turn off motion blur on frames 392, 601 and 602 so the camera cuts stay clean.
 
-Keep the [README loop](docs/trailer.gif), 54-second video and [poster](docs/trailer.webp) in `docs/` so Vite leaves them out of the game build.
+Mirage appears in close-up at 0:14 and fights 07 in Ada’s Overdrive at 1:11. Both shots use the in-game models. The gameplay uses [route inputs](tests/routes.ts) and [recorded clears](tests/pilot/clears.json) with the HUD hidden. On Tesla, the counter follows all seven pickups from four threads to 32 in one shot. On Hopper, two Perfect Gathers lead into the glider gates and back to the opening fork. This time the crew takes Overclock. The camera circles the pack on the launch and returns to the chase view on touchdown. The last fight cuts to a half-speed close-up as 07 stomps Deadlock, then returns to real time for the finish.
+
+[Hopper’s theme](public/music/hopper.ogg) opens the trailer at 124 BPM and returns after the [First Contact](docs/brrrr-first-contact.mp4) sequence. The [boss theme](public/music/boss.ogg) takes over for the fights. Recorded effects follow the replay events, with the music dipping before the final stomp.
+
+Keep the [README loop](docs/trailer.gif), 1080p60 video and [poster](docs/trailer.webp) in `docs/` so Vite leaves them out of the game build.
 
 ## Distribution
 

@@ -12,7 +12,7 @@ const detour = 3.4
 
 // Threads knocked loose regroup a short run ahead of 07. Steer through
 // them before they fade and the whole bundle rejoins the warp.
-export type Loose = Point & { count: number; tick: number; until: number }
+export type Loose = Point & { origin: Point; count: number; tick: number; until: number }
 
 function spot(g: Game): Point | undefined {
   const { p } = g
@@ -26,6 +26,8 @@ function spot(g: Game): Point | undefined {
     const safe = arenaPoint(q.x, q.z, 1)
     return { x: c.x + safe.x, y: c.y, z: c.z + safe.z }
   }
+  const foes = g.encounters.foes
+  const barrier = g.course.syncs.find((s) => foes.armed.has(s.id) && !foes.opened.has(s.id))
   let best: Point | undefined
   let nearest = 45
   for (const s of g.course.terrain) {
@@ -34,7 +36,7 @@ function spot(g: Game): Point | undefined {
     const from = s.z - s.d / 2 + 1,
       to = s.z + s.d / 2 - 1
     const z = Math.max(Math.min(from + 2, s.z), p.z + 9)
-    if (z > to) continue
+    if (z > to || (barrier && z > barrier.z - 1)) continue
     const margin = Math.max(0, s.w / 2 - 1.2)
     const side = p.x > s.x ? -1 : 1
     const x = Math.max(s.x - margin, Math.min(s.x + margin, p.x + side * detour))
@@ -53,7 +55,11 @@ function spot(g: Game): Point | undefined {
     const side = p.x > s.x ? -1 : 1
     const offset = Math.min(detour, s.w / 2 - 0.75 + Math.abs(p.x - s.x))
     if (offset < reach + 0.4) continue
-    return { x: p.x + side * offset, y: s.y, z: Math.min(p.z + 4, s.z + s.d / 2 - 1) }
+    return {
+      x: p.x + side * offset,
+      y: s.y,
+      z: Math.min(p.z + 4, s.z + s.d / 2 - 1, (barrier?.z ?? Infinity) - 1),
+    }
   }
 }
 
@@ -61,7 +67,8 @@ export function scatter(g: Game, count: number) {
   if (count <= 0 || g.tunnel) return
   const q = spot(g)
   // Keep a few bundles at most. The oldest fades first.
-  if (q) g.loose = [...g.loose.slice(-5), { ...q, count, tick: g.tick, until: g.tick + life }]
+  if (q)
+    g.loose = [...g.loose.slice(-5), { ...q, origin: { ...g.p }, count, tick: g.tick, until: g.tick + life }]
 }
 
 export function regroup(g: Game) {

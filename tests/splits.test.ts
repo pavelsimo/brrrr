@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Splits } from '../src/splits.ts'
 import { Game } from '../src/sim.ts'
-import { frames, rail } from './routes.ts'
+import { frames } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+const { rail } = routes
 
 test('all nine splits tie on identical input and count backtracking only once', () => {
   const g = new Game()

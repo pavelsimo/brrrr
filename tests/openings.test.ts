@@ -6,10 +6,22 @@ import * as routes from './routes.ts'
 
 // Play from spawn. Follow the reference controls up to a turnoff so
 // patrols, moving decks and expiring powers keep their real timing.
-function branch(level: Level, turn: number, inputs: string) {
+function branch(level: Level, turn: number | readonly [string, number, number], inputs: string) {
   const g = new Game(level)
   const script = routes[level === 'hopper' ? 'rail' : level]
-  for (const action of routes.frames(script).slice(0, turn)) g.step(action)
+  if (typeof turn === 'number') {
+    for (const action of routes.frames(script).slice(0, turn)) g.step(action)
+  } else {
+    // Reproduce the moving deck phase at the start of this maneuver.
+    const [id, tick, offset] = turn
+    g.tick = tick
+    g.lifts = g.course.lifts(tick)
+    const deck = [...g.course.terrain, ...g.lifts].find((p) => p.id === id)!
+    g.p = { ...deck, z: deck.z + offset }
+    g.anchor = { ...deck }
+    g.ground = id
+    g.lanes = g.awake = 32
+  }
   const events: string[] = []
   const contacts = new Set<string>()
   for (const action of routes.frames(inputs)) {
@@ -35,11 +47,11 @@ test('Hopper runs the right bend and spends the clone on the lock', () => {
 })
 
 test('Volta runs the gardens and breaks through to the upper coil', () => {
-  const { g, events } = branch('volta', 1368, '139 wa,30 w,32 wa,130 w,90 wd,32 w,36 wdj,40 w')
+  const { g, events } = branch('volta', 1368, '139 wa,30 w,32 wa,130 w,65 wd,36 wdj,60 w')
   assert.equal(g.dock, '12')
   assert.equal(g.ground, 'sync')
   assert.equal(g.lanes, 32)
-  assert.ok(events.includes('unlock') && events.includes('smash'))
+  assert.ok(events.includes('mega') && events.includes('unlock'))
   assert.equal(events.filter((e) => e === 'jump').length, 1)
 })
 
@@ -57,33 +69,70 @@ test('Ampere chains three Warp Boosts down the low road and rejoins the bridge',
 })
 
 test('Blackwell can gather past the Collector and ram both locks on the stairs', () => {
-  const { g, events } = branch('blackwell', 891, '42 wag,98 wa,15 w,39 wa,90 w,69 wd,79 w,65 wdj,46 w')
+  const { g, events } = branch(
+    'blackwell',
+    ['bus', 891, 1.1],
+    '42 wag,98 wa,15 w,39 wa,90 w,69 wd,79 w,65 wdj,26 w',
+  )
   assert.equal(g.ground, 'merge')
   assert.equal(events.filter((e) => e === 'unlock').length, 2)
   assert.equal(events.filter((e) => e === 'jump').length, 1)
 })
 
 test('Kepler can bank left for Thread Block and drive through a crossing and a shutter', () => {
-  const { g, events } = branch('kepler', 518, '32 wa,112 wd,19 w,35 wd,33 w')
+  const { g, events } = branch('kepler', 426, '32 wa,112 wd,19 w,35 wd,33 w')
   assert.equal(g.ground, 'slide2')
   assert.ok(events.includes('mega') && events.includes('smash') && events.includes('shield'))
 })
 
 test('Maxwell can cross aligned ferries without jumping', () => {
-  const { g, contacts } = branch('maxwell', 3248, '142 w')
+  const { g, contacts } = branch('maxwell', ['ferry8', 3439, -2], '136 w')
   assert.deepEqual([...contacts], ['ferry8', 'ferry9'])
   assert.equal(g.lanes, 32)
 })
 
 test('Pascal can race all four outside banks without riding any pistons', () => {
-  const { g, contacts, events } = branch(
-    'pascal',
-    0,
-    '120 w,72 wdj,80 w,28 wdj,100 w,60 wd,130 w,102 wa,29 wagb,80 a,' +
-      '69 w,22 waj,106 w,78 wa,122 w,104 wd,28 wdgb,80 d,' +
-      '61 w,36 wdj,94 w,78 wd,122 w,104 wa,28 wagb,80 a,' +
-      '69 w,55 waj,67 w,72 wa,88 w,130 wd,60 w',
-  )
+  // Aim the stick at each coil, correcting for incoming velocity. Cut
+  // inside on the ledges and swing right to miss the final blocker.
+  const g = new Game('pascal')
+  let target = 'east'
+  const events: string[] = [],
+    contacts = new Set<string>()
+  for (let i = 0; i < 3500; i++) {
+    let s = g.course.terrain.find((p) => p.id === target)!,
+      jump = false
+    if (g.ground === target) {
+      if (target === 'dispatch') break
+      if (g.p.z > s.z + s.d! / 2 - 2) {
+        jump = true
+        target = target === 'east' ? 'coil0' : 'coil' + (+target.slice(5) + 1)
+        s = g.course.terrain.find((p) => p.id === target)!
+      }
+    }
+    if (g.ground === 'runway' && g.p.z > 11.4) jump = true
+    let x = s.x,
+      z = s.z
+    if (s.id.startsWith('ledge')) x -= Math.sign(x) * 1.5
+    if (s.id === g.ground || s.id === 'dispatch') z += 9
+    if (target === 'dispatch') x = 14
+    if (g.ground === 'runway' && !jump) x = 0
+    if (target.startsWith('coil') && +target.slice(4) % 3 === 0 && target != 'coil0') z += 0.55
+    if (target.startsWith('coil') && +target.slice(4) % 3 === 1) x += Math.sign(x) * 0.1
+    let dx = x - g.p.x,
+      dz = z - g.p.z
+    let v = Math.min(1, Math.hypot(dx, dz) / 2.3)
+    let dir = { x: dx - g.v.x * 0.115, z: dz - g.v.z * 0.115 }
+    let size = Math.hypot(dir.x, dir.z) || 1
+    g.step({ x: (dir.x / size) * v, z: (dir.z / size) * v, jump, gather: g.p.y > s.y && g.v.y < 0 })
+    if (g.events.some((e) => e.type === 'spring')) {
+      const n = +target.slice(4)
+      target = n === 11 ? 'dispatch' : n % 3 === 2 ? 'ledge' + n : 'coil' + (n + 1)
+    }
+    contacts.add(g.ground)
+    events.push(...g.events.map((e) => e.type))
+    assert.equal(g.lanes, g.awake)
+    assert.ok(!events.includes('recover'))
+  }
   assert.equal(g.ground, 'dispatch')
   assert.equal(g.lanes, 32)
   assert.equal(events.filter((e) => e === 'spring').length, 12)
@@ -92,8 +141,8 @@ test('Pascal can race all four outside banks without riding any pistons', () => 
 
 test('Turing can take either outside rim instead of jumping to a pulse', () => {
   for (const [turn, inputs, bank] of [
-    [890, '115 wd,68 w,57 wa,24 w', 'bank1'],
-    [3666, '115 wa,68 w,57 wd,24 w', 'bank4'],
+    [890, '101 wd,68 w,57 wa,24 w', 'bank1'],
+    [['cutIn4', 3666, -1], '42 wa,58 w,54 wd,25 w', 'bank4'],
   ] as const) {
     const { g, events, contacts } = branch('turing', turn, inputs)
     assert.equal(g.ground, bank)
@@ -105,8 +154,8 @@ test('Turing can take either outside rim instead of jumping to a pulse', () => {
 
 test('Both Rubin rooftops open the lock, but only the west dock keeps armour for the sweeper', () => {
   for (const [dock, inputs] of [
-    ['81', '80 waj,112 w,80 wdj,157 w'],
-    ['82', '80 wdj,112 w,80 waj,157 w'],
+    ['81', '80 waj,104 w,80 wdj,157 w'],
+    ['82', '80 wdj,108 w,80 waj,157 w'],
   ] as const) {
     const { g, events } = branch('rubin', 626, inputs)
     assert.equal(g.dock, dock)

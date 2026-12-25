@@ -1,3 +1,4 @@
+import { cores } from './panic.ts'
 import { arenaRadius } from './arena.ts'
 import { parryTicks } from './counterplay.ts'
 import { flywheelView } from './flywheel-view.ts'
@@ -97,7 +98,14 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
       case 'ada': {
         const mark = target(parts, socketRadius, mint)
         const light = bright(gold, 1.5)
-        const floor = marker(parts, light, socketRadius)
+        const piano = level === 'fermi'
+        const floor = piano ? add(parts, new T.Group()) : marker(parts, light, socketRadius)
+        if (piano) {
+          box(floor, black, 3.8, 0.14, 4.7, 0, -0.08, 0)
+          box(floor, light, 3.55, 0.09, 4.44, 0, 0, 0)
+          for (const side of [-1, 1]) box(floor, black, 0.65, 0.16, 2.4, side * 1.35, 0.08, -1.06)
+          batch(floor)
+        }
         const prism = add(parts, new T.Mesh(new T.OctahedronGeometry(1.05), light))
         const glow = halo(parts, gold, 5, 0.46, 0, 0, 0)
         return (g, time, _, reduced) => {
@@ -111,9 +119,9 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           light.color.setHex(color).multiplyScalar(ready ? 1.5 : 0.25)
           floor.visible = visible && b.lift < 0.13
           floor.position.set(x, 0.17 + b.elevation(x, z), -z)
-          floor.rotation.y = reduced ? 0 : time * 0.65
+          floor.rotation.y = piano || reduced ? 0 : time * 0.65
           const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / 300
-          mark(ready && b.lift < 0.13, x, -z, time, fill, false, 0.16 + b.elevation(x, z), color)
+          mark(!piano && ready && b.lift < 0.13, x, -z, time, fill, false, 0.16 + b.elevation(x, z), color)
           prism.visible = glow.visible = ready && level === 'ada'
           prism.position.set(x, high ? 2.45 : 0.68, -z)
           prism.scale.setScalar(high ? 1 : 0.54)
@@ -1206,8 +1214,11 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
             const high = flying ? Math.max(0, ((q.z - 1) * (rightToLeft ? 1 : -1)) / 3) : 0
             const recoil = reduced || !hit || !winner ? 0 : Math.sin(Math.PI * clamp(b.contactAge / 43))
             const beat = reduced ? 0 : Math.sin(time * 11 + i * 2)
-            const x = q.x * (1 + 0.19 * air) + escape * panic * 1.28
-            const z = 1 + 0.57 * lift + 4.76 * high + 1.28 * coil + panic * 2.52
+            // The moths observe the breakpoint fight from the far rim.
+            // Keep them clear of 07 and the actionable core markers.
+            const retreat = b.act === 2 ? smooth((b.age - b.actAt) / 38) : 0
+            const x = q.x * (1 + 0.19 * air + retreat * 0.45) + escape * panic * 1.28
+            const z = 1 + 0.57 * lift + 4.76 * high + 1.28 * coil + panic * 2.52 + retreat * 8
             body.position.set(
               x,
               2.31 +
@@ -1229,7 +1240,9 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
                 escape * 0.62 * panic,
               0.11 * beat + (reduced ? 0 : air * (i - 1) * 0.28) - recoil * 0.73 - escape * 0.61 * panic,
             )
-            body.scale.setScalar(0.54 + 0.06 * display + 0.085 * recoil - 0.042 * air - 0.102 * panic)
+            body.scale.setScalar(
+              0.54 - 0.17 * retreat + 0.06 * display + 0.085 * recoil - 0.042 * air - 0.102 * panic,
+            )
             body.scale.y *= 1 + 0.18 * coil - 0.26 * land
             body.scale.x *= 1 - 0.14 * coil + 0.15 * land
             gust(q.x, 0.16, -q.z, reduced ? 1 : beatAge / 29, 2.02)
@@ -1260,6 +1273,9 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
     }
   }
   const update = build()
+  const conduit = level === 'ampere' ? arc(arena, mint) : undefined
+  const source = new T.Vector3(),
+    destination = new T.Vector3()
   const counterplay = counterplayArt(arena, level, wings)
   return (g, time, back, reduced = false) => {
     const b = g.boss
@@ -1276,6 +1292,17 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         gesture(g, core, wings, time)
       update(g, time, back, reduced)
     })
+    if (conduit) {
+      const live = cores[b.panic?.live ?? -1]
+      const powered = b.active && b.act === 2 && !b.switching && !!live
+      if (powered) {
+        const head = core.getObjectByName('ampereHead')!
+        head.updateWorldMatrix(true, false)
+        arena.worldToLocal(source.set(0, 0, 1.95).applyMatrix4(head.matrixWorld))
+        destination.set(live.x, b.elevation(live.x, live.z) + 1, -live.z)
+      }
+      conduit(powered, source, destination, reduced ? 0 : time, 0.096, 0.24)
+    }
     alignSight?.()
     counterplay(g, time, reduced)
   }

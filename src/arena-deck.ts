@@ -249,6 +249,7 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
         wear.header + enamel.replace('// PLATE_INLAYS', wear.scars + machining(game.level) + wear.lane),
     }),
   )
+  face.renderOrder = -2
   add(arena, face, 0, 0.045).rotation.x = -Math.PI / 2
   // Hide the finish machinery until the final sum unlocks the gate.
   const exit = add(arena, new T.Group())

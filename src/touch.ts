@@ -1,6 +1,6 @@
 import './touch.css'
 
-export function touchControls(jump: () => void, toggleGather: () => void) {
+export function touchControls(jump: () => void, toggleGather: () => void, sensitivity: () => number) {
   const stick = document.getElementById('stick')!
   const knob = stick.querySelector('i')!
   const gather = document.getElementById('gather')!
@@ -19,7 +19,14 @@ export function touchControls(jump: () => void, toggleGather: () => void) {
     const x = Math.sign(dx) * Math.max(0, Math.abs(dx) - Math.abs(dy) * 0.28)
     const y = Math.sign(dy) * Math.max(0, Math.abs(dy) - Math.abs(dx) * 0.28)
     const distance = Math.hypot(dx, dy)
-    const strength = distance < 6 ? 0 : Math.min(1, distance / travel)
+    // Let the origin follow a long drag so reversing takes the same
+    // distance even when the thumb has slipped outside the ring.
+    const extra = distance - travel * 1.6
+    if (extra > 0) {
+      originX += (dx * extra) / distance
+      originY += (dy * extra) / distance
+    }
+    const strength = distance < 6 ? 0 : Math.min(1, (distance * sensitivity()) / travel)
     const scale = strength / (Math.hypot(x, y) || 1)
     input.brake = strength > 0 && strength < 0.55
     input.x = x * scale

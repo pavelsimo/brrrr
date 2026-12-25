@@ -7,7 +7,6 @@ import { throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
 import { center, radius } from './tunnel.ts'
 import { blockerX, blockerY } from './hazards.ts'
-import { EscortArms } from './gestures.ts'
 import { slot } from './sim.ts'
 import { courses, type Power } from './levels.ts'
 import * as T from 'three'
@@ -298,7 +297,6 @@ export class Actors {
   private lastLook = -Infinity
   private concern = 0
   pupil = student()
-  private hands = new EscortArms()
   extra = student(true)
   bots = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.enemies.length)) }, () => [
     dropout(),
@@ -423,7 +421,6 @@ export class Actors {
   private impacts: { root: T.Group; play: ReturnType<typeof impact> }[] = []
   private weapons: WeaponView
   constructor(scene: T.Scene) {
-    this.pupil.add(this.hands.mesh)
     this.weapons = new WeaponView(scene)
     this.shards.frustumCulled = this.echoes.frustumCulled = false
     this.burst.frustumCulled = false
@@ -498,11 +495,6 @@ export class Actors {
       this.pupil.rotation.z = reduced || !escort ? 0 : -0.08 + 0.06 * Math.sin(t * 5)
       // A quick double nod from the companion. Never move a racing opponent.
       const speech = (game.tick - this.speakingAt) / (HZ * 0.55)
-      if (reduced) this.hands.rest()
-      else {
-        const turn = T.MathUtils.clamp((watching ? game : other).v.x / 12, -1, 1)
-        this.hands.respond(t, watching ? speech : Infinity, turn, look, shock, worry, joy, skip)
-      }
       this.pupil.rotation.x =
         !reduced && watching && speech >= 0 && speech < 1
           ? 0.24 * Math.sin(tau * 2 * speech) * Math.sin(Math.PI * speech)
@@ -574,12 +566,12 @@ export class Actors {
         this.pupil.position.x += (x - this.pupil.position.x) * tuck
         this.pupil.position.y += (y - this.pupil.position.y) * tuck
         this.pupil.rotation.y -= 0.37 * tuck
-      } else if (watching && !game.link && game.course.blockers) {
+      } else if (watching && !game.link) {
         // Clear the moving block with the whole hover ring, then peek
         // down as it slips behind 07. Ease out even if the block breaks.
         const p = this.pupil.position
         let rise = 0
-        for (const q of game.course.blockers) {
+        for (const q of game.course.blockers ?? []) {
           const dz = Math.abs(q.z + p.z)
           if (dz >= 6) continue
           const dx = Math.abs(blockerX(q, game.tick) - p.x)
@@ -588,6 +580,14 @@ export class Actors {
           const cross = (1 - smooth(dx, 1.9, 3.8)) * (1 - smooth(dz, 1.65, 6))
           rise = Math.max(rise, gap * cross * (1 - smooth(gap, 4, 6)))
         }
+        const clear = (q: Game['p'], top: number) => {
+          const gap = q.y + top + 1.4 - p.y
+          if (gap > 0 && gap < 6)
+            rise = Math.max(rise, gap * (1 - smooth(Math.hypot(q.x - p.x, q.z + p.z), 2.2, 5)))
+        }
+        for (const bot of game.encounters.bots) if (!bot.dead) clear(bot.p, 2)
+        for (const foe of game.encounters.foes.list) if (!foe.dead) clear(foe.p, foe.height)
+        for (const lock of game.encounters.hazards.locks) if (!lock.broken) clear(lock, 3)
         p.y += rise
         if (observing) this.pupil.rotation.x += 0.14 * rise
       }
@@ -726,12 +726,13 @@ export class Actors {
         }
     }
     if (game.clone || strike) {
-      for (let i = 0; i < game.lanes; i++) {
+      const onRail = game.rail >= 0 && !strike
+      for (let i = 0; i < (onRail ? 1 : game.lanes); i++) {
         const d = slot(i || 1, game.tight)
         let x = game.p.x + (i ? d.x : 0)
         let y = game.p.y + 0.6 + d.y
         let z = game.p.z - 2.2 * Math.min(1, u * 1.65) + (i ? d.z : 0)
-        let size = i ? 1.5 : 2.6
+        let size = onRail ? 0.82 : i ? 1.5 : 2.6
         if (strike) {
           const { lock, aim, age, fade } = strike
           const side = i % 2 ? 1 : -1

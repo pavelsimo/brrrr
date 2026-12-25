@@ -211,7 +211,8 @@ export class Encounters {
           p.y = top
           g.launch(8.7)
         }
-      } else if (touching) this.crash(g, bot)
+      } else if (g.tick < g.safeUntil) continue
+      else if (touching) this.crash(g, bot)
       else if (
         collector &&
         !bot.caught &&

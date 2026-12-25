@@ -17,13 +17,15 @@ export class Hazards {
   shattered?: Point & { tick: number }
   tripped = new Set<Beam | Blocker>()
   strike(g: Game, obstacle: Beam | Blocker) {
-    if (this.tripped.has(obstacle)) return
+    if (g.tick < g.safeUntil || this.tripped.has(obstacle)) return
     this.tripped.add(obstacle)
     if (g.armored || g.clone) {
       this.shieldHit = g.tick
       g.emit('shield')
       return
     }
+    g.v.x *= 0.35
+    g.v.z *= 0.35
     const lost = g.lose(4)
     g.emit('crash', lost)
   }

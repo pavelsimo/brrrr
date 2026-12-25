@@ -1,6 +1,8 @@
 import { deckRadius, liftHeight } from './arena.ts'
 import { matrixFloors } from './matrix.ts'
-import { disc, rect, railAt, railLink } from './course.ts'
+import { cones, disc, rect, railAt, railLink } from './course.ts'
+import { Overclock } from './overclock.ts'
+import { chute, section, slideDrop } from './slides.ts'
 import { finale, build } from './finale.ts'
 import type { Course, Level } from './levels.ts'
 import { acts, stageAct, type Act } from './acts.ts'
@@ -14,13 +16,13 @@ const programs = {
   ada: ['forkR', 'spectrum', 'refraction'],
   rubin: ['forkL', 'drop', 'skyline', 'helix'],
   hopper: ['forkR', 'switchyard', 'deadlock'],
-  volta: ['forkL', 'capacitors', 'discharge'],
+  volta: ['forkL', 'capacitors', 'transformer', 'discharge'],
   ampere: ['forkR', 'channel', 'bandwidth'],
   blackwell: ['forkL', 'gravity', 'crossfire'],
-  kepler: ['forkR', 'iceBreak', 'avalanche'],
-  maxwell: ['forkL', 'yard', 'crusher'],
-  pascal: ['forkR', 'liftOff', 'penthouse'],
-  turing: ['forkL', 'blink', 'race'],
+  kepler: ['forkR', 'iceBreak', 'crystals', 'avalanche'],
+  maxwell: ['forkL', 'yard', 'furnace', 'transfer', 'crusher'],
+  pascal: ['forkR', 'liftOff', 'girders', 'penthouse'],
+  turing: ['forkL', 'blink', 'shift', 'cascade', 'race'],
 } as const satisfies Record<Level, readonly string[]>
 
 export type FinaleSection = Exclude<(typeof programs)[Level][number], 'forkL' | 'forkR' | 'drop'>
@@ -89,26 +91,72 @@ export function extend(level: Level, course: Course) {
     checkpoints.push(deck.id)
     rings.push({ x, z, y: y + 1 })
   }
+  const extraPulses: NonNullable<Course['pulses']> = {}
   let act = 0
   const perform = (list: readonly Act[]) => {
     for (const next of list) {
       const tag = 'k' + act + 'x'
-      const { length, rise } = stageAct(next, layout, { x, y, z }, tag)
+      if (next.kind === 'prisms') {
+        extraPulses[checkpoints.at(-1)!] = { gather: tag + '0', spread: tag + '1' }
+        extraPulses[tag + '2'] = { gather: tag + '3', spread: tag + '4' }
+      }
+      const { length, rise } = stageAct(next, layout, { x, y, z }, tag, level)
       z += length
       y += rise
       hub('hub' + act++)
     }
   }
+  // One common lip, two independent runs. The gold chute sweeps
+  // farther out for crystals. The mint chute carries a shield.
+  const forks: Partial<Record<Level, [number, number]>> = {
+    ampere: [40, -3],
+    rubin: [48, 5],
+    fermi: [44, -4],
+    maxwell: [50, 5.5],
+    pascal: [42, 4],
+    ada: [52, -6],
+  }
+  function slideFork([length, bend]: [number, number]) {
+    for (const side of [-1, 1]) {
+      const gold = Math.sign(bend) === side
+      const slide = chute(
+        gold ? 'goldChute' : 'mintChute',
+        x + side * 4,
+        x + side * 4,
+        z + 8,
+        z + length + 8,
+        y,
+        8,
+        gold ? bend : side * 1.65,
+      )
+      extra.slides.push(slide)
+      for (const fraction of gold ? [0.14, 0.32, 0.5, 0.68, 0.86] : [0.24, 0.76]) {
+        const q = section(slide, slide.z + length * fraction)
+        rings.push({ x: q.x, y: q.y + 1, z: q.z })
+      }
+      if (!gold) {
+        const q = section(slide, slide.z + length * 0.5)
+        powers.push({ kind: 'clone', x: q.x, y: q.y + 1, z: q.z })
+      }
+    }
+    z += length + 16
+    y -= slideDrop
+    hub('spillway')
+  }
   const last = programs[level].length - 1
   for (const [i, section] of programs[level].entries()) {
     // The Overclock ramp lands on the second hub, so acts start after it.
-    if (i === last) perform(acts[level][0])
+    if (i === last) {
+      perform(acts[level][0])
+      const fork = forks[level]
+      if (fork) slideFork(fork)
+    }
     const id = String(i)
     if (section === 'forkL' || section === 'forkR') {
       const side = section === 'forkL' ? -1 : 1
       terrain.push(
         // Flat entry collider only. The halfpipe handles contact after entry.
-        rect('mask' + id, x - side * 1.5, z + 15, y, 11, 14),
+        rect('mask' + id, x - side * 1.5, z + 15, y, 12.4, 14),
         rect('uniform' + id, x + side * 7, z + 24, y, 4.6, 32),
       )
       powers.push({ kind: 'clone', x: x + side * 6.2, z: z + 8, y: y + 1 })
@@ -122,6 +170,20 @@ export function extend(level: Level, course: Course) {
     hub('join' + id)
   }
   perform(acts[level][1])
+  // Patrol the valley under the strips. Use the same positions and
+  // swept shell collision as regular Dropouts, including jump clears.
+  const pipe = new Overclock({ level, course: { terrain } })
+  if (pipe.style === 'slalom' || pipe.style === 'sweep') {
+    for (const d of pipe.style === 'slalom' ? [22, 44] : [32]) {
+      extra.enemies.push({
+        kind: 'dropout',
+        x: pipe.center(d),
+        y: pipe.floor(d, 0),
+        z: pipe.start + d,
+        range: 0.6,
+      })
+    }
+  }
   const rails = links.map(([from, to, bend]) => {
     const start = terrain.find((s) => s.id === from)
     const end = terrain.find((s) => s.id === to)
@@ -143,10 +205,40 @@ export function extend(level: Level, course: Course) {
       Object.entries(course.pulses).map(([id, pad]) => {
         const from = deckOf(id),
           to = deckOf((pad.gather ?? pad.spread)!)
-        const last = terrain.findLast((s) => /^hub\d/.test(s.id) && s.z > from.z && s.z < to.z)
+        const last = terrain.findLast(
+          (s) => (/^hub\d/.test(s.id) || s.id === 'spillway') && s.z > from.z && s.z < to.z,
+        )
         return [last?.id ?? id, pad]
       }),
     )
+  if (pulses) Object.assign(pulses, extraPulses)
+  if (level === 'fermi') {
+    // Keep an actual gap between the alternating banks. The centre
+    // seam used to support 07 during every swap.
+    for (const deck of terrain) {
+      if (deck.mech?.kind !== 'bank') continue
+      deck.x += Math.sign(deck.x - start.x) * 0.85
+      if (deck.mech.phase === 0) rings.push({ x: deck.x, z: deck.z, y: deck.y + 1 })
+    }
+  }
+  // Side routes carry their own crystal trail, even with a full warp.
+  const prizes: Partial<Record<Level, string[]>> = {
+    hopper: cones.map((s) => s.id),
+    rubin: ['needle', 'crossbar', 'spire', 'elbow', 'throat'],
+    pascal: ['hoist', 'hoist2', 'landingB'],
+    turing: ['overtake', 'pass'],
+    blackwell: ['eclipse'],
+    ada: ['jade'],
+  }
+  for (const id of prizes[level] ?? []) {
+    const q = deckOf(id)
+    const offsets = q.r || q.d! < 7 ? [0] : [-3, 0, 3]
+    for (const dz of offsets) {
+      const z = q.z + dz
+      if (powers.every((p) => Math.abs(p.y - q.y - 1) > 3 || Math.hypot(p.x - q.x, p.z - z) >= 3))
+        rings.push({ x: q.x, z, y: q.y + 1 })
+    }
+  }
   const elevator = rect('elevator', x, z + 15, y, 18, 16)
   const arena = disc('dome', x, z + 20, y + liftHeight, deckRadius)
   const finish = arena.z + 24
@@ -154,7 +246,7 @@ export function extend(level: Level, course: Course) {
   return {
     ...course,
     pulses,
-    slides: course.slides ? extra.slides : undefined,
+    slides: extra.slides.length ? extra.slides : undefined,
     enemies: extra.enemies,
     locks: extra.locks,
     lifts: extra.lifts,

@@ -1,11 +1,10 @@
-import { canRefract } from './pulse.ts'
 import { jumpBufferTicks, type Game } from './sim.ts'
 import type { Surface } from './course.ts'
 import { under } from './slides.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
 
-// At running speed the rising gaps on Hopper are reachable from the last 6.3 units.
-const inReach = (s: Surface, z: number) => s.z + s.d! / 2 - z <= 6.3
+// At running speed the rising gaps on Hopper are reachable from the last 7.5 units.
+const inReach = (s: Surface, z: number) => s.z + s.d! / 2 - z <= 7.5
 
 // Look for the next landing while there's still time to react to it.
 function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
@@ -14,7 +13,7 @@ function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
   if (!s?.w || v.z < 3 || s.id === 'port' || s.id === 'elevator') return
   if (course.rails.some((r) => r.from === s)) return
   const lip = s.z + s.d! / 2
-  if (lip - p.z > 8) return
+  if (lip - p.z > Math.max(15, v.z * 1.15)) return
   if (under(course.slides, lip + 1)) return
   const half = (q: Surface) => (q.w ? q.w / 2 : q.r)
   const ahead = [...course.terrain, ...g.lifts].filter((q) => {
@@ -29,7 +28,13 @@ function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
     return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', right ? 'Steer right' : 'Steer left']
   }
   const gap = next.z - (next.w ? next.d! / 2 : next.r) - lip
+  if (course.pads.includes(next.id) && gap <= 1.1 && Math.abs(next.y - s.y) < 0.1)
+    // Keep an active breaker instruction (such as releasing a caught spark) visible.
+    return g.breakers.hint ? undefined : [pad ? '↑' : 'W', 'Run onto the coil']
   if (gap < 0.6 && next.y - s.y < 0.1) return
+  if (g.level === 'pascal' && /^(piston|ledge)/.test(s.id)) return [jump, 'Hold to climb']
+  if (next.y - s.y > 2.6) return ['Wait', 'Let the platform come down']
+  if (next.mech?.kind === 'cache' || course.pads.includes(next.id)) return [jump, 'Jump early']
   if (touch) return [jump, half(next) < 3.7 && !g.gathering ? 'then gather' : 'near the edge']
   return [jump, half(next) < 3.7 && !g.gathering ? 'Jump near the edge, then gather' : 'Jump near the edge']
 }
@@ -38,9 +43,21 @@ function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
 // instructions ahead of the player.
 export function coach(g: Game, pad: boolean, jump: string, gather: string, touch = false) {
   const { ground, p } = g
-  if (g.ride && canRefract(g.ride, g.tick)) return [gather, g.gathering ? 'Switch to gold' : 'Switch to mint']
+  if (g.ride?.prism) return [g.gathering ? 'Mint' : 'Gold', 'Toggle to change path']
   if (!g.tick || g.ride || g.boss.active || g.tunnel || g.branch) return
+  const gate = g.course.gates.find((q) => q.z > p.z && q.z - p.z <= 16 && Math.abs(q.y - p.y) < 3)
+  if (gate && !g.gathering && !g.armored && g.level !== 'hopper')
+    return [gather, 'Gather for the narrow gate']
   const forward = pad ? '↑' : 'W'
+  if (g.level === 'fermi') {
+    if (ground === 'runway')
+      return p.z < 8 ? [forward, 'Run toward either dock'] : [jump, 'Jump to the docks']
+    if (ground === 'west' || ground === 'east') {
+      const dock = g.course.terrain.find((s) => s.id === ground)!
+      if (inReach(dock, p.z)) return [jump, 'Play all three moving keys']
+      return [forward, 'Run to the edge of the dock']
+    }
+  }
   if (g.level === 'tesla' && ground === 'runway' && p.z >= 5 && g.v.z > 3)
     return p.z < 9.9
       ? [forward, 'Run to the second ring']
@@ -127,7 +144,8 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     if (ground === 'bus' && p.x > -1) return [forward, 'Run onto the right bend']
     if (ground === 'bus' || ground.startsWith('link')) {
       const surface = g.course.terrain.find((s) => s.id === ground)!
-      if (!inReach(surface, p.z)) return [forward, 'Get ready for the gap']
+      if (surface.z + surface.d! / 2 - p.z > 13) return [forward, 'Get ready for the gap']
+      if (!inReach(surface, p.z)) return [jump, 'Jump ahead · wait for the edge']
       return [jump, g.gathering ? 'Jump now' : 'Jump now, then gather']
     }
   }

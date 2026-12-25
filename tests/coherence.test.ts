@@ -59,3 +59,22 @@ test('Gather works cleanly before takeoff across narrow Hopper gaps', () => {
     assert.equal(g.lanes, 32)
   }
 })
+
+test('a one-tick release cannot recycle a Warp Pop while the crew stays folded', () => {
+  const g = new Game()
+  g.step({ jump: true, gather: true })
+  advance(g, HZ)
+  g.step({})
+  assert.equal(g.warpPops, 1)
+  for (let i = 0; i < 3; i++) {
+    advance(g, HZ)
+    assert.equal(g.warpPopBoost, 0)
+    g.step({})
+    assert.ok(g.tight > 0.9)
+    assert.equal(g.warpPops, 1)
+  }
+  advance(g, 20, false)
+  advance(g, HZ)
+  g.step({})
+  assert.equal(g.warpPops, 2)
+})

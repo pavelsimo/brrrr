@@ -1,8 +1,10 @@
 # BRRRR
 
-[![07 and three threads land on a GPU, collect gold rings, and take on Deadlock.](docs/trailer.gif)](docs/trailer.mp4)
+[![Watch 07 split the crew across two paths, reunite and launch off a halfpipe above the city.](docs/trailer.gif)](docs/trailer.mp4)
 
-[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch Full Warp](docs/trailer.mp4) · 54 seconds
+[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer (1:30)](docs/trailer.mp4)
+
+**Mirage is erasing the GPU cities to make room for copies of himself.** Wake your crew and help 08 trace his signal from Tesla to Ada Lovelace. In **Adventure**, you can explore the entire map from the start. Clear each course to unlock the next. Choose **Free Play** (**F** or controller **Y**) to race any course.
 
 **First run?** Tap **Tutorial** on the title screen, press **T** or use the controller’s **left bumper**.
 
@@ -12,7 +14,7 @@ Blue **08** [speaks up as you run](docs/playing.md#your-companion-08). Watch for
 
 ## Three new courses
 
-Open the course picker and press **1** for Tesla, **7** for Fermi or **=** for Ada Lovelace. [Jump across a row of memory, play a chord on moving platforms or switch rooftops in midair](docs/playing.md#formation-jumps).
+In Free Play, press **1** for Tesla, **7** for Fermi or **=** for Ada Lovelace. [Jump across a row of memory, play a chord on moving platforms or switch rooftops in midair](docs/playing.md#formation-jumps).
 
 ## One warp, 32 threads
 
@@ -26,7 +28,7 @@ Pick up a diamond to activate one of [four power-ups](docs/playing.md#power-ups)
 
 Earn **36 medals** across twelve courses. Deliver a full warp, string together clean jumps and dodges, and beat the clock. Each medal stays yours across runs.
 
-Drifting off course? While spread out, steer sideways and tap **Jump** again for a [Warp Shuffle](docs/playing.md#warp-shuffle). The farther your wing reaches, the farther you can move.
+Drifting off course? While spread out, steer sideways, hold **Brake** and tap **Jump** for a [Warp Shuffle](docs/playing.md#warp-shuffle). A teammate on that side moves you 3.88 metres.
 
 Take the purple branch into [Overclock](docs/playing.md#overclock). Carve up the walls of the halfpipe, cut across bends with a jump and hit the gold strips for speed. The ramp launches you over the next section.
 
@@ -38,9 +40,9 @@ In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 
 ## The hardware fights back
 
-Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. The [Memory Wall](docs/playing.md#outrun-the-memory-wall) chases you down the runway while you watch it in the mirror.
+Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. When the [Memory Wall](docs/playing.md#outrun-the-memory-wall) catches up, the camera swings overhead. Follow the rings by steering left and right.
 
-[Six enemies](docs/playing.md#enemies) each need a different answer. Sidestep an Interrupt, bat a Scoreboard's packet back at it, or stomp a Memory Leak before it grows. Every boss fight has [three acts](docs/playing.md#three-acts).
+[Six enemies](docs/playing.md#enemies) each need a different answer. Sidestep an Interrupt, bat a Scoreboard's packet back at it, or stomp a Memory Leak before it grows. Bring eight threads into the later [boss acts](docs/playing.md#three-acts) to form a shield and turn Warp Pop into a hammer.
 
 ## Play locally
 
@@ -51,6 +53,6 @@ npm ci
 npm run dev
 ```
 
-Open the printed URL and press **Enter** twice to start Tesla. Move with **WASD** or the **arrow keys**, jump with **Space**, and tap **Shift** to toggle Gather.
+Open the printed URL and press **Enter** twice to start or resume Adventure. Move with **WASD** or the **arrow keys**, jump with **Space**, and tap **Shift** to toggle Gather.
 
 [Player’s guide](docs/playing.md) · [Development](DEVELOPMENT.md) · [Playtest plan](PLAN.md)

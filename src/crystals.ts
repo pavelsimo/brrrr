@@ -12,13 +12,13 @@ export const outfits = {
   Classic: { price: 0, shell: 0xeddcc4, accent: 0xff640d },
   Wings: { price: 0, shell: 0x3784ff, accent: 0x37faff },
   Kitty: { price: 10, shell: 0xff5d96, accent: 0xffd0ee },
-  Bolts: { price: 25, shell: 0x883bff, accent: 0x22f3ff },
-  Crown: { price: 50, shell: 0xffb311, accent: 0xff2464 },
+  Bolts: { price: 140, shell: 0x883bff, accent: 0x22f3ff },
+  Crown: { price: 420, shell: 0xffb311, accent: 0xff2464 },
 }
 export type Outfit = keyof typeof outfits
 export type Crew = 'you' | 'friends'
 export const styles = Object.keys(outfits) as Outfit[]
-export const prices = { magnet: [8, 20, 40], bonus: [12, 30, 60] }
+export const prices = { magnet: [30, 110, 250], bonus: [45, 140, 320] }
 export type Upgrade = keyof typeof prices
 
 export class Wallet {

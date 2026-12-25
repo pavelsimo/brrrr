@@ -21,7 +21,7 @@ export type Lesson = {
 }
 // Bump when course geometry, physics or the policy changes. The lesson's
 // version counts training generations and survives a layout migration.
-const lessonLayout = 21
+const lessonLayout = 24
 export function currentLesson(lesson: Lesson) {
   return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
@@ -104,6 +104,8 @@ function observe(g: Game) {
     Number(g.clone),
     g.hold * 0.03,
     Number(!!g.ride),
+    // A second visit to the same checkpoint can need a different approach.
+    g.recoveries,
     Number(g.canShuffle),
     Number(g.tunnel?.loaded ?? false),
     Number(g.tunnel?.armed ?? false),
@@ -140,7 +142,7 @@ function observe(g: Game) {
   let banks = 0
   for (const s of g.course.mechs.values())
     if (s.mech!.kind === 'bank' && Math.abs(s.z - p.z) < 14) banks = bankAge(0, g.tick) / beat
-  features.push(banks)
+  features.push(banks, g.safeUntil / HZ, g.coherence.pressure, g.lanes, g.awake, g.flow, g.restingTicks / HZ)
   return features
 }
 // The airborne observation for a jump and a glider can share a position
@@ -211,6 +213,7 @@ export class Student {
   readonly policy: Policy
   private readonly lesson?: Lesson
   farthest = 0
+  private readonly demonstratedTicks: number
   stalled = 0
   out = false
   watching = false
@@ -223,6 +226,7 @@ export class Student {
     // Storage replaces a lesson when training improves it. Reuse only the
     // read-only index on a retry, never the previous simulation or race state.
     this.lesson = lesson
+    this.demonstratedTicks = lesson?.chunks.reduce((n, chunk) => n + chunk[0], 0) ?? 0
     this.policy =
       previous && previous.game.level === level && previous.lesson === lesson
         ? previous.policy
@@ -249,7 +253,10 @@ export class Student {
       this.farthest = g.p.z
       this.stalled = 0
     } else this.stalled++
-    if (this.stalled > HZ * (g.boss.active ? 150 : 20) || g.tick >= limit) this.out = true
+    // A beginner can spend longer than the ordinary stall timeout retrying
+    // a checkpoint. Let the student use at least as long as that lesson.
+    const stalled = this.stalled > HZ * (g.boss.active ? 150 : 20)
+    if ((stalled && g.tick >= this.demonstratedTicks) || g.tick >= limit) this.out = true
   }
 }
 // Validate in the same physics as a live race. Keep the student that gets

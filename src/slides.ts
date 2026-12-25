@@ -31,6 +31,13 @@ export function section(s: Slide, z: number): Surface {
   const x = s.x + (s.endX - s.x) * eased + s.bend * Math.sin(u * Math.PI) ** 2
   return rect(s.id, x, z, s.y - s.drop * eased, s.width, 0.1)
 }
-export function under(slides: Slide[] | undefined, z: number) {
-  return slides?.find((s) => s.z <= z && z <= s.end)
+export function under(slides: Slide[] | undefined, z: number, x?: number) {
+  if (!slides) return
+  let nearest: Slide | undefined
+  for (const s of slides) {
+    if (s.z > z || z > s.end) continue
+    if (!nearest || (x !== undefined && Math.abs(section(s, z).x - x) < Math.abs(section(nearest, z).x - x)))
+      nearest = s
+  }
+  return nearest
 }

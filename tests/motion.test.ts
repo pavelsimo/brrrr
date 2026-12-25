@@ -92,7 +92,7 @@ test('the crossing camera reveals both routes and gives way to manual look', () 
     ['rubin', 'join1'],
     ['pascal', 'join0'],
     ['volta', 'join0'],
-    ['turing', 'join6'],
+    ['turing', 'join1'],
   ] as const) {
     const { z } = courses[level].terrain.find((s) => s.id === checkpoint)!
     assert.equal(routeFrame(level, z - 7, 0), 0)

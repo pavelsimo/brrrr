@@ -89,7 +89,7 @@ const fermi: Course = {
   title: 'Bank organ',
   color: 0x95f453,
   tips: [
-    'Spread and jump from the gold keys to vault the moving banks. Gather in the air for the round pins.',
+    'Jump across the first three keys. Spread on the next gold dock to vault the banks. Gather in the air for the round pins.',
     'Play all three moving keys in a row to wake up to eight threads. Jump as the next key comes down.',
   ],
   flythrough: {
@@ -106,8 +106,8 @@ const fermi: Course = {
   },
   terrain: [
     rect('runway', 0, 4, 0, 12, 18),
-    rect('west', -5, 23, 1, 9, 14),
-    rect('east', 5, 23, 1, 9, 14),
+    rect('west', -5, 23, 1, 10, 14),
+    rect('east', 5, 23, 1, 10, 14),
     rect('treble', 0, 68, 6, 14, 14),
     disc('pinA', -2, 82, 7, 3.25),
     disc('pinB', 2, 93, 8, 3.25),
@@ -117,8 +117,6 @@ const fermi: Course = {
     rect('port', 0, 180, 16, 16, 16),
   ],
   pulses: {
-    west: { spread: 'treble' },
-    east: { spread: 'treble' },
     chord: { spread: 'octave' },
     join1: { spread: 'crescendo' },
   },
@@ -191,7 +189,7 @@ const ada: Course = {
     rect('east', 8, 33, 2, 11, 14),
     rect('sky', -6, 75, 11, 11, 14),
     rect('rose', 6, 49, 3, 10, 11),
-    rect('violet', 10, 62, 4, 10, 10),
+    rect('violet', 12.5, 62, 4, 7, 10),
     rect('dawn', 6, 75, 5.5, 11, 14),
     rect('prism', 0, 91, 7, 16, 14),
     rect('moon', -8, 119, 8, 11, 14),

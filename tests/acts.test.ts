@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { restTicks } from '../src/boss.ts'
 import { arenaPoint } from '../src/arena.ts'
 import { Chain } from '../src/chain.ts'
 import { HZ, on } from '../src/course.ts'
@@ -141,9 +142,9 @@ test('belts carry 07 along even without input', () => {
 })
 
 test('the landing forecast agrees with where a jump across switching banks ends up', () => {
-  const bank = [...courses.tesla.mechs.values()].find((s) => s.mech!.kind === 'bank')!
+  const bank = [...courses.volta.mechs.values()].find((s) => s.mech!.kind === 'bank')!
   for (let start = 0; start < 2 * beat; start += 19) {
-    const g = new Game('tesla')
+    const g = new Game('volta')
     g.tick = start
     g.p = { x: bank.x, y: bank.y, z: bank.z }
     g.ground = bank.id
@@ -247,7 +248,7 @@ test('a respawn gets a second of quiet and sends nearby hunters home', () => {
   assert.ok(!events.slice(events.indexOf('recover')).includes('hit'))
 })
 
-test('a barrier opens once its wave is beaten, or on its own after a while', () => {
+test('a barrier requires player action even after the room-wide Warp Pop becomes available', () => {
   for (const fight of [true, false]) {
     const g = started('tesla')
     const gate = g.course.syncs[0]
@@ -265,9 +266,13 @@ test('a barrier opens once its wave is beaten, or on its own after a while', () 
       if (!g.encounters.foes.opened.has(gate.id)) assert.ok(g.p.z <= gate.z)
       else opened = i
     }
-    assert.ok(opened > 0)
-    if (fight) assert.ok(opened <= 2)
-    else assert.ok(opened > HZ)
+    if (fight) assert.ok(opened > 0 && opened <= 2)
+    else {
+      assert.equal(opened, 0)
+      g.encounters.foes.pop(g)
+      g.step()
+      assert.ok(g.encounters.foes.opened.has(gate.id))
+    }
   }
 })
 
@@ -325,9 +330,7 @@ test('a floor burst waits for its warning, hits only lit cells, and passes under
   ] as const) {
     const g = ring('tesla')
     const b = g.boss
-    Object.assign(b, { act: 2, hits: b.spec.hp, actAt: 0, age: 149 })
-    b.panic = new Panic('tesla')
-    b.panic.scored = 10000
+    b.restUntil = b.age + restTicks
     const xs = [-6, -4, -2, 0, 2, 4, 6]
     const x = xs.find(
       (q) =>
@@ -346,10 +349,10 @@ test('a floor burst waits for its warning, hits only lit cells, and passes under
   }
 })
 
-test('a full fight runs signature, kernel panic, then a two-hit overdrive', () => {
+test('a full fight runs signature, kernel panic, then a single finishing hit on Hopper', () => {
   const g = ring('hopper')
   const b = g.boss
-  assert.equal(b.pips, b.spec.hp + 5)
+  assert.equal(b.pips, b.spec.hp + 4)
   assert.equal(b.damage, 0)
   b.hits = b.spec.hp
   b.lastHit = b.age
@@ -405,4 +408,71 @@ test('a rally scores only after the guardian misses the last return', () => {
   }
   assert.equal(rally.progress, 1)
   assert.equal(returned, 2)
+})
+
+test('the Memory Wall runs every runway with steering alone and ignores jumps and braking', () => {
+  for (const level of levels)
+    for (const chase of courses[level].chases) {
+      const g = started(level)
+      g.p = { x: chase.x, y: chase.y, z: chase.z + 0.1 }
+      g.land(chase.start)
+      g.chase.step(g)
+      let turned = false
+      while (g.chase.active) {
+        const row = g.course.rings.find((q) => q.z > g.p.z - 0.6 && q.z < chase.end)
+        const dx = (row?.x ?? chase.x) - g.p.x - (g.v.x * Math.abs(g.v.x)) / 210
+        g.step({ x: Math.abs(dx) > 0.3 ? Math.sign(dx) : 0, z: -1, jump: true, brake: true, gather: true })
+        turned ||= Math.abs(g.p.x - chase.x) > 3
+        assert.ok(g.ground && g.tick < 12 * HZ, level)
+        assert.equal(g.p.y, chase.y)
+        assert.ok(!g.events.some((e) => ['crash', 'recover', 'jump'].includes(e.type)), level)
+      }
+      assert.ok(turned && g.events.some((e) => e.type === 'outrun'), level)
+    }
+})
+
+test('eight threads form a single-use shield and extend Warp Pop during a boss wave', () => {
+  for (const count of [7, 8]) {
+    const g = ring('tesla')
+    const b = g.boss
+    g.lanes = g.awake = count
+    b.hits = b.spec.hp
+    b.lastHit = b.age
+    run(g, 65)
+    assert.equal(b.act, 2)
+    assert.equal(b.crewShield, count === 8)
+    assert.equal(g.hammer, count === 8)
+    const foes = g.encounters.foes
+    foes.list = spawn({ kind: 'conflict', ...g.p, z: g.p.z - 7 })
+    foes.pop(g)
+    assert.equal(foes.list[0].dead, count === 8)
+    const before = g.lanes
+    b.damageFrom(g)
+    assert.equal(g.lanes, before - (count === 8 ? 0 : 2))
+    assert.ok(!b.crewShield)
+    b.age += 73
+    b.damageFrom(g)
+    assert.equal(g.lanes, before - (count === 8 ? 2 : 4))
+  }
+})
+
+test('both sides of every fork carry the warp to the same checkpoint with different rewards', () => {
+  for (const level of ['ampere', 'rubin', 'fermi', 'maxwell', 'pascal', 'ada'] as const) {
+    const paths = new Set()
+    for (const side of [-1, 1]) {
+      const g = started(level)
+      const hub = g.course.terrain.find((s) => s.id === 'hub1')!
+      g.p = { ...hub, x: hub.x + side * 4 }
+      g.land(hub)
+      g.lanes = g.awake = 32
+      while (g.anchor.id !== 'spillway') {
+        g.step({ z: 1 })
+        if (g.ground.endsWith('Chute')) paths.add(g.ground)
+        assert.ok(g.tick < 5 * HZ, level)
+      }
+      assert.equal(g.crystals.size, g.clone ? 2 : 5, level)
+      assert.equal(g.lanes, 32)
+    }
+    assert.deepEqual(paths, new Set(['goldChute', 'mintChute']), level)
+  }
 })

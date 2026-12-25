@@ -4,7 +4,6 @@ import { Chain } from '../src/chain.ts'
 import { courses, levels } from '../src/levels.ts'
 import { matrixCell } from '../src/matrix.ts'
 import { Game } from '../src/sim.ts'
-import { frames, rail } from './routes.ts'
 
 test('matrix floors show row-by-column products and leave their input strips inactive', () => {
   for (const level of levels) {
@@ -82,13 +81,18 @@ test('only contact counts, and a matrix hit on touchdown cannot rescue that same
   assert.equal(new Chain().update(g), false)
 })
 
-test('the Hopper rail route can trigger both floors independently', () => {
+test('both Hopper matrix floors trigger independently on a +4 landing', () => {
   const g = new Game()
   const hits = []
-  for (const input of frames(rail)) {
-    g.step(input)
+  for (const { deck, pattern, width, depth } of g.course.matrices.values()) {
+    const row = pattern.cells.findIndex((line) => line.includes(4))
+    const col = pattern.cells[row].indexOf(4)
+    g.ground = ''
+    g.p = { x: deck.x + ((col - 3) * width) / 8, y: deck.y + 0.01, z: deck.z - ((row - 3) * depth) / 8 }
+    g.v = { x: 0, y: -4, z: 0 }
+    g.step({ z: 1 })
     if (g.events.some((event) => event.type === 'matrix')) hits.push(g.ground)
-    if (g.p.z > 120) break
+    assert.equal(g.shared, 4)
   }
   assert.deepEqual(hits, ['bus', 'bank'])
 })

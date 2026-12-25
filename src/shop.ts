@@ -108,8 +108,10 @@ export function crystalShop(storage: Storage, onClose: () => void) {
     el('looks').append(btn)
   }
   equip.onclick = () => {
+    storage.refreshWallet()
     if (wallet.equip(who, selected))
       save(selected + ' equipped for ' + (who === 'you' ? '07' : 'your friends') + '.')
+    else update()
   }
   for (const key of Object.keys(upgrades) as Upgrade[]) {
     const { title, detail, icon } = upgrades[key]
@@ -124,7 +126,9 @@ export function crystalShop(storage: Storage, onClose: () => void) {
       detail +
       '</small></div><button></button>'
     row.querySelector('button')!.onclick = () => {
+      storage.refreshWallet()
       if (wallet.upgrade(key)) save(title + ' upgraded to level ' + wallet[key] + '.')
+      else update()
     }
     el('upgrades').append(row)
   }

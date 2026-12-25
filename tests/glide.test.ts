@@ -5,7 +5,9 @@ import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 import { Chain } from '../src/chain.ts'
 import { Demonstration, Student, train } from '../src/student.ts'
-import { frames, wings } from './routes.ts'
+import { frames } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+const { wings } = routes
 
 function launch(g: Game, index = 0) {
   const path = g.paths[index]
@@ -42,7 +44,8 @@ for (const level of levels) {
         assert.equal(g.anchor.id, g.ground)
         assert.equal(g.shared, perfect ? 4 : 0)
         assert.ok(g.awake <= 32)
-        assert.equal(g.awake, g.lanes)
+        if (perfect) assert.equal(g.awake, g.lanes)
+        else assert.ok(g.lanes < g.awake)
         times.push(g.tick)
       }
       assert.ok(times[0] > times[1] + HZ)

@@ -54,6 +54,27 @@ export function tagMechanisms(model: T.Object3D, level: Level) {
       if (node.name.includes('Brow')) node.position.y = 0.79
     }
   }
+  if (level === 'turing' || level === 'kepler') {
+    const mask = model.getObjectByName(level + 'Head')!
+    const moth = level === 'turing'
+    for (const node of mask.children.slice()) {
+      if (!(node instanceof T.Mesh)) continue
+      const { x, y, z } = node.position
+      const material = node.material.name
+      if (y < -1.25 || (moth && material === 'Gilt' && y < -0.4 && z > 1.8)) mask.remove(node)
+      if (Math.abs(x) < 0.5 || Math.abs(y) > 0.35 || z < 1.7) continue
+      if (material === level + ' glow') {
+        node.geometry = moth ? new T.IcosahedronGeometry(0.73, 1) : new T.TorusGeometry(0.68, 0.13, 10, 36)
+        node.scale.set(moth ? 0.85 : 1, moth ? 1.26 : 1, 0.65)
+        node.rotation.set(0, 0, moth ? -Math.sign(x) * 0.29 : 0)
+        node.position.set(Math.sign(x) * 0.86, 0, 2.05)
+      }
+      if (material === 'Hot pixel') {
+        node.position.z = 2.57
+        node.scale.multiplyScalar(moth ? 1.24 : 1.55)
+      }
+    }
+  }
   for (const part of model.children) {
     const head = part.name === level + 'Head'
     for (const mesh of part.children) {
@@ -82,7 +103,7 @@ export function expression() {
     const wind = pulse(age, 0, 66, 92, 119)
     const firing = wind * 0.65 + pulse(age, 76, 96, 103, 127) * 0.35
     const aim = b.level === 'ampere' ? pulse(b.phase % 216, 1, 39, 53, 83) : 0
-    const over = b.act === 3 ? 1 : b.act === 2 && b.switching ? rise(h, 12, 105) : 0
+    const over = b.act === 3 ? 1 : b.act === 2 && b.switching ? rise(h, 12, 82) : 0
     const hit = still ? 0 : pulse(h, 0, 6, 24, 76)
     const surprise = still ? 0 : pulse(h, -26, -5, 0, 10)
     const startle = still ? 0 : pulse(h, 20, 45, 56, 85)

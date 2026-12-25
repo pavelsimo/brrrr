@@ -117,10 +117,7 @@ export function battleCamera(
   const opening = b.charging && !still ? 1 - MathUtils.smoothstep(b.charge, 0.6, 0.94) : 0
   if (opening) {
     const advance = MathUtils.smoothstep(b.charge, 0, 0.62)
-    position.lerp(
-      new Vector3(x, y + 7 - 3.6 * advance, -z + 24 - (g.level === 'turing' ? 8 : 15) * advance),
-      opening,
-    )
+    position.lerp(new Vector3(x, y + 7 - 1.65 * advance, -z + 24 - 4.5 * advance), opening)
   }
   // The rear core and flanking enemies need to stay above the HUD even
   // when the player is right up against the guardian.
@@ -134,12 +131,18 @@ export function battleCamera(
   if (overview)
     position.lerp(
       new Vector3(
-        x + shift * 0.5,
-        y + 18 + rear * 0.25 + 2.4 * skirt,
-        -z + (giant ? 26 : 23) + rear * 0.55 + 7 * skirt,
+        x + shift * 0.78,
+        y + 13.4 + rear * 0.32 + 2.4 * skirt,
+        -z + (giant ? 21 : 20) + rear * 0.66 + 7 * skirt,
       ),
       overview,
     )
+  const portrait = MathUtils.smoothstep(1 - camera.aspect, 0, 0.4)
+  if (portrait) {
+    position.x = MathUtils.lerp(position.x, p.x, portrait * 0.76)
+    position.z = MathUtils.lerp(position.z, p.z + 11, portrait * 0.75)
+    position.y = MathUtils.lerp(position.y, y + 13, portrait * 0.8)
+  }
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
   // retreating at full speed must stay above the command at the bottom.
@@ -163,7 +166,7 @@ export function battleCamera(
       close * (g.level === 'pascal' || g.level === 'ampere' ? -0.5 : 0.4),
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
-  if (opening) aim.lerp(new Vector3(x, y + 4, -z - 7), opening)
+  if (opening) aim.lerp(new Vector3(x, y + 1.65, -z - 1), opening)
   if (overview) {
     // Follow the shoulder down as the bull drops into the ring. At
     // the near edge bias the view toward the tail through the pivot.
@@ -171,12 +174,13 @@ export function battleCamera(
     aim.lerp(
       new Vector3(
         x + shift * 0.35,
-        y + (giant ? 3.86 : 2.67) + arrival - 3.23 * skirt,
-        -z + 4 + rear * 0.2 + 1.93 * skirt,
+        y + (giant ? 4.2 : 3.9) + arrival - 3.23 * skirt,
+        -z + 5.2 + rear * 0.2 + 1.93 * skirt,
       ),
       overview,
     )
   }
+  if (portrait) aim.x = MathUtils.lerp(aim.x, p.x, portrait * 0.72)
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   // Keep the pilot between the two thumb controls when flanking a boss.
@@ -187,7 +191,13 @@ export function battleCamera(
   }
   const feet = Math.atan2(camera.position.y - y, camera.position.z - p.z)
   const safe = Math.atan(0.59 * Math.tan(MathUtils.degToRad(camera.fov / 2)))
-  if (!opening) camera.rotation.x = Math.min(camera.rotation.x, safe - feet)
+  camera.rotation.x = Math.min(camera.rotation.x, safe - feet)
+  if (overview && !portrait) {
+    // Tilt up until the nearest core reaches its lower safe margin.
+    const rearCore = Math.atan2(camera.position.y - y, camera.position.z + z - 10)
+    const margin = Math.atan(0.62 * Math.tan(MathUtils.degToRad(camera.fov / 2)))
+    camera.rotation.x = Math.min(camera.rotation.x, margin - rearCore)
+  }
   camera.rotation.x -= impulse * 0.015
   camera.rotation.z = impulse * 0.017 * (b.impact.x < 0 ? -1 : 1)
 }

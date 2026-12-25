@@ -83,7 +83,9 @@ test('a key carries the runner, gives a higher takeoff and settles after the shi
   assert.ok(raised.p.y > low.p.y + 1)
   while (raised.boss.resting) raised.step()
   assert.ok(raised.p.y > raised.boss.center.y + 0.4)
-  for (let i = 0; i < 40; i++) raised.step()
+  // Shield recovery now ends during the return stroke. The deck still
+  // has to settle by the end of its full mechanical cycle.
+  for (let i = 0; i < 256 - restTicks; i++) raised.step()
   assert.equal(raised.p.y, raised.boss.center.y)
   assert.equal(raised.boss.lift, 0)
 })

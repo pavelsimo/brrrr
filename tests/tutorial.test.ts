@@ -43,3 +43,30 @@ test('real-time tutorial never freezes midair and teaches Gather, Warp Pop, and 
   assert.equal(g.boss.spec.hp, 1)
   assert.equal(guide.stage, 'lift')
 })
+
+for (const turn of [180, 195, 550]) {
+  test('the complete tutorial accepts a turn at tick ' + turn + ' and waits for real actions', () => {
+    const g = new Game('hopper')
+    const guide = new Tutorial()
+    const seen = new Set<string>()
+    let ready = 0
+    for (let i = 0; i < 3200; i++) {
+      const stage = guide.stage
+      let action: import('../src/sim.ts').Input = i < turn ? { z: 1 } : i < turn + 90 ? { x: -1 } : { z: 1 }
+      if (stage === 'gather' && g.p.z >= 52.5) {
+        ready++
+        if (ready > 180) action = { z: 1, jump: g.gathering && g.ground === 'bus', gather: true }
+      }
+      if (stage === 'pop') action = { z: 1, jump: g.p.z >= 64 && !!g.ground, gather: g.p.z < 64 }
+      if (stage === 'stomp')
+        action = { z: g.p.z < g.boss.center.z ? 1 : 0, jump: g.p.z > g.boss.center.z - 5 && !!g.ground }
+      g.step(guide.input({ ...action, jumpHeld: !!action.jump }))
+      guide.update(g)
+      for (const event of g.events) seen.add(event.type)
+      if (guide.stage === 'finish') break
+    }
+    assert.ok(ready > 180)
+    for (const event of ['rail', 'warpPop', 'strike', 'clear']) assert.ok(seen.has(event), event)
+    assert.equal(guide.stage, 'finish')
+  })
+}

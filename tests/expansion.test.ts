@@ -165,3 +165,15 @@ test('Turing retracts under an edge rider while the center stays safe', () => {
   }
   assert.equal(edge.ground, 'runway')
 })
+
+test('Kepler accelerates down the ice and keeps the exit speed through takeoff', () => {
+  const g = new Game('kepler')
+  const s = g.course.slides![0]
+  g.ground = s.id
+  g.p = { x: s.endX, y: s.y - s.drop, z: s.end - runout }
+  g.v.z = 16.4
+  for (let i = 0; i < 24; i++) g.step({ z: 1 })
+  assert.ok(g.v.z > 19)
+  for (let i = 0; i < 12; i++) g.step({ z: 1, jump: i === 0, jumpHeld: true })
+  assert.ok(g.v.z > 19 && !g.ground)
+})

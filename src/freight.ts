@@ -65,7 +65,7 @@ export function express(root: T.Group) {
       train.rotation.y = mid.x < 0 ? Math.PI : 0
       const high = launched.path[Math.floor(launched.path.length * 0.91)]
       // Leave headroom for the chase arm as it rises over the landing deck.
-      inbound.position.set(0, Math.max(high.y + 6.95, launched.to.y + 10.4), -high.z)
+      inbound.position.set(0, Math.max(high.y + 6.95, launched.to.y + 15.6), -high.z)
       inbound.rotation.y = train.rotation.y + Math.PI
     }
     if (!launched) return
@@ -74,7 +74,11 @@ export function express(root: T.Group) {
     train.visible = x < 65
     train.position.x = x * Math.cos(train.rotation.y)
     const crossing = elapsed * 46 - 95
-    inbound.visible = launched.to.y > launched.from.y && crossing > -31 && crossing < 63
+    inbound.visible =
+      !launched.from.id.startsWith('railIn') &&
+      launched.to.y > launched.from.y &&
+      crossing > -31 &&
+      crossing < 63
     inbound.position.x = crossing * Math.cos(inbound.rotation.y)
   }
 }

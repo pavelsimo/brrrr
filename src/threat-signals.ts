@@ -52,10 +52,10 @@ export function aimMaterial() {
                   *smoothstep(.69,.75,x)*(1.-smoothstep(.83,.88,x));
     float glow = exp(-7.*(1.-x));
     float line = max(edge,cap);
-    vec3 hot = vec3(1.1,.008,.024);
-    vec3 color = mix(hot,vec3(2.25,.25,.086),max(line,arrows));
+    vec3 hot = vec3(.11,.013,.065);
+    vec3 color = mix(hot,vec3(2.25,1.74,.61),max(line,arrows));
     color = mix(color,vec3(.11,.004,.03),marks);
-    gl_FragColor = vec4(color,.27+.14*glow+.58*line+(.46*arrows+.44*marks)*(1.-line));
+    gl_FragColor = vec4(color,.54+.1*glow+.46*line+(.46*arrows+.44*marks)*(1.-line));
   `)
 }
 
@@ -68,7 +68,7 @@ export function tetherMaterial() {
     float wave = sin(6.283185*x*4. - seconds*8.)*sin(x*3.141593);
     float bolt = y-.48*wave;
     float fuzz = min(.24,fwidth(y)*.42);
-    float core = 1.-smoothstep(.09-fuzz,.17+fuzz,abs(y));
+    float core = 1.-smoothstep(.18-fuzz,.32+fuzz,abs(y));
     float arc = 1.-smoothstep(.018-fuzz,.086+fuzz,abs(bolt));
     float glow = exp(-abs(y)*3.);
     float nodes = pow(max(0.,cos(18.85*x-seconds*6.)),6.);

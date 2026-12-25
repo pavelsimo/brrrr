@@ -486,7 +486,9 @@ export function fallWindow() {
           // A downward tick distinguishes a fall from a successful catch.
           float bar = abs(offset.y + 1.34 - .5*abs(offset.x));
           float down = falling ? 1.-smoothstep(.055,.105,max(bar,abs(offset.x)-.35)) : 0.;
-          float coverage = max(down,body * (.32+.43*line));
+          float rim=falling ? 1.-smoothstep(.055,.105,abs(length(offset)-1.21)):0.;
+          down=max(rim,down);
+          float coverage = max(down,body * (falling ? .88 : .32+.43*line));
           if (coverage < .02) discard;
           gl_FragColor = vec4(mix(vec3(.007,.019,.057),vec3(1.,.32,.055),down),coverage);
           #include <colorspace_fragment>

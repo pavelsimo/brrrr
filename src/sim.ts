@@ -16,7 +16,7 @@ import { Overclock } from './overclock.ts'
 import { liftHeight, liftTicks, liftTravel } from './arena.ts'
 import { Boss } from './boss.ts'
 import { enterTunnel, fly, type TunnelRun } from './tunnel.ts'
-import { section, under, type Slide } from './slides.ts'
+import { section, under, runout, type Slide } from './slides.ts'
 import { docks, hopperRoutes } from './grid.ts'
 import { courses, type Level } from './levels.ts'
 import { Encounters } from './encounters.ts'
@@ -56,7 +56,7 @@ type LandingVote = Point & { risk: number } & (
     { miss: true } | { miss: false; surface: Surface; ticks: number }
   )
 export const jumpBufferTicks = 14
-export type Signal = { type: string; value: number }
+export type Signal = { type: string; value: number; source?: Point }
 export type Run = { ticks: number; lanes: number; trace: number[] }
 export const throughput = (r: Run) => (r.lanes * HZ) / r.ticks
 export const entrance = { x: -2.55, z: -7.9, y: 0.14 }
@@ -75,8 +75,9 @@ const stackJumps = new Map([
 const stackDirection = (pad: Surface, dir: { x: number; z: number }) => (pad === cones[0] ? dir.x : dir.z)
 
 export function direction({ x = 0, z = 0, yaw = 0 }: Input) {
-  const length = Math.hypot(x, z)
-  if (length < 0.2) return { x: 0, z: 0 }
+  const magnitude = Math.hypot(x, z)
+  if (magnitude <= 0.2) return { x: 0, z: 0 }
+  const length = magnitude / Math.min(1, (magnitude - 0.2) / 0.8)
   return {
     x: (x * Math.cos(yaw) + z * Math.sin(yaw)) / length,
     z: (z * Math.cos(yaw) - x * Math.sin(yaw)) / length,
@@ -96,7 +97,7 @@ export function slot(n: number, tight: number) {
   }
 }
 // Read a lateral coordinate from a live lane in the first row. Later rows
-// repeat these columns. A partial warp can only reach as far as its wings.
+// repeat these columns. A partial warp still needs a helper on that side.
 export function shuffleLane(lanes: number, x: number) {
   if (Math.abs(x) < 0.45) return
   const side = x > 0 ? 1 : 0
@@ -143,7 +144,7 @@ export class Game {
   private brake = 0
   gathering = false
   get autoGather() {
-    return !!this.tunnel || this.rail >= 0 || this.railExit
+    return !!this.chase.active || !!this.tunnel || this.rail >= 0 || this.railExit
   }
   get drainingCoherence() {
     return this.gathering && !this.autoGather && !this.clone
@@ -166,8 +167,18 @@ export class Game {
   primed = false
   flow = 0
   warpPopUntil = 0
+  restingTicks = 0
+  safeUntil = 0
   warpPopTick = -999
   warpPops = 0
+  get hammer() {
+    return (
+      this.boss.act === 2 &&
+      !this.boss.switching &&
+      this.lanes >= 8 &&
+      (this.boss.panic?.style === 'wave' || this.boss.panic?.style === 'breakpoints')
+    )
+  }
   get warpPopBoost() {
     return popBoost(this.warpPopUntil - this.tick)
   }
@@ -225,8 +236,15 @@ export class Game {
   // instead of repeatedly damping velocity until the jump collapses.
   private trimJump(v: Point, tick: number) {
     if (this.jumpReleased && Number.isFinite(this.takeoff) && tick - this.takeoff >= 6)
-      v.y = Math.min(v.y, 9.4)
+      // Preserve the assisted first dock, HBM stacks and timed boss counters.
+      v.y = Math.min(
+        v.y,
+        this.boss.active || this.stackTarget || (this.level === 'tesla' && this.lastGround === 'runway')
+          ? 9.4
+          : 6.1,
+      )
   }
+  private coil = ''
   private lastGround = ''
   private stackTarget?: Surface
   shuffle?: { tick: number; lane: number; dx: number; from: Point }
@@ -353,7 +371,7 @@ export class Game {
   }
   get below() {
     if (this.boss.lift) return this.boss.support(this.p)
-    const chute = under(this.course.slides, this.p.z)
+    const chute = under(this.course.slides, this.p.z, this.p.x)
     let support: Surface | undefined
     if (chute) {
       const s = section(chute, this.p.z)
@@ -364,6 +382,14 @@ export class Game {
     return support
   }
   fits(s: Surface, x: number, z = this.p.z) {
+    if (
+      s.mech?.kind === 'belt' &&
+      this.course.terrain.some(
+        (q) =>
+          q !== s && q.mech?.kind === 'belt' && q.y === s.y && q.z === s.z && on({ x, y: s.y, z }, q, 0.32),
+      )
+    )
+      return true
     // Tesla's two launch docks share a continuous floor at x = 0.
     // Mirror each follower onto the pilot's half for both forecast and landing.
     if (this.level === 'tesla' && (s.id === 'west' || s.id === 'east')) x = Math.sign(s.x) * Math.abs(x)
@@ -372,6 +398,10 @@ export class Game {
   // The HBM pads are about half a running jump apart. Ease off as we
   // approach the next center, leaving room to steer within the landing.
   private steerAir(p: Point, v: Point, speed: number) {
+    if (Number.isFinite(this.takeoff) && this.level === 'pascal' && /^(piston|ledge)/.test(this.lastGround))
+      speed = Math.min(9, speed)
+    if (Number.isFinite(this.takeoff) && this.level === 'kepler' && this.lastGround.startsWith('slide'))
+      speed = Math.max(speed, this.iceExit)
     const pad = this.stackTarget
     const dir = this.steering
     if (!pad) return steer(v, dir, speed)
@@ -379,14 +409,21 @@ export class Game {
     const z = pad.z - p.z + dir.z * 0.5
     steer(v, { x, z }, Math.min(5, Math.max(8.5, speed) / Math.hypot(x, z)))
   }
+  // Keep the boost pickup active, but delay the extra air speed until
+  // the second drum fires. Apply the same rule to the landing preview.
+  private airSpeed(effect: typeof this.encounters.effect, brake: number, flow: number, pop: number) {
+    const paired =
+      (this.level === 'volta' && this.coil === 'coilC') || this.coil === 'winch' || this.coil === 'hoist'
+    return runningSpeed(paired && effect === 'cache' ? null : effect, brake, flow, pop)
+  }
   // The HUD and the world marker can read the same forecast every frame.
-  // Limit it to player jumps, including the remainder of an active shuffle.
+  // Coil arcs start with a short ballistic section before air steering returns.
   get landingVote(): LandingVote | undefined {
     if (
-      (!Number.isFinite(this.takeoff) && !this.shuffle) ||
+      (!Number.isFinite(this.takeoff) && !this.shuffle && !this.coil) ||
       this.finished ||
       this.ground ||
-      this.flight ||
+      (this.flight && !this.coil) ||
       this.railExit ||
       this.rail >= 0 ||
       this.tunnel ||
@@ -438,7 +475,8 @@ export class Game {
       brake = fold(brake, this.braking)
       this.trimJump(v, tick)
       flow = decayFlow(flow, this.braking)
-      this.steerAir(p, v, runningSpeed(effect, brake, flow, popBoost(this.warpPopUntil - tick)))
+      if (n > this.flight)
+        this.steerAir(p, v, this.airSpeed(effect, brake, flow, popBoost(this.warpPopUntil - tick)))
       Object.assign(before, p)
       move(p, v, before, tick, this.shuffle, this.hopper, false)
       if (n >= this.detach) {
@@ -455,7 +493,7 @@ export class Game {
         tops.push(...lifts)
       }
       let hit = contact(p, v, before, tops, lifts, old, -1, false, this.level === 'pascal')
-      const chute = under(this.course.slides, p.z)
+      const chute = under(this.course.slides, p.z, p.x)
       if (chute && v.y <= 0) {
         const floor = section(chute, p.z)
         if (on(p, floor) && before.y >= floor.y - 0.001 && p.y <= floor.y) hit = floor
@@ -512,7 +550,10 @@ export class Game {
   emit(type: string, value = 0) {
     this.events.push({ type, value })
   }
+  recoveries = 0
   recover(lost = 0) {
+    this.recoveries++
+    this.fallWarned = false
     const { x, z, y, id } = this.anchor
     this.p = { x, z, y }
     this.v = { x: 0, z: 0, y: 0 }
@@ -528,16 +569,18 @@ export class Game {
     this.glide = undefined
     this.split = undefined
     this.wideJump = undefined
+    this.coil = ''
     this.takeoff = -Infinity
     this.stackTarget = undefined
     this.shuffle = undefined
     this.breakers.reset()
     this.encounters.foes.calm(this)
     this.touched.clear()
-    this.chase.reset(this)
+    this.chase.reset()
     this.hold = 0
     this.flow = Math.max(0, this.flow - 0.5)
     this.warpPopUntil = 0
+    this.safeUntil = this.tick + HZ
     this.branch = undefined
     this.emit('recover', lost)
   }
@@ -545,6 +588,7 @@ export class Game {
     this.stackTarget = undefined
     this.ground = ''
     this.buffer = this.coyote = 0
+    this.coil = ''
     this.takeoff = power === jump ? this.tick : -Infinity
     this.wideJump =
       power === jump &&
@@ -599,14 +643,25 @@ export class Game {
   }
   // The slope supplies forward momentum. Steering stays in the player's
   // hands. No rail snapping or automatic recovery at the outer edges.
+  private fallWarned = false
+  private iceExit = 0
   descend(s: Slide, steer: number) {
     const { p, v } = this
     const before = { ...p }
-    v.z = approach(v.z, 16 - 6 * this.brake, dt * 22)
+    const descent = Math.min(1, Math.max(0, (p.z - s.z) / (s.end - s.z - runout)))
+    const pace = this.level === 'kepler' ? 16.5 + 3.5 * descent : 16
+    v.z = approach(v.z, pace - 6 * this.brake, dt * 22)
+    this.iceExit = v.z
     v.x = approach(v.x, steer * 11, dt * 57)
     p.z += v.z * dt
     p.x += v.x * dt
     const floor = section(s, p.z)
+    if (s.id.endsWith('Chute')) {
+      // Bank with the chosen slide. Neutral steering glides back to
+      // its center, while deliberate steering can still leave the edge.
+      p.x += floor.x - section(s, before.z).x
+      if (!steer) p.x += (floor.x - p.x) * 4 * dt
+    }
     p.y = floor.y
     v.y = 0
     this.coyote = 12
@@ -626,11 +681,15 @@ export class Game {
       this.boss.step(this)
       return
     }
+    if (this.chase.active) i = { x: i.x }
     const dir = direction(i)
     this.steering = dir
+    this.restingTicks = this.currentSpeed < 0.01 && this.tick ? this.restingTicks + 1 : 0
     this.jumpReleased = i.jumpHeld === false
     if (!this.tick && !dir.x && !dir.z && !i.jump) return
     if (this.ascending) i = {}
+    // A speed burst needs an open formation. Folding again trades away its remaining thrust.
+    if (i.gather && !this.gathering && this.warpPopUntil > this.tick) this.warpPopUntil = 0
     this.gatherPressed = !!i.gather && !this.gathering
     if (this.gatherPressed) this.tapAt = this.tick
     const wantGather = !!i.gather && this.coherence.overheat === 0
@@ -638,13 +697,13 @@ export class Game {
     this.gathering = wantGather
     this.primed = this.gathering && !!this.ground
     const automatic = this.autoGather
-    this.braking = !!i.brake
+    this.braking = !!i.brake && !(i.jump && this.canShuffle)
     // Ease back into running at a rail, tunnel or airborne route's handoff.
     this.brake = fold(this.brake, this.braking || automatic || !!this.glide || !!this.split)
     const tight = automatic || this.gathering
     this.tight = fold(this.tight, tight)
     if (this.tick % sampleInterval === 0)
-      this.trace.push(...[this.p.x, this.p.z, this.p.y].map((n) => Math.round(n * 100)))
+      this.trace.push(...[this.p.x, this.p.z, this.p.y].map((n) => Math.round(n * 100) || 0))
     const transfer = !i.jump && i.gather && dir.x > 0.45 && this.overclock?.canCross(this)
     this.tick++
     this.fallen = this.fallen.filter((q) => this.tick - q.tick < 90)
@@ -691,6 +750,11 @@ export class Game {
         this.v.z = Math.max(0, dir.z) * speed
         this.after()
       }
+      return
+    }
+    if (this.chase.active) {
+      this.wideJump = undefined
+      this.chase.drive(this, dir.x)
       return
     }
     if (this.tunnel) {
@@ -743,15 +807,23 @@ export class Game {
       if (ride) return this.startRide(ride)
     }
     const catapult = this.hopper && ['02', '06'].includes(this.ground) && dir.z > 0.92
-    const surf = this.level === 'ampere' && this.ground.startsWith('carrier') && i.gather && dir.z > 0.7
+    const ferry = this.level === 'ampere' && this.ground.startsWith('k0xf')
+    const surf =
+      (ferry || (this.level === 'ampere' && this.ground.startsWith('carrier'))) && i.gather && dir.z > 0.7
     this.hold = catapult || surf ? this.hold + 1 : 0
     if (!i.jump && this.hold >= (catapult ? 14 : 23)) {
-      const id = catapult ? '04' : this.ground === 'carrier' ? 'sync' : 'merge'
+      const id = ferry ? 'hub0' : catapult ? '04' : this.ground === 'carrier' ? 'sync' : 'merge'
       return this.startRide({
         from: { ...this.p },
         to: this.course.terrain.find((s) => s.id === id)!,
         kind: catapult ? 'catapult' : 'slipstream',
-        duration: catapult ? 93 : this.ground === 'carrier2' ? 135 : 88,
+        duration: ferry
+          ? Math.max(50, Math.round((this.course.terrain.find((s) => s.id === id)!.z - this.p.z) * 5))
+          : catapult
+            ? 93
+            : this.ground === 'carrier2'
+              ? 135
+              : 88,
         start: this.tick,
       })
     }
@@ -763,9 +835,13 @@ export class Game {
       p.y += this.lifts[lift].y - old[lift].y
     }
     if (i.jump) {
-      const lane = this.canShuffle && shuffleLane(this.lanes, dir.x)
+      const lane =
+        i.brake &&
+        this.canShuffle &&
+        shuffleLane(this.lanes, Math.sign(dir.x) * Number(Math.abs(dir.x) > 0.21))
       if (lane) {
-        this.shuffle = { tick: this.tick, lane, dx: slot(lane, this.tight).x, from: { ...p } }
+        this.shuffle = { tick: this.tick, lane, dx: Math.sign(dir.x) * 3.88, from: { ...p } }
+        this.coil = ''
         this.takeoff = -Infinity
         this.shuffles++
         this.buffer = 0
@@ -845,7 +921,11 @@ export class Game {
       p.x += belt.x * dt
       p.z += belt.z * dt
     }
-    const target = runningSpeed(this.encounters.effect, this.brake, this.flow, this.warpPopBoost)
+    if (this.boss.launched && this.boss.launchAge < 55 && this.boss.level === 'pascal') {
+      // The piston carriage absorbs a late reversal on the way up.
+      this.steering = { ...dir, z: Math.max(0, dir.z) }
+    }
+    const target = this.airSpeed(this.encounters.effect, this.brake, this.flow, this.warpPopBoost)
     if (this.flight > 0) this.flight--
     else if (!grounded) {
       if (this.stackTarget && (this.shuffle || stackDirection(this.stackTarget, dir) < -0.45))
@@ -854,11 +934,17 @@ export class Game {
       this.steerAir(p, v, target)
     } else {
       // Leave time to line up the next hop before running off a short pad.
-      const pace = this.ground.startsWith('cone') ? 4.5 : target
+      const pace = this.ground.startsWith('cone')
+        ? 4.5
+        : slide && this.level === 'kepler'
+          ? Math.max(this.iceExit, target)
+          : target
       steer(v, dir, pace, this.boss.active && this.level === 'kepler' ? 23 : 88)
     }
     if (this.buffer && this.coyote) {
       this.launch(jump)
+      // Hydraulic decks add enough lift to climb even near the bottom of a stroke.
+      if (this.level === 'pascal' && /^(piston|ledge)/.test(this.lastGround)) v.y = 25
       const pad = this.hopper && stackJumps.get(this.lastGround)
       if (pad && stackDirection(pad, dir) > 0.45) this.stackTarget = pad
     }
@@ -898,7 +984,7 @@ export class Game {
       const plate = this.boss.support(p)
       if (this.ground === 'dome' || p.y <= plate.y) hit = plate
     }
-    const chute = under(this.course.slides, p.z)
+    const chute = under(this.course.slides, p.z, p.x)
     if (chute && v.y <= 0) {
       const floor = section(chute, p.z)
       if (on(p, floor) && before.y >= floor.y - 0.001 && p.y <= floor.y) {
@@ -919,6 +1005,17 @@ export class Game {
       }
     } else this.ground = ''
     this.encounters.touch(this, before)
+    if (
+      this.v.y < 0 &&
+      !this.ground &&
+      this.fell(this.p, 3) &&
+      !this.fallWarned &&
+      !this.below &&
+      !under(this.course.slides, this.p.z, this.p.x)
+    ) {
+      this.fallWarned = true
+      this.emit('fall')
+    }
     if (this.fell()) {
       const lost = this.lose(fallCost, false)
       this.recover(lost)
@@ -934,7 +1031,7 @@ export class Game {
       if (!passes(p.x)) {
         p.z = gate.z - 0.01
         v.z = 0
-      } else if (!forecast) this.checkFormation(passes)
+      } else if (!forecast && this.tick >= this.safeUntil) this.checkFormation(passes)
     }
   }
   // Test the spread formation at the same landing line as checkFormation.
@@ -969,7 +1066,8 @@ export class Game {
       return
     }
   }
-  private fell({ y, z } = this.p) {
+  private fell({ y, z } = this.p, margin = 0) {
+    y -= margin
     if (this.anchor.id === 'dome') return y < this.anchor.y - 7
     if (this.hopper) return y < -8 || (z > 40 && y < 8) || (z > 28 && y < -3.7)
     // A jump off a descending rail can start far below its checkpoint.
@@ -977,6 +1075,8 @@ export class Game {
     return y < (drop?.to.y ?? this.anchor.y) - 7
   }
   land(s: Surface) {
+    this.fallWarned = false
+    this.coil = ''
     this.takeoff = -Infinity
     this.stackTarget = undefined
     this.shuffle = undefined
@@ -995,7 +1095,7 @@ export class Game {
     }
     p.y = s.y
     v.y = 0
-    const enteringUniform = s.id.startsWith('uniform') && this.ground !== s.id
+    const enteringStrip = this.ground !== s.id && !!s.w && s.w < 6.5 && !s.mech && (s.d ?? 0) >= 13
     this.ground = s.id
     if (s.id === 'elevator') {
       this.liftAge = 0
@@ -1021,6 +1121,7 @@ export class Game {
         this.emit('dock', Number(this.dock))
       }
     }
+    if (this.level === 'fermi' && /^k3x[0-7]$/.test(s.id) && impact) this.emit('note', Number(s.id.slice(-1)))
     if (this.level === 'fermi' && s.id.startsWith('bank')) {
       const key = Number(s.id.slice(4))
       const bit = 1 << key
@@ -1039,6 +1140,7 @@ export class Game {
       v.z = 12
       this.flight = 25
       this.launch(boost)
+      this.coil = s.id
       return
     }
     if (s === vent) {
@@ -1057,7 +1159,7 @@ export class Game {
       this.branch = undefined
       this.emit('rejoin')
     }
-    if ((impact || enteringUniform) && s.id !== 'dome') {
+    if ((impact || enteringStrip) && s.id !== 'dome') {
       // Each row follows 07 over the lip. Test its lateral clearance at the
       // landing line so a back row isn't penalized for arriving a beat later.
       this.checkFormation((x) => this.fits(s, x))
@@ -1122,7 +1224,7 @@ export class Game {
 export class Clock {
   fraction = 0
   advance(elapsed: number, run: () => void) {
-    this.fraction += Math.min(8, elapsed * HZ)
+    this.fraction += Math.min(HZ / 4, elapsed * HZ)
     while (this.fraction >= 1 - 1e-9) {
       run()
       this.fraction -= 1

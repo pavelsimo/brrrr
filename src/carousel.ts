@@ -25,7 +25,7 @@ const wrap = (n: number) => ((n % size) + size) % size
 export const preview = (id: Level) => import.meta.env.BASE_URL + 'previews/' + id + '.webp'
 export const accent = (id: Level) => '#' + courses[id].color.toString(16).padStart(6, '0')
 
-export function coursePicker(storage: Storage, launch: (id: Level) => void) {
+export function coursePicker(storage: Storage, launch: (id: Level) => void, warm: (id: Level) => void) {
   let selected = 0
   const play = () => launch(levels[selected])
   const worldOf = (id: Level) => worlds.find((world) => world.courses.some((course) => course === id))!
@@ -65,6 +65,7 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
     if (list.contains(document.activeElement)) el('play').focus({ preventScroll: true })
     selected = wrap(index)
     const id = levels[selected]
+    warm(id)
     const active = worldOf(id)
     selectors.forEach((button, i) => button.setAttribute('aria-pressed', String(worlds[i] === active)))
     dialog.style.setProperty('--chip', accent(id))
@@ -99,7 +100,7 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
   el('prevCourse').onclick = () => move(-1)
   el('nextCourse').onclick = () => move(1)
   el('play').onclick = play
-  dialog.onkeydown = (e) => {
+  el('freePlay').onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
@@ -110,7 +111,11 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
   let wheel = 0,
     lastWheel = -Infinity
   dialog.onwheel = (e) => {
-    if (e.ctrlKey || (dialog.scrollHeight > dialog.clientHeight && Math.abs(e.deltaY) > Math.abs(e.deltaX)))
+    if (
+      el('freePlay').hidden ||
+      e.ctrlKey ||
+      (dialog.scrollHeight > dialog.clientHeight && Math.abs(e.deltaY) > Math.abs(e.deltaX))
+    )
       return
     e.preventDefault()
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
@@ -154,8 +159,10 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
   )
 
   function open(level: Level, running: boolean) {
-    dialog.classList.toggle('still', storage.settings.reduced)
     cards.forEach((card, i) => {
+      // Offscreen cards can stay lazy indefinitely in a wrapped carousel.
+      // Start their fetches only once Free Play is opened.
+      card.querySelector('img')!.loading = 'eager'
       const goals = storage.goals(levels[i])
       showMedals(card.querySelector('.medals')!, goals)
       markers[i].classList.toggle(
@@ -170,7 +177,6 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void) {
     el('medalTotal').textContent = total + ' / ' + levels.length * 3
     el('warning').hidden = !running
     select(levels.indexOf(level))
-    dialog.showModal()
     el('play').focus({ preventScroll: true })
   }
   return { open, move, play }

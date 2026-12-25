@@ -47,6 +47,9 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
     }
   }
 
+  const nearby = voice(band(3))
+  const cooling = voice(band(1.5))
+  const intake = voice(band(1.6))
   const air = voice(band(0.82))
   const coil = voice(band(4.5))
   const whir = voice(motor)
@@ -65,6 +68,22 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
     // Let jumps breathe at the apex. Gathering the formation zips the
     // filter up as the wings fold and back down as they fan out.
     const rush = rail >= 0 ? 0.075 : tunnel ? 0.082 : 0.036 * speed * speed + 0.078 * lift
+    const danger = g.chase.active ? Math.max(0, 1 - g.chase.gap(g) / 32) : 0
+    let nearest = 144,
+      side = 0
+    for (const enemy of g.encounters.foes.list) {
+      if (enemy.dead) continue
+      const dx = enemy.p.x - g.p.x
+      const distance = dx * dx + (enemy.p.z - g.p.z) ** 2 + (enemy.p.y - g.p.y) ** 2
+      if (distance < nearest) {
+        side = Math.tanh(dx / 4)
+        nearest = distance
+      }
+    }
+    const proximity = 1 - Math.sqrt(nearest) / 12
+    nearby(540 + proximity * 890, proximity * 0.11, side)
+    cooling(310 + 45 * Math.sin(g.tick / 100), 0.036 + 0.012 * Math.sin(g.tick / 77))
+    intake(160 + danger * 590, danger * 0.33)
     air(320 + 650 * speed + 520 * lift + 1800 * fold * tight, rush + 0.087 * fold, bank * 0.34)
 
     if (g.overclock) {
@@ -113,7 +132,7 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
     // Same timetable as freight.ts. Each five-car train sweeps past in
     // stereo. Signed radial speed drops the pitch as it recedes.
     const elapsed = rail / link.speed
-    const inbound = elapsed > 1.72 && link.to.y > link.from.y
+    const inbound = !link.from.id.startsWith('railIn') && elapsed > 1.72 && link.to.y > link.from.y
     const mid = link.path[Math.floor(link.path.length * 0.48)]
     const direction = (mid.x < 0 ? -1 : 1) * (inbound ? -1 : 1)
     const cab = inbound ? elapsed * 46 - 95 : elapsed * 42 - 30

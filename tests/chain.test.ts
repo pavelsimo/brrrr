@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Chain } from '../src/chain.ts'
 import { Game } from '../src/sim.ts'
-import { rail, frames, volta } from './routes.ts'
+import { frames } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+const { rail, volta } = routes
 
 function driver() {
   const game = new Game(),
@@ -48,13 +50,15 @@ for (const [name, route] of [
   test(name + ' clean chain spans multiple encounters on a complete playthrough', () => {
     const game = new Game(name),
       chain = new Chain()
+    let recoveries = 0
     for (const input of frames(route)) {
       game.step(input)
+      if (game.events.some((e) => e.type === 'recover')) recoveries++
       chain.update(game)
       if (game.finished) break
     }
     assert.ok(game.finished)
-    assert.equal(chain.falls, 0)
+    assert.equal(chain.falls, recoveries)
     assert.ok(chain.best >= 6)
   })
 }

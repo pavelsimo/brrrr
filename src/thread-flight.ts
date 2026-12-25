@@ -112,15 +112,11 @@ export class ThreadFlight {
     // Separate ignition times. The last row hangs back, then fires hard
     // enough to pass its mark. Leave the projected lateral slots alone.
     if (this.land < 0.36) f.jet = pulse(this.land - late * 0.5, 0.21) * 0.74
-    const room = smoothstep(size, 0.35, 0.71)
-    const reachOut = 0.32 + 0.68 * room
     if (this.launch < 0.52) {
       const leap = this.launch - late * 0.68
       const push = pulse(leap, 0.18 + 0.08 * pace)
       const catchUp = pulse(leap - 0.08, 0.245)
       f.jet = Math.max(push, f.jet)
-      f.arms += reachOut * (0.44 * push + 0.87 * catchUp)
-      f.swing += side * reachOut * (0.91 * push - 0.37 * catchUp)
       f.y += push * (0.11 + 0.33 * pace) - 0.11 * catchUp
       f.back += (0.24 + 0.21 * lean) * (push - catchUp)
       f.roll += side * (0.25 + 0.29 * lean) * (push - catchUp * 0.76)
@@ -140,8 +136,6 @@ export class ThreadFlight {
       f.yaw += lean * look * 0.55
       f.open *= 1 - flare * pace * 0.62
       f.jet = Math.max(f.jet, flare * (0.38 + 0.36 * lean))
-      f.arms += reachOut * (0.42 * look + (1.13 + 0.6 * lean) * flare)
-      f.swing += side * reachOut * (0.57 * look - 0.49 * flare)
     }
     if (!this.weight) return
 
@@ -204,8 +198,6 @@ export class ThreadFlight {
     f.roll -= side * 0.71 * snap
     f.y += snap * (0.34 + 0.48 * pace)
     f.jet = Math.max(f.jet, read * (0.06 + 0.83 * brake + 0.62 * kick), snap * 0.61)
-    f.arms = lerp(f.arms, 1.32 + 0.65 * brake + 0.42 * coast, read)
-    f.swing = lerp(f.swing, front ? side * (0.74 - brake) : 1.05 * Math.sin(age * 29 + n), read)
     f.stretch = lerp(f.stretch, 0.22 * tip - 0.27 * brake + 0.19 * kick, read)
     f.flick = lerp(f.flick, side * (1.14 * coast - 0.62 * brake), read)
     f.open = lerp(f.open, 1.32 - 1.05 * brake - 0.64 * kick, read)

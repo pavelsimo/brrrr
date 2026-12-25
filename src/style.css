@@ -1557,16 +1557,15 @@ body.brrrr:not(:has(dialog[open]))::before {
   }
 }
 
-/* Keep the clear window aligned with View.reflect(). The bezel and
-   proximity lights extend outside the viewport, away from the chase. */
 #wall {
   --alarm: #ffbe50;
   position: fixed;
   z-index: 2;
   top: 74px;
-  left: 50%;
-  width: min(420px, 40vw);
-  aspect-ratio: 3.2;
+  left: 23%;
+  width: clamp(148px, 37vw, 240px);
+  height: 32px;
+  background: #080f24eb;
   transform: translateX(-50%);
   container-type: inline-size;
   border: 2px solid #060d21;
@@ -1578,16 +1577,12 @@ body.brrrr:not(:has(dialog[open]))::before {
     inset 0 0 22px #0e021466;
   pointer-events: none;
 }
-/* Low graphics keeps the distance and lights without a second 3D pass. */
-#wall.compact {
-  height: 32px;
-  max-width: 240px;
-  background: #080f24eb;
-}
-#wall.compact span,
-#wall.compact b {
-  bottom: 0;
-  height: 100%;
+
+@media (min-width: 980px) and (min-height: 481px) {
+  #wall {
+    left: 17%;
+    width: 240px;
+  }
 }
 #wall.near {
   --alarm: #ff5262;
@@ -1618,11 +1613,11 @@ body.brrrr:not(:has(dialog[open]))::before {
 #wall span,
 #wall b {
   position: absolute;
-  bottom: -12px;
+  bottom: 0;
   display: flex;
   align-items: center;
-  font: italic 900 clamp(11px, 4.65cqw, 18px)/1 var(--display);
-  height: 1.65em;
+  font: italic 900 clamp(11px, 5.6cqw, 18px)/1 var(--display);
+  height: 100%;
   white-space: nowrap;
 }
 #wall span {
@@ -1652,7 +1647,6 @@ body.brrrr:not(:has(dialog[open]))::before {
   border-bottom: 2px solid #12102180;
   color: #120b20;
   font-size: clamp(15px, 6.4cqw, 26px);
-  height: 1.24em;
   font-variant-numeric: tabular-nums;
 }
 @container (max-width: 206px) {
@@ -1663,8 +1657,8 @@ body.brrrr:not(:has(dialog[open]))::before {
 @media (max-height: 480px) {
   #wall {
     top: 8px;
-    left: 40%;
-    width: min(420px, 27vw);
+    left: 32%;
+    width: clamp(142px, 27vw, 240px);
   }
   body:has(#wall:not([hidden])) #comms {
     top: max(72px, 26px + 8.44vw);
@@ -1688,19 +1682,21 @@ body.brrrr:not(:has(dialog[open]))::before {
   }
 }
 @media (min-height: 481px) and (max-width: 680px) {
-  /* On phones the mirror needs a row to itself. */
+  #wall {
+    left: max(86px, 23%);
+  }
   body:has(#wall:not([hidden])) {
-    --below-mirror: calc(94px + 12.5vw);
+    --below-wall: 118px;
   }
   body:has(#wall:not([hidden])) #comms,
   .touch:has(#wall:not([hidden])) .warp {
-    top: var(--below-mirror);
+    top: var(--below-wall);
   }
   body:has(#wall:not([hidden])) #comms {
     max-width: min(49vw, 100vw - 2 * var(--pad) - 154px);
   }
   body:has(#wall:not([hidden])) #effect {
-    top: calc(var(--below-mirror) + 52px);
+    top: calc(var(--below-wall) + 52px);
   }
 }
 #health i.panic {
@@ -1755,4 +1751,41 @@ body.brrrr:not(:has(dialog[open]))::before {
     flex: none;
     gap: 4px;
   }
+}
+#failure {
+  position: fixed;
+  z-index: 100;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px;
+  background: #101a32;
+  color: white;
+  border: 1px solid #ffc45a;
+}
+#failure button {
+  margin-left: 12px;
+  padding: 12px;
+  color: #06122b;
+  background: var(--gold);
+}
+
+@media (min-width: 1920px) and (min-height: 1000px) {
+  body:not(.touch) > :is(header, footer, #split, #effect, #session, #boss, #rush) {
+    zoom: clamp(1, min(calc(100vw / 1800px), calc(100vh / 980px)), 2.25);
+  }
+}
+
+#courseLoad {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  padding: 45vh 0 0;
+  text-align: center;
+  background: #080f24eb;
+  color: #b6ffe8;
+  font:
+    700 clamp(24px, 4vw, 46px) 'Barlow Condensed',
+    sans-serif;
+  pointer-events: none;
 }

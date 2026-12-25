@@ -2,7 +2,7 @@ import { HZ } from './course.ts'
 import type { Level } from './levels.ts'
 
 // Gold medal time target (seconds) and Clean Chain target per course.
-// Runs last 65–120 seconds: long set pieces, then a three-act guardian.
+// Runs last 60–120 seconds: long set pieces, then a three-act guardian.
 export const targets: Record<Level, [number, number]> = {
   tesla: [80, 18],
   hopper: [76, 20],
@@ -15,7 +15,7 @@ export const targets: Record<Level, [number, number]> = {
   pascal: [120, 22],
   turing: [112, 26],
   blackwell: [106, 26],
-  ada: [90, 24],
+  ada: [96, 24],
 }
 
 export function paceTarget(level: Level) {

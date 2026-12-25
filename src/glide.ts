@@ -1,7 +1,7 @@
 import { HZ, speed, type Point, type Surface } from './course.ts'
 import type { Game, Input } from './sim.ts'
 
-// A wing pad launches only with a fresh Gather tap on the deck, then Jump. Both
+// A wing pad launches when jumping with Gather active. Both
 // endpoints are ordinary checkpoints, so a failed approach still has a route.
 export function flightPaths(g: Game) {
   const paths: FlightPath[] = []
@@ -134,7 +134,12 @@ export class Glide {
       return this.hits === this.gates.length ? 'Perfect flight!' : 'Landing…'
     }
     const side = gate.bank < 0 ? 'Left' : 'Right'
-    return side + (gate.fold ? ' · Gather' : ' · Spread')
+    const next = this.gates[this.next + 1]
+    return (
+      side +
+      (gate.fold ? ' · Gather' : ' · Spread') +
+      (next ? ' · Next ' + (next.bank < 0 ? '←' : '→') + (next.fold ? ' Gather' : ' Spread') : '')
+    )
   }
 
   step(g: Game, i: Input) {
@@ -164,7 +169,7 @@ export class Glide {
     }
     // A clean dive sends a pulse ahead of the pilot. Clear real locks and
     // patrols on the landing strip before the wings retract.
-    if (this.u > 0.81 && (this.impact >= 0 || this.hits === this.gates.length)) {
+    if (this.u > 0.81) {
       for (const q of g.encounters.hazards.locks) {
         if (q.broken || Math.abs(q.z - path.end) > 7 || Math.abs(q.x - path.to.x) > 4) continue
         q.broken = true
@@ -172,10 +177,11 @@ export class Glide {
         g.encounters.smashed += 2
         g.emit('unlock')
       }
-      for (const bot of g.encounters.bots) {
-        if (bot.dead || Math.abs(bot.p.z - path.end) > 5 || Math.abs(bot.p.x - path.to.x) > 5) continue
-        g.encounters.smash(g, bot)
-      }
+      if (this.impact >= 0 || this.hits === this.gates.length)
+        for (const bot of g.encounters.bots) {
+          if (bot.dead || Math.abs(bot.p.z - path.end) > 5 || Math.abs(bot.p.x - path.to.x) > 5) continue
+          g.encounters.smash(g, bot)
+        }
     }
     const gate = this.gates[this.next]
     if (gate && next.z >= gate.z) {
@@ -189,7 +195,11 @@ export class Glide {
           g.emit('jet', this.hits)
           g.wake(4)
         }
-      } else this.speed = 9
+      } else {
+        this.speed = 9
+        if (!g.clone && !g.armored) g.emit('loss', g.lose(3, false))
+        g.emit('glideMiss', Number(Math.abs(next.x - gate.x) < 1.86))
+      }
       this.next++
     }
     if (this.u >= 1) {

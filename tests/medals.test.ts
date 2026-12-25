@@ -1,19 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { medals } from '../src/medals.ts'
+import { HZ } from '../src/course.ts'
+import { medals, targets } from '../src/medals.ts'
 import { Storage } from '../src/save.ts'
 
 test('different runs can complete the set even if throughput is lower', () => {
   const storage = new Storage()
-  const run = { ticks: 6000, lanes: 28, trace: [] }
-  storage.submit(run, 15)
+  const [pace, chain] = targets.hopper
+  const run = { ticks: pace * HZ, lanes: 28, trace: [] }
+  storage.submit(run, chain)
   const earned = () => storage.goals('hopper').map((m) => m.earned)
   assert.deepEqual(earned(), [false, true, false])
-  assert.equal(storage.submit({ ...run, ticks: 7200, lanes: 32 }, 5), false)
+  assert.equal(storage.submit({ ...run, ticks: (pace + 20) * HZ, lanes: 32 }, 5), false)
   assert.deepEqual(earned(), [true, true, false])
-  storage.submit({ ...run, ticks: 5999 }, 3)
+  storage.submit({ ...run, ticks: pace * HZ - 1 }, 3)
   assert.deepEqual(earned(), [true, true, true])
-  assert.equal(storage.chains.hopper, 15)
+  assert.equal(storage.chains.hopper, chain)
   assert.ok(storage.goals('volta').every((m) => !m.earned))
 })
 
@@ -38,4 +40,16 @@ test('retiring a legacy 32-lane ghost keeps the medal after reload', (t) => {
   assert.equal(upgraded.best?.lanes, 32)
   assert.ok(upgraded.submit({ ticks: 2, lanes: 24, trace }))
   assert.ok(new Storage().goals('hopper')[0].earned)
+})
+
+test('style points can improve the high score while the faster ghost remains', () => {
+  const storage = new Storage()
+  const run = { ticks: 80 * HZ, lanes: 32, trace: [] }
+  storage.submit(run, 5)
+  const before = storage.highScore
+  assert.equal(storage.submit({ ...run, ticks: run.ticks + 1 }, 5, 2), false)
+  assert.equal(storage.best, run)
+  assert.equal(storage.highScore, before + 520)
+  storage.submit({ ...run, ticks: run.ticks - 1 }, 1)
+  assert.equal(storage.highScore, before + 520)
 })

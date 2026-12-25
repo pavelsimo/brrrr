@@ -15,7 +15,7 @@ function approach(level: Level = 'pascal') {
 }
 
 for (const level of levels) {
-  test(level + ' can carve both banks, chain four boosts and land beyond the fork', () => {
+  test(level + ' can follow its gold line, chain four boosts and land beyond the fork', () => {
     const g = approach(level)
     const pipe = g.halfpipe
     const chain = new Chain()
@@ -25,7 +25,9 @@ for (const level of levels) {
       crystals = 0
     while (g.ground !== 'join1') {
       const d = g.p.z - pipe.start
-      const x = d < 6 ? 0 : d < 22 ? pipe.side : d < 45 ? -pipe.side : d < 52 ? pipe.side : 0
+      const first = Math.sign(pipe.strips[1].x)
+      const second = Math.sign(pipe.strips[2].x)
+      const x = d < 6 ? 0 : d < 22 ? first : d < 45 ? second : d < 52 ? -second : 0
       g.step({ z: 1, x })
       chain.update(g)
       if (pipe.flight) apex = Math.max(apex, g.p.y - pipe.flight.from.y)
@@ -38,7 +40,7 @@ for (const level of levels) {
           assert.ok(pipe.flight)
           assert.ok(pipe.pace > 2 * speed)
         }
-        assert.ok(!['recover', 'loss', 'crash'].includes(e.type), e.type)
+        assert.ok(!['recover', 'loss', 'crash', 'hit'].includes(e.type), e.type)
       }
       assert.ok(g.tick < 600)
     }
@@ -127,5 +129,17 @@ test('the mint lane stays on the lower course on either side of the fork', () =>
     }
     assert.equal(g.lanes, 32, level)
     assert.equal(g.anchor.id, 'join0', level)
+  }
+})
+
+test('a straight line through the valley runs into Dropouts on sweeps and slaloms', () => {
+  for (const level of ['volta', 'ampere'] as const) {
+    const g = approach(level)
+    let hit = false
+    for (let tick = 0; tick < 500 && !g.halfpipe.flight; tick++) {
+      g.step({ z: 1 })
+      if (g.events.some((e) => e.type === 'hit')) hit = true
+    }
+    assert.ok(hit, level)
   }
 })

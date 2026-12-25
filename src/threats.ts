@@ -144,14 +144,19 @@ export class Threats {
   private tethers: T.Mesh[] = []
   private cores: (Model & { ring: T.Mesh; light: T.MeshBasicMaterial })[] = []
   private wall!: Model
+  private jaws: T.Object3D[] = []
+  private escapedAt = -Infinity
   private scanners = add(this.root, new T.Group())
   private rails = scanRails(this.scanners)
   private ball!: T.Group
+  private ballShell = new T.MeshStandardMaterial({ roughness: 0.38, metalness: 0.24 })
   private ballGlow!: T.Sprite
   private gates: { root: T.Group; field: T.Mesh; posts: T.Group }[] = []
   private decks = new Map<string, { root: T.Group; update: ReturnType<typeof deckMachines> }>()
   private arena = new T.Group()
   private floor = arenaFloor(this.arena)
+  private phaseLight = bright(mint)
+  private phaseRings = [0, 1, 2].map(() => hoop(this.arena, this.phaseLight, 1, 0.022))
   private returnLight = bright(amber)
   private returnRing = hoop(this.arena, this.returnLight, 1.65, 0.12, 0.2)
   private aims: T.Mesh[] = []
@@ -202,11 +207,16 @@ export class Threats {
       this.packets.push(g)
     }
     this.ball = this.make('packet').root
+    // The packet model has baked orange vertex colours. Only the
+    // rally ball should turn amber, and only while a return is possible.
+    this.ball.traverse((part) => {
+      if (part instanceof T.Mesh) part.material = this.ballShell
+    })
     this.ball.scale.setScalar(2.1)
     this.ballGlow = halo(this.ball, amber, 2.6, 0.8)
     const tether = tetherMaterial()
     for (let i = 0; i < pools.divergence; i++) {
-      const g = new T.Mesh(new T.PlaneGeometry(1, 0.42), tether)
+      const g = new T.Mesh(new T.PlaneGeometry(1, 0.98), tether)
       this.root.add(g)
       this.tethers.push(g)
     }
@@ -228,6 +238,14 @@ export class Threats {
     })
     this.models.set('wall', sculpt(memoryWall()))
     this.wall = this.make('wall')
+    // Two feed rollers protrude past the chase camera. They reuse the
+    // lower jaw mesh and close along the sides, leaving the road readable.
+    this.jaws = [-1, 1].map((side) => {
+      const jaw = this.wall.parts.get('wall_jaw')!.clone()
+      this.scanners.add(jaw)
+      jaw.rotation.y = (side * Math.PI) / 2
+      return jaw
+    })
     this.scanners.visible = false
     lightSurfaces(this.root, true)
   }
@@ -382,15 +400,28 @@ export class Threats {
       const model = take(f.kind)
       if (model) {
         this.pose(g, f, model, t, reduced)
-        if (model.gun) this.guns.draw(model.gun, reduced, low)
+        if (model.gun) {
+          // Fold a pursuing turret down as it crosses the sightline.
+          if (f.spec.wave && ahead < 0 && !g.boss.active) {
+            const cover =
+              ease(-ahead, 0, 1.3) * (1 - ease(-ahead, 6, 10)) * (1 - ease(Math.abs(f.p.x - g.p.x), 1, 3))
+            model.root.scale.multiplyScalar(1 - 0.8 * cover)
+          }
+          this.guns.draw(model.gun, reduced, low)
+        }
       }
-      if (f.kind === 'interrupt' && f.state === 'windup' && aims < this.aims.length) {
+      if (
+        (f.kind === 'interrupt' || f.kind === 'conflict') &&
+        f.state === 'windup' &&
+        aims < this.aims.length
+      ) {
         const aim = this.aims[aims++]
-        const u = Math.min(1, (g.tick - f.since) / windup)
+        const bash = f.kind === 'conflict'
+        const u = Math.min(1, (g.tick - f.since) / (bash ? 78 : windup))
         aim.position.copy(world(f.p))
         aim.position.y += 0.09 + g.boss.lift
         aim.rotation.y = Math.atan2(f.dir.x, -f.dir.z)
-        aim.scale.set(1.9 * f.size, 1, 22 * ease(u, 0, 0.8))
+        aim.scale.set(1.9 * f.size, 1, (bash ? 4.6 : 22) * ease(u, 0, 0.8))
       }
     }
     this.misses.finish()
@@ -470,16 +501,37 @@ export class Threats {
   private chase(g: Game, t: number, reduced: boolean) {
     const { active } = g.chase
     const { root, parts } = this.wall
-    root.visible = this.scanners.visible = !!active
-    if (!active) return
+    if (!active) {
+      if (g.events.some((event) => event.type === 'outrun')) this.escapedAt = g.tick
+      const elapsed = g.tick - this.escapedAt
+      const exit = elapsed >= 0 && elapsed < 100 && !reduced && this.scanners.visible
+      root.visible = this.scanners.visible = exit
+      if (exit) {
+        const u = elapsed / 100
+        const base = g.chase.z
+        this.scanners.position.z = root.position.z = -base - 12 * u
+        this.scanners.position.y = root.position.y = g.anchor.y - 18 * u * u
+        for (const [index, jaw] of this.jaws.entries()) jaw.position.x = (index ? 1 : -1) * (7 + 8 * u)
+      }
+      return
+    }
+    this.escapedAt = -Infinity
+    root.visible = this.scanners.visible = true
     root.position.set(active.x, active.y, -g.chase.z)
     this.scanners.position.copy(root.position)
     root.rotation.y = this.scanners.rotation.y = Math.PI
     driveWall(g, parts, this.rails, t, reduced)
+    const pressure = this.rails.pressure.value
+    const bite = reduced ? 0 : 1 - T.MathUtils.smoothstep(g.tick - g.chase.caught, 0, 32)
+    for (const [index, jaw] of this.jaws.entries()) {
+      const side = index ? 1 : -1
+      jaw.position.set(side * (10 - pressure * 2 - bite), 0.64 + 0.5 * bite, 5 + pressure * 2 + 4 * bite)
+      jaw.rotation.z = side * (0.04 + pressure * 0.08)
+    }
   }
 
   // The main camera can fall behind the intake. Keep the solid hull out of
-  // its sightline while retaining the side warnings and rear camera feed.
+  // its sightline while retaining the side warnings.
   frameWall(camera: T.PerspectiveCamera) {
     if (this.wall)
       this.wall.root.visible = this.scanners.visible && camera.position.z < this.wall.root.position.z - 1.25
@@ -489,6 +541,16 @@ export class Threats {
     const b = g.boss
     this.arena.visible = b.active
     this.arena.position.copy(world(b.center))
+    // A rising stack signals the next act without painting a new
+    // attack on the deck. Overdrive reverses the motion and colour.
+    this.phaseLight.color.setHex(b.act === 1 ? 0x53ffed : 0xff7621).multiplyScalar(2)
+    this.phaseRings.forEach((ring, i) => {
+      ring.visible = b.switching && b.contactAge >= 0
+      if (!ring.visible) return
+      const u = reduced ? 0.5 : ease(b.contactAge, i * 8, 68 + i * 8)
+      ring.position.y = b.lift + 1.6 + i * 0.85 + (b.act === 1 ? u : 1 - u) * 4
+      ring.scale.setScalar(3.2 + i * 0.45 + Math.sin(Math.PI * u) * 2.1)
+    })
     this.floor(g, t, reduced || low)
     const p = b.act === 2 && !b.defeated ? b.panic : undefined
     const staged = p?.style === 'stampede' || p?.style === 'breakpoints'
@@ -525,7 +587,10 @@ export class Threats {
       this.returnLight.color.setHex(b.deflecting ? mint : amber).multiplyScalar(1.7)
     }
     if (ball) {
-      this.ballGlow.material.color.setHex(ball.returned ? mint : near ? amber : 0xf53857)
+      const color = ball.returned ? mint : near ? amber : 0x478eff
+      this.ballShell.color.setHex(color)
+      this.ballShell.emissive.setHex(color).multiplyScalar(near ? 1.5 : 0.48)
+      this.ballGlow.material.color.setHex(color)
       this.ballGlow.scale.setScalar(near ? 4 : 2.6)
       const d = ball.hold ? 1 - ball.hold / 62 : 1
       this.ball.position.set(b.center.x + ball.x, b.center.y + ball.y + 1.6 * (1 - d), -(b.center.z + ball.z))

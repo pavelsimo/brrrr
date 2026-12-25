@@ -139,7 +139,7 @@ export function railArt(g: T.Group, rail: Rail) {
     // bend. Support the rail from its own side so a jump down to the
     // rooftops keeps the landing and the trailing pilots in view.
     const fork = rail.to.id === 'sky' || rail.to.id === 'flare'
-    transformer(g, points, fork ? first : -first, 0.696, fork)
+    transformer(g, points, fork ? first : -first, 0.696, true)
   }
   // Space the pipes along the horizontal normal even on the steepest slopes.
   const normals = points.map((p, i) => {

@@ -49,7 +49,7 @@ function face(pattern: MatrixFloor['pattern']) {
       }
       c.fillStyle = ink
       c.font = gold ? '900 76px sans-serif' : 'bold 61px monospace'
-      c.fillText((value > 0 ? '+' : '') + value, x, y + 5, 96)
+      c.fillText(gold ? 'M+4' : value < 0 ? '◇' : value > 0 ? '◆' : '·', x, y + 5, 96)
     }
     for (const edge of [32, 992]) {
       const center = 128 * (i + 1)

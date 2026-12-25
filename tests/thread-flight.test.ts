@@ -48,7 +48,6 @@ test('a complete miss alarms the scouts before the rear rows despite an empty ri
   assert.equal(pilot(26).f.cheer, pilot(26).before.cheer)
   advance(79)
   assert.ok(pilot(1).f.jet > pilot(26).f.jet)
-  assert.ok(pilot(1).f.arms > pilot(26).f.arms)
   advance(116)
   assert.ok(pilot(1).height > pilot(26).height)
   assert.ok(pilot(26).depth < pilot(1).depth)

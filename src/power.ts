@@ -160,12 +160,12 @@ export class Circuitry {
     function terminal(x: number, y: number, z: number, existing = false) {
       if (!existing) {
         const h = y + 16
-        drum(g, black, 0.87, h, 0, 12).position.set(x, y - h / 2, -z)
-        drum(g, copper, 0.94, 0.62, 0, 12).position.set(x, y - 0.8, -z)
+        drum(g, black, 0.87, h, 0, 24).position.set(x, y - h / 2, -z)
+        drum(g, copper, 0.94, 0.62, 0, 24).position.set(x, y - 0.8, -z)
         // Ribbed insulator and a flanged foot for the exposed capacitor.
         for (let i = 0; i < 3; i++)
-          drum(g, i === 1 ? copper : steel, 1.02, 0.16, 0, 16).position.set(x, y - 5.15 - i * 0.32, -z)
-        drum(g, steel, 1.15, h - 6.3, 0, 16).position.set(x, (y - 22.3) * 0.5, -z)
+          drum(g, i === 1 ? copper : steel, 1.02, 0.16, 0, 24).position.set(x, y - 5.15 - i * 0.32, -z)
+        drum(g, steel, 1.15, h - 6.3, 0, 24).position.set(x, (y - 22.3) * 0.5, -z)
         for (const side of [-1, 1]) {
           box(g, steel, 0.115, 3.8, 0.18, x + side * 0.54, y - 3.1, -z + 0.7)
           box(g, copper, 0.12, h - 6.47, 0.24, x + side * 0.91, (y - 22.47) * 0.5, -z + 0.66)
@@ -174,10 +174,10 @@ export class Circuitry {
           box(g, meters, 0.74, 0.19, 0.1, x, y - 1.6 - i * 0.43, -z + 0.85)
         }
       }
-      drum(g, steel, 0.76, 0.19, 0, 16).position.set(x, y + 0.12, -z)
-      drum(g, trim, 0.61, 0.09, 0, 16).position.set(x, y + 0.26, -z)
-      drum(g, copper, 0.37, 0.31, 0, 12).position.set(x, y + 0.45, -z)
-      drum(g, trim, 0.27, 0.15, 0, 12).position.set(x, y + 0.65, -z)
+      drum(g, steel, 0.76, 0.19, 0, 24).position.set(x, y + 0.12, -z)
+      drum(g, trim, 0.61, 0.09, 0, 24).position.set(x, y + 0.26, -z)
+      drum(g, copper, 0.37, 0.31, 0, 24).position.set(x, y + 0.45, -z)
+      drum(g, trim, 0.27, 0.15, 0, 24).position.set(x, y + 0.65, -z)
       return new T.Vector3(x, y + 0.73, -z)
     }
     if (game.hopper) {

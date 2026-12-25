@@ -26,7 +26,7 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
           ? Number(m.when === 'spread')
           : m.kind === 'belt'
             ? m.z
-            : 0
+            : Number(m.kind === 'cache' && !!m.ice)
     kind.set([kinds[m.kind], flavour], i * 2)
   })
   geometry.setAttribute('size', new T.InstancedBufferAttribute(size, 3))
@@ -39,6 +39,7 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
   // Only extend the straight sections of the blank: the radius, metal
   // thickness and light channel remain the same for every instance.
   const material = metal(0x263953, 0.55, 0.37)
+  material.alphaToCoverage = true
   material.onBeforeCompile = (shader, renderer) => {
     localLights(shader, renderer)
     deckReflections(shader)
@@ -93,15 +94,23 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
       else if (what.x < 2.5) tint = what.y < .5 ? vec3(.2,1.,.74) : vec3(1.,.42,.6);
       else tint = what.y > 0. ? vec3(.3,1.,.55) : vec3(1.,.42,.2);
 
+      // Point inward to gather, outward to spread, on both states of a mask.
+      float symbol = 0.;
+      if(what.x > 1.5 && what.x < 2.5 && drop < .01){
+        vec2 s = abs(p) / min(1.,min(extent.x,extent.z)*.22);
+        float tip = what.y < .5 ? .32 + s.y : 1.32 - s.y;
+        symbol = line(s.x-tip,.135,aa)*(1.-smoothstep(.88,.96,s.y));
+      }
       // Leave only the return outline when the simulation removes a deck.
       if (now.x < .5) {
-        float frame = 1.-smoothstep(.12,.17,edge+drop*1.35);
+        float frame = 1.-smoothstep(.15-aa,.15+aa,edge+drop*1.35);
         vec2 q = abs(fract(p*.5)-.5);
         float dots = step(drop,.01)*step(.44,q.x)*step(.44,q.y);
         float returning = step(drop,.01)*step(p.y/extent.z+.5,now.z)*step(.72,fract((p.x+p.y)*.6));
-        if (max(max(frame,dots),returning) < .3) discard;
+        float coverage = max(max(frame,dots),max(returning,symbol));
+        if (coverage <= .001) discard;
         float haze = 1.-exp(-vViewPosition.z*vViewPosition.z*.00017);
-        gl_FragColor = vec4(mix(tint*(.55+.5*returning),air,haze),1.);
+        gl_FragColor = vec4(mix(tint*(.55+.5*returning)+vec3(symbol),air,haze),coverage);
         #include <colorspace_fragment>
         return;
       }
@@ -178,6 +187,12 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
             float burnt = step(1.-now.z,abs(p.y)/extent.z*2.);
             ink = (.135+.068*shade)*face*(1.-burnt);
             float crack = abs(sin(p.x*2.1+sin(p.y*3.1)*1.7)+sin(p.y*2.7+sin(p.x*2.3)));
+            if(what.y>.5){
+              // Ice over the evicting cells on Kepler.
+              bed=mix(bed,vec3(.11,.34,.49),.59);
+              rough=.15;
+              totalEmissiveRadiance+=vec3(.17,.37,.45)*line(crack,.025,aa*.5);
+            }
             ink += now.y*(1.-smoothstep(.0,.13,crack));
             totalEmissiveRadiance += burnt*now.y*vec3(.5,.07,.02);
           }
@@ -185,6 +200,12 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
           // Keep the formation and its centre ring visible on the glass.
           float dir = what.y < .5 ? 1. : -1.;
           float v = abs(p.x)*dir+abs(fract(p.y*.25)-.5)*2.;
+          // A pair of fixed chevrons reads as squeeze or fan out even
+          // when motion is reduced or the two hues look identical.
+          vec2 glyph = vec2(abs(p.x),mod(p.y+2.,4.)-2.);
+          float head = line(glyph.x-1.28-dir*(abs(glyph.y)-.45),.13,aa);
+          head *= 1.-smoothstep(.8-aa,.83+aa,abs(glyph.y));
+          totalEmissiveRadiance += vec3(1.45)*head;
           float wave = fract(v*.42+clock*.9);
           float groove = line(wave-.76,.125,aa*.42);
           ink = .47*line(wave-.76,.077,aa*.42);
@@ -251,7 +272,7 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
         alloy *= (1.-.92*cut)*(1.-.63*smoothstep(.04,.17,drop));
         diffuseColor.rgb = mix(bed,alloy,rail)*(1.-.91*seal);
         float front = smoothstep(.08,.14,drop)*smoothstep(.66,.86,rim.x);
-        totalEmissiveRadiance += tint*(ink*(1.-rail)+lenses*1.52+.063*exp(-edge*3.)+.62*front);
+        totalEmissiveRadiance += vec3(symbol)+tint*(ink*(1.-rail)+lenses*1.52+.063*exp(-edge*3.)+.62*front);
         rough = clamp(mix(rough,.29,rail)+.56*polish,.19,.64);
         cavity = max(seal,mix(cavity,cut,rail));
         vec2 outward = sign(p)*step(rim,rim.yx);

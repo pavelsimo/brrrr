@@ -7,7 +7,8 @@ const key = (i: Input) =>
   ((i.x ?? 0) > 0 ? 'd' : (i.x ?? 0) < 0 ? 'a' : '') +
   (i.jump ? 'j' : '') +
   (i.jumpHeld ? 'h' : '') +
-  (i.gather ? 'g' : '')
+  (i.gather ? 'g' : '') +
+  (i.brake ? 'b' : '')
 export function encode(tape: Input[]) {
   const runs: [number, string][] = []
   for (const input of tape) {
@@ -28,6 +29,7 @@ export function* decode(text: string): Generator<Input> {
       jump: has('j'),
       jumpHeld: has('h'),
       gather: has('g'),
+      brake: has('b'),
     }
     for (let i = 0; i < ticks; i++) yield input
   }

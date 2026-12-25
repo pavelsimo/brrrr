@@ -35,14 +35,14 @@ for (const level of ['volta', 'rubin', 'ada'] as const) {
         let tap = -HZ,
           serves = 0,
           returns = 0
-        for (let t = 0; t < 35 * HZ && b.act === 2; t++) {
+        for (let t = 0; t < 35 * HZ && b.act === 2 && b.panic!.style === 'rally'; t++) {
           if (serves > 1 && t > tap + 18 && b.cue(g).action === 'Tap Gather now!') tap = t + delay
           g.step({ gather: t >= tap && t < tap + 18 })
           if (g.events.some((e) => e.type === 'packet')) serves++
           if (g.events.some((e) => e.type === 'parry')) returns++
         }
-        assert.equal(b.act, 3, `at ${x},${z} after ${delay} ticks`)
-        assert.equal(returns, 2 + 3 + 4)
+        assert.equal(b.panic!.progress, level === 'volta' ? 3 : 1, `at ${x},${z} after ${delay} ticks`)
+        assert.equal(returns, { volta: 5, rubin: 2, ada: 3 }[level])
         assert.equal(serves, returns + 1)
       }
     }
@@ -85,19 +85,35 @@ test('a breakpoint only tells 07 to attack after its petals open', () => {
   assert.match(b.panic!.hint(b, g)[1], /stomp/)
 })
 
-test('Overdrive always gives the full floor warning after the shield drops', () => {
+test('the floor gives a full warning during recovery and stays quiet during Overdrive', () => {
   const b = arena('ada').boss
   b.act = 3
   b.hits = b.spec.hp - 1
-  // The old schedule was already live 250 ticks into the act.
-  b.restUntil = b.actAt + 34 + restTicks
-  b.age = b.restUntil
+  b.restUntil = b.age + restTicks
   let warnings = 0
-  for (; b.age < b.restUntil + 3 * HZ; b.age++) {
+  for (; b.age < b.restUntil; b.age++) {
     const floor = floorState(b)
-    if (floor?.live) break
-    if (floor) warnings++
+    if (floor && !floor.live) warnings++
   }
-  assert.ok(floorState(b)?.live)
   assert.equal(warnings, warnTicks)
+  for (let i = 0; i < 5 * HZ; i++, b.age++) assert.equal(floorState(b), undefined)
+})
+
+test('a mixed wave with a crash requires a replacement victory', () => {
+  const g = arena('tesla')
+  const b = g.boss,
+    p = b.panic!
+  p.progress = 1
+  b.age = 90
+  p.step(b, g, 0, 0, -3)
+  assert.equal(p.foes.length, 2)
+  for (const f of p.foes) g.encounters.foes.kill(g, f, f.kind !== 'interrupt')
+  assert.ok(p.foes.some((f) => f.crashed))
+  p.step(b, g, 0, 0, -3)
+  assert.equal(p.progress, 1)
+  assert.equal(p.foes.length, 1)
+  assert.ok(!p.foes[0].dead)
+  g.encounters.foes.kill(g, p.foes[0])
+  p.step(b, g, 0, 0, -3)
+  assert.equal(p.progress, 2)
 })

@@ -11,6 +11,7 @@ export const overheatCooldown = Math.round(0.65 * HZ)
 export class Coherence {
   remaining = capacity
   overheat = 0
+  private vent = 0
 
   /** 0 = cool, 1 = redline */
   get pressure() {
@@ -19,14 +20,16 @@ export class Coherence {
 
   /** True when releasing Gather will trigger a Warp Pop boost. */
   get popReady() {
-    return this.overheat === 0 && capacity - this.remaining >= sweetSpotTicks && this.remaining > 0
+    return (
+      !this.vent && this.overheat === 0 && capacity - this.remaining >= sweetSpotTicks && this.remaining > 0
+    )
   }
 
   get stage(): 'stable' | 'hot' | 'unstable' | 'critical' | 'overheat' {
     if (this.overheat > 0) return 'overheat'
     if (this.remaining <= Math.round(0.7 * HZ)) return 'critical'
     if (this.remaining <= warning) return 'unstable'
-    if (capacity - this.remaining >= sweetSpotTicks) return 'hot'
+    if (this.popReady) return 'hot'
     return 'stable'
   }
 
@@ -45,7 +48,11 @@ export class Coherence {
       this.remaining = Math.min(capacity, this.remaining + 4)
       return false
     }
+    // A one-frame Spread may trigger one burst but cannot recharge
+    // the next. Let the pack open at least halfway before rearming.
+    this.vent = gather && this.vent ? 9 : Math.max(0, this.vent - 1)
     if (released && this.popReady) {
+      this.vent = 9
       this.remaining = capacity
       return 'pop'
     }

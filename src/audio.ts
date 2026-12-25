@@ -3,29 +3,93 @@ import type { Level } from './levels.ts'
 import { airBuffer, raceAudio } from './race-audio.ts'
 
 type Track = Level | 'boss'
+// MIDI roots in art/score.py. The battle score uses the relative minor.
+const tonic: Record<Track, number> = {
+  hopper: 60,
+  volta: 63,
+  ampere: 62,
+  blackwell: 59,
+  kepler: 65,
+  maxwell: 61,
+  pascal: 58,
+  turing: 64,
+  rubin: 62,
+  tesla: 60,
+  fermi: 65,
+  ada: 63,
+  boss: 55,
+}
+const shift = (level?: Level) => (level ? tonic[level] - 61 : 0)
+export function chime(track: Track, degree: number, level?: Level) {
+  const midi =
+    tonic[track] +
+    (track === 'boss' ? shift(level) : 0) +
+    [0, 2, 4, 5, 7, 9, 11][degree % 7] +
+    12 * Math.floor(degree / 7)
+  return 440 * 2 ** ((midi - 69) / 12)
+}
 
 export class Audio {
   ctx?: AudioContext
   master?: GainNode
+  private effects?: GainNode
+  private volume = 1
+  private musicVolume = 0.8
+  private fxVolume = 1
+  private variation = 0
+  volumes(overall: number, music: number, effects: number) {
+    this.volume = overall / 100
+    this.musicVolume = music / 100
+    this.fxVolume = effects / 100
+    if (!this.ctx) return
+    this.effects?.gain.setTargetAtTime(this.fxVolume, this.ctx.currentTime, 0.025)
+    this.music?.volume.gain.setTargetAtTime(0.35 * this.musicVolume, this.ctx.currentTime, 0.025)
+  }
   muted = false
   private paused = false
   private level?: Level
   private track?: Track
   private buffers = new Map<Track, AudioBuffer>()
   private request?: AbortController
-  private music?: { source: AudioBufferSourceNode; volume: GainNode }
+  private music?: { source: AudioBufferSourceNode; volume: GainNode; filter: BiquadFilterNode }
   private air?: AudioBuffer
   private movement?: ReturnType<typeof raceAudio>
 
+  // Menus must still respond while the game's audio clock is suspended.
+  private ui?: AudioContext
+  select(confirm = false) {
+    if (this.muted || !this.volume || !this.fxVolume) return
+    try {
+      const ctx = (this.ui ??= new AudioContext())
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+      const t = ctx.currentTime
+      const osc = ctx.createOscillator(),
+        gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(confirm ? 520 : 660, t)
+      osc.frequency.exponentialRampToValueAtTime(confirm ? 1050 : 480, t + 0.055)
+      gain.gain.setValueAtTime(0, t)
+      gain.gain.linearRampToValueAtTime((confirm ? 0.095 : 0.045) * this.volume * this.fxVolume, t + 0.004)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.1)
+    } catch {
+      /* Audio may be disabled by the browser. */
+    }
+  }
   unlock() {
     try {
       if (!this.ctx) {
         const c = (this.ctx = new AudioContext())
         const limit = c.createDynamicsCompressor()
         this.master = c.createGain()
+        this.effects = c.createGain()
+        this.effects.gain.value = this.fxVolume
+        this.effects.connect(this.master)
         this.master.connect(limit)
         limit.connect(c.destination)
-        this.master.gain.value = this.muted ? 0 : 0.65
+        this.master.gain.value = this.muted ? 0 : 0.65 * this.volume
         this.loadMusic()
       }
       if (this.paused || this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
@@ -41,19 +105,33 @@ export class Audio {
   }
   mute(muted: boolean) {
     this.muted = muted
-    if (this.ctx) this.master?.gain.setTargetAtTime(muted ? 0 : 0.65, this.ctx.currentTime, 0.01)
+    if (this.ctx)
+      this.master?.gain.setTargetAtTime(muted ? 0 : 0.65 * this.volume, this.ctx.currentTime, 0.01)
   }
 
   drive(game: Game, reduced = false) {
     const { ctx, master } = this
     if (!ctx || !master || this.paused) return
+    if (this.music) {
+      const intensity = game.boss.active
+        ? game.boss.charging
+          ? 0.16
+          : 0.43 + game.boss.act * 0.08
+        : 0.29 + game.lanes * 0.003 + (game.chase.active ? 0.09 : 0) + game.warpPopBoost * 0.04
+      const cutoff =
+        game.boss.active || game.chase.active
+          ? 18500
+          : Math.min(18500, 5200 + game.lanes * 285 + game.warpPopBoost * 4200)
+      this.music.filter.frequency.setTargetAtTime(cutoff, ctx.currentTime, 0.32)
+      this.music.volume.gain.setTargetAtTime(this.musicVolume * intensity, ctx.currentTime, 0.25)
+    }
     if (this.muted || !game.tick || game.finished || game.boss.charging) {
       this.movement?.stop()
       this.movement = undefined
       return
     }
     this.air ??= airBuffer(ctx)
-    this.movement ??= raceAudio(ctx, master, this.air)
+    this.movement ??= raceAudio(ctx, this.effects!, this.air)
     this.movement.update(game, reduced)
   }
 
@@ -79,9 +157,16 @@ export class Audio {
     const load = async (track: Track) => {
       if (this.buffers.has(track)) return
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}music/${track}.ogg`, { signal })
-        if (!res.ok) throw new Error(res.statusText)
-        const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
+        const decode = async (extension: string) => {
+          const res = await fetch(`${import.meta.env.BASE_URL}music/${track}.${extension}`, { signal })
+          if (!res.ok) throw new Error(res.statusText)
+          return ctx.decodeAudioData(await res.arrayBuffer())
+        }
+        const vorbis = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')
+        const buffer = await decode(vorbis ? 'ogg' : 'm4a').catch((error) => {
+          if (signal.aborted) throw error
+          return decode(vorbis ? 'm4a' : 'ogg')
+        })
         if (signal.aborted) return
         this.buffers.set(track, buffer)
         if (track === this.track) this.switchMusic()
@@ -108,12 +193,17 @@ export class Audio {
     const source = ctx.createBufferSource()
     const volume = ctx.createGain()
     source.buffer = buffer
+    if (track === 'boss') source.playbackRate.value = 2 ** (shift(this.level) / 12)
     source.loop = true
     volume.gain.value = 0
-    volume.gain.setTargetAtTime(0.3, ctx.currentTime, 0.045)
-    source.connect(volume).connect(master)
-    source.start()
-    this.music = { source, volume }
+    volume.gain.setTargetAtTime(0.35 * this.musicVolume, ctx.currentTime, 0.045)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 18000
+    filter.Q.value = -3
+    source.connect(filter).connect(volume).connect(master)
+    source.start(ctx.currentTime + (track === 'boss' ? 0.24 : 0))
+    this.music = { source, volume, filter }
   }
 
   tone(
@@ -135,7 +225,13 @@ export class Audio {
     env.gain.linearRampToValueAtTime(level, at + 0.009)
     env.gain.exponentialRampToValueAtTime(0.0001, at + duration)
     osc.connect(env)
-    env.connect(this.master)
+    if (this.location) {
+      const pan = ctx.createStereoPanner()
+      pan.pan.value = this.location.pan
+      const gain = ctx.createGain()
+      gain.gain.value = this.location.gain
+      env.connect(pan).connect(gain).connect(this.effects!)
+    } else env.connect(this.effects!)
     osc.start(at)
     osc.stop(at + duration + 0.01)
   }
@@ -147,11 +243,59 @@ export class Audio {
     this.tone(988, 0.14, 0.045, 'sine', t + 0.085, 1175)
   }
 
-  play({ type, value }: Signal) {
+  private location?: { pan: number; gain: number }
+  play(event: Signal, listener?: Game['p'], yaw = 0) {
+    const q = event.source
+    if (q && listener) {
+      const x = q.x - listener.x,
+        z = q.z - listener.z
+      const range = Math.hypot(x, z, q.y - listener.y)
+      this.location = {
+        pan: (Math.cos(yaw) * x - Math.sin(yaw) * z) / Math.max(3, range),
+        gain: 1 / (1 + range / 20),
+      }
+    }
+    try {
+      this.effect(event)
+    } finally {
+      this.location = undefined
+    }
+  }
+  private effect({ type, value }: Signal) {
+    const pitch = (degree: number) => chime(this.track ?? this.level ?? 'tesla', degree, this.level)
     if (!this.ctx || this.muted) return
     const t = this.ctx.currentTime
+    const variation = 1 + 0.035 * Math.sin(++this.variation * 2.4)
+    if (type === 'land' || type === 'jump' || type === 'spring' || type === 'rail')
+      this.tone(
+        (type === 'land' ? 1050 : 650) * variation,
+        0.095,
+        0.075,
+        'triangle',
+        t,
+        type === 'land' ? 470 : 1470,
+      )
+    if (type === 'loss' || type === 'crash' || type === 'glideMiss' || type === 'warning')
+      this.tone(1380 * variation, 0.2, 0.08, 'triangle', t, 485)
+    if (type === 'parry' || type === 'shared' || type === 'charged')
+      this.tone(820, 0.24, 0.1, 'sine', t, 1750)
+    if (type === 'wake' || type === 'regroup' || type === 'loss') {
+      for (let j = 0; j < Math.min(4, value); j++)
+        this.tone(
+          type === 'loss' ? (720 + j * 75) * variation : pitch(7 + j),
+          0.1,
+          0.036,
+          'triangle',
+          t + 0.036 * j,
+          type === 'loss' ? 315 : pitch(14 + j),
+        )
+    }
+    if (type === 'panic' || type === 'overdrive' || type === 'defeat') {
+      this.tone(210, 0.92, 0.19, 'sawtooth', t, 39)
+      this.tone(990, 0.64, 0.085, 'triangle', t + 0.09, 85)
+    }
     if (type === 'crystal') {
-      const note = [880, 1109, 1319, 1760][value]
+      const note = pitch([7, 9, 11, 14][value] ?? 7)
       this.tone(note, 0.12, 0.065, 'sine', t)
       this.tone(note * 1.5, 0.19, 0.04, 'sine', t + 0.055)
     }
@@ -164,11 +308,11 @@ export class Audio {
     }
     if (type === 'coalesce') {
       // Four rising banks resolve into a short motor trill.
-      for (const [i, hz] of [392, 494, 587, 784].entries()) {
+      for (const [i, hz] of [pitch(0), pitch(2), pitch(4), pitch(7)].entries()) {
         this.tone(hz, 0.28, 0.085, 'triangle', t + i * 0.038)
         this.tone(156 + i * 20, 0.084, 0.085, 'sawtooth', t + i * 0.038, 62)
       }
-      this.tone(1568, 0.36, 0.05, 'sine', t + 0.155)
+      this.tone(pitch(14), 0.36, 0.05, 'sine', t + 0.155)
     }
     if (type === 'warpPop') {
       // Punchy sub-thump + crisp harmonic snap as the 32 threads burst outward!
@@ -184,10 +328,10 @@ export class Audio {
     if (type === 'warpSplit') for (const end of [330, 988]) this.tone(494, 0.43, 0.12, 'triangle', t, end)
     if (type === 'splitMiss') this.tone(247, 0.27, 0.115, 'triangle', t, 98)
     if (type === 'chain') {
-      const note = [392, 494, 587, 659, 784][(value - 1) % 5]
+      const note = pitch([0, 2, 4, 5, 7][(value - 1) % 5] + Math.min(3, Math.floor((value - 1) / 5)) * 3)
       this.tone(note, 0.22, 0.075, 'sine', t + 0.025)
       if (value % 5 === 0)
-        for (const [i, hz] of [988, 1175, 1568].entries())
+        for (const [i, hz] of [pitch(9), pitch(11), pitch(14)].entries())
           this.tone(hz, 0.34, 0.066, 'sine', t + 0.09 + i * 0.062)
     }
     if (type === 'catch') this.tone(236, 0.36, 0.15, 'triangle', t, 1200)
@@ -222,7 +366,11 @@ export class Audio {
       this.tone(46, 1.34, 0.11, 'sawtooth', t + 0.08, 172)
       this.tone(164, 1.26, 0.08, 'sine', t + 0.1, 660)
     }
-    if (type === 'dome') this.tone(50, 0.88, 0.18, 'sawtooth', t, 168)
+    if (type === 'dome') {
+      this.tone(520, 0.22, 0.12, 'triangle', t, 65)
+      this.tone(160, 0.72, 0.27, 'sine', t + 0.24, 39)
+      this.tone(1700, 0.3, 0.09, 'sawtooth', t + 0.24, 190)
+    }
     if (type === 'strike') {
       this.tone(145, 0.42, 0.16, 'sawtooth', t, 36)
       this.tone(240 + value * 80, 0.29, 0.15, 'triangle', t, 960)
@@ -239,15 +387,16 @@ export class Audio {
       this.tone(165, 0.15, 0.14, 'sine', t + 0.09, 61)
     }
     if (type === 'note') {
-      const hz = [349, 440, 523, 392, 494, 587][value]
+      const hz = pitch([0, 2, 4, 1, 3, 5, 6, 7][value] ?? 0)
       this.tone(hz, 0.6, 0.16, 'sine', t)
       this.tone(hz * 2, 0.25, 0.07, 'triangle', t)
     }
-    if (type === 'chord') for (const hz of [523, 659, 784]) this.tone(hz, 0.68, 0.1, 'triangle', t + 0.12)
+    if (type === 'chord')
+      for (const hz of [pitch(4), pitch(7), pitch(9)]) this.tone(hz, 0.68, 0.1, 'triangle', t + 0.12)
     if (type === 'refract') this.tone(1320, 0.37, 0.13, 'sine', t, 440)
     if (type === 'pickup') {
-      this.tone(740, 0.13, 0.11, 'triangle', t, 988)
-      this.tone(1480, 0.21, 0.075, 'sine', t + 0.056)
+      this.tone(pitch(8), 0.13, 0.11, 'triangle', t, pitch(11))
+      this.tone(pitch(15), 0.21, 0.075, 'sine', t + 0.056)
     }
     if (type === 'peerCopy') {
       const note = [494, 587, 740, 988][Math.min(3, value - 1)]
@@ -274,15 +423,16 @@ export class Audio {
     if (type === 'slide') this.tone(88, 0.65, 0.14, 'triangle', t, 720)
     if (type === 'rail') this.tone(80, 0.35, 0.15, 'triangle', t, 380)
     if (type === 'wake' || type === 'regroup') {
-      const note = [523, 587, 659, 784, 880, 988, 1047][value / 4 - 2] ?? 523
+      const note = pitch(6 + Math.floor(value / 4))
       this.tone(note * 0.75, 0.09, 0.1, 'triangle', t, note)
       this.tone(note, 0.36, 0.13, 'sine', t + 0.048)
       this.tone(note * 2, 0.2, 0.045, 'sine', t + 0.052)
       if (value === 32)
-        for (const [i, hz] of [1319, 1568, 2093].entries())
+        for (const [i, hz] of [pitch(11), pitch(14), pitch(16)].entries())
           this.tone(hz, 0.47, 0.08, 'sine', t + 0.12 + i * 0.07)
     }
     if (type === 'checkpoint') this.tone(410, 0.34, 0.15, 'sine', t, 610)
+    if (type === 'fall') this.tone(685, 0.37, 0.11, 'triangle', t, 104)
     if (type === 'loss' || type === 'recover') this.tone(210, 0.32, 0.13, 'triangle', t, 55)
     if (type === 'salvo') {
       const root = 587
@@ -355,6 +505,6 @@ export class Audio {
       ;[523, 659, 784, 1046].forEach((hz, i) => this.tone(hz, 0.6, 0.12, 'sine', t + 0.3 + i * 0.085))
     }
     if (type === 'finish')
-      [330, 440, 554, 660].forEach((hz, i) => this.tone(hz, 0.62, 0.14, 'triangle', t + i * 0.085))
+      [330, 440, 554, 660].forEach((hz, i) => this.tone(hz, 1.45 + 0.22 * i, 0.14, 'triangle', t + i * 0.17))
   }
 }

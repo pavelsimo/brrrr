@@ -35,6 +35,14 @@ function road(pipe: Overclock) {
     side: T.DoubleSide,
     uniforms: {
       clock: { value: 0 },
+      trim: {
+        value: {
+          carve: new T.Vector3(0.03, 1.19, 1.42),
+          sweep: new T.Vector3(0.12, 1.45, 0.65),
+          slalom: new T.Vector3(1.48, 0.14, 0.7),
+          rollers: new T.Vector3(0.45, 0.65, 1.65),
+        }[pipe.style],
+      },
       pads: { value: pipe.strips.map((s) => new T.Vector4(s.start, s.end, s.x, s.half)) },
       boost: { value: 0 },
       leader: { value: new T.Vector2() },
@@ -52,6 +60,7 @@ function road(pipe: Overclock) {
       varying vec2 lane;
       varying vec3 n, eye;
       uniform float clock, boost;
+      uniform vec3 trim;
       uniform vec2 leader;
       uniform vec4 pads[${pipe.strips.length}];
       float line(float d,float w){
@@ -61,7 +70,7 @@ function road(pipe: Overclock) {
       void main(){
         float x=abs(lane.x), d=lane.y;
         vec3 violet = vec3(.51,.065,1.3);
-        vec3 cyan = vec3(.03,1.19,1.42);
+        vec3 cyan = trim;
         vec3 neon=mix(violet,cyan,boost*.55);
         vec3 N=normalize(n);
         float gloss=pow(max(0.,dot(reflect(-normalize(eye),N),normalize(vec3(.25,.68,-.66)))),12.);
@@ -139,7 +148,7 @@ export function overclockArt(root: T.Group, pipe: Overclock, mintX?: number) {
   return (g: Game, _: unknown, t: number) => {
     const d = g.p.z - pipe.start
     // Keep the banks visible alongside mint until its camera passes under the bend.
-    group.visible = !g.split && d > -78 && (d < 35 || !!g.overclock)
+    group.visible = d < 35 || !!g.overclock
     if (!group.visible) return
     hoops.visible = !!g.overclock?.canCross(g)
     uniforms.clock.value = t

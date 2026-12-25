@@ -1,0 +1,379 @@
+#courses:has(#cluster:not([hidden]))::before,
+#courses:has(#cluster:not([hidden]))::after {
+  display: none;
+}
+#cluster {
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  background: var(--glass);
+}
+#fabric,
+#skyline,
+#mapLoading,
+#fabric::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#fabric {
+  touch-action: none;
+}
+#fabric::after {
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(transparent 78%, #01052066 94%, #010419bc);
+}
+#mapLoading {
+  display: grid;
+  place-content: center;
+  text-shadow: 0 2px 6px #002861;
+  font: italic 900 28px var(--display);
+  text-transform: uppercase;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--chip) 24%, #172443), #030a1c 76%);
+}
+.clusterTop,
+.destination {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inset: var(--pad) var(--pad) auto;
+  pointer-events: none;
+}
+#cluster button {
+  pointer-events: auto;
+}
+#cluster .clusterScore,
+#cluster #toFree,
+#cluster #closeMap,
+#mapNav button {
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  font: italic 900 clamp(16px, 1.45vw, 28px)/1 var(--display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--glass);
+  box-shadow:
+    0 3px 0 #09254860,
+    0 5px 13px #064b6c33;
+  border: 1px solid var(--rim);
+  border-radius: 7px;
+  color: white;
+  padding: 0 0.87em;
+  height: clamp(42px, 5.7vh, 72px);
+  transform: none;
+}
+#cluster .clusterScore {
+  margin-right: auto;
+  color: #adcaed;
+}
+.clusterScore strong {
+  color: white;
+  font-size: 1.26em;
+}
+.clusterScore svg,
+#toAdventure svg,
+#toFree svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.clusterScore svg {
+  color: var(--chip);
+  width: 1.35em;
+  height: 1.35em;
+}
+#cluster #closeMap,
+#mapNav button {
+  width: clamp(42px, 5.7vh, 72px);
+  padding: 0;
+}
+#cluster :is(#closeMap, #toFree, #mapNav button):enabled:hover {
+  background: #1079be;
+}
+#fabric .gpu {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #101833ef;
+  color: white;
+  border: 2px solid #b0cffc;
+  padding: 0;
+  width: clamp(36px, 5.6vh, 72px);
+  aspect-ratio: 1;
+  box-shadow: 0 4px 8px #07397777;
+}
+#deploy:disabled {
+  filter: grayscale(1);
+  cursor: default;
+}
+#fabric .gpu.cleared {
+  background: #0fa687;
+}
+#fabric .gpu svg {
+  width: 60%;
+  height: 60%;
+  stroke-width: 2.7;
+}
+.gpu:not(.cleared) .check,
+.gpu:not(.locked) .lock,
+.gpu:is(.locked, .cleared) .available,
+#fabric .gpu[aria-current='true'] svg {
+  display: none;
+}
+#fabric .gpu[aria-current='true'] {
+  width: 40vmin;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+#fabric.traveling .gpu {
+  opacity: 0;
+  pointer-events: none;
+}
+#crossing {
+  position: absolute;
+  bottom: var(--pad);
+  left: var(--pad);
+  color: white;
+  font: italic 900 clamp(18px, 2.1vw, 38px) var(--display);
+  text-transform: uppercase;
+  text-shadow:
+    0 2px 2px #0a4057,
+    0 1px 9px #0a3649;
+}
+#fabric.traveling ~ .destination .nodeInfo {
+  visibility: hidden;
+}
+#deploy:disabled svg {
+  display: none;
+}
+#fabric.traveling ~ .destination #deploy {
+  opacity: 0.72;
+}
+#cityTag {
+  position: absolute;
+  left: 50%;
+  top: var(--position, 25%);
+  translate: -50% -100%;
+  display: grid;
+  min-width: 8.6em;
+  text-align: center;
+  font-size: clamp(16px, min(2vw, 3vh), 32px);
+  border-radius: 0.36em;
+  padding: 0.32em 1.04em 0.42em;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--chip) 13%, #192e50), #081227 61%);
+  border: 0.09em solid var(--chip);
+  color: white;
+  box-shadow:
+    inset 0 2px #ffffff38,
+    0 0.13em #090f22,
+    0 0 1.15em color-mix(in srgb, var(--chip) 28%, transparent);
+  text-shadow: 0 0.11em #08122e;
+  filter: drop-shadow(0 0.28em 0.33em #040b1ead);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#cityTag::after {
+  content: '';
+  position: absolute;
+  width: 1.45em;
+  height: 0.82em;
+  background: var(--chip);
+  top: 100%;
+  left: 50%;
+  translate: -50%;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+#nodeName {
+  color: var(--chip);
+  font: italic 900 1.52em/1.1 var(--display);
+  text-transform: uppercase;
+}
+#nodeTitle {
+  font-size: 0.77em;
+}
+.destination {
+  top: auto;
+  bottom: calc(var(--pad) + 6px);
+  right: calc(var(--pad) + 7px);
+}
+.nodeInfo {
+  margin-right: auto;
+  filter: drop-shadow(0 2px 4px #062344ad);
+}
+#clusterTitle {
+  font-size: clamp(30px, min(4.5vw, 7.3vh), 100px);
+}
+#sector {
+  text-transform: uppercase;
+  color: var(--chip);
+  letter-spacing: 0.16em;
+  font-size: clamp(12px, 1.2vw, 24px);
+  text-shadow: 0 2px #092548;
+}
+#mapHint {
+  display: block;
+  max-width: 32em;
+  line-height: 1.2;
+  text-shadow: 0 1px 3px #02061a;
+  font-size: clamp(12px, 1.36vw, 24px);
+}
+#mirage {
+  width: clamp(48px, min(8.5vw, 13vh), 138px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #ff7bde;
+  box-shadow:
+    0 0 0 3px #160936,
+    0 0 22px #ef2cbd66;
+  object-fit: cover;
+  flex: none;
+}
+@media (max-width: 580px) {
+  #mirage {
+    position: absolute;
+    bottom: calc(100% + 15px);
+    left: 3px;
+  }
+}
+#mapNav {
+  display: flex;
+  gap: 8px;
+  margin-right: 10px;
+}
+#mapNav button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#previousGPU svg {
+  rotate: 180deg;
+}
+#deploy {
+  min-width: 9em;
+}
+@media (max-width: 1020px), (max-height: 560px) {
+  #toAdventure kbd,
+  #toFree kbd {
+    display: none;
+  }
+  #courseTutorial {
+    margin-left: 0.5em;
+  }
+  #toAdventure,
+  #courseTutorial {
+    font-size: 16px;
+    padding: 9px;
+  }
+}
+@media (max-width: 770px) {
+  #courseTutorial kbd,
+  #toAdventure svg {
+    display: none;
+  }
+  #toAdventure,
+  #courseTutorial {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  .clusterTop,
+  .destination {
+    gap: 6px;
+  }
+  #cluster .clusterScore,
+  #cluster #toFree {
+    padding: 0 0.65em;
+    gap: 0.32em;
+    font-size: 15px;
+  }
+  #deploy {
+    font-size: 18px;
+    padding: 8px 13px;
+    min-height: 42px;
+    min-width: 0;
+  }
+  #clusterTitle {
+    font-size: clamp(20px, 4vw, 27px);
+  }
+  #sector {
+    font-size: 10px;
+  }
+}
+@media (max-width: 580px) {
+  #cluster #toFree svg {
+    display: none;
+  }
+  #mapNav {
+    position: absolute;
+    bottom: calc(100% + 15px);
+    right: -5px;
+    margin: 0;
+  }
+  #sector {
+    letter-spacing: 0.07em;
+  }
+  #crossing {
+    max-width: 45%;
+    font-size: 16px;
+  }
+  #deploy {
+    white-space: nowrap;
+    font-size: 16px;
+    padding: 8px;
+    gap: 4px;
+  }
+}
+@media (max-width: 360px) {
+  #cluster .clusterScore,
+  #cluster #toFree {
+    font-size: 14px;
+    white-space: nowrap;
+    padding: 0 0.5em;
+  }
+}
+@media (max-height: 500px) {
+  .clusterTop {
+    top: 10px;
+  }
+  #cityTag {
+    font-size: 13px;
+    top: max(70px, var(--position, 25%));
+  }
+  #cluster #toFree,
+  #cluster #closeMap,
+  #cluster .clusterScore {
+    height: 35px;
+  }
+  #cluster #closeMap {
+    width: 35px;
+  }
+  #mapNav button {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .pickerTop #courseTutorial {
+    margin-left: auto;
+  }
+  .pickerTop #back {
+    margin-left: 8px;
+  }
+  .picker #worlds {
+    width: min(100vw - 290px, 510px);
+  }
+}
+@media (max-height: 440px) and (max-width: 580px) {
+  .pickerTop #courseTutorial {
+    font-size: 12px;
+  }
+  .picker #worlds {
+    width: calc(100vw - 265px);
+  }
+  .picker #worlds button {
+    font-size: 12px;
+  }
+}
