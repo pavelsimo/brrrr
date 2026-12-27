@@ -125,24 +125,6 @@
   min-height: clamp(44px, calc(5.4 * var(--unit)), 110px);
   font-size: clamp(22px, calc(2.7 * var(--unit)), 54px);
 }
-#load {
-  font: italic 900 clamp(18px, 2vw, 30px)/1.2 var(--display);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  align-content: center;
-  color: #fffce9;
-  text-shadow: 0 2px 8px #010519;
-}
-#load::after {
-  content: '';
-  display: block;
-  height: 0.28em;
-  margin-top: 0.38em;
-  background: linear-gradient(90deg, #fb6537, #ffda71, #fff, #ffda71, #fb6537) 0% 50% / 200%;
-  mask: repeating-linear-gradient(90deg, black 0 calc(6.25% - 3px), transparent 0 6.25%);
-  transform: skew(-20deg);
-  animation: scanning 1.25s linear infinite;
-}
 #adventure {
   white-space: nowrap;
   touch-action: manipulation;
@@ -298,11 +280,6 @@ body:has(#shop[open], #courses[open]) #title #gameTitle .logo::after {
 }
 #title:not(.still) .wordmark {
   animation: arrive 0.48s cubic-bezier(0.16, 0.88, 0.25, 1.12) backwards;
-}
-@keyframes scanning {
-  to {
-    background-position: -200% 50%;
-  }
 }
 @keyframes arrive {
   from {

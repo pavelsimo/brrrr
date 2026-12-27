@@ -18,11 +18,20 @@ export class Coherence {
     return 1 - this.remaining / capacity
   }
 
+  // The attack fills much sooner than the heat meter. A venting crew
+  // must unfold before the next charge can appear.
+  get charge() {
+    if (this.vent || this.overheat) return 0
+    return Math.min(1, (capacity - this.remaining) / sweetSpotTicks)
+  }
+
+  get chargedTicks() {
+    return this.popReady ? capacity - this.remaining - sweetSpotTicks : 0
+  }
+
   /** True when releasing Gather will trigger a Warp Pop boost. */
   get popReady() {
-    return (
-      !this.vent && this.overheat === 0 && capacity - this.remaining >= sweetSpotTicks && this.remaining > 0
-    )
+    return this.charge === 1 && this.remaining > 0
   }
 
   get stage(): 'stable' | 'hot' | 'unstable' | 'critical' | 'overheat' {

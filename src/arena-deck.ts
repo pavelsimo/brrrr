@@ -294,6 +294,7 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
     const unlock = reduced ? Number(b.clear) : T.MathUtils.smoothstep(victory, 0.37, 1)
     exit.visible = unlock > 0.72
     doors.forEach((door, i) => {
+      door.visible = !b.clear
       door.position.x = (i ? 1 : -1) * 8.7 * unlock
       door.position.z = 0.3 - deckRadius - 3.8 * unlock
     })

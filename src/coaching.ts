@@ -1,40 +1,99 @@
 import { jumpBufferTicks, type Game } from './sim.ts'
-import type { Surface } from './course.ts'
-import { under } from './slides.ts'
+import { HZ, on, speed, type Surface } from './course.ts'
+import { jumpTime, runningSpeed } from './landing.ts'
+import { runout, section, under } from './slides.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
 
 // At running speed the rising gaps on Hopper are reachable from the last 7.5 units.
 const inReach = (s: Surface, z: number) => s.z + s.d! / 2 - z <= 7.5
 
+// Two decks can be equally close while one of them moves. Stay with the one
+// already named unless another becomes clearly better.
+const aims = new WeakMap<Game, { from: string; to: string; tick: number; aside: boolean; quiet: number }>()
+
 // Look for the next landing while there's still time to react to it.
 function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
   const { p, v, ground, course } = g
   const s = [...course.terrain, ...g.lifts].find((q) => q.id === ground)
-  if (!s?.w || v.z < 3 || s.id === 'port' || s.id === 'elevator') return
+  if (!s || v.z < 3 || s.id === 'port' || s.id === 'elevator') return
   if (course.rails.some((r) => r.from === s)) return
-  const lip = s.z + s.d! / 2
+  const half = (q: Surface) => (q.w ? q.w / 2 : q.r)
+  const lip = s.z + (s.w ? s.d! / 2 : s.r)
   if (lip - p.z > Math.max(15, v.z * 1.15)) return
   if (under(course.slides, lip + 1)) return
-  const half = (q: Surface) => (q.w ? q.w / 2 : q.r)
-  const ahead = [...course.terrain, ...g.lifts].filter((q) => {
+  // A run-off strip ends early. The deck to its left carries on.
+  if (s.id === 'runoff') return [pad ? '←' : 'A', 'Steer left']
+  // Judge a moving deck by its height when 07 gets there.
+  const lifts = course.lifts(g.tick + Math.round(HZ * (Math.max(0, lip - p.z) / Math.max(speed, v.z) + 0.45)))
+  const ahead = [...course.terrain, ...lifts].filter((q) => {
     const front = q.z - (q.w ? q.d! / 2 : q.r)
-    return q !== s && q.id !== 'dome' && front > p.z && front < lip + 11 && Math.abs(q.y - s.y) < 4
+    return (
+      q !== s &&
+      q.id !== 'dome' &&
+      front > p.z &&
+      front < lip + 11 &&
+      Math.abs(q.y - s.y) < (lifts.includes(q) ? 7 : 4)
+    )
   })
   if (!ahead.length) return
   const off = (q: Surface) => Math.max(0, Math.abs(q.x - p.x) - half(q) + 0.3)
-  const next = ahead.reduce((a, b) => (off(b) < off(a) ? b : a))
-  if (off(next) > 0.4) {
+  // A deck dead ahead is no use if the jump comes down short of it.
+  const climbs = g.level === 'pascal' && /^(piston|ledge)/.test(s.id)
+  const near = ahead.filter(
+    (q) =>
+      climbs ||
+      q.z - (q.w ? q.d! / 2 : q.r) - lip <= Math.max(speed, v.z) * jumpTime(Math.max(0, q.y - s.y)) + 0.5,
+  )
+  const choice = near.length ? near : ahead
+  let next = choice.reduce((a, b) => (off(b) < off(a) ? b : a))
+  const last = aims.get(g)
+  const held = last?.from === ground && g.tick - last.tick < HZ / 4 ? last : undefined
+  const named = choice.find((q) => q.id === held?.to)
+  if (named && (lip - p.z < 4 || off(named) < off(next) + 1.5)) next = named
+  const aside = off(next) > (held?.aside && next === named ? 0 : 0.4)
+  const aim = { from: ground, to: next.id, tick: g.tick, aside, quiet: held?.quiet ?? 0 }
+  aims.set(g, aim)
+  const gap = next.z - (next.w ? next.d! / 2 : next.r) - lip
+  if (aside) {
     const right = next.x > p.x
+    // From a narrow beam the next deck can only be reached in the air.
+    const toward = right ? 1 : -1
+    const narrow = (next.x - s.x) * toward - half(next) + 0.3 > half(s) - 0.9
+    // Close to the edge there is no room left to line up first.
+    const late = lip - p.z < off(next) + (gap > 0.6 ? 4.5 : 1)
+    // Holding a turn from further back would walk off the side.
+    if (narrow && lip - p.z > half(s) + 0.9)
+      return [jump, right ? 'Jump to the right · get ready' : 'Jump to the left · get ready']
+    if (narrow || late) {
+      const key = pad ? (right ? '→' : '←') : right ? 'D' : 'A'
+      return [key + ' + ' + jump, right ? 'Jump right at the edge' : 'Jump left at the edge']
+    }
+    // Let go early enough that a reaction later 07 is lined up, not past it.
+    if (Math.abs(next.x - p.x - v.x * 0.2) < half(next) - 0.2) aim.quiet = g.tick + HZ * 0.35
+    if (g.tick < aim.quiet && Math.abs(v.x) > 1) return
     return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', right ? 'Steer right' : 'Steer left']
   }
-  const gap = next.z - (next.w ? next.d! / 2 : next.r) - lip
   if (course.pads.includes(next.id) && gap <= 1.1 && Math.abs(next.y - s.y) < 0.1)
     // Keep an active breaker instruction (such as releasing a caught spark) visible.
     return g.breakers.hint ? undefined : [pad ? '↑' : 'W', 'Run onto the coil']
-  if (gap < 0.6 && next.y - s.y < 0.1) return
-  if (g.level === 'pascal' && /^(piston|ledge)/.test(s.id)) return [jump, 'Hold to climb']
+  // Shallow steps can be run straight up.
+  if (gap < 0.6 && next.y - s.y < 0.3) return
+  if (climbs) return [jump, 'Hold to climb']
   if (next.y - s.y > 2.6) return ['Wait', 'Let the platform come down']
-  if (next.mech?.kind === 'cache' || course.pads.includes(next.id)) return [jump, 'Jump early']
+  const depth = next.w ? next.d! : 2 * next.r
+  const reach = v.z * jumpTime(next.y - s.y) - gap
+  if (course.pads.includes(next.id)) {
+    // A coil throws 07 on from wherever the jump lands. Aim past its near
+    // end, but don't leap clean over it with a full speed bonus.
+    if (reach <= depth + 1) return [jump, 'Jump near the edge']
+    return reach - (lip - p.z) < depth * 0.4 ? [jump, 'Jump ahead · get ready'] : [jump, 'Jump now']
+  }
+  // At speed a jump from the lip clears a short deck altogether.
+  if (reach > depth + 0.5) {
+    const early = reach - (lip - p.z) < -1
+    if (early) return [jump, 'Jump ahead · get ready']
+    return [jump, half(next) < 3.7 && !g.gathering && !touch ? 'Jump now, then gather' : 'Jump now']
+  }
   if (touch) return [jump, half(next) < 3.7 && !g.gathering ? 'then gather' : 'near the edge']
   return [jump, half(next) < 3.7 && !g.gathering ? 'Jump near the edge, then gather' : 'Jump near the edge']
 }
@@ -46,8 +105,13 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
   if (g.ride?.prism) return [g.gathering ? 'Mint' : 'Gold', 'Toggle to change path']
   if (!g.tick || g.ride || g.boss.active || g.tunnel || g.branch) return
   const gate = g.course.gates.find((q) => q.z > p.z && q.z - p.z <= 16 && Math.abs(q.y - p.y) < 3)
-  if (gate && !g.gathering && !g.armored && g.level !== 'hopper')
-    return [gather, 'Gather for the narrow gate']
+  if (gate && !g.gathering && !g.armored && !g.breakers.hint && g.level !== 'hopper') {
+    // A bonus never hides the jump that comes right after it.
+    const deck = g.course.terrain.find((s) => s.id === ground)
+    const near = deck && deck.z + (deck.w ? deck.d! / 2 : deck.r) - p.z < 6
+    const leap = near ? edge(g, pad, jump, touch) : undefined
+    return leap?.[0].includes(jump) ? leap : [gather, 'Gather on amber for a bonus']
+  }
   const forward = pad ? '↑' : 'W'
   if (g.level === 'fermi') {
     if (ground === 'runway')
@@ -78,9 +142,38 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
       ? [forward + ' + ' + jump, 'Launch across the gap']
       : [gather, pulse.gather ? 'Gather, then jump for a burst' : 'Spread, then jump over the banks']
   }
-  if (g.slide) return [pad ? '← / →' : 'A / D', 'Steer through the bends']
-  if (g.level === 'ampere' && ground.startsWith('carrier'))
-    return [forward + ' + ' + gather, 'Ride the stream']
+  if (g.slide) {
+    const { slide } = g
+    const { x, y } = section(slide, slide.end)
+    // Some slides run straight onto the next deck.
+    const joined = g.course.terrain.some(
+      (s) => Math.abs(s.y - y) < 0.6 && on({ x, y, z: slide.end + 1 }, s, 0),
+    )
+    if (!joined) {
+      const left = slide.end - p.z
+      // 07 drops back to running speed in the air, so a jump that starts
+      // too far up the stripes comes down short.
+      const pace = (Math.max(speed, g.v.z) + runningSpeed(null, 0, g.flow)) / 2
+      const arrival = g.tick + Math.round(HZ * (Math.max(0, left - 3) / Math.max(speed, g.v.z) + jumpTime()))
+      const decks = [...g.course.terrain, ...g.course.lifts(arrival)]
+      const gap = Math.min(
+        ...decks
+          .filter((s) => Math.abs(s.y - y) < 4 && Math.abs(s.x - x) < (s.w ? s.w / 2 : s.r) + 2)
+          .map((s) => s.z - (s.w ? s.d! / 2 : s.r) - slide.end)
+          .filter((front) => front > 0),
+      )
+      const reach = pace * jumpTime() - gap - 0.5
+      if (left < Math.min(Math.max(2, reach), runout + Math.max(speed, g.v.z) * 0.3))
+        return [jump, touch ? 'from the gold stripes' : 'Jump from the gold stripes']
+      if (left < runout + Math.max(speed, g.v.z) * 0.3) return [jump, 'Jump ahead · get ready']
+    }
+    return [pad ? '← / →' : 'A / D', 'Steer through the bends']
+  }
+  if (g.level === 'ampere' && /^(carrier|k0xf)/.test(ground))
+    return [
+      forward + ' + ' + gather,
+      g.streamRewards.has(ground) ? 'Ride the stream' : '← Save 4 threads · Crystal →',
+    ]
   if (g.level === 'rubin' && g.link?.from.id === 'runway') {
     const left = pad ? '←' : 'A'
     if (atSpur(g)) return [left + ' + ' + jump, 'Jump to gold now']
@@ -110,9 +203,9 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     const gate = g.course.gates.find((q) => q.y < 0 && p.z < q.z)
     if (gate && Math.abs(p.x - gate.x) > gate.width / 2 - 0.55) {
       const right = p.x < gate.x
-      return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', 'Line up with the gate']
+      return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', 'Aim for amber for a bonus']
     }
-    return g.gathering ? undefined : [gather, 'Tap before narrow gates']
+    return g.gathering ? undefined : [gather, 'Gather on amber for a bonus']
   }
   if (ground.startsWith('cone'))
     return [forward + ' + ' + jump, ground === 'cone6' ? 'Jump to 06' : 'Jump to the next pink pad']

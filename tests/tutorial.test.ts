@@ -32,7 +32,7 @@ test('real-time tutorial never freezes midair and teaches Gather, Warp Pop, and 
   assert.equal(guide.prompt(true, 'Jump', 'Gather', true)[1], 'Jump')
   assert.equal(guide.prompt(false, 'Space', 'Shift', false, true)[1], 'Hold Shift')
   guide.stage = 'pop'
-  assert.equal(guide.prompt(true, 'Jump', 'Gather', true)[1], 'Tap Spread')
+  assert.equal(guide.prompt(true, 'Jump', 'Gather', true)[1], 'Tap Blast')
   assert.equal(guide.prompt(false, 'Space', 'Shift', true)[1], 'Tap Shift')
   assert.equal(guide.prompt(false, 'Space', 'Shift', true, true)[1], 'Release Shift')
 

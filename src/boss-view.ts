@@ -36,6 +36,7 @@ import {
   reveal,
   shuffled,
   towers,
+  iceTicks,
 } from './boss.ts'
 import type { Game } from './sim.ts'
 
@@ -76,7 +77,13 @@ export function helix() {
 
 // Build only the moving parts required by this course. Each cached model
 // goes back to its neutral pose on a retry or when shown in the flythrough.
-export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings: T.Object3D[]): Update {
+export function encounterArt(
+  arena: T.Group,
+  game: Game,
+  core: T.Object3D,
+  wings: T.Object3D[],
+  relay: T.Mesh,
+): Update {
   const parts = add(arena, new T.Group())
   const perform = guardianRig(arena, core, wings, game)
   const level = game.level
@@ -106,7 +113,7 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           for (const side of [-1, 1]) box(floor, black, 0.65, 0.16, 2.4, side * 1.35, 0.08, -1.06)
           batch(floor)
         }
-        const prism = add(parts, new T.Mesh(new T.OctahedronGeometry(1.05), light))
+        const prism = add(parts, relay.clone())
         const glow = halo(parts, gold, 5, 0.46, 0, 0, 0)
         return (g, time, _, reduced) => {
           const b = g.boss
@@ -197,6 +204,21 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         const wheel = flywheelView(parts, core, wings)
         const danger = target(diveArt, 3.2, 0xff2647)
         const eye = target(diveArt, 1.85, mint)
+        const springs = [0, 1].map(() => {
+          const base = add(diveArt, new T.Group())
+          drum(base, black, 1.56, 0.22, 0.12, 16)
+          hoop(base, yellow, 1.48, 0.08, 0.21)
+          const coil = add(base, new T.Group())
+          for (let i = 0; i < 3; i++) hoop(coil, copper, 1.02, 0.095, 0.26 + i * 0.19)
+          drum(coil, yellow, 1.43, 0.16, 0.77, 16)
+          drum(coil, black, 1.22, 0.06, 0.86, 16)
+          for (const z of [-0.34, 0.36])
+            for (const side of [-1, 1])
+              box(coil, yellow, 0.91, 0.08, 0.26, side * 0.34, 0.91, z).rotation.y = -side * 0.56
+          batch(coil)
+          batch(base)
+          return { base, coil }
+        })
         // The GLB uses a separate emissive material for the eye and
         // chin lights. Keep the arms gold to identify the moving hazard.
         const face = core
@@ -269,6 +291,15 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
           const px = game.p.x - b.center.x,
             pz = game.p.z - b.center.z
           const height = game.p.y - b.center.y
+          const pads = b.trampolines
+          springs.forEach(({ base, coil }, i) => {
+            const pad = pads[i]
+            base.visible = !!pad
+            if (!pad) return
+            base.position.set(pad.x, b.elevation(pad.x, pad.z), -pad.z)
+            base.rotation.y = Math.atan2(pad.x - x, z - pad.z)
+            coil.scale.y = reduced ? 0.8 : 0.75 + 0.24 * Math.sin(time * 10)
+          })
           const inside = Math.hypot(px - x, pz - z) < 3.2
           const clear = height >= 0.85
           const imminent = settle >= -parryTicks && settle < 0
@@ -1005,8 +1036,6 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
         ice.rotation.x = -Math.PI / 2
         const track = hoop(parts, blue, 6, 0.045, 0.11)
         track.position.z = 2
-        const frost = metal(0x23beff, 0.23, 0.16)
-        frost.emissive.setHex(0x063e9c)
         const dangerIce = metal(0xf4174a, 0.19, 0.26)
         dangerIce.emissive.setHex(0x910e24)
         const shards = Array.from({ length: 6 }, (_, i) => {
@@ -1019,29 +1048,30 @@ export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings
               spike.rotation.z = -sign * 0.44
               box(g, mat, 0.19, 1.58, 0.2, 0, 1.08, 0.54, 0.055).rotation.z = sign * 0.76
             }
-          } else {
-            add(g, new T.Mesh(new T.OctahedronGeometry(1.09), frost), 0, 1.56).scale.y = 1.33
-            for (const sign of [-1, 1])
-              box(g, blue, 0.14, 1.09, 0.12, sign * 0.43, 1.32, 0.56).rotation.z = -sign * 0.7
-            hoop(g, glow, 1.31, 0.064, 1.2)
           }
           hoop(g, mat, 1.45, 0.055, 0.15)
           halo(g, i % 2 ? 0xff3049 : 0x00ddff, 5, 0.65, 0, 1.1)
           batch(g)
+          if (!(i % 2)) add(g, relay.clone(), 0, 1.5)
           return g
         })
         return ({ boss: b }, time, _, reduced) => {
           // Keep the orbit readable while the shield is up, but retract
           // both colors until skating through them counts again.
           const rise = b.resting ? (reduced ? 0 : smooth(1 - (b.restUntil - b.age) / 32)) : 1
+          const blue = b.resting
+            ? 0
+            : reduced
+              ? Number(b.phase >= iceTicks)
+              : smooth(1 - (iceTicks - b.phase) / 32)
           track.visible = b.lift < 0.055
           ice.material.opacity = 0.23 * (1 - smooth(b.lift / 0.35))
           shards.forEach((s, i) => {
             const q = b.crystal(i)
             s.visible = !b.switching && !b.broken.has(i)
-            s.scale.y = 0.1 + rise * 0.9
+            s.scale.y = 0.1 + (i % 2 ? rise : blue) * 0.9
             s.position.set(q.x, b.elevation(q.x, q.z), -q.z)
-            if (!(i % 2)) s.rotation.y = time * 2
+            if (!(i % 2)) s.rotation.y = reduced ? 0 : time * 2
           })
         }
       }

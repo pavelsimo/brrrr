@@ -100,8 +100,14 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
   el('prevCourse').onclick = () => move(-1)
   el('nextCourse').onclick = () => move(1)
   el('play').onclick = play
-  el('freePlay').onkeydown = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+  // Clicking empty space moves the focus to the dialog itself.
+  dialog.onkeydown = (e) => {
+    if (el('freePlay').hidden || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.target === dialog && !e.repeat && ['Enter', 'NumpadEnter', 'Space'].includes(e.code)) {
+      e.preventDefault()
+      play()
+      return
+    }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
       move(e.key === 'ArrowLeft' ? -1 : 1)
@@ -140,6 +146,14 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
     if (Math.abs(dx) > 6) list.classList.add('dragging')
     if (list.classList.contains('dragging')) list.style.setProperty('--drag', dx * 0.75 + 'px')
   }
+  // Stop a handled swipe becoming a browser fling that eats the next tap.
+  list.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.cancelable && list.classList.contains('dragging')) e.preventDefault()
+    },
+    { passive: false },
+  )
   list.onpointerup = list.onpointercancel = (e) => {
     if (drag?.id !== e.pointerId) return
     const dx = e.clientX - drag.x

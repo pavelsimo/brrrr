@@ -122,7 +122,7 @@ export function battleCamera(
   // The rear core and flanking enemies need to stay above the HUD even
   // when the player is right up against the guardian.
   const overview =
-    b.act === 2 && b.panic?.style !== 'rally'
+    b.act === 2
       ? still
         ? 1
         : MathUtils.smoothstep(b.age - b.actAt, 0, 40) *

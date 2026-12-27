@@ -15,8 +15,8 @@ export const blockerX = (q: Blocker, tick: number) => q.x + q.range * Math.sin((
 export class Hazards {
   shieldHit = -HZ
   shattered?: Point & { tick: number }
-  tripped = new Set<Beam | Blocker>()
-  strike(g: Game, obstacle: Beam | Blocker) {
+  tripped = new Set<Point>()
+  strike(g: Game, obstacle: Point) {
     if (g.tick < g.safeUntil || this.tripped.has(obstacle)) return
     this.tripped.add(obstacle)
     if (g.armored || g.clone) {
@@ -80,6 +80,7 @@ export class Hazards {
     }
     for (const q of this.heat) {
       if (
+        g.tick < g.safeUntil ||
         !hot(g.tick) ||
         g.tick - q.last < HZ ||
         g.armored ||

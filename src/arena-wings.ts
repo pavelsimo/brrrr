@@ -68,7 +68,7 @@ function scrim(arena: T.Group, color: number) {
 type Motor = (time: number, kick: number, power: number, boss: Boss, reduced: boolean) => void
 
 // All silhouettes sit behind the playable circle, facing inward.
-export function scenery(arena: T.Group, game: Game) {
+export function scenery(arena: T.Group, game: Game, relay: T.Mesh) {
   const color = game.course.color
   const accent = accents[game.level]
   const lead = bright(color, 0.37)
@@ -293,7 +293,6 @@ export function scenery(arena: T.Group, game: Game) {
             ).rotation.z = angle
           }
         }
-        add(base, new T.Mesh(new T.OctahedronGeometry(1.52), paint), 0, 0, 1.13)
         motors.push((t, k) => {
           motor.rotation.z = s * (t * 0.11 + 0.2 * k)
         })
@@ -445,7 +444,6 @@ export function scenery(arena: T.Group, game: Game) {
           )
           o.rotation.y = -0.91 + i * 0.91
         }
-        add(motor, new T.Mesh(new T.IcosahedronGeometry(1.87), paint))
         rim(base, steel, 4.33, 0.24, -0.34)
         motors.push((t, k) => {
           motor.rotation.set(0.49, t * 0.42, s * (t * 0.24 + k * 0.16))
@@ -454,6 +452,14 @@ export function scenery(arena: T.Group, game: Game) {
     }
     batch(base)
     batch(motor)
+    // Keep the vertex-painted insets out of the flat-colour metal batches.
+    if (game.level === 'rubin' || game.level === 'turing') {
+      const jewel = add(assembly, relay.clone(), 0, 0, game.level === 'rubin' ? 0 : 1.13)
+      jewel.scale.setScalar(game.level === 'rubin' ? 1.68 : 1.35)
+      motors.push((t) => {
+        jewel.rotation.y = s * t * 0.51
+      })
+    }
     halo(assembly, color, 12, 0.3, 0, 0, 0.68)
   }
   return (t: number, u: number, hit: number, warning: boolean, b: Boss, reduced: boolean) => {

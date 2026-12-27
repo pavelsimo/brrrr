@@ -31,13 +31,15 @@ for (const level of levels) {
         const chain = new Chain()
         let hits = 0
         while (g.glide) {
-          assert.ok(g.tick < 10 * HZ)
+          assert.ok(g.tick < (flight.path.long ? 16 : 10) * HZ)
           const next = flight.gates[flight.next]
           g.step(perfect && next ? { x: Math.sign(next.bank), gather: next.fold } : {})
           chain.update(g)
           hits += Number(g.events.some((e) => e.type === 'jet'))
         }
         assert.equal(hits, perfect ? flight.gates.length : 0)
+        assert.ok(flight.drones.length > 0)
+        assert.equal(flight.kills, perfect ? flight.drones.length : 0)
         assert.ok(chain.best >= hits)
         assert.ok(on(g.p, flight.path.to, 0))
         assert.equal(g.ground, flight.path.to.id)
@@ -52,6 +54,76 @@ for (const level of levels) {
     }
   })
 }
+
+test('Tesla points right from the first burst and launches directly with Gather still active', () => {
+  const g = new Game('tesla')
+  for (const input of frames('113 w,55 wja,67 w,151 wjg')) g.step(input)
+  assert.equal(g.ground, 'bus')
+  assert.match(g.glideHint!, /Blue wings →/)
+  for (const input of frames('28 dg,1 djg')) g.step(input)
+  assert.equal(g.glide?.path.to.id, 'dispatch')
+})
+
+test('long crossings have time for paired attacks, several turns and a separate landing roll', () => {
+  const long = []
+  for (const level of levels) {
+    for (const [index, path] of new Game(level).paths.entries()) {
+      if (!path.long) continue
+      long.push(level)
+      const g = new Game(level)
+      const flight = launch(g, index)
+      assert.ok(flight.gates.length >= 5)
+      assert.ok(flight.drones.length > flight.gates.filter((gate) => gate.fold).length)
+      let shots = 0
+      while (g.glide && g.tick < 10 * HZ) {
+        const gate = flight.gates[flight.next]
+        g.step(gate ? { x: Math.sign(gate.bank), gather: gate.fold } : { jump: flight.roll < 0 })
+        if (g.events.some((e) => e.type === 'blaster')) {
+          assert.ok(g.gathering && gate.fold)
+          shots++
+        }
+      }
+      assert.equal(g.ground, path.to.id)
+      assert.ok(g.tick > 5 * HZ)
+      assert.equal(shots, flight.drones.length)
+      assert.ok(flight.impact > flight.gates.at(-1)!.tick!)
+      assert.equal(g.lanes, g.awake)
+    }
+  }
+  assert.deepEqual(long, ['tesla', 'volta', 'maxwell', 'pascal', 'turing', 'ada'])
+})
+
+test('an incoming drone costs a thread on contact, but banking clear or rolling avoids it', () => {
+  for (const action of ['contact', 'dodge', 'roll']) {
+    const g = new Game('tesla')
+    const flight = launch(g)
+    const drone = flight.drones[0]
+    while (!drone.passed && g.tick < 2 * HZ) {
+      g.step({ x: action === 'dodge' ? -1 : 1, jump: action === 'roll' && flight.u > 0.1 })
+    }
+    assert.ok(drone.passed)
+    assert.equal(drone.fired, undefined)
+    assert.equal(flight.next, 0)
+    assert.equal(g.lanes, action === 'contact' ? 3 : 4)
+  }
+})
+
+test('gathered shots travel to the target, and a retry cannot score the same drone twice', () => {
+  const g = new Game('tesla')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const flight = launch(g)
+    const drone = flight.drones[0]
+    const start = g.tick
+    while (!flight.kills && g.tick - start < 2 * HZ) g.step({ gather: true, x: 1 })
+    assert.ok(drone.fired && drone.destroyed && drone.destroyed > drone.fired)
+    assert.equal(g.encounters.smashed, 1)
+    assert.equal(
+      g.events.some((e) => e.type === 'smash'),
+      attempt === 0,
+    )
+    g.recover()
+  }
+})
 
 test('wrong wing shape misses even with correct steering. A late roll opens the landing independently', () => {
   const g = new Game()

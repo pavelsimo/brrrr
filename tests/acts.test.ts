@@ -269,6 +269,9 @@ test('a barrier requires player action even after the room-wide Warp Pop becomes
     if (fight) assert.ok(opened > 0 && opened <= 2)
     else {
       assert.equal(opened, 0)
+      // A replacement takes a moment to arrive.
+      const { list } = g.encounters.foes
+      for (let i = 0; i < HZ && !list.some((f) => f.spec.wave === gate.id && !f.dead); i++) g.step()
       g.encounters.foes.pop(g)
       g.step()
       assert.ok(g.encounters.foes.opened.has(gate.id))
@@ -383,31 +386,29 @@ test('a baited charge breaks a power core and stuns the bull', () => {
   const bull = b.panic.foes[0]
   Object.assign(bull.p, { x: b.center.x + 8, z: b.center.z + 4 })
   bull.dir = { x: 0, z: -1 }
+  bull.set('windup', g.tick)
+  assert.equal(b.panic.linedUp(b), 2)
+  assert.match(b.cue(g).action, /Hold steady/)
   bull.set('charge', g.tick)
+  assert.match(b.cue(g).action, /Sidestep/)
   run(g, 60)
   assert.equal(b.panic.progress, 1)
   assert.equal(bull.state, 'stun')
   assert.equal(b.damage, b.spec.hp + 1)
 })
 
-test('a rally scores only after the guardian misses the last return', () => {
+test('a power relay scores on contact and cannot be farmed by standing still', () => {
   const g = ring('volta')
   const b = g.boss
   Object.assign(b, { act: 2, hits: b.spec.hp, actAt: 0, age: 1 })
   b.panic = new Panic('volta')
-  const rally = b.panic
-  g.p.z = b.center.z - 6
-  let returned = 0
-  for (let i = 0; i < 12 * HZ && !rally.progress; i++) {
-    const q = rally.ball
-    const x = g.p.x - b.center.x,
-      z = g.p.z - b.center.z
-    const near = !!q && !q.returned && !q.hold && Math.hypot(q.x - x, q.z - z) < 3.2
-    g.step({ gather: near })
-    if (q?.returned && g.events.some((e) => e.type === 'parry')) returned++
-  }
-  assert.equal(rally.progress, 1)
-  assert.equal(returned, 2)
+  const { x, z } = b.panic.beacon
+  g.p.x = b.center.x + x
+  g.p.z = b.center.z + z
+  const actions = run(g, HZ)
+  assert.equal(b.panic.progress, 1)
+  assert.ok(!actions.includes('packet'))
+  assert.match(b.cue(g).action, /Jump/)
 })
 
 test('the Memory Wall runs every runway with steering alone and ignores jumps and braking', () => {
@@ -475,4 +476,42 @@ test('both sides of every fork carry the warp to the same checkpoint with differ
     }
     assert.deepEqual(paths, new Set(['goldChute', 'mintChute']), level)
   }
+})
+
+test('timed barriers announce entry, hold the sides and release on a clear or timeout', () => {
+  let rooms = 0
+  for (const level of levels) {
+    const gate = courses[level].syncs.find((s) => s.duration)
+    if (!gate) continue
+    rooms++
+    for (const fight of [true, false]) {
+      const g = started(level)
+      const foes = g.encounters.foes
+      g.p = { x: gate.x, y: gate.y, z: gate.z - 25 }
+      g.ground = g.course.terrain.find((s) => on(g.p, s, 0) && s.y === gate.y)!.id
+      g.anchor = { ...g.p, id: g.ground }
+      g.step()
+      assert.ok(g.events.some((e) => e.type === 'ambush'))
+      const armed: number = foes.armed.get(gate.id)!
+      assert.equal(armed, g.tick)
+      g.p.x = gate.x + gate.width / 2
+      g.v.x = 4
+      g.step()
+      assert.ok(g.p.x < gate.x + gate.width / 2)
+      assert.equal(g.v.x, 0)
+      assert.ok(!g.events.some((e) => e.type === 'ambush'))
+      if (fight) {
+        for (const f of foes.list) if (f.spec.wave === gate.id) foes.kill(g, f)
+      } else {
+        g.tick = armed + gate.duration! - 2
+        g.step()
+        assert.ok(!foes.opened.has(gate.id))
+      }
+      g.step()
+      assert.equal(foes.opened.get(gate.id), g.tick)
+      assert.ok(g.events.some((e) => e.type === 'sync'))
+      assert.ok(foes.list.filter((f) => f.spec.wave === gate.id).every((f) => f.dead))
+    }
+  }
+  assert.equal(rooms, 8)
 })

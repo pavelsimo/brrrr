@@ -22,30 +22,23 @@ function arena(level: Level, x = 0, z = -3) {
 }
 
 for (const level of ['volta', 'rubin', 'ada'] as const) {
-  test(level + ' can return every serve by reacting to the HUD after missing the first one', () => {
-    // At the net, the last serve travels only two ticks. From the far
-    // corner, a serve used to veer several units past a stationary player.
-    for (const [x, z] of [
-      [0, 5],
-      [-8, -13],
-    ]) {
-      for (const delay of [0, 24, 36]) {
-        const g = arena(level, x, z)
-        const b = g.boss
-        let tap = -HZ,
-          serves = 0,
-          returns = 0
-        for (let t = 0; t < 35 * HZ && b.act === 2 && b.panic!.style === 'rally'; t++) {
-          if (serves > 1 && t > tap + 18 && b.cue(g).action === 'Tap Gather now!') tap = t + delay
-          g.step({ gather: t >= tap && t < tap + 18 })
-          if (g.events.some((e) => e.type === 'packet')) serves++
-          if (g.events.some((e) => e.type === 'parry')) returns++
-        }
-        assert.equal(b.panic!.progress, level === 'volta' ? 3 : 1, `at ${x},${z} after ${delay} ticks`)
-        assert.equal(returns, { volta: 5, rubin: 2, ada: 3 }[level])
-        assert.equal(serves, returns + 1)
-      }
+  test(level + ' relay announces the height and keeps the beacon after a miss', () => {
+    const g = arena(level)
+    const b = g.boss
+    const relay = b.panic!
+    for (let t = 0; t < HZ; t++) g.step()
+    assert.equal(relay.progress, 0)
+    const { x, z, high } = relay.beacon
+    assert.match(b.cue(g).action, high ? /Jump/ : /Run/)
+    g.p.x = b.center.x + x
+    g.p.z = b.center.z + z
+    g.step()
+    if (high) {
+      assert.equal(relay.progress, 0)
+      g.step({ jump: true })
+      for (let t = 0; t < 28; t++) g.step()
     }
+    assert.equal(relay.progress, 1)
   })
 }
 

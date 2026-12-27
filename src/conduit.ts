@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { grain } from './deck.ts'
-import { black, copper, steel, tau } from './geometry.ts'
+import { black, copper, steel, tau, mint, ice, amber } from './geometry.ts'
 import { bank, center, edge, openings, radius, type Tunnel } from './tunnel.ts'
 import type { Level } from './levels.ts'
 
@@ -100,7 +100,8 @@ function switchSeats(tube: Tunnel) {
   return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3))
 }
 
-function casing(shell: T.Group, tube: Tunnel, spiral: boolean) {
+function casing(shell: T.Group, tube: Tunnel, level: Level, bus: T.ShaderMaterial) {
+  const spiral = level === 'turing'
   const { entry, end, walls } = tube
   const length = end - entry.z
   const sill = (entry.d ? entry.d / 2 : entry.r) + 0.28
@@ -110,7 +111,7 @@ function casing(shell: T.Group, tube: Tunnel, spiral: boolean) {
   const meshes = shell.children.filter((m): m is T.Mesh<T.BufferGeometry, T.Material> => m instanceof T.Mesh)
   // The interior conceals most of the exterior copper and bus bars.
   // Put it first in every bin so depth testing rejects that overdraw.
-  meshes.sort((a, b) => Number(b.geometry.hasAttribute('lane')) - Number(a.geometry.hasAttribute('lane')))
+  meshes.sort((a, b) => Number(b.material === bus) - Number(a.material === bus))
   const lips = ribProfiles(tube, spiral)
   const seats = switchSeats(tube)
   const count = meshes.reduce(
@@ -145,6 +146,9 @@ function casing(shell: T.Group, tube: Tunnel, spiral: boolean) {
       inlet,
       outlet,
       socket,
+      // Flare the bays between stations. Keep the collars circular at
+      // each gate and never intrude on the pilot or the camera.
+      bay: T.MathUtils.smoothstep(Math.abs(z + entry.z - wall.z), 2, 11) * (1 - inlet) * (1 - outlet),
     }
   }
   const sections = new Map<number, ReturnType<typeof station>>()
@@ -167,13 +171,40 @@ function casing(shell: T.Group, tube: Tunnel, spiral: boolean) {
       // up the corners, and sink the lower sill below the deck surface.
       const flare = inlet + 0.58 * outlet
       const relief = type === stator ? 0 : socket
+      let dx = 0,
+        dy = 0
+      if (level === 'maxwell') {
+        // A wide foundry hall with squared shoulders.
+        dx = x * section.bay * (0.62 + (0.29 * Math.abs(y)) / radius)
+        dy = (y * section.bay * 0.32 * Math.abs(x)) / radius
+      } else if (spiral && section.bay) {
+        // Move the eight corners along the three fins. Interpolate the
+        // displacement across each flat face so external bus bars cannot
+        // cut through the liner on the inside of a tight turn.
+        const theta = Math.atan2(skin.getY(j), skin.getX(j))
+        const left = (Math.round(theta / facets) - 0.5) * facets
+        const right = left + facets
+        const scale = (section.bay * Math.hypot(x, y)) / Math.sin(facets)
+        const a = scale * Math.sin(right - theta) * (0.32 + 0.27 * Math.sin(3 * left))
+        const b = scale * Math.sin(theta - left) * (0.32 + 0.27 * Math.sin(3 * right))
+        const u = a * Math.cos(left) + b * Math.cos(right)
+        const v = a * Math.sin(left) + b * Math.sin(right)
+        dx = u * cos - v * sin
+        dy = u * sin + v * cos
+      } else if (level === 'volta') {
+        dy = y * 0.43 * section.bay
+      }
       pos.setXYZ(
         j,
-        src.getX(i) + (0.69 * flare + relief) * x,
-        src.getY(i) + (0.135 * flare + relief) * y,
+        src.getX(i) + (0.69 * flare + relief) * x + dx,
+        src.getY(i) + (0.135 * flare + relief) * y + dy,
         -z - sill * inlet + 1.5 * outlet,
       )
     }
+    // Rejoin the two longitudinal edges of each liner after batching.
+    // Shared normals carry highlights through each bend, while the eight
+    // facets and the surrounding steelwork retain their hard corners.
+    const seam = new Map<number, number>()
     // The source is batched as non-indexed triangles. Choose the frame of
     // each facet once, including at the seam shared with its neighbour.
     for (let j = offset; j < offset + src.count; j += 3) {
@@ -193,8 +224,15 @@ function casing(shell: T.Group, tube: Tunnel, spiral: boolean) {
           skin.getZ(k),
           type * 8 + ((side + 8) % 8),
         )
-        bin.indices.push(k)
-        bin.box.expandByPoint(cursor.fromBufferAttribute(pos, k))
+        let index = k
+        if (type === panel) {
+          // Each axial sample has eight facets with two ends apiece.
+          const key = Math.round(skin.getZ(k) * 1000) * 16 + 2 * skin.getW(k) + Number(skin.getX(k) > 0)
+          index = seam.get(key) ?? k
+          if (index === k) seam.set(key, k)
+        }
+        bin.indices.push(index)
+        bin.box.expandByPoint(cursor.fromBufferAttribute(pos, index))
       }
     }
     offset += src.count
@@ -202,15 +240,16 @@ function casing(shell: T.Group, tube: Tunnel, spiral: boolean) {
   append(seats, stator)
   append(lips, collar)
   for (const mesh of meshes) {
-    const type = mesh.geometry.hasAttribute('lane')
-      ? panel
-      : mesh.material === black
-        ? iron
-        : mesh.material === copper
-          ? bronze
-          : mesh.material === steel
-            ? alloy
-            : lens
+    const type =
+      mesh.material === bus
+        ? panel
+        : mesh.material === black
+          ? iron
+          : mesh.material === copper
+            ? bronze
+            : mesh.material === steel
+              ? alloy
+              : lens
     append(mesh.geometry, type)
     shell.remove(mesh)
     mesh.geometry.dispose()
@@ -276,9 +315,9 @@ const fragment = `
   uniform sampler2D brush;
   uniform vec3 tint,other;
   const vec3 mint=vec3(.033,1.,.79);
-  const vec3 arc=vec3(1.,.023,.278);
+  const vec3 arc=vec3(1.,.126,.025);
   const vec3 brass=vec3(1.,.29,.046);
-  const vec3 ice=vec3(.42,.66,1.);
+  const vec3 ice=vec3(.58,.78,1.);
   float band(float distance,float width,float aa){
     return 1.-smoothstep(width-aa,width+aa,abs(distance));
   }
@@ -312,7 +351,7 @@ const fragment = `
     float joint=3.-abs(dz);
     float seed=hash(vec2(index,side));
     vec3 enamel=mix(tint,other,odd);
-    vec3 ambient=mix(ice,enamel,.34);
+    vec3 ambient=mix(ice,enamel,.14);
     float turn=side*.7853981634;
     float upper=.5+.5*cos(turn);
     float sky=.5+.5*R.y;
@@ -356,23 +395,32 @@ const fragment = `
     float shelter=mix(.13,1.,smoothstep(.31,1.14+.66*behind,joint));
     float row=mod(floor(z/6.+.5),4.);
     float key=pool(mod(z+12.+side*6.,24.)-12.,2.74);
-    vec3 light=castLight*spill*hot*.65;
+    vec3 light=castLight*spill*hot*.38;
     light+=ambient*(.023+.043*skybox)*bounce;
-    light+=ice*(.051*ship+.22*power+.144*key);
+    light+=ice*(.054*ship+.22*power+.17*key);
     light+=vec3(1.,.58,.36)*(.42*aperture+.57*exitLight);
     // The halo of the gold socket is confined to its own corner.
     float goldDistance=length(cell-packet.xy);
     light+=brass*(1.-express)*pool(z-packet.z,2.4)*pool(goldDistance,2.35)*.59*
            smoothstep(-3.,1.,packet.z-pilot)*(1.-smoothstep(25.,40.,packet.z-pilot));
-    // Warmth radiates from the furnace louvres. Turing's violet cable
-    // banks and Blackwell's cold data tiles have different reflected fills.
-    // Let each live barrier take over the lighting as it draws near.
+    // The city skylight enters through Volta's open rails. Elsewhere,
+    // reflected light comes from the ceiling diffusers and recessed grilles.
     float fill=(1.-spill)*(1.-aperture)*(1.-exitLight);
-    if(sleeve==1.)light+=vec3(.29,.067,.012)*fill*(.28+.57*pool(x,.93)+.22*key);
-    if(sleeve==2.)light+=mix(vec3(.109,.015,.25),vec3(.01,.055,.23),odd)*fill*(.27+.54*key);
-    if(sleeve==3.)light+=vec3(.053,.108,.122)*fill*(.28+.42*key);
+    vec3 skylight=mix(vec3(.98,.76,.55),ice,smoothstep(-.93,.15,R.x));
+    float window=pool(R.y-.37,.32)*(.38+.62*sky);
+    light+=skylight*(.034+.14*window+.04*skybox);
+    if(sleeve==0.)light+=vec3(.023,.099,.094)*fill*bounce;
+    if(sleeve==1.)light+=brass*fill*(.02+.09*pool(x,.81)*(1.-odd));
+    if(sleeve==2.)light+=ice*fill*(.046+.08*key);
     float shade=length(shadow.xy/max(.01,shadow.z)*vec2(.79,1.2));
-    float contrast=.24+.76*smoothstep(.12,.52,shade);
+    // The front of each bay catches the next work light. Keep alternate
+    // banks in shadow and let the guide stand clear of the far wall.
+    float contrast=.38+.62*smoothstep(.12,.56,shade);
+    float ceiling=clamp(.5+.082*cell.y,0.,1.);
+    float keyway=pool(mod(z+12.,24.)-12.,4.5);
+    float indirect=.42+.24*ceiling+.27*keyway+.13*window;
+    float beyond=smoothstep(0.,7.,-plane)*lampOn*smoothstep(0.,6.,ahead);
+    contrast*=mix(indirect,1.,max(aperture,exitLight))*(1.-.58*beyond);
     vec3 color=vec3(0.);
     if(kind<.5){
       // Embossed, bead-blasted panels with polished returns. Deep gasket
@@ -401,14 +449,25 @@ const fragment = `
       float echo=pool(extent-5.,1.2+blur);
       float falloff=smoothstep(0.,.76,plane)*(1.-smoothstep(5.,9.,extent))*energy;
       float haze=pool(plane+.74*R.z,.87)*(.22+.57*reflection);
-      base+=castLight*(.082*highlight+.136*haze*energy);
+      base+=castLight*(.04*highlight+.07*haze*energy);
       float boltLight=.35+.16*cos(4.4*dot(hit,gate.xy)+grain*2.);
       vec3 mirror=mix(arc*field*boltLight+mint*(1.-field)*.31,brass*.72,express*pool(length(hit-packet.xy),1.69));
-      base+=mirror*(.32+.28*echo)*falloff*polish;
+      base+=mirror*(.16+.15*echo)*falloff*polish;
       base+=ice*key*(.14+.18*fresnel)*pool(u-1.14+.34*R.z,.17+.18*seed)*polish;
       base+=light*roll*.14;
       base+=brass*.008*seed;
-      color=mix(base*.35,base,plate);
+      // Powder-coated fairings on the diagonal fins. Their interrupted
+      // orange stripes echo the racing stripes on 07 and the deck latches.
+      float fairing=sleeve==2. ? odd : sleeve==0. && side==4. ? 1. : 0.;
+      float rimShadow=smoothstep(.02,.23,chamfer);
+      vec3 porcelain=vec3(.83,.87,.94)*(.115+.16*upper+.064*seed+.23*window);
+      porcelain+=light*.53+vec3(.05*scuff+.043*grain);
+      porcelain*=.74+.26*smoothstep(.48,1.6,joint);
+      porcelain+=skylight*(.11*pool(x+1.1*R.y,.25)+.28*glare);
+      float paint=band(u-1.67,.11,aa)+band(u-1.47,.025,aa);
+      porcelain=mix(porcelain,vec3(.89,.19,.028)*(.59+.41*sky)+.19*light,paint);
+      base=mix(base,porcelain*(.54+.46*rimShadow),fairing);
+      color=mix(base*.27,base,plate);
       color*=1.-.9*max(seam,gasket);
       float luster=pool(R.y-.19+.32*sign(x),.18)+pool(R.x+.28,.097);
       color+=(light+.13*ice)*(.55*edge+.41*bevel)*(.18+.64*luster+.34*skybox);
@@ -434,6 +493,7 @@ const fragment = `
       // reflected field stretch across a whole bay without a break.
       float bay=step(.48,fract(side*.5+index*.5+.17))*step(.19,seed);
       if(sleeve==1.)bay=1.-odd;
+      if(sleeve==2.)bay=(1.-odd)*step(.5,mod(index+side*.5,3.));
       // Project through the glass into a pocket behind the mounting lip.
       vec3 tangent=vec3(-normal.y,normal.x,0.)/max(length(normal.xy),.01);
       vec2 pocket=vec2(x,dz)+vec2(-dot(V,tangent),V.z)*.235/max(face,.17);
@@ -458,14 +518,19 @@ const fragment = `
         // Slanted exhaust louvres and a hot return inside the furnace.
         float grate=fract((dz-.38*x)*2.7);
         float gap=band(grate-.42,.134,az*2.7);
-        inset+=brass*(.022+.71*gap)*(.13+.84*pool(pocket.x,.73))*ao*(.3+seed);
+        inset+=brass*(.04+1.6*gap)*(.13+.84*pool(pocket.x,.73))*ao*(.58+seed);
         inset+=(light+.08*ice)*.31*smoothstep(.55,1.,grate);
       }else if(sleeve<2.5){
-        float winding=.58*sin(pocket.y*1.58+side);
-        float banding=abs(abs(pocket.x)-abs(winding));
-        inset+=ambient*.051*pool(x,.42);
-        inset+=enamel*(.19+.23*pulse)*pool(banding,.078);
-        inset+=ice*.055*band(fract(dz*3.)-.5,.067,az*3.);
+        // Two copper coolant pipes behind a smoked cover, held by
+        // cross braces. The highlights follow the cylinders in the turn.
+        float tube=abs(pocket.x)-.41;
+        float pipe=band(tube,.195,aa);
+        float clampBar=band(abs(pocket.y)-1.02,.095,az);
+        vec3 tubeMetal=vec3(.53,.164,.045)*(.09+.59*pool(tube+.075,.081));
+        tubeMetal+=vec3(.94,.64,.37)*pool(tube+.088,.021)*(.27+.73*skybox);
+        inset+=ao*pipe*tubeMetal;
+        inset=mix(inset,(light+.22*ice)*(.45+.55*pipe),clampBar*ao);
+        inset+=ice*.037*pool(pocket.x+.38*R.y,.36);
       }else{
         vec2 tiles=pocket*vec2(5.,6.);
         vec2 q=abs(fract(tiles)-.5);
@@ -481,21 +546,21 @@ const fragment = `
       color*=1.-.79*slot*bay;
       // Baffled work lamps. Sparse, white sources give the polished
       // edging something to reflect in the long dark stretches.
-      float fixture=step(.87,seed)*bay*(1.-spill);
+      float fixture=step(.69,seed)*bay*(1.-spill);
       float lens=band(x,.68,aa)*band(dz-1.49,.082,az);
       color+=fixture*vec3(.69,.85,1.)*(lens*1.36+.19*pool(dz-1.49,.35)*pool(x,1.04));
       // Interrupted trunk lighting. At a live gate the line on the
       // safe side comes up in cyan and leads into the open section.
-      float rail=band(u-1.32,.081,aa);
+      float rail=band(u-1.32,.065,aa);
       float socket=band(u-1.32,.142,aa);
-      float marker=band(abs(dz)-.96,.79,az);
+      float marker=band(abs(dz)-.96,.79,az)*(1.-fairing);
       float on=marker*rail;
       float guide=port*lampOn*(1.-smoothstep(3.,13.,plane))*smoothstep(-2.,.7,plane);
       float ripple=pool(mod(plane+time*10.,7.)-3.5,1.66);
       color*=1.-.83*socket*marker;
-      color+=enamel*(on+.114*pool(u-1.32,.19)*marker)*(.042+.068*pulse+.26*power);
+      color+=enamel*(on+.114*pool(u-1.32,.19)*marker)*(.045+.18*pulse+.26*power);
       color+=beacon*(.28+.5*ripple)*guide*(on+.23*pool(u-1.32,.24)*marker);
-      color+=castLight*edgeLight*.31;
+      color+=castLight*edgeLight*.18;
     }else if(kind>5.5){
       // The leading bevel of a switch. Leave the incandescent core for
       // the actual port. Its coloured reflection rolls around the seat.
@@ -540,7 +605,14 @@ const fragment = `
       float pane=band(joint,.089,az);
       float clip=band(u,.97,aa);
       color*=1.-.92*pane;
-      color+=pane*(ambient*(.02+.11*key*clip)+castLight*spill*(.15+.61*port)+enamel*aperture*.88);
+      // Lamps sit inside the steel ribs, with opaque end caps. Only
+      // the lamps on the correct side activate as the gate approaches.
+      float live=step(.5,port)*spill;
+      float strip=clip*step(.5,mod(row+side,2.));
+      vec3 led=mix(vec3(1.,.93,.81),ice,odd);
+      led=mix(led,beacon,live);
+      color+=pane*(ambient*.025+led*(2.28*strip+1.41*live+.37*aperture));
+      color+=led*pool(joint,.17)*(.13*strip+.12*live);
     }else{
       // Machined transverse frames. Keep the external conductors bright
       // on flyovers. Inside, broad highlights roll over the metal faces.
@@ -552,7 +624,7 @@ const fragment = `
       vec3 metal=(kind==2. ? vec3(.83,.37,.155) : kind==3. ? vec3(.49,.6,.78) : vec3(.29,.386,.53));
       color=metal*(vec3(.036,.054,.096)*(.4+.71*skybox)+light*(.67+.34*glint));
       color+=(ice*.066+light*.37)*(.33+.84*flange)*(.29+.52*glint+.42*fresnel);
-      color+=castLight*highlight*(.28+.4*glint);
+      color+=castLight*highlight*(.14+.2*glint);
       color*=1.-.71*recess;
       color+=flank*(.12*ice+.36*light);
       color*=.63+.37*depthFace;
@@ -595,20 +667,29 @@ const fragment = `
         }
       }
     }
+    // Anisotropic glints from the work lamps break up broad flat areas
+    // without tinting the whole casing or obscuring the next shutter.
+    float catchLight=pool(R.x-.42*sign(cell.x),.065)+pool(R.y-.31,.072);
+    color+=skylight*catchLight*keyway*(.028+.14*face)*(.66+.67*grain)*shelter;
     color*=contrast;
     float mist=smoothstep(19.,76.,length(eye));
-    color=mix(color,vec3(.037,.045,.099),mist*.88);
+    color=mix(color,vec3(.041,.072,.108),mist*.86);
     gl_FragColor=vec4(color,1.);
     #include <colorspace_fragment>
   }
 `
 
-export function lightConduit(shell: T.Group, tube: Tunnel, level: Level, low: { value: boolean }) {
-  const bus = shell.children.find(
-    (part): part is T.Mesh<T.BufferGeometry, T.ShaderMaterial> =>
-      part instanceof T.Mesh && part.geometry.hasAttribute('lane'),
-  )
-  if (!bus) return
+// Use the same paint and running lights on entry, in flight and in
+// exterior shots. Local emissive surfaces provide the course accents.
+export function conduitMaterial(tube: Tunnel, level: Level) {
+  const [sleeve, tint, other] =
+    level === 'maxwell'
+      ? [1, amber, 0xffca80]
+      : level === 'turing'
+        ? [2, ice, 0xe2f3ff]
+        : level === 'blackwell'
+          ? [3, 0x4cafff, 0x9dcfff]
+          : [0, mint, 0x6ad3d8]
   const { entry, walls } = tube
   const gates: T.Vector4[] = [],
     sockets: T.Vector3[] = []
@@ -618,22 +699,37 @@ export function lightConduit(shell: T.Group, tube: Tunnel, level: Level, low: { 
     gates.push(new T.Vector4(x, y, wall.z - entry.z, wall.portRadius))
     sockets.push(new T.Vector3(wall.packet.x, wall.packet.y, wall.packet.z - entry.z))
   }
-  const material = new T.ShaderMaterial({
+  return new T.ShaderMaterial({
     uniforms: {
-      ...bus.material.uniforms,
-      low,
+      time: { value: 0 },
+      burst: { value: 0 },
+      pilot: { value: 0 },
+      formation: { value: new T.Vector3() },
+      tint: { value: new T.Color(tint) },
+      other: { value: new T.Color(other) },
+      low: { value: false },
       brush: { value: grain },
       gates: { value: gates },
       sockets: { value: sockets },
       first: { value: walls[0].z - entry.z },
       last: { value: walls.at(-1)!.z - entry.z },
       pitch: { value: walls[1].z - walls[0].z },
-      sleeve: { value: level === 'maxwell' ? 1 : level === 'turing' ? 2 : level === 'blackwell' ? 3 : 0 },
+      sleeve: { value: sleeve },
     },
     vertexShader: vertex,
     fragmentShader: fragment,
   })
-  const { geo, visible } = casing(shell, tube, level === 'turing')
+}
+
+export function lightConduit(shell: T.Group, tube: Tunnel, level: Level, low: { value: boolean }) {
+  const bus = shell.children.find(
+    (part): part is T.Mesh<T.BufferGeometry, T.ShaderMaterial> =>
+      part instanceof T.Mesh && part.material instanceof T.ShaderMaterial,
+  )
+  if (!bus) return
+  const material = bus.material
+  material.uniforms.low = low
+  const { geo, visible } = casing(shell, tube, level, material)
   const mesh = new T.Mesh(geo, material)
   mesh.intersectsFrustum = visible
   shell.add(mesh)

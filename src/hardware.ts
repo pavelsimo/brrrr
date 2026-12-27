@@ -1,8 +1,9 @@
+import { streamArt } from './stream-view.ts'
 import { railArt } from './rail-view.ts'
 import { pulseArt } from './pulse-view.ts'
 import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
-import { matrixArt } from './matrix-view.ts'
+import { shieldArt } from './memory-shield-view.ts'
 import { bankMarkers } from './bank-view.ts'
 import { overclockArt } from './overclock-view.ts'
 import { express } from './freight.ts'
@@ -23,7 +24,6 @@ import {
   batch,
   hoop,
   drum,
-  world,
   tau,
 } from './geometry.ts'
 import { docks, hopperRoutes, recharge } from './grid.ts'
@@ -206,7 +206,7 @@ export class Hardware {
   private freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
   atmosphere: ReturnType<typeof horizon>
-  constructor(game: Game, model: T.Object3D) {
+  constructor(game: Game, model: T.Object3D, relay: T.Mesh) {
     const c = game.course,
       root = this.root
     this.atmosphere = horizon(root, c, game.level)
@@ -218,7 +218,7 @@ export class Hardware {
       for (const rail of c.rails) railArt(railGroup, rail)
       batch(railGroup, 'course')
     }
-    for (const floor of c.matrices.values()) this.ticks.push(matrixArt(root, floor))
+    for (const [id, point] of c.shields) this.ticks.push(shieldArt(root, id, point))
     if (game.banks.size) this.ticks.push(bankMarkers(root, game))
     const mint = c.terrain.find((s) => s.id === 'uniform0')!
     const pipe = game.halfpipe
@@ -240,7 +240,7 @@ export class Hardware {
         update(g)
       })
     }
-    this.combat = dome(root, game, model)
+    this.combat = dome(root, game, model, relay)
     if (game.hopper) {
       const gate = c.gates[0]
       const rail = plaque(root, hopperRoutes.rail, 4.4, '#73ffcd', -6.3, 5.6, -deck.z)
@@ -272,7 +272,7 @@ export class Hardware {
         entry.y + 6.4,
         -entry.z + 0.45,
       )
-      const { shell, update } = buildTunnel(root, c.tunnel, c.color, game.level)
+      const { shell, update } = buildTunnel(root, c.tunnel, game.level)
       this.tunnelShell = shell
       this.ticks.push((g, _, t) => {
         sign.visible = g.p.z < entry.z && g.p.z > entry.z - 32
@@ -281,7 +281,6 @@ export class Hardware {
         update(g, t)
       })
     }
-    const light = bright(c.color, 1.38)
     const port = c.terrain.find((s) => s.id === 'port')!
     const machine = add(root, this.machine, port.x, port.y, -c.finish - 5)
     const fans = [turbine(machine, -8.5, orange), turbine(machine, 8.5, cyan)]
@@ -504,35 +503,7 @@ export class Hardware {
         strip.color.setHex(heatCycle(game.tick) > 0.55 ? 0xff4b14 : 0x357991).multiplyScalar(1.6)
       })
     })
-    if (game.level === 'ampere') {
-      for (const [i, lift] of game.lifts.entries()) {
-        const ferry = lift.id.startsWith('k0xf')
-        if (!ferry && !lift.id.startsWith('carrier')) continue
-        const end = c.terrain.find((q) => q.id === (ferry ? 'hub0' : i ? 'merge' : 'sync'))!
-        const stream = add(root, new T.Group())
-        for (let j = 0; j < 15; j++) {
-          const a = j / 15
-          for (const s of [-1, 1])
-            box(
-              stream,
-              light,
-              0.13,
-              0.06,
-              0.59,
-              s * 0.68,
-              a * (end.y - lift.y) + 0.08,
-              -a * (end.z - 3 - lift.z),
-            )
-        }
-        batch(stream)
-        this.ticks.push((g) => {
-          const p = g.lifts[i]
-          stream.visible = g.p.z < p.z + 4 && (!ferry || g.ground === lift.id)
-          stream.position.copy(world(p))
-          stream.rotation.y = -Math.atan2(end.x - p.x, end.z - 3 - p.z)
-        })
-      }
-    }
+    if (game.level === 'ampere') this.ticks.push(streamArt(root, game))
   }
   update(game: Game, student: Student | undefined, reduced: boolean, third?: Student, preview = false) {
     this.freight?.(game, reduced)

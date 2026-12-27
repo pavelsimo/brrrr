@@ -11,6 +11,7 @@ export type Ride = {
   start: number
   duration: number
   kind: 'slipstream' | 'catapult' | 'pulse'
+  stream?: { id: string; side: number; lift: Surface }
   gathered?: boolean
   prism?: { other: Surface; switched?: number }
 }
@@ -53,8 +54,55 @@ export function refract(g: Game, ride: Ride) {
   g.emit('refract')
 }
 
+// Two low tracks span the gap, with a separate socket at each end.
+// Longer links rise just enough to clear the intermediate shuttles.
+export function streamLength(lift: Surface, to: Surface) {
+  return to.z - to.d! / 2 + 2 - (lift.z + 1.6)
+}
+
+export function streamPoint(lift: Surface, to: Surface, side: number, u: number): Point {
+  const z0 = lift.z + 1.6
+  const length = streamLength(lift, to)
+  const long = Math.min(1, Math.max(0, (length - 9) / 5))
+  const ease = u * u * (3 - 2 * u)
+  const bank = Math.sin(Math.PI * u) ** 2
+  const lateral = 1.85 + 1.85 * ease + bank * (1.25 + long * 2.15)
+  return {
+    x: lift.x + (to.x - lift.x) * ease + side * lateral,
+    y: lift.y + (to.y - lift.y) * ease + 0.085 + bank * (0.16 + 1.62 * long),
+    z: z0 + length * u,
+  }
+}
+
+// The pack boards on the moving deck, glides along the selected
+// track, then rolls off onto the checkpoint. No airborne launch.
+function streamRide(ride: Ride, u: number) {
+  const { lift, side } = ride.stream!
+  const { from, to } = ride
+  // Reserve the same amount of time to steer onto either lane, even
+  // when the player starts near the front edge of the carrier.
+  const approach = Math.min(0.2, 22 / ride.duration)
+  // Late starts join farther down the track, never reversing the camera.
+  const entry = Math.max(0, (from.z + 0.45 - (lift.z + 1.6)) / streamLength(lift, to))
+  if (u >= approach && u <= 1 - approach) {
+    const progress = (u - approach) / (1 - 2 * approach)
+    return streamPoint(lift, to, side, entry + (1 - entry) * progress)
+  }
+  const boarding = u < approach
+  const a = boarding ? from : streamPoint(lift, to, side, 1)
+  const b = boarding ? streamPoint(lift, to, side, entry) : { x: to.x, y: to.y, z: to.z - 3 }
+  const t = boarding ? u / approach : 1 - (1 - u) / approach
+  const ease = t * t * (3 - 2 * t)
+  return { x: a.x + (b.x - a.x) * ease, y: a.y + (b.y - a.y) * ease, z: a.z + (b.z - a.z) * t }
+}
+
 export function rideSample(ride: Ride, u: number) {
   const { from, to, kind, duration, prism } = ride
+  if (ride.stream) {
+    const p = streamRide(ride, u)
+    const last = streamRide(ride, u - 1 / duration)
+    return { p, v: { x: (p.x - last.x) * HZ, y: (p.y - last.y) * HZ, z: (p.z - last.z) * HZ } }
+  }
   let x = to.x,
     y = to.y,
     vx = 0,

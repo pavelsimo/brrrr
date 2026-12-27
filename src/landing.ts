@@ -1,7 +1,10 @@
-import { HZ, gravity, on, roofs, speed, tileSpeed, type Point, type Surface } from './course.ts'
+import { HZ, gravity, jump, on, roofs, speed, tileSpeed, type Point, type Surface } from './course.ts'
 import type { Power } from './levels.ts'
 
 const dt = 1 / HZ
+// Seconds a full jump stays up before coming down on a deck this much higher.
+export const jumpTime = (rise = 0) =>
+  jump / gravity + Math.sqrt((2 * Math.max(0, jump ** 2 / (2 * gravity) - rise)) / (1.24 * gravity))
 export const shuffleTicks = 14
 // The bottom of 07's shell sits above the hovering nozzle. Let the nozzle
 // clear the rim on a close approach while the shell is still above it.

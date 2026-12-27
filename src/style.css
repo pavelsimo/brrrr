@@ -1776,16 +1776,29 @@ body.brrrr:not(:has(dialog[open]))::before {
   }
 }
 
-#courseLoad {
+#syncStatus {
   position: fixed;
-  inset: 0;
-  z-index: 90;
-  padding: 45vh 0 0;
-  text-align: center;
-  background: #080f24eb;
-  color: #b6ffe8;
-  font:
-    700 clamp(24px, 4vw, 46px) 'Barlow Condensed',
-    sans-serif;
   pointer-events: none;
+  top: clamp(78px, 10.5vh, 125px);
+  left: 50%;
+  translate: -50%;
+  background: linear-gradient(110deg, #180e28ed, #061129ed);
+  border: 1px solid #ffc48066;
+  border-bottom: 3px solid #ff7453;
+  box-shadow: 0 4px 16px #02061b55;
+  padding: 0.38em 1.4em;
+  border-radius: 6px;
+  color: #ffba79;
+  font: italic 900 clamp(16px, 2.1vw, 30px)/1 var(--display);
+  text-align: center;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+#syncCount {
+  display: block;
+  color: white;
+  font:
+    700 0.76em/1.5 'Space Grotesk',
+    sans-serif;
+  text-transform: none;
 }

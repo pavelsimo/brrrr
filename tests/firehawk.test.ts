@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { Box3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { fireRain, poison } from '../src/chase.ts'
+import { HZ, type Point } from '../src/course.ts'
+import { courses, levels } from '../src/levels.ts'
+import { Game } from '../src/sim.ts'
+
+test('the compressed Firehawk retains its pivots and spans both sides of the runway', async () => {
+  const file = readFileSync(new URL('../public/firehawk.glb', import.meta.url))
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const { scene } = await loader.parseAsync(new Uint8Array(file).buffer, '')
+  const rig = scene.getObjectByName('Firehawk')!
+  assert.equal(rig.getObjectByName('Mandible')?.parent, rig.getObjectByName('Skull'))
+  assert.ok(rig.getObjectByName('Rudder'))
+  for (const side of ['L', 'R']) {
+    const wing = rig.getObjectByName('Wing' + side)!
+    assert.equal(wing.getObjectByName('Wrist' + side)?.parent, wing)
+    assert.ok(rig.getObjectByName('Claw' + side))
+  }
+  const box = new Box3().setFromObject(rig, true)
+  const width = courses.ampere.chases[0].runway.w!
+  assert.ok(box.min.x < -width && box.max.x > width)
+})
+
+test('Toxhop retains its throat, eyes, legs and suction pad pivots in the runtime export', async () => {
+  const file = readFileSync(new URL('../public/toxhop.glb', import.meta.url))
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const { scene } = await loader.parseAsync(new Uint8Array(file).buffer, '')
+  const rig = scene.getObjectByName('Toxhop')!
+  const jaw = rig.getObjectByName('Jaw')!
+  assert.equal(jaw.parent, rig.getObjectByName('Mask'))
+  assert.equal(rig.getObjectByName('GularSac')!.parent, jaw)
+  for (const side of ['L', 'R']) {
+    assert.equal(rig.getObjectByName('Lens' + side)!.parent, jaw.parent)
+    assert.equal(rig.getObjectByName('Wrist' + side)!.parent, rig.getObjectByName('Arm' + side))
+    assert.equal(rig.getObjectByName('Spring' + side)!.parent, rig)
+  }
+  const box = new Box3().setFromObject(rig, true)
+  assert.ok(box.max.x - box.min.x > courses.rubin.chases[0].runway.w!)
+})
+
+test('other pursuits keep their Memory Wall', () => {
+  for (const level of levels)
+    if (level !== 'ampere' && level !== 'rubin') {
+      for (const run of courses[level].chases) {
+        assert.equal(run.pursuer, 'Memory Wall', level)
+        assert.equal(run.shots.length, 0)
+      }
+    }
+})
+
+for (const [level, pursuer, shot, launch, land, count] of [
+  ['ampere', 'Firehawk', fireRain, 'firefall', 'firestrike', 7],
+  ['rubin', 'Toxhop', poison, 'spit', 'splat', 6],
+] as const) {
+  test(pursuer + ' destroys the road and restores it after a checkpoint restart', () => {
+    const g = new Game(level)
+    const [run] = g.course.chases
+    assert.equal(run.pursuer, pursuer)
+    g.p = { x: run.x, y: run.y, z: run.z + 0.05 }
+    g.land(run.start)
+    g.tick = 1
+    g.lanes = g.awake = 24
+    g.chase.step(g)
+    for (let i = 0; i < 80; i++) g.step({ z: 1 })
+    assert.ok(g.chase.destroyedZ > run.z - 11 && g.chase.destroyedZ < g.p.z)
+    g.chase.z = g.p.z - 1
+    g.chase.step(g)
+    assert.ok(g.events.some((e) => e.type === 'crash'))
+    const front = g.chase.destroyedZ
+    assert.ok(g.chase.z < front)
+    for (let i = 0; i < 30; i++) g.step({ z: 1 })
+    assert.equal(g.chase.destroyedZ, front)
+    g.recover()
+    assert.equal(g.chase.destroyedZ, -Infinity)
+    assert.equal(g.chase.active, undefined)
+  })
+
+  test(pursuer + '’s five attacks give warning and leave a route to each next ring', () => {
+    const g = new Game(level)
+    const [run] = g.course.chases
+    const rings = g.course.rings.filter((q) => q.z >= run.z && q.z < run.end)
+    const strikes = new Set(run.shots.map((q) => q.z))
+    assert.equal(strikes.size, 5)
+    assert.equal(run.shots.length, count)
+    assert.ok(run.shots[0].z - shot.warning >= run.z + 13.3)
+    for (const q of run.shots) {
+      const next = rings.find((r) => r.z > q.z)!
+      assert.ok(Math.abs(q.x - next.x) > shot.radius)
+      assert.ok(rings.every((r) => Math.abs(q.z - r.z) > 8))
+    }
+    g.p = { x: run.x, y: run.y, z: run.z + 0.05 }
+    g.land(run.start)
+    g.tick = 1
+    g.chase.step(g)
+    const falling = new Map<Point, number>()
+    let impacts = 0
+    while (g.chase.active && g.tick < 12 * HZ) {
+      // Allow a quarter of a second after each gate before changing lanes.
+      const row = rings.find((r) => r.z > g.p.z - run.speed * 0.25)
+      const dx = (row?.x ?? run.x) - g.p.x - (g.v.x * Math.abs(g.v.x)) / 210
+      g.step({ x: Math.abs(dx) > 0.3 ? Math.sign(dx) : 0, z: 1 })
+      for (const e of g.events) {
+        if (e.type === launch) falling.set(e.source!, g.tick)
+        if (e.type === land) {
+          impacts++
+          assert.ok(g.tick - falling.get(e.source!)! >= HZ * 0.65)
+          assert.ok(e.source!.z - g.p.z > shot.radius)
+        }
+        assert.ok(!['crash', 'recover'].includes(e.type))
+      }
+    }
+    assert.ok(g.chase.escape)
+    assert.equal(impacts, run.shots.length)
+  })
+
+  test(pursuer + ' hazards hit once per pass, respect protection and rearm on retry', () => {
+    const g = new Game(level)
+    const [run] = g.course.chases
+    const [q] = run.shots
+    for (const protectedRun of [false, true]) {
+      g.p = { x: q.x, y: run.y, z: q.z - 4 }
+      g.tick += 2 * HZ
+      g.lanes = g.awake = 16
+      g.land(run.runway)
+      g.chase.step(g)
+      assert.ok(!g.encounters.hazards.tripped.has(q))
+      if (protectedRun) {
+        g.encounters.effect = 'clone'
+        g.encounters.until = g.tick + HZ
+      }
+      const contacts = []
+      while (g.p.z < q.z + 2 && g.chase.active) {
+        g.step({ z: 1 })
+        for (const e of g.events)
+          if (e.type === 'shield' || e.type === 'crash') {
+            contacts.push(e.type)
+            assert.ok(Math.abs(q.z - g.p.z) < shot.radius)
+            if (!protectedRun) assert.ok(g.v.z < run.speed)
+          }
+      }
+      assert.deepEqual(contacts, [protectedRun ? 'shield' : 'crash'])
+      assert.equal(g.lanes, protectedRun ? 16 : 12)
+      assert.ok(g.encounters.hazards.tripped.has(q))
+      g.recover()
+    }
+  })
+}

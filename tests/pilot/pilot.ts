@@ -76,12 +76,7 @@ const value = (g: Game, falls: number) => {
   const b = g.boss
   let v = g.lanes * (b.active ? 5 : 2.8)
   if (b.active && !b.clear) {
-    v +=
-      b.damage * 400 -
-      (b.panic?.ball && !b.panic.ball.returned ? 10 : 0) +
-      (b.panic?.volley ?? 0) * 150 +
-      (b.panic?.ball?.returned ? 120 : 0) +
-      (b.panic?.foes.filter((f) => f.dead).length ?? 0) * 60
+    v += b.damage * 400 + (b.panic?.foes.filter((f) => f.dead).length ?? 0) * 60
     // A target may take longer to reach than the search horizon.
     // Prefer approaches that put the player in position for the next hit.
     const x = g.p.x - b.center.x,
@@ -89,7 +84,8 @@ const value = (g: Game, falls: number) => {
     const distance = (q: { x: number; z: number }) => Math.hypot(x - q.x, z - q.z)
     const p = b.panic
     if (b.act === 2 && p && !p.done) {
-      if (p.live >= 0) v += (g.gathering ? 14 : 0) - 10 * distance(cores[p.live])
+      if (p.style === 'relay') v -= 12 * distance(p.beacon)
+      else if (p.live >= 0) v += (g.gathering ? 14 : 0) - 10 * distance(cores[p.live])
       else if (p.style === 'stampede')
         v -= 7 * Math.min(...cores.filter((_, i) => !p.broken.has(i)).map(distance))
     } else if (!b.switching && !b.defeated) {

@@ -265,3 +265,18 @@ test('a longer fork keeps old records but races the best trace on the new layout
   assert.deepEqual(reload.ghost, fresh)
   assert.ok(reload.full.has('ada'))
 })
+
+test('layout 25 clears retain their timing with explicit brake taps when charging again', (t) => {
+  const values = saves(t)
+  // Remove only the single-tick boost cuts. Keep the sustained braking on the early jumps.
+  const original = rail.replace(/\b1 ([a-z]*g[a-z]*)b(?=,|$)/g, '1 $1')
+  assert.notEqual(original, rail)
+  const prior = { ...legacy(original, '02'), layout: 25 }
+  values.set(hopper, JSON.stringify(prior))
+  const plan = new Storage().plan
+  assert.ok(plan?.passed)
+  assert.equal(plan.ticks, frames(rail).length)
+  assert.equal(plan.lanes, 32)
+  assert.equal(plan.version, prior.version)
+  assert.deepEqual(new Storage().plan, plan)
+})

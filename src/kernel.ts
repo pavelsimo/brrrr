@@ -1,5 +1,5 @@
 import { deckRadius, liftHeight } from './arena.ts'
-import { matrixFloors } from './matrix.ts'
+import { memoryShields } from './memory-shield.ts'
 import { cones, disc, rect, railAt, railLink } from './course.ts'
 import { Overclock } from './overclock.ts'
 import { chute, section, slideDrop } from './slides.ts'
@@ -189,7 +189,7 @@ export function extend(level: Level, course: Course) {
     const end = terrain.find((s) => s.id === to)
     if (!start || !end)
       throw new Error('Unknown rail endpoint on ' + course.name + ' (' + from + ' to ' + to + ')')
-    const rail = railLink(start, end, bend)
+    const rail = railLink(start, end, bend, terrain)
     for (const fraction of [0.23, 0.5, 0.77]) {
       const p = railAt(rail.path.at(-1)!.s * fraction, rail.path)
       rings.push({ ...p, y: p.y + 1 })
@@ -255,7 +255,7 @@ export function extend(level: Level, course: Course) {
     heat: extra.heat,
     rails,
     terrain,
-    matrices: matrixFloors(level, terrain),
+    shields: memoryShields(level, terrain),
     arena,
     elevator,
     checkpoints,

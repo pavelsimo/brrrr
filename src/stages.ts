@@ -1,3 +1,4 @@
+import { BreakawayDeck } from './breakaway-deck.ts'
 import { deckFace, housing, inlay } from './deck.ts'
 import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
 import { pulseCity } from './pulse-view.ts'
@@ -152,7 +153,10 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
       box(g, black, r * 2.15, 0.18, 0.21, x, y + 0.035 * r, -z).rotation.y = (i * tau) / 12
     }
   }
+  const pursuit = course.chases.find((q) => q.pursuer !== 'Memory Wall')
+  const breakawayDeck = pursuit && new BreakawayDeck(root, pursuit, neon)
   for (const s of course.terrain) {
+    if (breakawayDeck?.replace(s)) continue
     if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
     if (s.w) {
@@ -160,7 +164,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
       if (
         !course.pulses?.[s.id] &&
         s.d! >= 11 &&
-        !course.matrices.has(s.id) &&
+        !course.shields.has(s.id) &&
         !course.rails.some((link) => link.from === s)
       )
         guide(g, s, course.terrain, z + 1, neon, flights.find((path) => path.from === s)?.pad.z)
@@ -270,10 +274,10 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
   for (const rail of course.rails) railArt(g, rail)
   if (extra || level === 'rubin' || course.pulses) {
     if (course.pulses) pulseCity(g, level, length, neon)
-    else if (level === 'rubin') skyline(g, length, neon)
+    else if (level === 'rubin') skyline(g, length, neon, course.rails)
     else skyway(level, g, root, neon, gold)
     batch(g, 'course')
-    return { root, barriers, lifts, initial, scenery: g }
+    return { root, barriers, lifts, initial, scenery: g, breakawayDeck }
   }
   for (const sign of [-1, 1]) {
     for (let i = 0; i < length / 6; i++) {
@@ -376,5 +380,5 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
     add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
   }
   batch(g, 'course')
-  return { root, barriers, lifts, initial, scenery: g }
+  return { root, barriers, lifts, initial, scenery: g, breakawayDeck }
 }

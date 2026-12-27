@@ -5,7 +5,7 @@ import { counterNames, hazard, parryTicks, plan, whiffTicks, type Volley } from 
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
-import { Panic, floorState, hot, rallyParryTicks } from './panic.ts'
+import { Panic, floorState, hot } from './panic.ts'
 
 const guardians = {
   tesla: {
@@ -41,7 +41,7 @@ const guardians = {
     opening: 'Stomp the open eye',
     hp: 3,
     sides: 6,
-    tip: 'Stomp the eye once it opens cyan. Jump the side sweep, or run at the face and tap Gather. Chase the last dive.',
+    tip: 'Dodge the slam. Run onto a gold spring to stomp the cyan eye. Avoid the claws and shell.',
   },
   volta: {
     name: 'Arc Flash',
@@ -117,6 +117,8 @@ export const beamStart = 54
 const beamTravel = 2 * (arenaRadius + 1)
 const beamEdge = 0.55
 const jumpWarning = Math.round(HZ * 0.45)
+// Frostbite's blue crystals stay sunk this long while 07 builds up speed.
+export const iceTicks = 96
 export const lockTick = 132,
   // Leave time to react to red, accelerate and clear the 3.2-unit blast.
   blastTick = 216
@@ -217,12 +219,6 @@ export class Boss {
     this.lastHit = this.age
     g.emit('strike', this.damage)
   }
-  deflect(g: Game) {
-    this.parry(g)
-    // At the net the next serve can start before this window expires.
-    // Consume it on contact so the next tap can arm a fresh return.
-    this.guardTicks = 0
-  }
   damageFrom(g: Game) {
     this.hurt(g)
   }
@@ -282,17 +278,16 @@ export class Boss {
     // has opened completely. A long hold cannot refresh the window.
     if (g.gatherPressed && !this.deflecting && !this.recharging) {
       this.press = this.age
-      this.guardTicks = this.wheel?.imminent
-        ? wheelParryTicks
-        : this.act === 2 && this.panic!.returnNow(this, g)
-          ? rallyParryTicks
-          : parryTicks
+      this.guardTicks = this.wheel?.imminent ? wheelParryTicks : parryTicks
     }
   }
   crewShield = false
-  blockWithCrew(g: Game) {
-    if (!this.crewShield || g.armored || g.clone) return false
-    this.crewShield = false
+  // Everything in the arena spends the same protection: a parry's guard
+  // first, then the crew's shield.
+  block(g: Game) {
+    if ((!this.guard && !this.crewShield) || g.armored || g.clone) return false
+    if (this.guard) this.guard = false
+    else this.crewShield = false
     this.guarded = this.age
     g.encounters.hazards.shieldHit = g.tick
     g.emit('shield')
@@ -317,6 +312,10 @@ export class Boss {
     const since = this.age - this.press
     const paid = Math.max(this.lastParry, this.lastHit, this.lastCatch) >= this.press
     return !paid && since >= this.guardTicks && since < this.guardTicks + whiffTicks
+  }
+  // Turning a summoned enemy or its packet also pays for the tap.
+  turned() {
+    this.lastCatch = this.age
   }
   covers(shot: Volley) {
     return this.age - this.press + (shot.land - this.phase) < this.guardTicks
@@ -430,6 +429,28 @@ export class Boss {
   }
   get slam() {
     return this.aim
+  }
+  // Place springs clear of the claws, including when a dive hugs the rim.
+  // Start retracting in time for the last bounce to reach the open eye.
+  private touchingShell = false
+  get trampolines() {
+    if (
+      this.level !== 'hopper' ||
+      this.act === 2 ||
+      this.phase < this.slamTick ||
+      this.phase > 224 ||
+      this.wheel ||
+      this.defeated
+    )
+      return []
+    const pads = []
+    for (const angle of [0, Math.PI, 0.86, -0.86, Math.PI + 0.86, Math.PI - 0.86]) {
+      const x = this.slam.x + 5.6 * Math.sin(angle)
+      const z = this.slam.z + 5.6 * Math.cos(angle)
+      if (Math.hypot(x, z) <= arenaRadius - 1.5 && z <= 4) pads.push({ x, z })
+      if (pads.length === 2) break
+    }
+    return pads
   }
   get slamTick() {
     return [78, 92, 114][this.hits] ?? 78
@@ -553,7 +574,7 @@ export class Boss {
     }
     const keys = this.level === 'fermi' ? [-6, 6, -2] : [-5, 5, 0]
     const x = keys[this.hits] ?? 0
-    const z = this.level === 'fermi' ? ([-4, 0, -9][this.hits] ?? -4) : this.hits === 2 ? 2 : -3
+    const z = this.level === 'fermi' ? ([-4, 0, -4][this.hits] ?? -4) : this.hits === 2 ? 2 : -3
     const high = this.level === 'ada' && this.hits !== 1
     return { x, z, high, gather: !high && this.level !== 'fermi' }
   }
@@ -595,13 +616,7 @@ export class Boss {
   }
   private hurt(g: Game) {
     if (this.age - Math.max(this.lastDamage, this.guarded, this.lastParry) < 72) return
-    if (this.guard && !g.armored && !g.clone) {
-      this.guard = false
-      this.guarded = this.age
-      g.emit('shield')
-      return
-    }
-    if (this.blockWithCrew(g)) return
+    if (this.block(g)) return
     this.lastDamage = this.age
     if (g.armored || g.clone) {
       g.emit('shield')
@@ -618,7 +633,19 @@ export class Boss {
   ramTarget(i: number) {
     return !this.defeated && !this.broken.has(i) && (this.hits === 2 ? i === 2 : i < 2)
   }
+  // After the last hit the rim guides 07 round to the open gate instead of
+  // letting a straight run miss the bridge.
+  private guide(g: Game) {
+    const c = this.center
+    const x = g.p.x - c.x
+    const z = g.p.z - c.z
+    const far = Math.hypot(x, z)
+    if (far <= arenaRadius || far > arenaRadius + 1 || (z > 0 && Math.abs(x) < 7.4)) return
+    g.p.x = c.x + (x * arenaRadius) / far
+    g.p.z = c.z + (z * arenaRadius) / far
+  }
   step(g: Game) {
+    if (this.defeated) this.guide(g)
     if (this.clear || (!this.entered && g.ground !== 'dome')) return
     if (!this.entered) {
       this.seed = g.tick
@@ -751,11 +778,25 @@ export class Boss {
             }
           } else this.hurt(g)
         }
+        const recontact = this.touchingShell
+        this.touchingShell = false
+        if (
+          g.ground === 'dome' &&
+          speed > 0.5 &&
+          this.trampolines.some((pad) => distance(x, z, pad) <= 1.55)
+        ) {
+          // With a 16 m/s launch the falling arc crosses the lens after 100 ticks.
+          g.launch(16)
+          g.flight = 101
+          g.v.x = ((this.slam.x - x) * HZ) / 100
+          g.v.z = ((this.slam.z - z) * HZ) / 100
+          break
+        }
         // The face lies flat after a slam. Only descending feet can hit the lens.
         if (t >= impact && t <= 324 && d < 1.85 && g.v.y < 0 && y <= 1.75 && y > 1.55) {
           this.strike(g, this.slam.x, this.slam.z, y)
           g.launch(9)
-        } else if (t >= impact && t <= 324 && y < 1.53 && this.spec.hp > 1 && (d > 0.1 || speed > 0.1)) {
+        } else if (t >= impact && t <= 324 && y < 1.53 && !(y >= 0.85 && g.v.y > 0 && d < 1.85)) {
           // A grounded shell and two lower claws leave a clear path over the lens.
           for (const side of [0, -1, 1]) {
             if (side && y > 1) continue
@@ -764,6 +805,8 @@ export class Boss {
             const radius = side ? 1.18 : 2.25
             const dist = Math.hypot(dx, dz)
             if (dist >= radius) continue
+            this.touchingShell = true
+            if (!recontact && (y < 0.85 || g.v.y <= 0)) this.hurt(g)
             const nx = dist ? dx / dist : 0,
               nz = dist ? dz / dist : -1
             g.p.x += nx * (radius - dist)
@@ -802,8 +845,9 @@ export class Boss {
             this.strike(g, q.x, q.z, 2)
           } else if (g.mega) {
             const d = distance(x, z, q)
-            g.v.x = d ? ((x - q.x) * 8) / d : 0
-            g.v.z = d ? ((z - q.z) * 8) / d : -8
+            // Throw 07 far enough back for the next push to build ramming speed.
+            g.v.x = d ? ((x - q.x) * 12) / d : 0
+            g.v.z = d ? ((z - q.z) * 12) / d : -12
             g.emit('bump')
           } else if (t > 90 && y < 1.2) this.hurt(g)
           break
@@ -835,7 +879,7 @@ export class Boss {
               this.broken.add(i)
               this.parry(g)
             } else this.hurt(g)
-          } else if (t >= 96 && g.tight > 0.55 && speed > 7) {
+          } else if (t >= iceTicks && g.tight > 0.55 && speed > 7) {
             this.broken.add(i)
             g.emit('crystal', 0)
             this.strike(g, q.x, q.z)
@@ -1060,14 +1104,22 @@ export class Boss {
           const gap = distance(g.p.x - this.center.x, g.p.z - this.center.z, this.slam) - this.shock
           if (t <= this.slamTick || gap >= -0.5)
             return hint('Shockwave', 'Jump the ring', t / this.slamTick, gap < 6)
-          return hint('Eye exposed', 'Stomp the eye', (360 - t) / 248)
+          return hint(
+            'Eye exposed',
+            this.trampolines.length && g.ground ? 'Run onto a gold spring' : 'Stomp the eye',
+            (360 - t) / 248,
+          )
         }
         // Even a minimum-height tap should descend onto the open eye.
         return t < 24 || t > 324
           ? hint('Eye stomp', 'Watch the dive', t / this.slamTick)
           : t < this.slamTick
             ? hint('Incoming dive', 'Jump the slam', t / this.slamTick, true)
-            : hint('Eye exposed', 'Stomp the eye', (360 - t) / (360 - this.slamTick))
+            : hint(
+                'Eye exposed',
+                this.trampolines.length && g.ground ? 'Run onto a gold spring' : 'Stomp the eye',
+                (360 - t) / (360 - this.slamTick),
+              )
       case 'volta':
         return hint('Intercept the orb', 'Gather to catch', t / (72 + (8 + arenaRadius) / 0.09))
       case 'ampere':
@@ -1079,7 +1131,11 @@ export class Boss {
             )
           : hint('Armor required', 'Grab Thread Block', 1)
       case 'kepler':
-        return hint('Avoid red ice', t < 88 ? 'Build speed on the ice' : 'Gather through blue', g.tight)
+        return hint(
+          'Avoid red ice',
+          t < iceTicks - 8 ? 'Build speed on the ice' : 'Gather through blue',
+          g.tight,
+        )
       case 'maxwell':
       case 'pascal': {
         if (this.level === 'maxwell' && this.act !== 3 && this.volley.some((shot) => shot.parried))

@@ -11,102 +11,13 @@ import {
   type Gate,
   type Tunnel,
 } from './tunnel.ts'
+import { conduitMaterial } from './conduit.ts'
 import type { Game } from './sim.ts'
 
 const guide = bright(0x71ffbf, 1.6)
-const electrode = bright(0xff65d5, 2)
+const electrode = bright(0xff682e, 1.65)
 const amber = bright(0xff9612, 1.8)
 const hot = bright(0xffeb9b, 1.85)
-
-// Four parallel traces per facet. Light travels both ways along the link,
-// with a faster wave racing down the outgoing bus on a successful copy.
-function dataBus(forge: boolean, spiral: boolean, fabric: boolean) {
-  return new T.ShaderMaterial({
-    uniforms: {
-      time: { value: 0 },
-      burst: { value: 0 },
-      pilot: { value: 0 },
-      formation: { value: new T.Vector3() },
-      tint: { value: new T.Color(fabric ? 0x11dfff : forge ? 0xff4c27 : spiral ? 0xa535ff : 0x00ebb8) },
-      other: { value: new T.Color(fabric ? 0xff54ae : forge ? 0xff842e : spiral ? 0x1e82ff : 0x0094ff) },
-    },
-    vertexShader: `
-      attribute vec3 lane;
-      varying vec3 v;
-      uniform vec3 formation;
-      varying vec3 offset;
-      void main(){
-        v=lane;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        // Keep a dark patch behind 07 even when the camera rolls or
-        // a hairpin places the opposite wall directly behind the warp.
-        vec4 ship=projectionMatrix*modelViewMatrix*vec4(formation,1.);
-        offset=vec3(gl_Position.xy-ship.xy*gl_Position.w/max(.01,ship.w),gl_Position.w);
-        offset.x*=projectionMatrix[1][1]/projectionMatrix[0][0];
-      }`,
-    fragmentShader: `
-      varying vec3 v;
-      varying vec3 offset;
-      uniform vec3 tint,other;
-      uniform float time,burst,pilot;
-      void main(){
-        float x=v.x;
-        float z=v.z;
-        float side=floor(v.y+.5);
-        float odd=mod(side,2.);
-        float line=floor(x+2.);
-        float seed=side*5.7+line*12.3;
-        float phase=z+time*(13.+sin(seed)*5.)*sign(x)+seed;
-        float tracer=1.-smoothstep(.1,6.+5.*burst,mod(phase,17.));
-        float distanceToWave=z-pilot-(1.-burst)*42.+7.;
-        float wave=1.-smoothstep(.2,5.8,abs(distanceToWave));
-        vec3 hue=mix(tint,other,odd);
-        float flux=burst*(.43+wave*1.8);
-        hue=mix(hue,vec3(.68,.76,1.),min(.42,flux*.26));
-        float track=abs(fract(x)-.5);
-        float mask=1.-smoothstep(.038,.07+fwidth(x),track);
-        float glow=exp(-track*6.);
-        float under=1.-smoothstep(.2,2.1,abs(x));
-        vec3 base=vec3(.006,.011,.036)+hue*(.009+.025*under);
-        float blade=abs(abs(x)-1.96);
-        base+=hue*(.6*exp(-blade*40.)+.11*exp(-blade*6.));
-        float pulse=(.07+tracer*tracer*(1.15+flux))*smoothstep(-2.,-1.6,x)*(1.-smoothstep(1.6,2.,x));
-        base+=hue*(mask+.13*glow)*pulse;
-        base+=hue*(.25*wave+.15*under)*flux;
-        ${
-          fabric
-            ? `
-          float strand = 1.24*sin(z*.29 + side*1.57);
-          vec2 fiber = abs(vec2(x-strand,x+strand));
-          vec2 light = exp(-fiber*22.) + .18*exp(-fiber*4.);
-          base += (light.x*tint + light.y*other)*(.62+flux+.34*cos(z-time*12.));
-        `
-            : forge
-              ? `
-          float tooth=mod(z-abs(x)*.92,3.);
-          float band=(1.-smoothstep(.25,.36,abs(tooth-.65)))*under;
-          base+=hue*band*(.11+odd*.54+flux);
-        `
-              : spiral
-                ? `
-          float twist=cos(x*3.14+z*.58+side*2.35+time*3.);
-          base+=mix(tint,other,.5+.5*twist)*(.024+.36*pow(abs(twist),32.))*under;
-        `
-                : `
-          float winding=mod(z+.57*x+side*2.25-time*4.,18.);
-          float coil=exp(-abs(winding-6.)*2.);
-          base+=hue*coil*(.26+under*.37);
-        `
-        }
-        float rim=1.-smoothstep(.08,.38,abs(distanceToWave));
-        base+=burst*(rim*.84+.13*wave)*vec3(.5,.8,1.);
-        float shadow=length((offset.xy/offset.z)*vec2(.72,1.3));
-        base*=.14+.86*smoothstep(.15,.55,shadow);
-        gl_FragColor=vec4(base,1.);
-        #include <colorspace_fragment>
-      }`,
-  })
-}
 
 // A bundle of four words in a rotating socket. Once aligned, let the
 // packet close up before its hot core can obscure the pilot's silhouette.
@@ -207,7 +118,7 @@ function flightLine(root: T.Group, tube: Tunnel) {
         vec4 p=modelViewMatrix*vec4(position,1.);
         vec3 tangent=mat3(modelViewMatrix)*tangent3;
         vec2 side=cross(tangent,p.xyz).xy;
-        float width=coord.y<0.?(.34+1.12*power)*(1.+coord.y):mix(.5+.25*power,.38,coord.y);
+        float width=coord.y<0.?(.34+1.12*power)*(1.+coord.y):mix(.34+.19*power,.26,coord.y);
         p.xy+=side/max(length(side),.0001)*width*coord.x;
         gl_Position=projectionMatrix*p;
       }`,
@@ -223,7 +134,7 @@ function flightLine(root: T.Group, tube: Tunnel) {
         vec3 hue=mix(vec3(.085,1.,.61),gold,goldTarget);
         vec3 color=hue*1.3+vec3(1.,.86,.52)*core*(.39+.44*pulse);
         float fade=smoothstep(0.,.12,u)*(1.-smoothstep(.91,1.,u));
-        float strength=.88+.12*power;
+        float strength=.68+.21*power;
         if(u<0.){
           color=gold*1.7+vec3(.76,.71,.55)*core;
           strength=power;
@@ -394,7 +305,7 @@ function transferArt(root: T.Group, tube: Tunnel) {
 
 // Anchor the filaments to both banks of contacts. Smaller branches peel
 // away from each bolt and meet it again. The boundary never moves.
-function electricity(fabric: boolean) {
+function gateMaterial(fabric: boolean) {
   return new T.ShaderMaterial({
     defines: fabric ? { FABRIC: 1 } : {},
     uniforms: { time: { value: 0 }, pilot: { value: new T.Vector3() } },
@@ -403,28 +314,45 @@ function electricity(fabric: boolean) {
     depthWrite: true,
     vertexShader: `
       varying vec2 coord;
+      varying vec2 plate;
       uniform vec3 pilot;
       varying vec3 relative;
       void main(){
         coord = uv;
+        plate = position.xy;
         relative = (modelMatrix * vec4(position,1.)).xyz - pilot;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
     fragmentShader: `
       varying vec2 coord;
+      varying vec2 plate;
       varying vec3 relative;
       uniform float time;
       float zig(float x, float t) {
         float a = floor(x);
         return mix(sin(a * 2.71 + t), sin((a+1.) * 2.71 + t), fract(x));
       }
+      float strip(float offset, float width, float pixel){
+        return 1.-smoothstep(width-pixel,width+pixel,abs(offset));
+      }
       void main(){
         #ifdef FABRIC
-        vec2 cell = coord*24.;
-        float grid = length(fract(cell)-.5);
-        float ping = pow(.5+.5*cos(floor(cell.x)*.8+floor(cell.y)*.5-time*5.),6.);
-        vec3 light = vec3(.034,.009,.08)+vec3(.7,.06,.24)*(.38+ping)*(1.-smoothstep(.1,.24,grid));
-        gl_FragColor = vec4(light, 1.);
+        vec2 p=plate;
+        float aa=clamp(.52*max(fwidth(p.x),fwidth(p.y)),.004,.15);
+        vec3 steel=vec3(.055,.092,.144);
+        vec3 warning=vec3(1.55,.114,.012);
+        vec3 light;
+        // A rack of ceramic switch modules with inset status lamps.
+        vec2 tile=vec2(p.x*.97,p.y*1.94);
+        vec2 q=fract(tile)-.5;
+        float seam=min(.47-abs(q.x),.45-abs(q.y));
+        float status=step(.4,fract(floor(tile.x)*.31+floor(tile.y)*.23));
+        float led=strip(q.x+.26,.094,aa)*strip(q.y,.076,aa*2.);
+        float face=smoothstep(-aa,aa,seam);
+        light=steel*(.08+face*(.46+.22*status+.36*q.y));
+        light+=vec3(.22,.36,.51)*strip(seam-.02,.02,aa)*step(0.,q.y);
+        light+=warning*led*(.1+.74*status);
+        gl_FragColor=vec4(light,1.);
         #else
         float x = coord.x;
         float y = coord.y * 5.;
@@ -438,11 +366,11 @@ function electricity(fabric: boolean) {
         float aa = max(.014, fwidth(y)*.6);
         float arc = 1. - smoothstep(.009, .013+aa, d);
         float fork = 1. - smoothstep(.002, aa+.004, abs(branch));
-        float rim = exp(-abs(5.-y)*12.);
+        float rim = exp(-abs(1.-coord.y)*60.);
         float glow = exp(-d*8.) + .42*exp(-abs(branch)*13.);
-        vec3 light = vec3(.105,.003,.18) + glow*vec3(.85,.052,.77);
-        light += vec3(1.6,1.45,2.)*(arc + fork*.52) + vec3(1.3,.12,.42)*rim;
-        gl_FragColor = vec4(light, min(1.,.87 + glow + rim));
+        vec3 light = vec3(.042,.015,.011) + glow*vec3(.74,.076,.006);
+        light += vec3(2.6,1.68,.82)*(arc + fork*.44) + vec3(1.3,.15,.013)*rim;
+        gl_FragColor = vec4(light, min(1.,.75 + glow + rim));
         #endif
         // After crossing, clear the pilot's sightline first. Let the
         // edges of the field sweep past instead of cutting the whole view.
@@ -460,6 +388,10 @@ function electricity(fabric: boolean) {
 function barrier(field: T.ShaderMaterial, trim: T.Material) {
   const panel = new T.Group()
   const height = radius + edge
+  // The sill sits entirely inside the hazardous side of the gate.
+  box(panel, black, 11.6, 0.34, 0.45, 0, edge - 0.17, 0.04)
+  box(panel, steel, 11.45, 0.25, 0.24, 0, edge - 0.16, 0.23)
+  for (const x of [-4, -2, 0, 2, 4]) box(panel, electrode, 1.73, 0.085, 0.13, x, edge - 0.13, 0.34)
   // Frame the safe side in the same orientation as the opening, independent
   // of the twist in the housing. The middle stays clear for the pack.
   box(panel, trim, 4.5, 0.18, 0.32, 0, 5.38, 0)
@@ -473,8 +405,11 @@ function barrier(field: T.ShaderMaterial, trim: T.Material) {
       box(panel, copper, 0.62, 0.62, 0.96, x, y, 0, 0.1)
       box(panel, electrode, 0.31, 0.36, 1, x - sign * 0.29, y, 0)
     }
-    for (let i = 0; i < 2; i++)
-      box(panel, guide, 1.66, 0.32, 0.24, sign * 0.665, 2.84 + i * 1.08, 0.44).rotation.z = -sign * 0.58
+    for (let i = 0; i < 2; i++) {
+      const y = 2.84 + i * 1.08
+      box(panel, black, 1.87, 0.51, 0.19, sign * 0.665, y, 0.28).rotation.z = -sign * 0.58
+      box(panel, guide, 1.66, 0.31, 0.12, sign * 0.665, y, 0.44).rotation.z = -sign * 0.58
+    }
   }
   batch(panel)
   // Add after batching to preserve the field's UVs.
@@ -494,8 +429,9 @@ function switchPanel(wall: Gate, field: T.Material, trim: T.Material, gold: T.Ma
     hole.absarc(x, y, r, 0, tau, true)
     face.holes.push(hole)
     const angle = Math.atan2(-x, y)
-    hoop(panel, black, r + 0.1, 0.2, y, false).position.x = x
-    hoop(panel, lamp, r, 0.095, y, false).position.set(x, y, 0.2)
+    hoop(panel, steel, r + 0.24, 0.22, y, false).position.set(x, y, 0.06)
+    hoop(panel, black, r + 0.16, 0.18, y, false).position.set(x, y, 0.14)
+    hoop(panel, lamp, r + 0.08, 0.092, y, false).position.set(x, y, 0.29)
     for (let i = 0; i < 12; i++) {
       const a = (i * tau) / 12
       box(
@@ -506,21 +442,15 @@ function switchPanel(wall: Gate, field: T.Material, trim: T.Material, gold: T.Ma
         0.12,
         x - Math.sin(a) * (r + 0.25),
         y + Math.cos(a) * (r + 0.25),
-        0.19,
+        0.34,
       ).rotation.z = a
     }
     for (const sign of [-1, 1]) {
       const dx = sign * r * 0.26
-      box(
-        panel,
-        arrow,
-        r * 0.68,
-        0.21,
-        0.15,
-        x + dx * Math.cos(angle),
-        y + dx * Math.sin(angle),
-        0.25,
-      ).rotation.z = angle - sign * 0.62
+      const tx = x + dx * Math.cos(angle),
+        ty = y + dx * Math.sin(angle)
+      box(panel, black, r * 0.68 + 0.18, 0.38, 0.12, tx, ty, 0.16).rotation.z = angle - sign * 0.62
+      box(panel, arrow, r * 0.68, 0.21, 0.1, tx, ty, 0.28).rotation.z = angle - sign * 0.62
     }
   }
   const dir = openings[wall.opening]
@@ -528,23 +458,25 @@ function switchPanel(wall: Gate, field: T.Material, trim: T.Material, gold: T.Ma
   if (wall.express) port(wall.packet.x, wall.packet.y, packetRadius, gold, hot)
   batch(panel)
   const geometry = new T.ShapeGeometry(face, 32)
+  // Shape UVs are metres. Keep the lightning at the same spacing as
+  // the five rows on a half gate, including the last two Turing gates.
   const uv = geometry.attributes.uv
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / (2 * span) + 0.5, uv.getY(i) / (2 * span) + 0.5)
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, uv.getX(i) / (2 * span) + 0.5, (uv.getY(i) - span) / (radius + edge))
   add(panel, new T.Mesh(geometry, field))
   return panel
 }
 
-export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: Game['level']) {
+export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
   const { entry, walls, end } = tube
   const fabric = tube.name === 'InfiniBand'
   const forge = level === 'maxwell'
   const spiral = level === 'turing'
   const housing = add(root, new T.Group(), entry.x, entry.y + radius, -entry.z)
   const length = end - entry.z
-  const neon = bright(color, 1.25)
-  const accent = bright(fabric ? 0x47eaff : forge ? 0xffc04b : spiral ? 0x528aff : 0x29baff)
-  const dim = bright(forge ? 0x752d23 : spiral ? 0x462e84 : 0x14505e)
-  const bus = dataBus(forge, spiral, fabric)
+  const bus = conduitMaterial(tube, level)
+  // The casing pass uses this material to identify the lens geometry.
+  const lens = bright(0xffffff)
   const shell = add(housing, new T.Group())
   const width = 2 * radius * Math.tan(Math.PI / 8)
   for (let side = 0; side < 8; side++) {
@@ -560,37 +492,49 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
     ) {
       const x = offset * Math.cos(angle) - r * Math.sin(angle)
       const y = offset * Math.sin(angle) + r * Math.cos(angle)
-      const geo = new T.BoxGeometry(w, h, d, 1, 1, Math.ceil(d / 2))
+      // Sample the twisted inner sheets at metre intervals to keep their
+      // seams flush with the close-fitting collars at the tightest bends.
+      const pitch = spiral && (material === bus || material === black) ? 1 : 2
+      // Only the inner face of the liner is exposed. The outer plate
+      // closes the casing and also supplies the flyover silhouette.
+      const steps = Math.ceil(d / pitch)
+      const geo =
+        material === bus
+          ? new T.PlaneGeometry(w, d, 1, steps).rotateX(Math.PI / 2).translate(0, -h / 2, 0)
+          : new T.BoxGeometry(w, h, d, 1, 1, steps)
       const mesh = add(shell, new T.Mesh(geo, material), x, y, -z)
       mesh.rotation.z = angle
       return mesh
     }
-    strip(black, width + 0.3, 0.4, length, 0, radius + 0.28, length / 2)
+    // Volta runs through an open induction cage. Expose the city skyline
+    // between the windings while retaining the outer conductors.
+    const window = level === 'volta' && side !== 4 && side % 2 === 0
+    if (!window) strip(black, width + 0.3, 0.4, length, 0, radius + 0.28, length / 2)
     // Insulated external bus bars frame the bends during the flyover.
     for (const sign of [-1, 1]) {
       strip(steel, 0.62, 0.32, length, sign * 1.65, radius + 0.54, length / 2)
-      strip(side % 2 ? accent : neon, 0.19, 0.1, length, sign * 1.65, radius + 0.74, length / 2)
+      strip(lens, 0.19, 0.1, length, sign * 1.65, radius + 0.74, length / 2)
     }
-    strip(bus, width - 0.22, 0.12, length, 0, radius, length / 2)
+    if (!window) strip(bus, width - 0.22, 0.12, length, 0, radius, length / 2)
     for (let z = 0; z < length; z += 6) {
       const rim = z % 24 === 0
       strip(rim ? copper : black, width + 0.1, 0.45, 0.56, 0, radius - 0.05, z)
-      strip(rim ? neon : dim, width - 0.22, 0.1, 0.17, 0, radius - 0.29, z)
+      strip(lens, width - 0.22, 0.1, 0.17, 0, radius - 0.29, z)
       if (forge && side % 2) {
         // Recessed hazard stripes on the four chamfered freight girders.
         for (const step of [-1, 0, 1])
-          strip(accent, 1.35, 0.08, 0.36, 0, radius - 0.16, z + 3 + step * 1.24).rotateY(
+          strip(lens, 1.35, 0.08, 0.36, 0, radius - 0.16, z + 3 + step * 1.24).rotateY(
             side % 4 === 1 ? 0.52 : -0.52,
           )
       }
       if (rim) {
         strip(copper, width + 0.92, 0.63, 1.8, 0, radius + 0.74, z)
-        strip(neon, width + 1, 0.2, 0.51, 0, radius + 1.1, z)
+        strip(lens, width + 1, 0.2, 0.51, 0, radius + 1.1, z)
         if (level === 'volta' && z > 0) {
           // Paired copper windings on either side of the live coil.
           for (const sign of [-1, 1]) {
             strip(copper, width, 0.5, 0.35, 0, radius - 0.12, z + sign * 0.86)
-            strip(neon, width - 0.3, 0.1, 0.09, 0, radius - 0.38, z + sign * 0.86)
+            strip(lens, width - 0.3, 0.1, 0.09, 0, radius - 0.38, z + sign * 0.86)
           }
         }
       }
@@ -604,8 +548,6 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
   for (const part of shell.children) {
     if (!(part instanceof T.Mesh)) continue
     const positions = part.geometry.getAttribute('position')
-    const lane =
-      part.material === bus ? new T.BufferAttribute(new Float32Array(positions.count * 3), 3) : undefined
     for (let i = 0; i < positions.count; i++) {
       const z = entry.z - positions.getZ(i)
       const axis = center(tube, z)
@@ -619,23 +561,16 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
       const angle = (turns * tau) / 8
       const x = positions.getX(i),
         y = positions.getY(i)
-      if (lane) {
-        const side = Math.round((Math.atan2(-x, y) * 8) / tau)
-        const theta = (side * tau) / 8
-        lane.setXYZ(i, x * Math.cos(theta) + y * Math.sin(theta), (side + 8) % 8, z - entry.z)
-      }
       positions.setXY(
         i,
         x * Math.cos(angle) - y * Math.sin(angle) + axis.x - entry.x,
         y * Math.cos(angle) + x * Math.sin(angle) + axis.y - housing.position.y,
       )
     }
-    if (lane) part.geometry.setAttribute('lane', lane)
-    else part.geometry.computeVertexNormals()
   }
-  const field = electricity(fabric)
+  const field = gateMaterial(fabric)
   const gold = bright(0xff9f14)
-  const trim = bright(0x15967e)
+  const trim = bright(0x19d8b4)
   const prototype = walls.every((w) => w.portRadius) ? undefined : barrier(field, trim)
   const animatePacket = fabric ? undefined : packetArt(housing, tube)
   const animateLine = flightLine(housing, tube)
@@ -667,7 +602,7 @@ export function buildTunnel(root: T.Group, tube: Tunnel, color: number, level: G
     const port = wall && passage(g.p, center(tube, g.p.z), wall)
     gold.color.setHex(0xff9f14).multiplyScalar(port === 'gold' ? 2.8 : 1)
     const ready = port === 'mint'
-    trim.color.setHex(ready ? 0x65ffbf : 0x15967e).multiplyScalar(ready ? 1.75 : 1)
+    trim.color.setHex(ready ? 0x65ffbf : 0x19d8b4).multiplyScalar(ready ? 1.75 : 1)
     panels.forEach((p, i) => {
       const distance = walls[i].z - g.p.z
       const passed = !!t && !!run && i === run.next - 1 && distance > -4

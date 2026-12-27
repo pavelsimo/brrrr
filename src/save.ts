@@ -7,7 +7,7 @@ import {
   currentLesson,
   stronger,
   train,
-  validateLesson,
+  migrateLesson,
   readLesson,
   type Lesson,
   type Demonstration,
@@ -110,16 +110,25 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
 // previous layout keys intact so an older build can still use them.
 const layout = (level: Level) => level + '.acts1'
 const recordKey = (level: Level) => key + '.' + layout(level)
-// The split slides moved the finish. Keep earlier records for medals and
+// Split slides and timed arenas moved the finish. Keep earlier records for medals and
 // progression, but race a trace that actually reaches the new gate.
 const forkKey = (level: Level) => recordKey(level) + '.spillway'
 function shortRoute(level: Level, run: Run) {
   return (
-    run.trace.at(-2)! < (courses[level].finish - 10) * 100 && courses[level].checkpoints.includes('spillway')
+    run.trace.at(-2)! < (courses[level].finish - 10) * 100 &&
+    (courses[level].checkpoints.includes('spillway') || courses[level].syncs.some((s) => s.duration))
   )
 }
 const modelKey = (level: Level) => 'brrrr.student.' + layout(level)
 const trioKey = 'brrrr.grid.' + layout('blackwell') + '.trio'
+// Damaged settings fall back to the defaults. Storage itself still works.
+function parseSettings(text: string | null) {
+  try {
+    return JSON.parse(text ?? '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
 export class Storage {
   level: Level = 'hopper'
   private cleared = 0
@@ -129,9 +138,13 @@ export class Storage {
   canPlay(level: Level) {
     return levels.indexOf(level) <= this.cleared
   }
-  clearAdventure(level: Level) {
+  // Another tab may have cleared a course since this one loaded.
+  refreshAdventure() {
     const saved = this.number(adventureKey)
     if (saved <= levels.length) this.cleared = Math.max(this.cleared, saved)
+  }
+  clearAdventure(level: Level) {
+    this.refreshAdventure()
     if (level !== levels[this.cleared]) return
     this.cleared++
     while (this.cleared < levels.length && this.records[levels[this.cleared]]) this.cleared++
@@ -293,8 +306,10 @@ export class Storage {
       for (const level of levels) {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)), level)
         const bestRun = this.records[level]
-        if (bestRun && shortRoute(level, bestRun))
-          this.forkGhosts[level] = decode(localStorage.getItem(forkKey(level)))
+        if (bestRun && shortRoute(level, bestRun)) {
+          const ghost = decode(localStorage.getItem(forkKey(level)))
+          if (ghost && !shortRoute(level, ghost)) this.forkGhosts[level] = ghost
+        }
         this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))
         const high = Number(localStorage.getItem('brrrr.chain.' + layout(level)))
         if (Number.isSafeInteger(high) && high > 0) this.chains[level] = high
@@ -311,24 +326,29 @@ export class Storage {
           this.scores[level] = score || tflops(level, best!.ticks, best!.lanes, this.chains[level])
       }
       while (this.cleared < levels.length && this.records[levels[this.cleared]]) this.cleared++
-      const saved = localStorage.getItem(prefs)
-      const p = JSON.parse(saved ?? localStorage.getItem('brrrr.settings') ?? '{}')
-      for (const k of sliders) {
-        const [min, max] = k === 'controlSize' ? [80, 120] : k === 'sensitivity' ? [50, 150] : [0, 100]
-        if (Number.isFinite(p[k])) this.settings[k] = Math.min(max, Math.max(min, p[k]))
-      }
-      for (const k of switches) if (typeof p[k] === 'boolean') this.settings[k] = p[k]
-      for (const k of Object.keys(defaults.keys) as (keyof Settings['keys'])[])
-        if (typeof p.keys?.[k] === 'string' && saved) this.settings.keys[k] = p.keys[k]
-      // Older settings may already use B for a different action.
-      if (!p.keys?.brake && Object.values(p.keys ?? {}).includes('KeyB')) {
-        const used = Object.values(this.settings.keys)
-        this.settings.keys.brake = ['KeyC', 'KeyV', 'KeyF', 'KeyG', 'KeyH'].find(
-          (code) => !used.includes(code),
-        )!
-      }
+      this.readSettings()
     } catch {
       this.sessionOnly = true
+    }
+  }
+  // Also runs when another tab changes a setting. Main and the menus hold on
+  // to this object, so update it in place.
+  readSettings() {
+    const saved = localStorage.getItem(prefs)
+    const p = parseSettings(saved ?? localStorage.getItem('brrrr.settings'))
+    for (const k of sliders) {
+      const [min, max] = k === 'controlSize' ? [80, 120] : k === 'sensitivity' ? [50, 150] : [0, 100]
+      if (Number.isFinite(p[k])) this.settings[k] = Math.min(max, Math.max(min, p[k]))
+    }
+    for (const k of switches) if (typeof p[k] === 'boolean') this.settings[k] = p[k]
+    for (const k of Object.keys(defaults.keys) as (keyof Settings['keys'])[])
+      if (typeof p.keys?.[k] === 'string' && saved) this.settings.keys[k] = p.keys[k]
+    // Older settings may already use B for a different action.
+    if (!p.keys?.brake && Object.values(p.keys ?? {}).includes('KeyB')) {
+      const used = Object.values(this.settings.keys)
+      this.settings.keys.brake = ['KeyC', 'KeyV', 'KeyF', 'KeyG', 'KeyH'].find(
+        (code) => !used.includes(code),
+      )!
     }
   }
   private loadLessons(level: Level) {
@@ -338,8 +358,8 @@ export class Storage {
     const load = (key: string) => {
       const saved = readLesson(localStorage.getItem(key))
       if (!saved || currentLesson(saved)) return saved
-      const inputs = JSON.stringify(saved.chunks)
-      const trial = trials.get(inputs) ?? validateLesson(level, saved.chunks, saved.version)
+      const inputs = JSON.stringify([saved.layout, saved.chunks])
+      const trial = trials.get(inputs) ?? migrateLesson(level, saved)
       trials.set(inputs, trial)
       const updated = { ...trial, version: saved.version }
       this.write(key, updated)

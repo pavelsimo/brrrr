@@ -86,6 +86,10 @@ export function crystalShop(storage: Storage, onClose: () => void) {
       who === 'you' ? selected : wallet.you,
       who === 'friends' ? selected : wallet.friends,
     )
+    // Buying disables the button that had the focus, and the arrow keys with it.
+    const active = document.activeElement
+    if (dialog.open && (!dialog.contains(active) || (active as HTMLButtonElement).disabled))
+      el('look' + selected).focus({ preventScroll: true })
   }
   function select(key: Crew, look = wallet[key]) {
     who = key

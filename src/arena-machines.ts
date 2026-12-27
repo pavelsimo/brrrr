@@ -371,11 +371,13 @@ export function machineRig(
       // The twin fans present an open bore to the player. Pull the
       // casting wheel under the crown, then unwind around the spindle.
       const side = injured && !bare ? 1 : -1
-      const ball = b.act === 2 ? b.panic?.ball : undefined
-      const serve = !still && ball ? (ball.hold ? -ball.hold : b.age - b.panic!.lastServe) : -1000
+      const relay =
+        !still && b.act === 2 && b.panic?.style === 'relay'
+          ? b.age - Math.max(b.actAt, b.panic.scored) - 24
+          : -1000
       const aimX = b.act === 2 ? 0 : b.hoop.x
-      const wind = Math.max(load, still ? 0 : pulse(t, 1, 47, 57, 89), pulse(serve, -53, -23, -17, 1))
-      const strike = pulse(serve, -17, 1, 7, 36)
+      const wind = Math.max(load, still ? 0 : pulse(t, 1, 47, 57, 89), pulse(relay, -53, -23, -17, 1))
+      const strike = pulse(relay, -17, 1, 7, 36)
       const whip = Math.max(slam, still ? 0 : pulse(t, 57, 88, 95, 156), strike)
       const lean = side * (0.57 * wind - 0.51 * whip)
       const whirr = still ? 0 : time * 1.63 + rise(t, 0, 88) * Math.PI * 2

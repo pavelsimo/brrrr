@@ -151,7 +151,7 @@ for (let i = 1; i < knots.length; i++) {
 }
 // Connect two decks just inside their lips. Ease the height and lateral
 // sweep at both ends so the rider arrives pointing straight down the deck.
-export function railLink(from: Surface, to: Surface, bend: number) {
+export function railLink(from: Surface, to: Surface, bend: number, terrain: Surface[] = []) {
   const path: RailPath = []
   if (!from.d || !to.d || from.z + from.d / 2 >= to.z - to.d / 2)
     throw new Error(`Rail ${from.id} to ${to.id} needs two separated decks`)
@@ -171,9 +171,53 @@ export function railLink(from: Surface, to: Surface, bend: number) {
       from.y + (to.y - from.y) * u,
     )
   }
+  // Test the swept rider, not just the centreline. Prefer a single
+  // outside bend around a parallel route. Cross a transverse deck above it.
+  const decks = terrain.filter(
+    (s) =>
+      s !== from &&
+      s !== to &&
+      s.z + (s.d ? s.d / 2 : s.r) >= start - 1.4 &&
+      s.z - (s.d ? s.d / 2 : s.r) <= end + 1.4,
+  )
+  const clear = (p: Point) => decks.every((s) => p.y > s.y + 1.1 || !on(p, s, 1.35))
+  if (!path.every(clear)) {
+    const original = path.splice(0)
+    const side = Math.sign(bend) || 1
+    // Zero derivative at both ends keeps the catch and release flat.
+    for (const [out, lift] of [
+      [side * 5.8, 0],
+      [-side * 5.8, 0],
+      [side * 7, 0],
+      [-side * 7, 0],
+      [0, 4],
+      [0, 7],
+    ]) {
+      path.length = 0
+      for (const [i, p] of original.entries()) {
+        const t = i / (original.length - 1)
+        const arch = Math.sin(Math.PI * t) ** 2
+        const base = from.x + (to.x - from.x) * t * t * (3 - 2 * t)
+        append(path, out ? base + out * arch : p.x, p.z, p.y + lift * arch)
+      }
+      if (path.every(clear)) break
+    }
+    if (!path.every(clear)) throw new Error('No clear rail from ' + from.id + ' to ' + to.id)
+  }
   return { from, to, path, speed: from.id === 'spur' ? 26 : to.y > from.y ? 16 : 20 }
 }
 export type Rail = ReturnType<typeof railLink>
+
+// Innermost safe position for scenery on this side of the road. Check
+// the whole section of track alongside the prop, including S-bends.
+export function railEdge(rails: Rail[], side: number, z: number, halfDepth: number) {
+  let edge = 0
+  for (const { path } of rails) {
+    if (path[0].z > z + halfDepth || path.at(-1)!.z < z - halfDepth) continue
+    for (const p of path) if (Math.abs(p.z - z) <= halfDepth) edge = Math.max(edge, side * p.x)
+  }
+  return edge
+}
 
 export function railAt(s: number, samples = path) {
   // Distances increase along the pipe, even on bends that double back.

@@ -20,6 +20,8 @@ export class Tutorial {
     // Keep tutorial forgiving: if the player falls, restore full awake warp at the lip.
     if (g.events.some((e) => e.type === 'recover')) {
       g.lanes = Math.max(g.lanes, g.awake)
+      // An early turn can fall before the deck. Back on the runway, run again.
+      if (g.anchor.id === 'runway') this.stage = 'rings'
     }
     // Recognize the landing itself, including early turns and alternate routes.
     // The guard rails only act on solid ground. Air control stays live.
@@ -96,7 +98,7 @@ export class Tutorial {
     const up = pad ? 'Stick ↑' : 'W'
     const left = pad ? 'Stick ←' : 'A / ←'
     const pull = (holdGather ? 'Hold ' : 'Tap ') + gather
-    const spread = holdGather ? 'Release ' + gather : 'Tap ' + (gather === 'Gather' ? 'Spread' : gather)
+    const spread = holdGather ? 'Release ' + gather : 'Tap ' + (gather === 'Gather' ? 'Blast' : gather)
     switch (this.stage) {
       case 'rings':
         return [
@@ -131,7 +133,7 @@ export class Tutorial {
           4,
           gathered ? jump : pull,
           gathered ? 'Jump onto the narrow deck!' : 'Pull everyone in before you jump',
-          'Stay gathered to fit on narrow decks and charge a Warp Pop.',
+          'Gather to fit on narrow decks. Watch the ring around 07 fill up.',
         ]
       case 'pop':
         return [
@@ -140,9 +142,9 @@ export class Tutorial {
           this.popped
             ? 'Warp Pop! Clear the next gap'
             : gathered
-              ? 'Spread when the meter turns gold'
-              : 'Gather until the meter turns gold',
-          'A Warp Pop gives you a speed boost and sends out a shockwave.',
+              ? 'Fire when the ring turns gold'
+              : 'Gather to charge the ring',
+          'Warp Pop blasts nearby bots and boosts your speed.',
         ]
       case 'dome':
       case 'lift':
@@ -157,7 +159,7 @@ export class Tutorial {
           6,
           jump,
           'Jump onto the cyan eye!',
-          'Move freely and leap onto Deadlock’s open eye when it lands.',
+          'Dodge the slam, then run onto a gold spring. Touching the shell hurts!',
         ]
       case 'finish':
         return [

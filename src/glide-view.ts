@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Glide } from './glide.ts'
+import { shotTicks, type Glide } from './glide.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { Exhaust } from './motion-fx.ts'
@@ -104,6 +104,8 @@ function glider() {
   for (const s of [-1, 1]) {
     box(root, steel, 0.52, 0.74, 1.51, s * 0.76, 0, 0.71, 0.2)
     box(root, cyan, 0.23, 0.37, 0.5, s * 0.76, 0, 1.39, 0.11)
+    box(root, dark, 0.38, 0.4, 1.62, s * 0.84, 0.19, -1.02, 0.12)
+    box(root, cyan, 0.26, 0.27, 0.49, s * 0.84, 0.19, -1.78, 0.08)
   }
   hoop(root, dark, 0.47, 0.13, 0, false).position.z = 1.13
   hoop(root, honey, 0.43, 0.071, 0, false).position.z = 1.27
@@ -147,7 +149,24 @@ function gate(fold: boolean) {
     piece.rotation.z = -Math.atan2(2.18 * Math.sin(a), w * Math.cos(a))
   }
   batch(rim)
-  return { root, rim, sides, fold }
+  const bonus = add(root, new T.Group())
+  if (!fold) {
+    for (let j = 0; j < 3; j++) {
+      const a = (j * tau) / 3
+      const segment = add(bonus, new T.Mesh(new T.TorusGeometry(1, 0.036, 6, 26, 1.58), honey))
+      segment.rotation.z = a
+      const prize = add(
+        bonus,
+        new T.Mesh(new T.OctahedronGeometry(0.25), pearl),
+        Math.cos(a + 1.58),
+        Math.sin(a + 1.58),
+        0,
+      )
+      prize.scale.set(0.25, 0.48, 1)
+    }
+    batch(bonus)
+  }
+  return { root, rim, sides, fold, bonus }
 }
 
 function airborneGuard() {
@@ -164,6 +183,57 @@ function airborneGuard() {
   hoop(g, honey, 0.5, 0.057, 0.72)
   batch(g)
   return g
+}
+
+function interceptor() {
+  const root = new T.Group()
+  const body = add(root, airborneGuard())
+  const glow = halo(root, 0xff3228, 3.8, 0.52)
+  const burst = add(root, new T.Group())
+  hoop(burst, honey, 1, 0.055, 0, false)
+  for (let i = 0; i < 10; i++) {
+    const a = (i * tau) / 10
+    box(burst, i % 2 ? pearl : honey, 0.09, 0.48, 0.1, 1.34 * Math.sin(a), 1.34 * Math.cos(a)).rotation.z = -a
+  }
+  batch(burst)
+  const guns = [-1, 1].map((side) => {
+    const gun = add(root, new T.Group())
+    const beam = box(gun, cyan, 0.075, 0.075, 1)
+    const bolt = box(gun, pearl, 0.17, 0.17, 1.6)
+    const flash = halo(gun, 0x24eeff, 2.8, 0.9)
+    return { side, gun, beam, bolt, flash }
+  })
+  return {
+    root,
+    update(drone: Glide['drones'][number], tick: number, p: T.Vector3, reduced: boolean) {
+      const { x, y, z } = drone.p
+      const distance = z + p.z
+      const size = 0.9 * (1 - T.MathUtils.smoothstep(distance, 20, 32))
+      const hit = drone.destroyed !== undefined
+      const age = hit ? (tick - drone.destroyed!) / HZ : 0
+      body.visible = !hit
+      body.position.set(x, y, -z)
+      body.scale.setScalar(size)
+      body.rotation.z = reduced ? 0 : drone.side * Math.min(0.55, distance * 0.025)
+      burst.visible = hit
+      burst.position.copy(body.position)
+      burst.scale.setScalar(reduced ? 0.85 : (0.65 + age * 6) * (1 - T.MathUtils.smoothstep(age, 0.12, 0.26)))
+      glow.position.copy(body.position)
+      glow.material.opacity = hit ? 0.8 * (1 - age / 0.26) : size * 0.55
+      for (const { side, gun, beam, bolt, flash } of guns) {
+        gun.visible = drone.fired !== undefined && !hit
+        if (!gun.visible) continue
+        const u = (tick - drone.fired!) / shotTicks
+        gun.position.set(p.x + side * 0.84, p.y + 0.3, p.z - 1.88)
+        gun.lookAt(body.position)
+        const length = gun.position.distanceTo(body.position)
+        bolt.position.z = length * u
+        beam.scale.z = length * u
+        beam.position.z = beam.scale.z / 2
+        flash.material.opacity = reduced ? 0.4 : 1 - u
+      }
+    },
+  }
 }
 
 // Emit along the visible ellipse and carry the flash with the accelerating
@@ -216,7 +286,7 @@ function encounter() {
     root,
     flash,
     update(g: Game, flight: Glide, p: T.Vector3, reduced: boolean) {
-      const { sentry, impact, u, gates } = flight
+      const { sentry, impact, approach: u, gates } = flight
       // Show the pair above the trailing wing before they pounce. Their
       // tether breaks in the middle when the wing rolls through it.
       const dive = T.MathUtils.smoothstep(u, 0.68, 0.85)
@@ -268,6 +338,7 @@ export class GlideView {
   private pad = add(this.root, launcher())
   private craft?: ReturnType<typeof glider>
   private gates: ReturnType<typeof gate>[] = []
+  private drones: ReturnType<typeof interceptor>[] = []
   private impact?: ReturnType<typeof encounter>
   private streams = new Exhaust()
   private tips = add(this.root, new T.Group())
@@ -280,6 +351,7 @@ export class GlideView {
     this.pad.visible = !!path
     if (path) this.pad.position.set(path.pad.x, path.pad.y, -path.pad.z)
     for (const gate of this.gates) gate.root.visible = false
+    for (const drone of this.drones) drone.root.visible = false
     if (!flight) {
       if (this.craft) this.craft.root.visible = false
       if (this.impact) this.impact.root.visible = this.impact.flash.root.visible = false
@@ -296,11 +368,25 @@ export class GlideView {
     }
     this.impact.root.visible = true
     this.impact.update(g, flight, p, reduced)
+    let active = 0
+    for (const drone of flight.drones) {
+      if (drone.passed || drone.p.z + p.z > 32) continue
+      if (drone.destroyed !== undefined && g.tick - drone.destroyed >= 0.26 * HZ) continue
+      if (!this.drones[active]) {
+        const model = interceptor()
+        this.drones.push(model)
+        this.root.add(model.root)
+      }
+      const model = this.drones[active++]
+      model.root.visible = true
+      model.update(drone, g.tick, p, reduced)
+    }
     const { root, wings } = this.craft
     const t = g.tick / HZ
     const fold = g.tight
-    const age = flight.u
-    const reveal = T.MathUtils.smoothstep(age, 0, 0.09) * (1 - T.MathUtils.smoothstep(age, 0.91, 1))
+    const reveal =
+      T.MathUtils.smoothstep(g.p.z - flight.start.z, 0, 4) *
+      T.MathUtils.smoothstep(flight.path.end - g.p.z, 0, 4)
     root.visible = true
     root.position.copy(p)
     root.position.y += 0.1 + (reduced ? 0 : 1 - Math.cos(flight.spin))
@@ -317,11 +403,12 @@ export class GlideView {
       this.tips.position.y += 0.42 + fold * 0.9
       this.tips.rotation.copy(root.rotation)
       this.tips.scale.set((5.3 - 4.1 * fold) * reveal, 1, (3.75 + 5.25 * fold) * reveal)
-      this.streams.update(this.tips, camera, t, 1.64 * reveal, 0x16e9ff)
+      const stunt = g.tick - flight.stuntTick < 50
+      this.streams.update(this.tips, camera, t, (stunt ? 2.6 : 1.64) * reveal, stunt ? 0xffae20 : 0x16e9ff)
     }
-    for (const q of flight.gates) {
+    for (const [id, q] of flight.gates.entries()) {
       const dt = q.tick === undefined ? 0 : (g.tick - q.tick) / HZ
-      if (dt > 0.32) continue
+      if (dt > 0.32 || q.z - g.p.z > 56) continue
       let m = this.gates.find((s) => !s.root.visible && s.fold === q.fold)
       if (!m) {
         m = gate(q.fold)
@@ -329,6 +416,12 @@ export class GlideView {
         this.gates.push(m)
       }
       m.root.visible = true
+      m.bonus.visible =
+        !q.fold && id < flight.gates.length - 1 && !flight.path.stunts.has(id) && q.tick === undefined
+      if (m.bonus.visible) {
+        m.bonus.scale.set(3.62, 1.72, 1)
+        for (const part of m.bonus.children) part.rotation.z = reduced ? 0 : t * 2.4
+      }
       m.root.position.set(q.x, q.y + 0.93, -q.z)
       m.rim.scale.setScalar(1 + dt * (q.hit ? 6 : 1))
       m.rim.visible = dt < 0.17

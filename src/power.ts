@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { add, batch, black, box, copper, drum, steel } from './geometry.ts'
-import { vent } from './course.ts'
+import { railEdge, vent } from './course.ts'
 import { center, radius } from './tunnel.ts'
 import { lightConduit } from './conduit.ts'
 import { coolingWorks, intakeAt, updateShaftLights } from './turbines.ts'
@@ -181,7 +181,7 @@ export class Circuitry {
       return new T.Vector3(x, y + 0.73, -z)
     }
     if (game.hopper) {
-      // Reinforced bus bars in the bypass. Keep the amber gates and the
+      // Reinforced bus bars in the bypass. Keep the amber lanes and the
       // center of the belt clear, with cooler strips guiding the eye below.
       for (const side of [-1, 1]) {
         for (let i = 0; i < 5; i++) {
@@ -247,13 +247,19 @@ export class Circuitry {
           const tube = c.tunnel
           const clearance = (at: number) => {
             const bell = at < tube.entry.z + 18 || at > tube.end - 12
-            return side * center(tube, at).x + radius + (bell ? 8.5 : 5)
+            // Include the flared shoulders, outer conductor and post
+            // flange. The two posts sample different points on a bend.
+            const wide = game.level === 'maxwell' || game.level === 'turing'
+            return side * center(tube, at).x + radius + (bell || wide ? 8.5 : 5)
           }
           edge = Math.max(edge, clearance(z + 3.5), clearance(z) - 3.2)
         }
         for (const s of c.terrain) {
           if (Math.abs(s.z - z) < 12) edge = Math.max(edge, side * s.x + (s.w ? s.w / 2 : s.r) + 2.4)
         }
+        // The two capacitor posts are 3.5 m apart. Leave clearance for
+        // their flanges, the rider, and the camera as it banks into a turn.
+        edge = Math.max(edge, railEdge(c.rails, side, z + 1.75, 6) + 4.8)
         const y = height + 1.35 + 1.6 * Math.sin(z * 0.71)
         bridge(terminal(side * edge, y, z + 3.5), terminal(side * (edge + 3.2), y + 0.85, z))
       }

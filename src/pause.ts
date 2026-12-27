@@ -19,11 +19,11 @@ function gameTips(game: Game) {
   const tips = [
     ...course.tips,
     'Warp Shuffle once per jump. Stay spread, steer sideways, hold Brake and tap Jump. On touch, steer lightly to brake.',
-    'Gather to pull the team in. Spread when the meter turns gold for a Warp Pop speed boost and shockwave!',
+    'Hold Gather until the ring turns gold. Release to blast nearby bots and boost your speed!',
     'Collect crystals inside the gold rings. Open the shop to upgrade your magnet or dress up your crew.',
     'Each gold ring wakes four threads. Earn TFLOPS from speed, full warp, Clean Chains and Warp Pops.',
     'Stomp bots for a bounce. A side hit blows them up and costs up to four threads. Gather to dodge purple Collectors.',
-    'Dock while gathered to fill shared memory. It can save up to four threads at a gate or landing.',
+    'Collect a gold shield or gather on amber lanes to protect four threads on narrow landings.',
     'The grid clock stops when everyone finishes. Take a different dock from 08 to avoid the recharge delay.',
     'Click 08’s route at the starting line to switch between saved routes.',
   ]

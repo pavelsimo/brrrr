@@ -2,6 +2,7 @@ import * as T from 'three'
 import { add, batch, black, box, bright, copper, cream, drum, hoop, metal, steel, tau } from './geometry.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
+import { railEdge } from './course.ts'
 import { intakeAt } from './turbines.ts'
 
 // The same component seen beside the route forms the back wall of its socket.
@@ -120,7 +121,7 @@ export function motherboard(g: T.Group, game: Game) {
     // Allow room for the entire crossing including its alternate paths.
     const edge = game.course.terrain.reduce(
       (max, q) => (Math.abs(q.z - at) < 20 ? Math.max(max, side * q.x + (q.w ? q.w / 2 : q.r)) : max),
-      12,
+      Math.max(12, railEdge(game.course.rails, side, at, 10) + 1.5),
     )
     component(g, game, side * (edge + 7), s.y - 2, -at, board, lamp)
   }
@@ -139,7 +140,13 @@ export function socket(arena: T.Group, game: Game) {
     const x = radius * Math.sin(angle),
       z = radius * Math.cos(angle)
     // Keep the entry, exit and camera side of the arena open.
-    const top = z < -2 && Math.abs(x) > 6 ? h : -1.6
+    // Reserve the entire 16 m bridge, including the rotated ends of each
+    // panel and its overhanging trim. Wide sockets can span the centreline.
+    const inset = (Math.abs(Math.cos(angle)) * width) / 2 + Math.abs(Math.sin(angle)) * 1.16
+    // Nothing hangs below the deck on this side. The camera follows 07 onto
+    // the lift from there, and rises through it.
+    if (z > 2) continue
+    const top = z < -2 && Math.abs(x) - inset > 8 ? h : -1.6
     box(g, board, width, top + 14, 2, x, top / 2 - 7, z).rotation.y = angle
     box(g, lamp, width, 0.28, 2.25, x, top, z).rotation.y = angle
     for (const delta of [-0.35, 0, 0.35]) {

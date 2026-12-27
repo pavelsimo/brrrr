@@ -1,10 +1,10 @@
 # BRRRR
 
-[![Watch 07 split the crew across two paths, reunite and launch off a halfpipe above the city.](docs/trailer.gif)](docs/trailer.mp4)
+[![Watch 07 glide over Hopper, fly between GPU cities and face Deadlock and Mirage.](docs/trailer.gif)](docs/trailer.mp4)
 
-[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer (1:30)](docs/trailer.mp4)
+[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer (1:05)](docs/trailer.mp4)
 
-**Mirage is erasing the GPU cities to make room for copies of himself.** Wake your crew and help 08 trace his signal from Tesla to Ada Lovelace. In **Adventure**, you can explore the entire map from the start. Clear each course to unlock the next. Choose **Free Play** (**F** or controller **Y**) to race any course.
+**Mirage is erasing the GPU cities to make room for copies of himself.** Wake your crew and help 08 trace his signal from Tesla to Ada Lovelace. In **Adventure**, use the arrows or D-pad to explore three rows of cities. Check the overview for pink locks, or tap a city to select it. Fly between GPU cities and shops with **WASD** or the left stick. On touch, select **Free flight** and drag to steer. Clear each course to unlock the next. Choose **Free Play** (**F** or controller **Y**) to race any course.
 
 **First run?** Tap **Tutorial** on the title screen, press **T** or use the controller’s **left bumper**.
 
@@ -34,13 +34,13 @@ Take the purple branch into [Overclock](docs/playing.md#overclock). Carve up the
 
 On Hopper, try [Warp Split](docs/playing.md#warp-split). Jump while gathered on the twin arrows before the purple fork. Steer both halves through three pairs of rings.
 
-Try the [16 glider routes](docs/playing.md#take-the-high-route) and 38 optional targets. Tap Gather, then press **Space** on a blue wing pad. Bank through the gates, then press **Space** to roll through the drones.
+Try the [17 glider routes](docs/playing.md#take-the-high-route) and 38 optional targets. For a long flight on Tesla, look right after your first burst. Tap **Gather**, then press **Space** on the blue wing pad. Stay gathered to shoot incoming drones, spread for gold gates and press **Space** to roll through marked gates for violet crystals. Roll again after the last gate to dodge the final pair.
 
 In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 
 ## The hardware fights back
 
-Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. When the [Memory Wall](docs/playing.md#outrun-the-memory-wall) catches up, the camera swings overhead. Follow the rings by steering left and right.
+Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. Outrun the [Memory Wall](docs/playing.md#outrun-the-memory-wall-firehawk-and-toxhop) on Tesla, dodge Firehawk’s fireballs on Ampere and steer clear of Toxhop’s poison on Rubin. Follow the rings by steering left and right.
 
 [Six enemies](docs/playing.md#enemies) each need a different answer. Sidestep an Interrupt, bat a Scoreboard's packet back at it, or stomp a Memory Leak before it grows. Bring eight threads into the later [boss acts](docs/playing.md#three-acts) to form a shield and turn Warp Pop into a hammer.
 

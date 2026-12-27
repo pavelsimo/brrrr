@@ -63,9 +63,13 @@ test('waiting on the old center pad never beats a boss', () => {
 test('Deadlock takes a descending stomp on its open eye and bounces the player', () => {
   const g = arena('hopper')
   g.boss.phase = 112
-  g.step()
+  const pad = g.boss.trampolines[0]
+  g.p.x += pad.x
+  g.p.z = g.boss.center.z + pad.z
+  g.step({ z: 1 })
+  assert.ok(g.events.some((e) => e.type === 'spring'))
   assert.equal(g.boss.hits, 0)
-  for (let i = 0; i < 75; i++) g.step({ jump: !i })
+  for (let i = 0; i < 110 && !g.boss.hits; i++) g.step({ x: 1 })
   assert.equal(g.boss.hits, 1)
   assert.ok(g.v.y > 0)
 })

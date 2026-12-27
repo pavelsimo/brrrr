@@ -2,7 +2,8 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { cityReflections } from './lighting.ts'
-import { halo, shade } from './geometry.ts'
+import { shops, type Flight } from './flight.ts'
+import { halo, shade, box, drum, hoop, metal, bright, black, steel, gold } from './geometry.ts'
 import type { View } from './view.ts'
 import { Bloom } from './bloom.ts'
 import { skies } from './atmosphere.ts'
@@ -24,15 +25,15 @@ const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 
 // The Blender rail and the flight use the same spline, including the
 // elevation of the arches. Blender north maps to Three's negative Z.
-function rail(t: number) {
+export function rail(t: number) {
   const i = Math.floor(t),
     f = t - i
-  const [x, y, h] = stops[i] ?? [-27, -10, 3.3]
-  const [u, v, k] = stops[i + 1] ?? [324, 140, 4]
+  const [x, y, h] = stops[i] ?? [-27, 0, 3.3]
+  const [u, v, k] = stops[i + 1] ?? [108, 68, 4]
   return vec(
-    mix(x, u, f),
+    mix(x, u, f) + (x === u ? (x ? 13 : -13) * Math.sin(f * Math.PI) : 0),
     mix(h, k, smooth(f)) + 1.2 * Math.sin(f * Math.PI) ** 2,
-    -mix(y, v, smooth(f)) + 2.5 * Math.sin(tau * f),
+    -mix(y, v, f) + (x === u ? 0 : 2.5 * Math.sin(tau * f)),
   )
 }
 
@@ -58,6 +59,7 @@ function hardware() {
 // direction, with different packet lengths and separate transmit clocks.
 function traffic() {
   const vertices: number[] = [],
+    progress: number[] = [],
     coords: number[] = [],
     indices: number[] = []
   const distance = new T.Vector3()
@@ -74,6 +76,7 @@ function traffic() {
       for (const side of [-1, 1]) {
         const v = p.clone().addScaledVector(across, (k - 1.5) * 0.417 + 0.211 * side)
         vertices.push(v.x, v.y + 0.151, v.z)
+        progress.push(t)
         coords.push(length, k + 0.5 * side)
       }
       if (j) indices.push(n - 8, n - 7, n, n, n - 7, n + 1)
@@ -81,6 +84,7 @@ function traffic() {
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geo.setAttribute('station', new T.Float32BufferAttribute(progress, 1))
   geo.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
   geo.setIndex(indices)
   const uniforms = { time: { value: 0 }, accent: { value: new T.Color() }, powered: { value: 0 } }
@@ -88,16 +92,17 @@ function traffic() {
     uniforms,
     side: T.DoubleSide,
     vertexShader: `
+      attribute float station;
       varying vec2 lane;
-      varying float east;
+      varying float stationIndex;
       void main(){
         lane = uv;
-        east = position.x;
+        stationIndex = station;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
     fragmentShader: `
       varying vec2 lane;
-      varying float east;
+      varying float stationIndex;
       uniform float time, powered;
       uniform vec3 accent;
       void main(){
@@ -109,7 +114,7 @@ function traffic() {
         float packet = (1.-smoothstep(.0,.52,phase))*smoothstep(.0,.022,phase);
         float core = 1.-smoothstep(.06,.43,side);
         float stripe = 1.-smoothstep(.0,.18,abs(side-.74));
-        float live = 1.-smoothstep(powered,powered+3.,east);
+        float live = 1.-smoothstep(powered,powered+.1,stationIndex);
         vec3 hue = mix(vec3(.018,.58,1.),accent,step(1.5,n));
         vec3 glow = hue*(.08+stripe*.21+core*.52+packet*(1.4+3.1*core));
         glow += vec3(.63,.78,1.)*core*packet*1.76;
@@ -121,7 +126,7 @@ function traffic() {
 
 // Service markings ride on the geometry, so their perspective follows the
 // camera during a crossing. Use the same type as Free Play.
-function signs(scene: T.Scene) {
+function signs(scene: T.Scene, view: View) {
   function sign(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
     const sheet = document.createElement('canvas')
     sheet.width = 512
@@ -157,17 +162,70 @@ function signs(scene: T.Scene) {
       ctx.fill()
     }
   })
+  const billboards: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = []
   for (const [i, id] of levels.entries()) {
+    const p = rail(i)
+    const accent = '#' + courses[id].color.toString(16).padStart(6, '0')
+    const name = courses[id].name.toUpperCase()
+    const width = Math.min(12, 4.1 + name.length * 0.85)
+    function paintCity(ctx: CanvasRenderingContext2D, locked: boolean) {
+      const w = Math.round((width * 160) / 2.45)
+      ctx.canvas.width = w
+      const panel = ctx.createLinearGradient(0, 0, 0, 160)
+      panel.addColorStop(0, '#243b60')
+      panel.addColorStop(1, '#040d20')
+      ctx.fillStyle = panel
+      ctx.fillRect(0, 0, w, 160)
+      ctx.fillStyle = locked ? '#ff849b' : accent
+      ctx.fillRect(0, 0, w, 6)
+      ctx.fillRect(0, 150, w, 10)
+      ctx.save()
+      ctx.transform(1, 0, -0.22, 1, 0, 0)
+      ctx.fillRect(40, 17, 119, 122)
+      for (let j = 0; j < 3; j++) ctx.fillRect(w - 43 + j * 18, 19, 9, 33)
+      ctx.restore()
+      ctx.font = 'italic 900 98px "Barlow Condensed"'
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#06132b'
+      if (locked) {
+        ctx.strokeStyle = '#08152a'
+        ctx.lineWidth = 12
+        ctx.beginPath()
+        ctx.arc(82, 66, 24, Math.PI, 0)
+        ctx.lineTo(106, 81)
+        ctx.stroke()
+        ctx.fillRect(46, 67, 72, 52)
+        ctx.fillStyle = '#ff9bab'
+        ctx.fillRect(77, 81, 10, 24)
+      } else ctx.fillText(String(i + 1).padStart(2, '0'), 82, 112)
+      ctx.fillStyle = '#ffffff'
+      ctx.font = 'italic 900 126px "Barlow Condensed"'
+      ctx.fillText(name, (w + 109) / 2, 122, w - 208)
+    }
+    const billboard = sign(width, 2.45, (ctx) => paintCity(ctx, false))
+    billboard.userData.locked = false
+    billboard.userData.update = (locked: boolean) => {
+      if (billboard.userData.locked === locked) return
+      const texture = billboard.material.map!
+      paintCity((texture.image as HTMLCanvasElement).getContext('2d')!, locked)
+      texture.needsUpdate = true
+      billboard.userData.locked = locked
+      billboard.material.color.setHex(locked ? 0xebdce3 : 0xffffff)
+    }
+    billboard.position.copy(p).add(vec(0, 9.35, -8.6))
+    box(billboard, steel, width + 0.24, 2.68, 0.36, 0, 0, -0.19, 0.1)
+    box(scene, steel, 0.4, 8, 0.35, p.x, p.y + 4.65, billboard.position.z - 0.3)
+    billboards.push(billboard)
+
     const pad = sign(2.84, 1.03, (ctx) => {
       ctx.fillStyle = '#a1bedb'
       ctx.font = 'italic 900 94px "Barlow Condensed"'
       ctx.fillText('GPU', 48, 114)
-      ctx.fillStyle = '#' + courses[id].color.toString(16).padStart(6, '0')
+      ctx.fillStyle = accent
       ctx.font = 'italic 900 144px "Barlow Condensed"'
       ctx.fillText(String(i + 1).padStart(2, '0'), 271, 130)
       ctx.fillRect(228, 40, 5, 80)
     })
-    const p = rail(i)
     pad.position.copy(p).add(vec(0, -2.24, 2.546))
     if (i === levels.length - 1) continue
     const board = route.clone()
@@ -175,6 +233,37 @@ function signs(scene: T.Scene) {
     scene.add(board)
   }
   scene.remove(route)
+  const brass = metal(0xf69330)
+  const neon = bright(gold, 2)
+  const gems = shops.map((dock) => {
+    const pad = new T.Group()
+    pad.position.set(dock.x, dock.y, dock.z)
+    drum(pad, black, 1.65, 8, -4.5, 12)
+    drum(pad, brass, 2.52, 0.8, -0.65, 12)
+    drum(pad, steel, 2.84, 0.5, -0.18, 12)
+    hoop(pad, neon, 2.59, 0.09, 0.1)
+    hoop(pad, neon, 1.71, 0.08, -1.37)
+    hoop(pad, brass, 1.98, 0.18, 2.05, false)
+    hoop(pad, neon, 1.82, 0.05, 2.05, false)
+    const gem = view.relay.clone()
+    gem.position.set(0, 2.12, 0)
+    pad.add(gem)
+    halo(pad, 0x33cfff, 5, 0.7, 0, 2, 0)
+    const label = sign(4.5, 1.4, (ctx) => {
+      ctx.fillStyle = '#ffcd52'
+      ctx.font = 'italic 900 126px "Barlow Condensed"'
+      ctx.textAlign = 'center'
+      ctx.fillText('SHOP', 256, 124)
+      ctx.fillRect(0, 0, 512, 7)
+      ctx.fillRect(0, 153, 512, 7)
+    })
+    label.position.set(0, 4.62, 0)
+    label.rotation.x = -0.52
+    pad.add(label)
+    scene.add(pad)
+    return gem
+  })
+  return { gems, billboards }
 }
 
 function squad(view: View, scene: T.Scene) {
@@ -219,9 +308,10 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
   weather.radiance = { value: weather.radiance.value.clone() }
   bloom.setSky(weather)
   const palette = levels.map((id) => new T.Color(courses[id].color))
-  const fog = new T.Fog(0x484578, 24, 76)
-  scene.fog = fog
-  scene.background = fog.color
+  // The map camera looks down across multiple docks. Keep just a trace
+  // of the race's valley haze and avoid a second layer of scene fog.
+  bloom.post.uniforms.hazeStrength.value = 0.08
+  scene.background = weather.air.value
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -239,12 +329,15 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
   const rim = new T.DirectionalLight(0x8abaff, 1.78)
   rim.position.set(8, 5, 14)
   scene.add(sun, sun.target, rim, new T.HemisphereLight(0xbedeff, 0x5377dc, 1.35))
-  signs(scene)
+  const { gems, billboards } = signs(scene, view)
   const crew = squad(view, scene)
+  const signal = bright(gold, 1.8)
+  const landing = hoop(scene, signal, 3.8, 0.075)
   const lanes = traffic()
   const spill = new T.PointLight(0xffc247, 48, 10)
   const key = new T.PointLight(0x66ceff, 28, 12)
   scene.add(lanes.mesh, spill, key)
+  const gantries: T.Object3D[] = []
   const rotors: T.Object3D[] = []
   const enamel = hardware()
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -252,6 +345,7 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
   const ready = loader.loadAsync(import.meta.env.BASE_URL + 'cluster/fabric.glb').then(({ scene: map }) => {
     scene.add(map)
     map.traverse((o) => {
+      if (o.name.startsWith('Gantry')) gantries.push(o)
       if (o.name.startsWith('Axle_')) rotors.push(o)
       if (!(o instanceof T.Mesh)) return
       o.material = enamel
@@ -260,7 +354,7 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
     })
     dirty = true
   })
-  let lastShadow = -100
+  const lastShadow = vec(-100, 0, 0)
   let quality: boolean | undefined
   function resize(w: number, h: number, low: boolean) {
     camera.aspect = w / h
@@ -284,39 +378,73 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
     elapsed: number,
     pan: number,
     clears: number,
+    pilot?: Flight,
+    shortcut?: { start: number; end: number; progress: number },
   ) {
-    const p = rail(index)
-    const focus = p.clone().add(vec(1.85, 1.18, -4.5))
+    const p = pilot ? vec(pilot.x, pilot.y, pilot.z) : rail(index)
+    if (shortcut) {
+      p.copy(rail(shortcut.start)).lerp(rail(shortcut.end), shortcut.progress)
+      p.y += 16 * Math.sin(Math.PI * shortcut.progress)
+    }
+    // The overhead service trays run through the free camera's airspace.
+    for (const gantry of gantries) gantry.visible = !pilot
+    for (const gem of gems) gem.rotation.y = elapsed * 1.65
+    landing.visible = !!pilot
+    if (pilot) {
+      const dock = pilot.nearest
+      landing.position.set(dock.x, dock.y + 0.42, dock.z)
+      landing.scale.setScalar(1 + 0.054 * Math.sin(elapsed * 3))
+      signal.color
+        .setHex(dock.shop ? gold : dock.i > clears ? 0xff6483 : 0x64ffcf)
+        .multiplyScalar(pilot.inRange ? 2.3 : 1.15)
+    }
+    const focus = p.clone().add(vec(1.85, 2.75, -4.5))
     const portrait = camera.aspect < 1
     if (portrait) focus.x -= 1.35
     const bob = Math.sin(elapsed * 0.58)
     const offset = vec(-10 + pan + 0.7 * bob, 12.1 + 0.28 * bob, 22.75)
     if (portrait) offset.multiplyScalar(1.24)
     // Move in behind the squad as the rail leaves the station.
-    offset.lerp(vec(-11 * direction, 6.7, 8.4), flight)
-    focus.lerp(p.clone().add(vec(2 * direction, 1.5, 0)), flight)
+    const heading = shortcut
+      ? rail(shortcut.end).sub(rail(shortcut.start)).normalize()
+      : rail(index + 0.01)
+          .sub(rail(index - 0.01))
+          .normalize()
+          .multiplyScalar(direction)
+    offset.lerp(vec(-9 * heading.x, 13, 14 - 4 * heading.z), flight)
+    focus.lerp(p.clone().add(vec(2 * heading.x, 1.5, 2 * heading.z)), flight)
+    if (pilot) {
+      const a = smooth(pilot.blend)
+      offset.lerp(vec(0, 33, 27).multiplyScalar(portrait ? 1.18 : 1), a)
+      // Look further down as we climb so the landing ring stays in view.
+      const tilt = 1.6 + Math.max(0, p.y - 13) * 0.62
+      focus.lerp(p.clone().add(vec(pilot.vx * 0.16, -tilt, pilot.vz * 0.16 - 1)), a)
+    }
     camera.position.copy(p).add(offset)
     camera.lookAt(focus)
     camera.rotateZ(0.042 * flight * direction * Math.sin(tau * index))
     camera.updateMatrixWorld()
-    if (dirty || Math.abs(lastShadow - index) > 0.32) {
+    for (const [i, board] of billboards.entries()) {
+      board.quaternion.copy(camera.quaternion)
+      board.userData.update(i > clears)
+    }
+    if (dirty || lastShadow.distanceTo(p) > 8) {
       sun.target.position.copy(p)
       sun.position.copy(p).add(vec(-23, 31, -12))
       renderer.shadowMap.needsUpdate = true
-      lastShadow = index
+      lastShadow.copy(p)
       dirty = false
     }
-    const from = Math.floor(index)
-    const to = Math.min(from + 1, stops.length - 1)
-    const blend = smooth(index - from)
+    const from = Math.floor(shortcut?.start ?? index)
+    const to = shortcut?.end ?? Math.min(from + 1, stops.length - 1)
+    const blend = shortcut?.progress ?? smooth(index - from)
     const a = skies[levels[from]],
       b = skies[levels[to]]
     weather.air.value.lerpColors(a.air.value, b.air.value, blend)
     weather.radiance.value.lerpColors(a.radiance.value, b.radiance.value, blend)
-    fog.color.copy(weather.air.value)
     sun.color.copy(weather.radiance.value).lerp(warmLight, 0.42)
     lanes.uniforms.time.value = elapsed
-    lanes.uniforms.powered.value = stops[Math.min(clears, stops.length - 1)][0]
+    lanes.uniforms.powered.value = clears
     lanes.uniforms.accent.value.lerpColors(palette[from], palette[to], blend)
     spill.color.copy(lanes.uniforms.accent.value)
     spill.position.copy(p).add(vec(-2.8, 4.2, -1.7))
@@ -324,8 +452,13 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
     for (const rotor of rotors) rotor.rotation.z = -elapsed * 1.66
     for (const [i, { robot, jet, shadow }] of crew.entries()) {
       const t = index - direction * flight * i * 0.045
-      const pos = rail(t)
-      const yaw = Math.atan2(direction, (direction * (rail(t + 0.01).z - pos.z)) / 0.27)
+      const pos = pilot
+        ? p.clone()
+        : shortcut
+          ? p.clone().addScaledVector(heading, -flight * i * 1.4)
+          : rail(t)
+      shadow.visible = !pilot && !shortcut
+      const yaw = Math.atan2(heading.x, heading.z)
       const [x, y, z] = formation[i]
       shadow.position.copy(pos)
       pos.x += x * (1 - flight)
@@ -338,6 +471,20 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
         0.08 * Math.sin(elapsed * 2 + i) + flight * 0.18 * Math.sin(tau * t),
         'YXZ',
       )
+      if (pilot) {
+        const speed = Math.hypot(pilot.vx, pilot.vz)
+        const bank = Math.min(1, speed / 12)
+        const yaw = pilot.yaw
+        if (i) {
+          const trail = vec((i - 2) * 1.62, 0, -(i === 2 ? 3.7 : 2.55) - speed * 0.045)
+          trail.applyAxisAngle(up, yaw)
+          pos.lerp(trail.add(p).add(vec(0, y, 0)), bank)
+          robot.position.copy(pos)
+        }
+        robot.rotation.y += yaw
+        robot.rotation.z -= pilot.vx * 0.012
+        robot.rotation.x += bank * 0.39
+      }
       jet.position.copy(pos)
       jet.position.y -= i ? 0.03 : 0.77
       shadow.position.set(pos.x, shadow.position.y + 0.45, pos.z)
@@ -350,11 +497,9 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
       .clone()
       .add(vec(0, 1.65, -2.8))
       .project(camera)
-    const top = station
-      .clone()
-      .add(vec(0, i === 3 || i === 4 || i === 6 || i === 8 || i === 11 ? 8.14 : 7.15, -5.75))
-      .project(camera)
-    return { center, top }
+    const board = billboards[i]
+    const top = vec(0, -1.32, 0).applyQuaternion(board.quaternion).add(board.position).project(camera)
+    return { center, top, sign: board.position.clone().project(camera) }
   }
   return { resize, draw, project, ready }
 }

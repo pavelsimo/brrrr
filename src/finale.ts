@@ -455,6 +455,8 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       const bend = chute('switchback', 8, 7, origin.z + 8, origin.z + 40, origin.y, 6.4, 3)
       bend.drop = 3
       c.slides.push(bend)
+      // The next deck ends short of the slide's outer edge.
+      road('runoff', 9.6, 40, 50, 3.2, -3)
       for (const [offset, side] of [
         [17, -1.45],
         [29, 1.35],

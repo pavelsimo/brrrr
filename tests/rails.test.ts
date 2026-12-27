@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
-import { railAt } from '../src/course.ts'
+import { courses } from '../src/levels.ts'
+import { railEdge, on, railAt } from '../src/course.ts'
 import { coach } from '../src/coaching.ts'
 import { frames, rubin } from './routes.ts'
 
@@ -144,4 +145,24 @@ test('every Rubin gold prompt takes a left jump to SM 81 at least a second ahead
     assert.ok(ordinary.tick - g.tick >= 120)
   }
   assert.ok(prompts >= 40)
+})
+
+test('all rail bends leave room for the rider and keep capacitor posts outside the track', () => {
+  for (const { rails, terrain } of Object.values(courses)) {
+    for (const { path, from, to } of rails) {
+      for (const s of terrain) {
+        if (s === from || s === to) continue
+        assert.ok(
+          path.every((p) => p.y > s.y + 1.1 || !on(p, s, 1.35)),
+          from.id + ' crosses ' + s.id,
+        )
+      }
+      for (const side of [-1, 1]) {
+        for (let z = path[0].z; z < path.at(-1)!.z; z += 2) {
+          const edge = railEdge(rails, side, z + 1.75, 6)
+          for (const p of path) if (Math.abs(p.z - z - 1.75) <= 6) assert.ok(side * p.x <= edge)
+        }
+      }
+    }
+  }
 })

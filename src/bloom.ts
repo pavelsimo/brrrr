@@ -65,6 +65,8 @@ export class Bloom {
         pixel: { value: new T.Vector2() },
         lens: { value: new T.Vector2() },
         horizon: { value: new T.Vector2() },
+        hazeStrength: { value: 1 },
+        wallBlur: { value: 0 },
         eye: { value: new T.Vector3() },
         ray: { value: new T.Matrix4() },
         solar: { value: new T.Vector3() },
@@ -131,6 +133,7 @@ export class Bloom {
     uniform mat4 ray;
     uniform vec3 eye;
     uniform sampler2D glow;
+    uniform float hazeStrength, wallBlur;
     ${transmission}
     ${skyShader}
     float distanceAt(vec2 uv){
@@ -150,6 +153,15 @@ export class Bloom {
       #ifdef LOW
       vec3 light = vec3(0.);
       #else
+      // Streak the passing city only at the margins of the chase shot.
+      // Leave 07, the lane markers and the incoming shutters sharp.
+      if(wallBlur>0. && abs(v.x-.5)>.28){
+        vec2 rayOut = v-vec2(.5,.72);
+        float speed = smoothstep(.28,.5,abs(rayOut.x))*wallBlur;
+        vec2 stepUV = rayOut*(speed*.017);
+        c = .4*c + .2*(texture2D(source,v-stepUV).rgb
+            +texture2D(source,v-2.*stepUV).rgb+texture2D(source,v-3.*stepUV).rgb);
+      }
       vec2 d = pixel * clamp(16./z,.7,2.5);
       float ao = crease(z,d*vec2(1.,0.))+crease(z,d*vec2(0.,1.))
                 +crease(z,d*vec2(1.7,-1.7))+crease(z,d*vec2(1.7,1.7));
@@ -171,7 +183,7 @@ export class Bloom {
       // foreground effects against open sky intact.
       float openSky = atmosphere(z);
       if(depthHere<1.){
-        float falloff = min(.94,dusk*.84+valley*.47);
+        float falloff = hazeStrength * min(.94,dusk*.84+valley*.47);
         c = mix(c,haze,falloff);
         light *= 1.-falloff*(1.-openSky);
       } else {

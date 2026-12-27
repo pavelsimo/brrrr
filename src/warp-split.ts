@@ -13,7 +13,7 @@ export function splitRoute(g: Game) {
     center,
     gates: [-1.6, 1.6, 0].map((offset, i) => ({
       x: center + offset,
-      y: from.y + 3.6,
+      y: from.y + 16,
       z: from.z + 14 + i * 10,
       gather: i === 1,
     })),
@@ -89,9 +89,11 @@ export class WarpSplit {
     this.spread = open * (1 - close)
     const mid = this.start.x * (1 - open) + (center + this.steer) * this.spread + to.x * close
     const side = spacing(g.tight) * this.spread
-    g.p = { x: mid - side, y: to.y + 3.6 * this.spread, z }
+    const climb = ramp((z - this.start.z) / (gates[0].z - this.start.z))
+    const descent = ramp((z - to.z + 12) / 12)
+    g.p = { x: mid - side, y: to.y + (gates[0].y - to.y) * climb * (1 - descent), z }
     this.right = mid + side
-    g.v = { x: 0, y: 0, z: this.speed }
+    g.v = { x: 0, y: (g.p.y - before.y) * HZ, z: this.speed }
     if (this.gate && z >= this.gate.z) {
       if (this.aligned(g)) {
         this.hits++

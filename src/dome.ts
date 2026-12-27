@@ -62,7 +62,7 @@ export function circuit(root: T.Group, game: Game) {
   goal(root, c.arena.x, c.finish, c.arena.y)
 }
 
-export function dome(root: T.Group, game: Game, model: T.Object3D) {
+export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh) {
   const c = game.course,
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
@@ -70,7 +70,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
   const lift = arenaLift(arena, game)
   const debris = aftershock(arena, game)
   const reply = counterstrike(arena, game)
-  const machines = scenery(arena, game)
+  const machines = scenery(arena, game, relay)
   const neon = bright(c.color, 0.8)
   if (game.level === 'rubin' && !model.getObjectByName('rubinHead')) model.add(...helix().children.slice())
   const core = add(arena, model, 0, 4.7, -8.7)
@@ -92,7 +92,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D) {
     box(back, neon, 0.92, 0.3, 0.28, 4.5 * Math.sin(a), 4.5 * Math.cos(a), 0).rotation.z = -a
   }
   halo(back, c.color, 15, 0.41)
-  const encounter = encounterArt(arena, game, core, wings)
+  const encounter = encounterArt(arena, game, core, wings, relay)
   const visor = game.level === 'pascal' ? core.getObjectByName('pascalHead') : undefined
   const lens = new T.Vector3()
   let contact: Game['boss']['impact'] | undefined

@@ -6,7 +6,7 @@ import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 
 for (const level of levels) {
-  test(level + ' opens on the crew and flies from dispatch to the live camera without starting a run', () => {
+  test(level + ' flies from dispatch to the live camera without starting a run', () => {
     const game = new Game(level)
     const tour = new Flythrough(game)
     assert.ok(tour.seconds <= 5.5)
@@ -14,17 +14,12 @@ for (const level of levels) {
     chase.position.set(game.p.x, game.p.y + 6, 10 - game.p.z)
     chase.rotation.x = -0.32
     const start = chase.clone()
-    const opening = tour.cameraFor(chase)
-    const face = new Vector3(game.p.x, game.p.y + 0.8, -game.p.z)
-    assert.ok(opening.position.distanceTo(face) < 8)
-    assert.ok(opening.getWorldDirection(new Vector3()).z > 0)
-    tour.advance(tour.opening)
     const previous = tour.cameraFor(chase).position.clone()
     const dispatch = game.course.terrain.find((s) => s.id === 'dispatch')!
     assert.equal(-previous.z, dispatch.z - 15)
     assert.ok(dispatch.z > 0 && dispatch.z < game.course.finish)
     for (let frame = 1; frame <= 600; frame++) {
-      tour.advance((tour.seconds - tour.opening) / 600)
+      tour.advance(tour.seconds / 600)
       const camera = tour.cameraFor(chase)
       assert.ok(camera.position.distanceTo(previous) < 3)
       assert.ok(camera.getWorldDirection(new Vector3()).z < 0)
@@ -50,7 +45,7 @@ test('moving a landmark redirects the shot, and moving platforms animate indepen
   const terrain = game.course.terrain.map((s) => (s.id === 'merge' ? { ...s, x: s.x + 6 } : s))
   game.course = { ...game.course, terrain }
   const edited = new Flythrough(game)
-  for (const tour of [original, edited]) tour.advance(tour.opening + (tour.seconds - tour.opening) * 0.25)
+  for (const tour of [original, edited]) tour.advance(tour.seconds * 0.25)
   assert.ok(edited.cameraFor(chase).position.x > original.cameraFor(chase).position.x + 3)
   assert.notDeepEqual(original.preview.lifts, game.lifts)
 })

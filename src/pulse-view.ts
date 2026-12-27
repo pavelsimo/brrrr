@@ -61,7 +61,7 @@ export function pulseGuardian(g: Game) {
 }
 
 // Stacked banks, organ pipes and suspended crystals echo the launch pad
-// on each of the three routes. Leave a low gap for the planetary horizon.
+// on each of the three routes. Leave a low gap for the server skyline.
 export function pulseCity(root: T.Group, level: Level, length: number, neon: T.Material) {
   const trim = bright(level === 'ada' ? 0x43deff : level === 'tesla' ? mint : gold, 0.39)
   const paint = level === 'ada' ? prismPaint(0x572a73) : metal(level === 'tesla' ? 0x225483 : 0x105344)

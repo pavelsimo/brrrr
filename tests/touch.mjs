@@ -41,11 +41,28 @@ try {
   const time = () => page.locator('#time').textContent()
   await tap('#adventure')
   await page.locator('#mapLoading').waitFor({ state: 'hidden', timeout: 45000 })
+  await tap('#fly')
+  await send('touchStart', await point('#fabric', 1, 0.35))
+  await send('touchMove', await point('#fabric', 1, 0.65))
+  for (let i = 0; i < 11; i++) await tick()
+  await send('touchEnd')
+  assert.equal(await page.locator('#clusterTitle').textContent(), 'Crystal shop')
+  await tap('#fly')
   await send('touchStart', await point('#fabric', 1, 0.7))
   await send('touchMove', await point('#fabric', 1, 0.2))
   await send('touchEnd')
   assert.ok(await page.locator('#cluster').isVisible())
   assert.equal(await page.locator('#nodeName').textContent(), '02 · Hopper')
+  // Drag the map down to visit the next row, then return to Hopper.
+  for (const [from, to, name] of [
+    [0.4, 0.6, '07 · Fermi'],
+    [0.6, 0.4, '02 · Hopper'],
+  ]) {
+    await send('touchStart', await point('#fabric', 1, 0.5, from))
+    await send('touchMove', await point('#fabric', 1, 0.5, to))
+    await send('touchEnd')
+    assert.equal(await page.locator('#nodeName').textContent(), name)
+  }
   assert.ok(await page.locator('#deploy').isDisabled())
   await tap('#deploy')
   assert.ok(await page.locator('#cluster').isVisible())
@@ -104,7 +121,7 @@ try {
   const charge = () => page.locator('#coherence').getAttribute('aria-valuenow')
   for (let i = 0; i < 12; i++) await tick()
   assert.equal(await page.locator('#state').textContent(), 'Warp Pop Ready')
-  assert.equal(await page.locator('#gatherLabel').textContent(), 'Spread')
+  assert.equal(await page.locator('#gatherLabel').textContent(), 'Blast')
   await tap('#gather')
   await tick()
   assert.equal(await page.locator('#state').textContent(), 'WARP POP!')

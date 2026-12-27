@@ -307,33 +307,18 @@ export function barrierArt(scene: T.Group, gates: { x: number; y: number; z: num
   return gates.map((gate) => {
     const g = new T.Group()
     scene.add(g)
-    const lower = gate.y < 0
+    // Flush racing line and short luminous pylons leave both flanks open.
     for (const sign of [-1, 1]) {
       const edge = gate.x + (sign * gate.width) / 2
-      const w = Math.max(2, 6 - sign * edge + (lower ? 0 : sign * gate.x))
-      box(g, black, w, 3.8, 0.47, edge + (sign * w) / 2, gate.y + 1.85, -gate.z, 0.08)
-      // Travelling gate leaves have a ribbed central spine and inset lamps.
-      const spine = edge + sign * 0.32
-      box(g, steel, 0.4, 3.8, 0.21, spine, gate.y + 1.85, -gate.z + 0.24)
+      box(g, black, 0.28, 0.1, 4, edge, gate.y + 0.03, -gate.z)
+      box(g, orange, 0.16, 0.06, 3.94, edge, gate.y + 0.11, -gate.z)
       for (let j = 0; j < 3; j++) {
-        const y = gate.y + 0.52 + 1.3 * j
-        box(g, black, 0.33, 0.92, 0.16, spine, y, -gate.z + 0.31)
-        box(g, orange, 0.13, 0.71, 0.07, spine, y, -gate.z + 0.365)
+        const z = -gate.z + (j - 1) * 1.5
+        box(g, steel, 0.36, 0.52, 0.43, edge, gate.y + 0.26, z, 0.07)
+        box(g, orange, 0.32, 0.17, 0.39, edge, gate.y + 0.55, z, 0.06)
       }
-      box(g, orange, 0.13, 3.85, 0.56, edge, gate.y + 1.9, -gate.z)
-      for (let k = 0; k < 6; k++)
-        box(
-          g,
-          k % 2 ? copper : orange,
-          w * 0.77,
-          0.1,
-          0.06,
-          edge + (sign * w) / 2,
-          gate.y + 0.35 + k * 0.6,
-          -gate.z + 0.24,
-        )
     }
-    box(g, orange, gate.width, 0.09, 0.13, gate.x, gate.y + 0.04, -gate.z)
+    arrows(g, gate.x, gate.y + 0.07, gate.z - 0.8, 0, orange)
     batch(g)
     return g
   })

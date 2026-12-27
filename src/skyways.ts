@@ -193,14 +193,18 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
     const z = 18 + 31 * j,
       // Raise the gantry behind spring launches to clear the chase camera.
       launch = forge && c.terrain.some((s) => c.pads.includes(s.id) && Math.abs(z - s.z) < 14),
+      // Bouncing off enemies lifts the camera well above an ambush room.
+      room = c.syncs.some((q) => z > q.z - 54 && z < q.z + 2),
       // Keep the gantry clear of the conduit even at the top of a turn.
       axis = c.tunnel && z >= c.tunnel.entry.z && z <= c.tunnel.end ? center(c.tunnel, z) : undefined,
-      y = axis ? axis.y : base(z) + (launch ? 9 : climb ? 8 : 0)
+      y = axis ? axis.y : base(z) + (launch || room ? 9 : climb ? 8 : 0)
     // Keep crossbeams out of the halfpipe and its launch arc.
     if (z > end.z + 15 && z < end.z + 105) continue
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
     if (j % 2 === 0 && z < end.z) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
     if (intakeAt(level, 1, z) || intakeAt(level, -1, z)) continue
+    // The Memory Wall is played from straight above.
+    if (c.chases.some((q) => z > q.z - 4 && z < q.end + 8)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4
       for (let i = 0; i < count; i++) {

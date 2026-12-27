@@ -128,7 +128,7 @@ export function battleSound(audio: Audio, game: Game) {
     if (type !== 'strike') continue
     // Keep the existing pitched hit confirmation above a short, dry crack
     // and the slower resonances of the material that broke.
-    play('air', level === 'kepler' ? 6600 : 2800, 410, 0.16, 0.27, contact)
+    play('air', 2200, 410, 0.14, 0.16, contact)
     if (level === 'ampere' || level === 'hopper' || level === 'pascal') {
       const steel = level === 'ampere' ? 225 : level === 'hopper' ? 330 : 494
       play('sine', 116, 41, 0.36, 0.16, contact)
@@ -141,7 +141,7 @@ export function battleSound(audio: Audio, game: Game) {
         play('air', 1760, 350, 0.42, 0.17, contact, { attack: 0.073, endPan })
       }
     } else if (level === 'kepler' || level === 'turing' || level === 'rubin') {
-      const pitch = level === 'kepler' ? 1319 : level === 'turing' ? 784 : 587
+      const pitch = level === 'kepler' ? 659 : level === 'turing' ? 784 : 587
       for (const [i, ratio] of [1, 1.5, 2.03, 2.5].entries()) {
         const hz = pitch * ratio
         play('sine', hz, hz * 0.99, 0.47 - i * 0.06, 0.068 / (1 + i * 0.45), contact, {
@@ -182,6 +182,8 @@ export function battleSound(audio: Audio, game: Game) {
     return
   }
 
+  // During Panic the normal attack clock can be parked on a cue for many ticks.
+  if (b.act === 2 || b.switching || b.resting) return
   switch (level) {
     case 'tesla':
       if (b.chargeTicks === 1) play('sine', 220, 880, 0.35, 0.08, pan(b.socket.x))
@@ -261,13 +263,6 @@ export function battleSound(audio: Audio, game: Game) {
       }
       if (t >= lockTick && left % (left > 48 ? 24 : 12) === 0) play('triangle', 988, 1480, 0.09, 0.073, side)
       if (left === 42) play('air', 430, 4600, 0.38, 0.23, side, { attack: 0.34 })
-      break
-    }
-    case 'kepler': {
-      if (game.ground && t % 21 === 0) {
-        const speed = clamp(Math.hypot(game.v.x, game.v.z) / 10)
-        if (speed > 0.2) play('air', 3900, 1700, 0.31, 0.094 * speed, pan(x), { attack: 0.086 })
-      }
       break
     }
     case 'maxwell':

@@ -182,7 +182,12 @@ enamel.onBeforeCompile = (shader, renderer) => {
       '#include <begin_vertex>',
       `#include <begin_vertex>
       vPlate = plate; vInk = ink.rgb; vTrim=vec2(ink.w,max(0.,normal.y));
-      vDeck = (modelMatrix*vec4(position,1.)).xyz;`,
+      #ifdef USE_INSTANCING
+      vDeck = (modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+      #else
+      vDeck = (modelMatrix*vec4(position,1.)).xyz;
+      #endif
+`,
     )
   shader.fragmentShader =
     panel +

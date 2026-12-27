@@ -4,11 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BRRRR</title>
-    <link rel="manifest" href="%BASE_URL%game.webmanifest" />
-    <link rel="preload" href="%BASE_URL%lane.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%guardians.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%shop.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%enemies.glb" as="fetch" crossorigin />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/menus.css" />
+    <link rel="stylesheet" href="/src/title.css" />
+    <link rel="stylesheet" href="/src/loading.css" />
+    <link rel="manifest" href="/game.webmanifest" />
+    <link rel="preload" href="/previews/launch.webp" as="image" fetchpriority="high" />
+    <link rel="preload" href="/lane.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/guardians.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/shop.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/enemies.glb" as="fetch" crossorigin />
     <meta name="theme-color" content="#051026" />
     <link
       rel="icon"
@@ -167,7 +172,23 @@
         <span id="powerHint"></span>
       </div>
     </div>
-    <div id="courseLoad" role="status" hidden></div>
+    <div id="syncStatus" hidden><strong>Synchronized barrier</strong><span id="syncCount"></span></div>
+    <div id="courseLoad" role="status" hidden>
+      <div class="logo" aria-hidden="true"></div>
+      <div class="loadPilot" aria-hidden="true"><img src="./previews/runner.webp" alt="" /></div>
+      <div class="loadHeading">
+        <span id="loadNumber"></span>
+        <strong id="loadName"></strong>
+        <span id="loadTitle"></span>
+      </div>
+      <div class="loadFoot">
+        <div class="loadTip">
+          <img src="./previews/pupil.webp" alt="" />
+          <div><b>08’s tip</b><span id="loadTip"></span></div>
+        </div>
+        <div class="loading">Loading</div>
+      </div>
+    </div>
     <div id="failure" hidden role="alert">
       <span id="reason"></span><button id="retryLoad">Reload</button>
     </div>
@@ -192,7 +213,7 @@
             d="M11 2h2l11 19H0zM10 8l1 6h2l1-6zm.5 8v3h3v-3z"
           />
         </svg>
-        Memory Wall
+        <strong id="pursuer">Memory Wall</strong>
       </span>
       <b id="wallGap"></b>
     </div>
@@ -315,7 +336,7 @@
             <div class="tagline">32 threads <i></i> One warp</div>
           </div>
           <div class="prompt">
-            <div id="load" role="status">Loading BRRRR</div>
+            <div id="load" class="loading" role="status">Loading</div>
             <button id="adventure" class="launch" hidden>
               <svg aria-hidden="true"><use href="#network" /></svg>
               Adventure <kbd aria-hidden="true">Enter</kbd>
@@ -435,7 +456,7 @@
         </div>
       </div>
     </dialog>
-    <dialog id="result" class="screen" aria-labelledby="verdict">
+    <dialog id="result" class="screen" aria-labelledby="verdict" closedby="none">
       <div class="victory">
         <div class="heroArt" aria-hidden="true">
           <div class="halo"></div>
@@ -534,13 +555,15 @@
       <div id="cluster" tabindex="-1" hidden>
         <div id="fabric" role="group" aria-label="InfiniBand route">
           <canvas id="skyline" aria-hidden="true"></canvas>
-          <div id="mapLoading" role="status">Flying to the cluster…</div>
+          <div id="mapLoading" role="status"><span class="loading">Flying to the cluster</span></div>
         </div>
         <div class="clusterTop">
           <div class="clusterScore">
             <svg><use href="#network" /></svg>
             <strong id="clears"></strong> cleared
           </div>
+          <div id="flightHelp">WASD to fly · Drag to steer · Q/E altitude · Shift boost</div>
+          <button id="fly" aria-pressed="false">Free flight</button>
           <button id="toFree" class="tutorialButton">
             <svg><use href="#tiles" /></svg> Free play <kbd>F</kbd>
           </button>

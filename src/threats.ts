@@ -145,20 +145,18 @@ export class Threats {
   private cores: (Model & { ring: T.Mesh; light: T.MeshBasicMaterial })[] = []
   private wall!: Model
   private jaws: T.Object3D[] = []
-  private escapedAt = -Infinity
   private scanners = add(this.root, new T.Group())
   private rails = scanRails(this.scanners)
-  private ball!: T.Group
-  private ballShell = new T.MeshStandardMaterial({ roughness: 0.38, metalness: 0.24 })
-  private ballGlow!: T.Sprite
-  private gates: { root: T.Group; field: T.Mesh; posts: T.Group }[] = []
+  private gates: ReturnType<Threats['gate']>[] = []
   private decks = new Map<string, { root: T.Group; update: ReturnType<typeof deckMachines> }>()
   private arena = new T.Group()
   private floor = arenaFloor(this.arena)
   private phaseLight = bright(mint)
   private phaseRings = [0, 1, 2].map(() => hoop(this.arena, this.phaseLight, 1, 0.022))
-  private returnLight = bright(amber)
-  private returnRing = hoop(this.arena, this.returnLight, 1.65, 0.12, 0.2)
+  private relay = add(this.arena, new T.Group())
+  private beacon!: T.Mesh
+  private padLight = bright(mint, 1.9)
+  private pad = hoop(this.relay, this.padLight, 2.1, 0.08, 0.16)
   private aims: T.Mesh[] = []
   private knockouts = new Knockouts()
   private struck: Foe[] = []
@@ -185,7 +183,7 @@ export class Threats {
     this.root.add(this.arena, this.knockouts.mesh, this.wakes.mesh)
   }
 
-  load(asset: T.Group) {
+  load(asset: T.Group, relay: T.Mesh) {
     for (const name of families) this.models.set(name, sculpt(asset.getObjectByName(name)!))
     const bakePart = (source: T.Group) => (sculpt(source).children[0] as T.Mesh).geometry
     this.misses = new CacheMisses(this.root, flightParts().map(bakePart), shell)
@@ -206,14 +204,8 @@ export class Threats {
       halo(g, 0xffb13b, 2.6, 0.7)
       this.packets.push(g)
     }
-    this.ball = this.make('packet').root
-    // The packet model has baked orange vertex colours. Only the
-    // rally ball should turn amber, and only while a return is possible.
-    this.ball.traverse((part) => {
-      if (part instanceof T.Mesh) part.material = this.ballShell
-    })
-    this.ball.scale.setScalar(2.1)
-    this.ballGlow = halo(this.ball, amber, 2.6, 0.8)
+    this.beacon = add(this.relay, relay.clone())
+    halo(this.beacon, 0x37deff, 5, 0.54)
     const tether = tetherMaterial()
     for (let i = 0; i < pools.divergence; i++) {
       const g = new T.Mesh(new T.PlaneGeometry(1, 0.98), tether)
@@ -345,7 +337,7 @@ export class Threats {
     }
   }
 
-  update(g: Game, t: number, reduced: boolean, air: T.Color, low = false) {
+  update(g: Game, t: number, reduced: boolean, air: T.Color, low = false, pilotZ = g.p.z) {
     if (!this.wall) return
     updateSignals(t, reduced)
     const used = new Map<FoeKind, number>()
@@ -467,10 +459,12 @@ export class Threats {
       gate.root.position.copy(world(s))
       gate.root.scale.x = s.width / 22
       gate.field.visible = u < 1
-      this.field.uniforms.open.value = u
+      gate.cage.visible = !!s.duration && g.encounters.foes.armed.has(s.id) && u < 1
+      gate.cage.scale.y = 1 - u
+      gate.field.material.uniforms.open.value = u
+      gate.field.material.uniforms.clock.value = t
       gate.posts.position.y = -5 * u
     })
-    this.field.uniforms.clock.value = t
 
     let decks = this.decks.get(g.level)
     if (!decks && mechs.size) {
@@ -481,13 +475,13 @@ export class Threats {
     for (const q of this.decks.values()) q.root.visible = q === decks && !g.boss.active
     if (decks?.root.visible) decks.update(g, reduced ? 0 : t, air)
 
-    this.chase(g, t, reduced)
+    this.chase(g, t, reduced, pilotZ)
     this.fight(g, t, reduced, low)
   }
 
   private gate() {
     const root = add(this.root, new T.Group())
-    const field = add(root, new T.Mesh(new T.PlaneGeometry(22, 5), this.field), 0, 2.5)
+    const field = add(root, new T.Mesh(new T.PlaneGeometry(22, 5), this.field.clone()), 0, 2.5)
     const posts = add(root, new T.Group())
     const red = bright(0xff4664, 1.7)
     for (const side of [-1, 1]) {
@@ -495,38 +489,49 @@ export class Threats {
       box(posts, red, 0.16, 5, 0.1, side * 11.3, 2.6, 0.58)
       box(posts, steel, 1.4, 0.4, 1.4, side * 11.3, 5.3, 0, 0.1)
     }
-    return { root, field, posts }
+    const cage = add(root, new T.Group())
+    // The rear seal sits between camera and player. Only outline its sill.
+    box(cage, red, 22, 0.1, 0.14, 0, 0.1, 26)
+    for (const sign of [-1, 1]) {
+      const wall = add(cage, new T.Mesh(new T.PlaneGeometry(26, 5), field.material), sign * 11, 2.5, 13)
+      wall.rotation.y = Math.PI / 2
+      box(cage, red, 0.14, 0.12, 26, sign * 11, 0.13, 13)
+    }
+    return { root, field, posts, cage }
   }
 
-  private chase(g: Game, t: number, reduced: boolean) {
-    const { active } = g.chase
+  private chase(g: Game, t: number, reduced: boolean, pilotZ: number) {
+    const { active, escape } = g.chase
     const { root, parts } = this.wall
-    if (!active) {
-      if (g.events.some((event) => event.type === 'outrun')) this.escapedAt = g.tick
-      const elapsed = g.tick - this.escapedAt
-      const exit = elapsed >= 0 && elapsed < 100 && !reduced && this.scanners.visible
-      root.visible = this.scanners.visible = exit
-      if (exit) {
-        const u = elapsed / 100
-        const base = g.chase.z
-        this.scanners.position.z = root.position.z = -base - 12 * u
-        this.scanners.position.y = root.position.y = g.anchor.y - 18 * u * u
-        for (const [index, jaw] of this.jaws.entries()) jaw.position.x = (index ? 1 : -1) * (7 + 8 * u)
-      }
-      return
-    }
-    this.escapedAt = -Infinity
-    root.visible = this.scanners.visible = true
-    root.position.set(active.x, active.y, -g.chase.z)
+    const run = active ?? escape?.run
+    const elapsed = escape ? (g.tick - escape.tick) / HZ : 0
+    root.visible = this.scanners.visible =
+      run?.pursuer === 'Memory Wall' && (!!active || (!!escape && !reduced && elapsed < 0.8))
+    if (!run || !this.scanners.visible) return
+    // The intake locks up at the finish. The two rollers peel away as the
+    // head pitches forward, recoils and falls through the runway.
+    const crash = ease(elapsed, 0, 0.34)
+    const fall = ease(elapsed, 0.31, 0.79)
+    const kick = Math.sin(Math.PI * ease(elapsed, 0.3, 0.48))
+    const travel = escape ? Math.min(3, run.end - g.chase.z - 2) * crash : 0
+    // Match the interpolated pilot between ticks during the slow push in.
+    const offset = active ? g.p.z - pilotZ : 0
+    root.position.set(run.x, run.y + kick * 0.38 - fall * 12, -g.chase.z - travel + offset)
+    root.rotation.set(0, Math.PI, 0)
+    root.rotateX(0.22 * crash - 0.12 * kick + 0.72 * fall)
     this.scanners.position.copy(root.position)
-    root.rotation.y = this.scanners.rotation.y = Math.PI
-    driveWall(g, parts, this.rails, t, reduced)
+    this.scanners.rotation.y = Math.PI
+    driveWall(g, parts, this.rails, t - offset / run.speed, reduced, pilotZ)
     const pressure = this.rails.pressure.value
-    const bite = reduced ? 0 : 1 - T.MathUtils.smoothstep(g.tick - g.chase.caught, 0, 32)
+    const bite = reduced ? 0 : 1 - ease(g.tick - g.chase.caught, 0, 32)
     for (const [index, jaw] of this.jaws.entries()) {
       const side = index ? 1 : -1
-      jaw.position.set(side * (10 - pressure * 2 - bite), 0.64 + 0.5 * bite, 5 + pressure * 2 + 4 * bite)
-      jaw.rotation.z = side * (0.04 + pressure * 0.08)
+      jaw.position.set(
+        side * (10 - pressure * 2.25 - bite * 0.45 + crash * 8),
+        0.48 + 0.72 * pressure + bite,
+        6 + pressure * 2.5 + 4 * bite,
+      )
+      jaw.rotation.z = side * (0.04 + pressure * 0.11 + crash * 0.45)
     }
   }
 
@@ -555,13 +560,17 @@ export class Threats {
     const p = b.act === 2 && !b.defeated ? b.panic : undefined
     const staged = p?.style === 'stampede' || p?.style === 'breakpoints'
     const age = b.age - Math.max(b.actAt, p?.scored ?? 0)
+    const aimed = p?.style === 'stampede' ? p.linedUp(b) : -1
     this.cores.forEach((core, i) => {
       core.root.visible = !!staged
       if (!staged) return
       const broken = p!.broken.has(i)
       const live = p!.style === 'stampede' ? !broken : p!.live === i
       core.ring.visible = live
-      core.light.color.setHex(p!.style === 'stampede' || p!.open(b) ? mint : amber).multiplyScalar(1.6)
+      core.ring.scale.setScalar(i === aimed ? 1.33 : 1)
+      core.light.color
+        .setHex(p!.style === 'stampede' ? (i === aimed ? 0xffd041 : mint) : p!.open(b) ? mint : amber)
+        .multiplyScalar(i === aimed ? 3 : 1.6)
       const rise = reduced ? 1 : ease(b.age - b.actAt, 10 + i * 12, 50 + i * 12)
       core.root.position.y = b.elevation(cores[i].x, cores[i].z) - 3 * (1 - rise)
       const open = broken
@@ -577,25 +586,14 @@ export class Threats {
       heart.rotation.y = t * (live ? 4 : 0.6)
       heart.scale.setScalar(live ? 1 + (reduced ? 0 : 0.1 * Math.sin(t * 9)) : 0.55)
     })
-    const ball = p?.ball
-    this.ball.visible = !!ball
-    // The guardian can hide a serve near the net. Mirror the cue at 07's feet.
-    const near = !!ball && p!.returnNow(b, g)
-    this.returnRing.visible = near
-    if (near) {
-      this.returnRing.position.set(g.p.x - b.center.x, 0.2 + b.lift, b.center.z - g.p.z)
-      this.returnLight.color.setHex(b.deflecting ? mint : amber).multiplyScalar(1.7)
-    }
-    if (ball) {
-      const color = ball.returned ? mint : near ? amber : 0x478eff
-      this.ballShell.color.setHex(color)
-      this.ballShell.emissive.setHex(color).multiplyScalar(near ? 1.5 : 0.48)
-      this.ballGlow.material.color.setHex(color)
-      this.ballGlow.scale.setScalar(near ? 4 : 2.6)
-      const d = ball.hold ? 1 - ball.hold / 62 : 1
-      this.ball.position.set(b.center.x + ball.x, b.center.y + ball.y + 1.6 * (1 - d), -(b.center.z + ball.z))
-      this.ball.rotation.set(t * 6, t * 4, 0)
-      this.ball.scale.setScalar(2.1 * (0.35 + 0.65 * d))
+    this.relay.visible = !!p && p.style === 'relay' && !p.done && !b.switching
+    if (this.relay.visible) {
+      const { x, z, high } = p!.beacon
+      this.relay.position.set(x, b.elevation(x, z), -z)
+      this.beacon.position.y = (high ? 3.2 : 1.35) + (reduced ? 0 : Math.sin(t * 4) * 0.1)
+      this.beacon.rotation.y = reduced ? 0 : t * 1.7
+      this.beacon.scale.setScalar(reduced ? 1 : ease(age, 0, 24))
+      this.padLight.color.setHex(high ? 0xffc343 : mint).multiplyScalar(1.7)
     }
   }
 }

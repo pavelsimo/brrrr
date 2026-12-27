@@ -116,7 +116,7 @@ const layouts: Record<Level, Course> = {
     color: 0xff7863,
     tips: [
       'Lean into the gold arrows to boost. Jump left at the first motor to catch the gold rail to SM 81.',
-      'Jump to either rooftop dock, then back to the middle. Gather at the gate after the drop.',
+      'Jump to either rooftop dock, then back to the middle. Gather on amber for a bonus.',
     ],
     flythrough: {
       seconds: 8.5,
@@ -133,7 +133,7 @@ const layouts: Record<Level, Course> = {
     },
     terrain: [
       start(),
-      block('spur', -8.7, 29, 5.6, 6, 6.8),
+      block('spur', -9.6, 30, 5.6, 6, 6.8),
       block('roof', 0, 52, 18, 15, 16),
       block('west', -6, 69, 19, 10, 12),
       block('east', 6, 69, 19, 10, 12),
@@ -144,7 +144,7 @@ const layouts: Record<Level, Course> = {
     ],
     railLinks: [
       ['runway', 'roof', -9],
-      ['spur', 'west', -8],
+      ['spur', 'west', -7.5],
       ['ridge', 'valley', 10],
       ['launch', 'dispatch', 8],
     ],
@@ -153,7 +153,7 @@ const layouts: Record<Level, Course> = {
     checkpoints: ['roof', 'west', 'ridge', 'valley', 'launch'],
     finish: 206,
     gates: [gate(0, 137, 2, 4)],
-    rings: [lane(-7.3, 25.8, 6.1), lane(-8.7, 29, 5.6), lane(-6, 65, 19)],
+    rings: [lane(-7.8, 26.8, 6.1), lane(-9.6, 30, 5.6), lane(-6, 65, 19)],
     enemies: [dropout(-6, 73, 19, 3), collector(6, 73, 19, 2), dropout(0, 161, 3, 4)],
     powers: [power('mega', -6, 69, 19), power('clone', 6, 67, 19), power('salvo', 0, 141, 2)],
     locks: [{ x: 0, z: 82, y: 19 }],
@@ -283,7 +283,7 @@ const layouts: Record<Level, Course> = {
     title: 'Memory channel',
     color: 0x5ad9ff,
     tips: [
-      'Gather and hold forward on an orange carrier to ride a CUDA Stream to the next bank.',
+      'Gather and hold forward on a carrier. Steer left for protection or right for a crystal.',
       'Cut left at SM 21. Follow the green boosts down the low road and jump back to the bridge.',
     ],
     terrain: [

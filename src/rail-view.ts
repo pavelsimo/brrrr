@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Game } from './sim.ts'
-import { type Rail, railAt, HZ } from './course.ts'
+import { type Rail, railAt, railEdge, HZ } from './course.ts'
 import { intakeAt } from './turbines.ts'
 import { arrows } from './board.ts'
 import {
@@ -170,14 +170,14 @@ export function railArt(g: T.Group, rail: Rail) {
 }
 
 // Staggered banks of dark glass leave the switchbacks clear against the skyline.
-export function skyline(g: T.Group, length: number, neon: T.Material) {
+export function skyline(g: T.Group, length: number, neon: T.Material, rails: Rail[]) {
   const glass = metal(0x143650, 0.37),
     window = bright(0x55ccff, 0.47)
   for (const side of [-1, 1]) {
     for (let i = 0; i < length / 8; i++) {
       const z = i * 8 - 6
       if (intakeAt('rubin', side, z, 4)) continue
-      const x = side * (24 + 3 * Math.sin(i * 2.7))
+      const x = side * Math.max(24 + 3 * Math.sin(i * 2.7), railEdge(rails, side, z, 7) + 8)
       const top = 21 + 13 * Math.sin(i * 4.3 + side)
       box(g, glass, 8, top + 16, 7.6, x, (top - 16) / 2, -z)
       box(g, black, 6, 2, 6, x, top + 1, -z)

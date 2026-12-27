@@ -21,7 +21,7 @@ export type Lesson = {
 }
 // Bump when course geometry, physics or the policy changes. The lesson's
 // version counts training generations and survives a layout migration.
-const lessonLayout = 24
+const lessonLayout = 26
 export function currentLesson(lesson: Lesson) {
   return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
@@ -78,6 +78,28 @@ export function readLesson(raw: string | null): Lesson | undefined {
     return
   }
 }
+function controls(x: number, z: number, yaw: number, b: number): Input {
+  return { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2), brake: !!(b & 4), jumpHeld: !(b & 8) }
+}
+
+// Before layout 26, starting Gather cut an active Warp Pop short. Replay
+// the old demonstration once to put a Brake tap at exactly those moments.
+export function migrateLesson(level: Level, saved: Lesson) {
+  if ((saved.layout ?? 0) >= 26) return validateLesson(level, saved.chunks, saved.version)
+  const game = new Game(level)
+  const demo = new Demonstration()
+  for (const [count, x, z, yaw, b] of saved.chunks) {
+    const input = controls(x, z, yaw, b)
+    for (let i = 0; i < count; i++) {
+      const cut = input.gather && !game.gathering && game.warpPopBoost > 0
+      const action = cut ? { ...input, brake: true } : input
+      demo.record(action)
+      game.step(action)
+    }
+  }
+  return validateLesson(level, demo.chunks, saved.version)
+}
+
 // A local nearest-neighbor policy. Each support has a separate set of examples.
 // Velocity, formation and nearby moving geometry distinguish otherwise similar
 // states. Identical resting observations favor the last action, skipping pauses.
@@ -160,7 +182,7 @@ export class Policy {
     if (!chunks.length) return
     const demo = new Game(level)
     for (const [count, x, z, yaw, b] of chunks) {
-      const action = { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2), brake: !!(b & 4), jumpHeld: !(b & 8) }
+      const action = controls(x, z, yaw, b)
       for (let j = 0; j < count && !demo.finished; j++) {
         const key = support(demo)
         const bucket = this.examples.get(key) ?? []

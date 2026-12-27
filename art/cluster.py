@@ -5,7 +5,7 @@ blender -b --factory-startup --python-exit-code 1 -P art/cluster.py
 import json
 import random
 import subprocess
-from math import cos, floor, pi, sin, sqrt, tau
+from math import cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy
@@ -179,20 +179,13 @@ def hoop(x, y, z, r, thick, c, tilt=0):
 
 
 # Endpoints and tangents are shared with the live flight path.
-def stop(i):
-    if i < 0:
-        return (-27, -10, 3.3)
-    if i >= len(stops):
-        return (324, 140, 4)
-    return stops[i]
-
-
-def path(x):
-    i = floor(x / 27)
-    f = x / 27 - i
-    _, a, h = stop(i)
-    _, b, k = stop(i + 1)
-    return a + (b - a) * smooth(f) - 2.5 * sin(f * tau), h + (k - h) * smooth(f) + 1.2 * sin(f * pi) ** 2
+def path(i, t):
+    x, y, h = stops[i] if i >= 0 else (-27, 0, 3.3)
+    u, v, k = stops[i + 1]
+    # Vertical links loop around the outside of the rooftop machinery.
+    bow = (13 if x else -13) * sin(t * pi) if x == u else 0
+    return (x + (u-x)*t + bow, y + (v-y)*t - (2.5*sin(t*tau) if x != u else 0),
+            h + (k-h)*smooth(t) + 1.2*sin(t*pi)**2)
 
 
 # Geometry below the main route is a continuous backplane. Rows of compute
@@ -257,16 +250,14 @@ def floor_tile(x, y, z, c):
         box(x + sign * 1.25, y + 1.85, z + 0.088, 0.86, 0.038, 0.03, blue)
 
 
-def hall(i):
-    x = 27 * i
-    y = x * 0.43
+def hall(i, x, y):
     c = themes[max(0, min(i, len(stops) - 1))]
     # A continuous service floor with parallel copper traces and lower crosslinks.
-    box(x, y, -6.5, 27, 118, 1, black)
+    box(x, y, -6.5, 27, 34, 1, black)
     for j in range(6):
         u = x - 11.25 + 4.5 * j
         for k in range(-3, 4):
-            v = 4.5 * (round(u * 0.43 / 4.5) + k)
+            v = y + 4.5 * k
             floor_tile(u, v, -5.45, blue)
         for offset in (-0.22, 0.22):
             box(u + 1.6 + offset, y, -5.2, 0.085, 50, 0.05, blue if j % 2 else copper)
@@ -300,7 +291,7 @@ def hall(i):
     for j in range(6):
         v = y - 4 - j * 0.29
         tube(
-            [(x + a - 13.5, v + (a - 13.5) * 0.43, -2.61) for a in (0, 27)],
+            [(x + a - 13.5, v, -2.61) for a in (0, 27)],
             0.113,
             [copper, iron, blue, copper, iron, blue][j],
         )
@@ -312,10 +303,12 @@ def hall(i):
         for k in range(8):
             box(x + 9.34 * offset, y - 14 + k * 4, -5.7, 1.95, 0.29, 2.67, iron, 0.08)
     flush(f"Bus_{i + 1:02d}")
+    if y < 68:
+        return
     # High racks on the far side. Leave sightlines to the next district.
     for j in range(8):
         u = x + (j - 3.5) * 3.35
-        v = 0.43 * u + 16.7
+        v = y + 16.7
         h = rand(7, 12.5)
         rack(u, v, -5.4, 3.17, 4.3, h, blue)
         if j % 3 == 0:
@@ -323,7 +316,7 @@ def hall(i):
                 hose(u - 1 + k * 0.59, v - 3, h - 5.7, cyan if k == 1 else c, copper if k == 1 else iron)
     for j in range(6):
         u = x + (j - 2.5) * 4.5
-        v = 0.43 * u + 26
+        v = y + 26
         h = rand(12, 21)
         rack(u, v, -5.3, 4.15, 5.6, h, blue)
         if j % 2 == 1:
@@ -332,7 +325,7 @@ def hall(i):
     flush(f"Cabinets_{i + 1:02d}")
     for j in range(6):
         u = x + (j - 2.5) * 4.5
-        v = 0.43 * u + 38
+        v = y + 38
         top = rand(16, 26)
         box(u, v, -4, 4.2, 7, top + 4, iron, 0.25)
         for n in range(11):
@@ -341,7 +334,7 @@ def hall(i):
     # Overhead cable trays, long light strips and structural columns.
     for j in range(3):
         u = x + (j - 1) * 9
-        v = 0.43 * u + 31
+        v = y + 31
         box(u, v, -4, 1.28, 1.54, 39, navy, 0.12)
         for k in (-0.54, 0.54):
             box(u + k, v - 0.73, -4, 0.14, 0.22, 37, silver)
@@ -349,20 +342,22 @@ def hall(i):
             box(u, v - 0.86, z, 0.56, 0.14, 4.8, ice)
     for row, h in ((35, 15), (18, 20), (-3, 24)):
         for dy, dz, r, col in ((0, 0, 0.58, iron), (-0.58, -0.34, 0.09, ice), (0.74, 0.65, 0.25, copper)):
-            tube([(u, u * 0.43 + row + dy, h + dz) for u in (x - 13.5, x + 13.5)], r, col)
+            tube([(u, y + row + dy, h + dz) for u in (x - 13.5, x + 13.5)], r, col)
     flush(f"Gantry_{i + 1:02d}")
 
 
 def bridge(i):
-    start = i * 27
+    start = 0
     c = themes[max(0, i)]
     other = themes[i + 1]
 
     def lane(x, offset, height):
-        y, h = path(x)
-        slope = (path(x + 0.005)[0] - path(x - 0.005)[0]) * 100
-        dy = offset / sqrt(1 + slope * slope)
-        return x - dy * slope, y + dy, h + height
+        t = x / 27
+        u, v, h = path(i, t)
+        a, b, _ = path(i, t + 0.001)
+        c, d, _ = path(i, t - 0.001)
+        scale = offset / sqrt((a-c)**2 + (b-d)**2)
+        return u - (b-d)*scale, v + (a-c)*scale, h + height
 
     # A single broad interconnect, with two pairs of full duplex fibres.
     for j in range(97):
@@ -395,8 +390,7 @@ def bridge(i):
                 6,
             )
     for j in range(1, 9):
-        x = start + j * 3
-        y, z = path(x)
+        x, y, z = path(i, j / 9)
         box(x, y, -5.41, 0.7, 1.17, z + 4.81, iron, 0.11)
         box(x, y, z - 1.1, 1.13, 1.86, 0.64, navy, 0.16)
         box(x, y, z - 1, 1.14, 1.89, 0.084, c if j < 5 else other, 0.08)
@@ -500,8 +494,7 @@ def hub(i, x, y, z):
     for s in (-1, 1):
         box(x + s * 1.49, y - 2.546, z - 2.68, 0.04, 0.03, 0.87, c)
     if i + 1 < len(stops):
-        a = x + 8.37
-        b, h = path(a)
+        a, b, h = path(i, 0.31)
         for s in (-1, 1):
             box(a + s * 1.62, b - 4, -4.41, 0.104, 0.18, h + 5.28, silver)
             box(a + s * 1.62, b - 4.1, h - 0.64, 0.056, 0.055, 1.06, cyan)
@@ -660,9 +653,11 @@ def skyline(i, x, y, z):
     flush(names[i] + "_City")
 
 
-for i in range(-1, len(stops) + 3):
-    random.seed(773 + i * 37)
-    hall(i)
+for row in range(-1, 3):
+    for col in range(-1, 5):
+        i = row * 6 + col + 2
+        random.seed(773 + i * 37)
+        hall(i, col * 27, row * 34)
 for i, (x, y, z) in enumerate(stops):
     random.seed(i + 33)
     skyline(i, x, y, z)

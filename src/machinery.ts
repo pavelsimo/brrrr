@@ -13,7 +13,7 @@ export type Mech =
 
 export const beat = Math.round(0.95 * HZ)
 // The two banks overlap while they swap, so every row can be crossed.
-export const overlap = Math.round(0.3 * HZ)
+export const overlap = Math.round(0.4 * HZ)
 export const fuse = Math.round(0.6 * HZ)
 export const refill = Math.round(2.4 * HZ)
 

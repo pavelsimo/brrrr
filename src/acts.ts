@@ -22,6 +22,7 @@ export type Act = {
     | 'predicate'
     | 'chase'
     | 'ambush'
+    | 'cage'
     | 'roofline'
     | 'branch'
     | 'registers'
@@ -62,15 +63,15 @@ export const acts: Record<Level, [Act[], Act[]]> = {
   ],
   volta: [
     [a('banks', 1, true), a('ambush', 1, false, 'scoreboard', 'scoreboard')],
-    [a('cache', 2, true), a('coilRun')],
+    [a('cache', 2, true), a('cage', 1, false, 'interrupt', 'leak'), a('coilRun')],
   ],
   ampere: [
     [a('ferries'), a('ambush', 2, false, 'conflict', 'miss')],
-    [a('pipeline', 3, true), a('chase', 2)],
+    [a('pipeline', 3, true), a('cage', 1, true, 'miss', 'interrupt'), a('chase', 2)],
   ],
   kepler: [
     [a('branch', 2, true), a('ambush', 2, false, 'miss', 'interrupt', 'miss')],
-    [a('predicate'), a('iceCache', 3)],
+    [a('predicate'), a('cage', 1, false, 'leak', 'divergence'), a('iceCache', 3)],
   ],
   rubin: [
     [a('roofline'), a('ambush', 2, false, 'scoreboard', 'interrupt', 'scoreboard')],
@@ -82,23 +83,29 @@ export const acts: Record<Level, [Act[], Act[]]> = {
   ],
   maxwell: [
     [a('registers', 2, true), a('ambush', 2, false, 'leak', 'scoreboard', 'leak')],
-    [a('freight'), a('chase', 3)],
+    [a('freight'), a('cage', 2, true, 'interrupt', 'conflict'), a('chase', 3)],
   ],
   pascal: [
     [a('roofline', 2, true), a('ambush', 3, false, 'conflict', 'scoreboard', 'miss')],
-    [a('cache', 3), a('summit')],
+    [a('cache', 3), a('cage', 2, false, 'miss', 'leak'), a('summit')],
   ],
   turing: [
     [a('predicate', 3), a('ambush', 3, false, 'divergence', 'scoreboard', 'miss')],
-    [a('branch', 3), a('chase', 3, true)],
+    [a('branch', 3), a('cage', 2, true, 'divergence', 'miss'), a('chase', 3, true)],
   ],
   blackwell: [
     [a('roofline', 3), a('ambush', 3, false, 'conflict', 'interrupt', 'leak', 'interrupt')],
-    [a('predicate', 3, true), a('banks', 3), a('chase', 3)],
+    [a('predicate', 3, true), a('banks', 3), a('cage', 3, false, 'conflict', 'miss'), a('chase', 3)],
   ],
   ada: [
     [a('cache', 3, true), a('ambush', 3, false, 'divergence', 'leak', 'miss', 'interrupt')],
-    [a('registers', 3), a('prisms', 3), a('roofline', 3), a('chase', 3)],
+    [
+      a('registers', 3),
+      a('prisms', 3),
+      a('cage', 3, true, 'leak', 'conflict'),
+      a('roofline', 3),
+      a('chase', 3),
+    ],
   ],
 }
 
@@ -160,10 +167,10 @@ export function stageAct(
       if (tier === 1) {
         // Hopper can fight across the rooftops instead of riding the second rail.
         for (let i = 0; i < 3; i++) {
-          road(-3 + 4 * i, 65 + i * 10, 73 + i * 10, 9, 7 - i)
-          ring(-3 + 4 * i, 69 + i * 10, 7 - i)
+          road(-1 + 4 * i, 65 + i * 10, 73 + i * 10, 9, 7 - i)
+          ring(-1 + 4 * i, 69 + i * 10, 7 - i)
         }
-        foe('leak', 1, 79, 6)
+        foe('leak', 3, 79, 6)
       } else beam(0, 106, 13, 35, 15)
       return { length: 119, rise: last.y - o.y }
     }
@@ -255,17 +262,18 @@ export function stageAct(
     // Bank conflict. Two accesses to one bank can't share a cycle.
     case 'banks': {
       let z = 9.5
+      // Each side of the crossing is one bank. Its whole column lights
+      // together, so a slightly long or short jump still finds the glow.
       for (let i = 0; i < 8; i++) {
-        const phase = (i % 2) as 0 | 1
         // Fermi's banks fan out like piano keys. Stay inside to switch
         // quickly or run out to the tips for an extra pickup.
         const flare = level === 'fermi' ? [0, 2, 4, 2][i % 4] : 0
         const w = (tier > 2 ? 5 : 5.8) + flare
         const offset = 3.1 + flare / 2
-        road(-offset, z, z + 6.6, w, 0, { kind: 'bank', phase })
-        road(offset, z, z + 6.6, w, 0, { kind: 'bank', phase: (1 - phase) as 0 | 1 })
+        road(-offset, z, z + 7.4, w, 0, { kind: 'bank', phase: 0 })
+        road(offset, z, z + 7.4, w, 0, { kind: 'bank', phase: 1 })
         if (flare === 4) ring(i < 4 ? -8 : 8, z + 3.3)
-        if (i % 3 === 1) ring(phase ? 3.1 : -3.1, z + 3.3)
+        if (i % 3 === 1) ring(i % 2 ? 3.1 : -3.1, z + 3.3)
         z += 8
         if (i === 3) {
           save(road(0, z, z + 16, 11))
@@ -323,7 +331,7 @@ export function stageAct(
       }
       return { length: z + 8, rise: 0 }
     }
-    // The memory wall. Outrun it or lose threads to the intake.
+    // The pursuit. Lose speed at a shutter and the pursuer closes in.
     case 'chase': {
       // Consecutive rows have a clear three-metre lane. Rings mark
       // the line, even when the shutters on later courses are moving.
@@ -337,17 +345,49 @@ export function stageAct(
         ada: [-1, 0, 1, -1, 1, 0, -1, 1],
       }
       const pattern = lanes[level]!
+      const shots: Point[] = []
       const start = road(0, 8, 34, 13)
       const runway = road(0, 34, 148, 13)
       pattern.forEach((lane, i) => {
         const z = 34 + (i * 98) / (pattern.length - 1)
         ring(lane * 3.8, z)
+        // Strike the lane just vacated, halfway to the next row. The two
+        // later crossfires leave the centre ring's approach clear.
+        if (level === 'ampere' && i + 1 < pattern.length) {
+          const strike = z + 10.8
+          shots.push(at(lane * 3.8, strike))
+          if (i >= 2 && pattern[i + 1] === 0) shots.push(at(-lane * 3.8, strike))
+        }
+        // Toxhop spits down the open lane. When two gates line up,
+        // split the shot around the player so holding course pays off.
+        if (level === 'rubin' && i + 1 < pattern.length) {
+          const strike = z + 11.4
+          if (lane === pattern[i + 1]) shots.push(at(0, strike), at(-lane * 3.8, strike))
+          else shots.push(at(lane * 3.8, strike))
+        }
         for (const other of [-1, 0, 1]) {
           if (other !== lane) block(other * 3.8, z, tier === 3 && i % 2 ? 0.65 : 0)
         }
       })
-      c.chases.push({ ...at(0, 8), start, runway, end: o.z + 148, speed: 13 + tier })
+      c.chases.push({
+        ...at(0, 8),
+        pursuer: level === 'ampere' ? 'Firehawk' : level === 'rubin' ? 'Toxhop' : 'Memory Wall',
+        shots,
+        start,
+        runway,
+        end: o.z + 148,
+        speed: 13 + tier,
+      })
       return { length: 156, rise: 0 }
+    }
+    // A second, short fight. Clearing the guards beats the clock.
+    case 'cage': {
+      road(0, 8, 39, 22)
+      const wave = tag
+      foes.forEach((kind, i) => foe(kind, i ? 5 : -5, i ? 32 : 27, 0, { wave, span: 2 }))
+      ring(0, 13)
+      c.syncs.push({ id: tag, ...at(0, 37), width: 22, duration: (4 + tier) * HZ })
+      return { length: 47, rise: 0 }
     }
     // A warp barrier. The gate opens once the whole wave is done.
     case 'ambush': {

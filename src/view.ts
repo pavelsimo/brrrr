@@ -1,4 +1,5 @@
 import { gemstone, pickup } from './collectible.ts'
+import { WarpPop } from './warp-pop.ts'
 import { Sparks } from './sparks.ts'
 import { Threats } from './threats.ts'
 import { livery } from './livery.ts'
@@ -10,6 +11,9 @@ import { carve } from './overclock-view.ts'
 import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
 import { BreakerView } from './breaker-view.ts'
+import { Toxhop } from './toxhop.ts'
+import { Firehawk } from './firehawk.ts'
+import { WallCamera } from './wall-camera.ts'
 import { routeFrame } from './route-camera.ts'
 import { arenaRadius } from './arena.ts'
 import { battleCamera } from './battle-camera.ts'
@@ -240,12 +244,15 @@ export class View {
     return g
   })
   threats = new Threats(this.scene)
-  private overheadCamera = new T.PerspectiveCamera()
+  private firehawk!: Firehawk
+  private frog?: Toxhop
+  private wallCamera = new WallCamera()
   private room = 0
   private inletZ = -100
   breakers = new BreakerView()
   glide = new GlideView()
   guardians!: T.Group
+  relay!: T.Mesh
   hardware = new Map<Level, Hardware>()
   worlds = new Map<Level, ReturnType<typeof stage>>()
   ghost = new T.Group()
@@ -302,6 +309,7 @@ export class View {
   blockEnd = -99
   exhaust = new Exhaust()
   sparks = new Sparks()
+  private pop = new WarpPop()
   slipstream = new Slipstream()
   touchdown = new Touchdown()
   locator = bossLocator()
@@ -361,6 +369,7 @@ export class View {
       this.shuffle.root,
       this.exhaust.mesh,
       this.sparks.mesh,
+      this.pop.root,
       this.slipstream.mesh,
       this.touchdown.root,
       this.locator,
@@ -478,6 +487,14 @@ export class View {
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
       art = stage(g.level, g.paths)
+      if (!this.frog && g.course.chases.some((run) => run.pursuer === 'Toxhop')) {
+        const frog = (this.frog = new Toxhop(this.scene))
+        const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+        void loader
+          .loadAsync(import.meta.env.BASE_URL + 'toxhop.glb')
+          .then((asset) => frog.install(asset.scene))
+          .catch((error) => console.warn('Toxhop model unavailable', error))
+      }
       this.power.wire(art.scenery)
       this.worlds.set(g.level, art)
       lightSurfaces(art.root)
@@ -492,7 +509,7 @@ export class View {
       sculpted?.traverse((obj) => {
         if (obj instanceof T.Mesh) obj.geometry = obj.geometry.clone()
       })
-      hw = new Hardware(g, sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()))
+      hw = new Hardware(g, sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()), this.relay)
       this.power.install(g, hw.root, hw.tunnelShell)
       this.hardware.set(g.level, hw)
       lightSurfaces(hw.root)
@@ -550,14 +567,28 @@ export class View {
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const assets = ['lane', 'guardians', 'shop', 'enemies'].map((n) =>
+    const assets = ['lane', 'guardians', 'shop', 'enemies', 'relay', 'firehawk'].map((n) =>
       loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'),
     )
     // Course signs are baked into textures when the first course is built.
     const display = document.fonts.load('italic 900 102px "Barlow Condensed"').catch(() => undefined)
-    const [[lane, bosses, shop, malware]] = await Promise.all([Promise.all(assets), display])
+    const [[lane, bosses, shop, malware, relay, hawk]] = await Promise.all([Promise.all(assets), display])
+    this.firehawk = new Firehawk(this.scene, hawk.scene)
     this.guardians = bosses.scene
-    this.threats.load(malware.scene)
+    this.relay = relay.scene.getObjectByName('Relay') as T.Mesh
+    const sapphire = metal(0xffffff, 0.32, 0.18)
+    sapphire.vertexColors = true
+    sapphire.onBeforeCompile = (shader, renderer) => {
+      localLights(shader, renderer)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float edge = pow(1.-abs(dot(normal,normalize(vViewPosition))), 3.);
+        totalEmissiveRadiance += vColor.rgb * (.53 + 1.8*edge);`,
+      )
+    }
+    this.relay.material = sapphire
+    this.threats.load(malware.scene, this.relay)
     const facets = gemstone()
     this.jewels = this.coins.map((_, i) => {
       const gem = gems[crystalTier(i)]
@@ -865,7 +896,6 @@ export class View {
     if (type === 'warpPop') {
       this.popTime = t
       this.boostTime = t
-      this.flash = t
       this.shakeTime = t
       this.shakePower = 0.24
     }
@@ -950,6 +980,7 @@ export class View {
     this.bloom.setSky(weather)
     deckTime(flow, sky)
     const t = g.tick / HZ
+    if (g.chase.active) this.yaw = this.pitch = 0
     const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
     if (g.mega) this.blockEnd = g.encounters.until / HZ
     // A replacement power can release the crew before the usual expiry.
@@ -970,12 +1001,18 @@ export class View {
       this.flight.worry,
     )
     this.breakers.update(g, settings.reduced)
+    const p = world(g.p).lerp(this.last, 1 - alpha)
+    if (this.resetCamera) p.copy(world(g.p))
+    art?.breakawayDeck?.update(g, -p.z, settings.reduced)
+    this.firehawk.update(g, p, settings.reduced, settings.low)
+    this.frog?.update(g, p, settings.reduced, settings.low)
     this.threats.update(
       g,
       g.tick / HZ + g.boss.introAge / HZ,
       settings.reduced,
       this.scene.fog!.color,
       settings.low,
+      -p.z,
     )
     const ghost = settings.ghost && best && g.tick && !g.finished ? ghostAt(best, g.tick) : undefined
     if (ghost) {
@@ -987,8 +1024,6 @@ export class View {
     // Keep 07 readable while both runs are on the same line.
     this.ghost.visible = !!ghost && this.ghost.position.distanceToSquared(world(g.p)) > 1.2
 
-    const p = world(g.p).lerp(this.last, 1 - alpha)
-    if (this.resetCamera) p.copy(world(g.p))
     if (!settings.reduced && !this.resetCamera && g.link && g.link !== this.previousRail) {
       this.railStart = t
       this.railOffset.copy(this.hero.position).sub(p)
@@ -998,6 +1033,7 @@ export class View {
     if (g.link) p.addScaledVector(this.railOffset, 1 - T.MathUtils.smoothstep(t - this.railStart, 0, 0.2))
     this.actors.echoes.material.uniforms.pilot.value.set(p.x, p.y + 0.88, p.z)
     this.shuffle.update(g, p, settings.reduced)
+    this.pop.update(g, p, settings.reduced)
     this.glide.update(g, p, this.camera, settings.reduced, settings.low)
     const vx = g.boss.charging ? 0 : g.v.x,
       vz = g.boss.charging ? 0 : g.v.z,
@@ -1209,7 +1245,7 @@ export class View {
     this.lighting.update(p, sky, g.tunnel?.tube)
     this.glow.position.copy(p)
     this.glow.position.y += 0.35
-    this.glow.color.setHex(g.tight > 0.55 ? mint : amber)
+    this.glow.color.setHex(g.drainingCoherence && g.coherence.popReady ? gold : g.tight > 0.55 ? mint : amber)
     this.glow.intensity = 2 + (moving ? 15 * m.takeoff + 11 * m.land + 4 * m.running + 7 * m.fold : 0)
     const shadow =
       pipe && !pipe.flight ? pipe.floor(distance, pipe.offset) : g.ascending ? g.p.y : (support?.y ?? -15)
@@ -2180,19 +2216,10 @@ export class View {
       this.camera.position.x += Math.sin(clock * 73) * decay
       this.camera.position.y += Math.cos(clock * 91) * decay * 0.75
     }
-    this.draw(intro?.cameraFor(this.camera) ?? this.wallCamera(g, p, settings.reduced))
+    const lens =
+      intro?.cameraFor(this.camera) ?? this.wallCamera.frame(g, p, this.camera, settings.reduced, dt)
+    this.draw(lens, intro ? 0 : this.wallCamera.blur)
     this.camera.position.copy(steady)
-  }
-  private wallCamera(g: Game, p: T.Vector3, reduced: boolean) {
-    const run = g.chase.active
-    if (!run) return
-    const lens = this.overheadCamera.copy(this.camera, false)
-    const blend = reduced ? 1 : T.MathUtils.smoothstep(Math.min(g.p.z - run.z, run.end - g.p.z), 0, 9)
-    // Keep the entire runway, intake and next gate in the same frame.
-    const height = Math.max(34, 20 / lens.aspect) / (2 * Math.tan(T.MathUtils.degToRad(lens.fov / 2)))
-    lens.position.lerp(new T.Vector3(run.x, run.y + height, p.z - 1.5), blend)
-    lens.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2, 0, 0)), blend)
-    return lens
   }
   finish(g: Game, elapsed: number, dt: number) {
     const s = g.course.terrain.find((q) => q.id === 'port')!
@@ -2251,11 +2278,14 @@ export class View {
     this.camera.rotation.y += (-this.camera.rotation.y % (Math.PI * 2)) * mix
     this.draw()
   }
-  draw(camera = this.camera) {
+  draw(camera = this.camera, wallBlur = 0) {
+    this.bloom.post.uniforms.wallBlur.value = wallBlur
     // The default scene update also walks every cached course and hidden
     // actor. Update visible branches parent-first, including newly shown ones.
-    this.scene.traverseVisible((object) => object.updateWorldMatrix(false, false, true))
     this.threats.frameWall(camera)
+    this.firehawk?.frame(camera)
+    this.frog?.frame(camera)
+    this.scene.traverseVisible((object) => object.updateWorldMatrix(false, false, true))
     if (!this.low) updateDeckLights(this.hero, this.coins, this.actors, this.threats)
     this.bloom.draw(this.renderer, this.scene, camera)
   }

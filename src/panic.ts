@@ -1,37 +1,36 @@
 import { contour } from './arena-relief.ts'
-import { arenaPoint, arenaRadius } from './arena.ts'
+import { arenaPoint } from './arena.ts'
 import { restTicks, type Boss } from './boss.ts'
-import { HZ } from './course.ts'
-import type { Foe, FoeKind } from './foes.ts'
+import { windup, type Foe, type FoeKind } from './foes.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
 
 // Act two of every fight. The guardian retreats behind its shield and
 // throws a different kind of fight at the player before the finale.
-export type Style = 'wave' | 'stampede' | 'rally' | 'breakpoints'
+export type Style = 'wave' | 'stampede' | 'relay' | 'breakpoints'
 export const styles: Record<Level, Style> = {
   tesla: 'wave',
   hopper: 'stampede',
-  volta: 'rally',
+  volta: 'relay',
   ampere: 'breakpoints',
   kepler: 'wave',
-  rubin: 'rally',
+  rubin: 'relay',
   fermi: 'breakpoints',
   maxwell: 'stampede',
   pascal: 'wave',
   turing: 'breakpoints',
   blackwell: 'stampede',
-  ada: 'rally',
+  ada: 'relay',
 }
 // Each guardian teaches one counter first, then combines it with others.
 const changes: Partial<Record<Level, [Style, Style]>> = {
   hopper: ['breakpoints', 'stampede'],
-  rubin: ['stampede', 'rally'],
+  rubin: ['stampede', 'relay'],
   kepler: ['breakpoints', 'wave'],
-  fermi: ['rally', 'breakpoints'],
+  fermi: ['relay', 'breakpoints'],
   pascal: ['stampede', 'breakpoints'],
-  turing: ['wave', 'rally'],
-  blackwell: ['rally', 'stampede'],
+  turing: ['wave', 'relay'],
+  blackwell: ['relay', 'stampede'],
   ada: ['breakpoints', 'wave'],
 }
 const waves: Partial<Record<Level, FoeKind[][]>> = {
@@ -49,20 +48,8 @@ export const cores = [
   { x: 8, z: -3 },
 ]
 export const coreRadius = 1.5
-const contact = 1.7
-export const rallyParryTicks = 54
 // A breakpoint core unlocks its petals after a short boot.
 export const openTicks = 115
-export type Ball = {
-  x: number
-  y: number
-  z: number
-  vx: number
-  vz: number
-  returned: boolean
-  hold: number
-}
-
 export class Panic {
   get style(): Style {
     return changes[this.level]?.[Math.min(2, this.progress) - 1] ?? styles[this.level]
@@ -72,8 +59,16 @@ export class Panic {
   scored = 0
   broken = new Set<number>()
   foes: Foe[] = []
-  ball?: Ball
-  volley = 0
+  // Set when the next crystal would light up right beside 07.
+  private mirrored = false
+  // Alternate a ground-level sprint and an aerial intercept. A missed jump
+  // leaves the same beacon in play, with no reset or incoming projectile.
+  get beacon() {
+    const lane = this.level === 'rubin' || this.level === 'blackwell' ? -1 : 1
+    const high = this.progress === 1 || this.level === 'ada' || this.level === 'turing'
+    const side = this.mirrored ? -lane : lane
+    return { x: side * [-7, 7, -3][this.progress], z: [-4, -2, -11][this.progress], high }
+  }
   // Course-space skid marks. Sampling on simulation ticks keeps a
   // replay that starts after the crash consistent with a live charge.
   readonly tracks: { x: number; z: number; dx: number; dz: number; tick: number; length: number }[] = []
@@ -103,16 +98,15 @@ export class Panic {
   private remaining(b: Boss, g: Game) {
     return g.encounters.foes.list.reduce((count, f) => count + Number(!f.dead && f.spec.y >= b.center.y), 0)
   }
-  get returns() {
-    if (this.level === 'volta') return this.progress === 1 ? 1 : 2
-    if (this.level === 'rubin') return [2, 3, 2][this.progress] ?? 2
-    return this.level === 'ada' ? 3 : 2
-  }
   private score(b: Boss, g: Game, x: number, z: number) {
     const previous = this.style
     this.progress++
     this.scored = b.age
-    this.volley = 0
+    this.mirrored = false
+    if (this.style === 'relay' && !this.done) {
+      const { x, z } = this.beacon
+      this.mirrored = Math.hypot(g.p.x - b.center.x - x, g.p.z - b.center.z - z) < 6
+    }
     b.confirm(g, x, z)
     // Each successful counter rescues a small group from the guardian.
     if (g.awake > g.lanes) {
@@ -141,6 +135,19 @@ export class Panic {
     this.foes.push(...next)
     g.emit('summon')
   }
+  // The casings are solid until they break. Slide around them.
+  private block(b: Boss, g: Game, y: number) {
+    if (y >= 1.9) return
+    const size = coreRadius + 0.4
+    for (const [i, q] of cores.entries()) {
+      const x = g.p.x - b.center.x - q.x,
+        z = g.p.z - b.center.z - q.z
+      const d = Math.hypot(x, z)
+      if (this.broken.has(i) || d >= size) continue
+      g.p.x = b.center.x + q.x + (d ? (x / d) * size : 0)
+      g.p.z = b.center.z + q.z + (d ? (z / d) * size : size)
+    }
+  }
   step(b: Boss, g: Game, x: number, y: number, z: number) {
     if (this.done) return
     const t = b.age - Math.max(this.scored, b.actAt)
@@ -157,7 +164,8 @@ export class Panic {
               (b.level === 'ada' ? ['divergence', 'interrupt'] : ['miss', 'interrupt']),
           )
         } else if (!this.remaining(b, g)) {
-          if (this.foes.some((f) => f.crashed)) {
+          // A moth that gets through costs threads, not another round.
+          if (this.foes.some((f) => f.crashed && f.kind !== 'miss')) {
             this.foes.length = 0
             this.summon(b, g, ['interrupt'])
           } else this.score(b, g, x, z)
@@ -165,6 +173,7 @@ export class Panic {
         break
       }
       case 'stampede': {
+        this.block(b, g, y)
         if (!this.foes.some((f) => !f.dead) && t > 22) this.summon(b, g, ['interrupt'], 1.8)
         for (const f of this.foes) {
           if (f.dead || f.state !== 'charge') continue
@@ -207,98 +216,38 @@ export class Panic {
           this.broken.add(this.live)
           if (stomped) g.launch(9.4)
           this.score(b, g, q.x, q.z)
-        } else if (d < coreRadius + 0.4 && y < 1.9) {
-          // The casing is solid. Slide around it.
-          const k = (coreRadius + 0.4) / Math.max(0.01, d)
-          g.p.x = b.center.x + q.x + (x - q.x) * k
-          g.p.z = b.center.z + q.z + (z - q.z) * k
-        }
+        } else this.block(b, g, y)
         break
       }
-      case 'rally': {
-        if (!this.ball) {
-          if (t < 24 || b.age - this.lastServe < 42) break
-          this.serve(b)
-          g.emit('packet')
-          break
-        }
-        const ball = this.ball
-        // Hold each serve long enough to back away from the net.
-        if (ball.hold > 0) {
-          ball.hold--
-          if (!ball.hold) this.throwAt(b, ball, x, z)
-          break
-        }
-        ball.x += ball.vx / HZ
-        ball.z += ball.vz / HZ
-        if (ball.returned) {
-          if (ball.z < 7.6) break
-          if (++this.volley >= this.returns) {
-            this.ball = undefined
-            this.lastServe = b.age
-            this.score(b, g, 0, 7.6)
-          } else {
-            this.serve(b)
-            g.emit('packet')
-          }
-          break
-        }
-        if (Math.hypot(ball.x - x, ball.z - z) < contact && y < 1.9) {
-          if (b.deflecting) {
-            const d = Math.hypot(ball.x, 7.8 - ball.z)
-            const speed = 26
-            ball.returned = true
-            ball.vx = (-ball.x / d) * speed
-            ball.vz = ((7.8 - ball.z) / d) * speed
-            b.deflect(g)
-          } else {
-            b.damageFrom(g)
-            this.miss(b)
-          }
-        } else if (ball.z < -arenaRadius - 2 || Math.abs(ball.x) > arenaRadius + 3) this.miss(b)
+      case 'relay': {
+        const q = this.beacon
+        if (t >= 24 && Math.hypot(x - q.x, z - q.z) < 2.1 && (q.high ? y >= 1.25 : y <= 1.8))
+          this.score(b, g, q.x, q.z)
         break
       }
     }
   }
-  // The casting arm follows through from this exact release tick.
-  lastServe = -999
-  private miss(b: Boss) {
-    this.ball = undefined
-    // Keep credited returns when a serve gets through.
-    this.lastServe = b.age
-  }
-  private serve(b: Boss) {
-    // Rubin banks serves from alternating rails, Ada sweeps a moving
-    // origin across the net. Aim from that point when the ball is released.
-    const side = (this.progress + this.volley) % 2 ? 1 : -1
-    const x = b.level === 'rubin' ? side * 4 : b.level === 'ada' ? side * (1.5 + this.volley) : 0
-    this.ball = { x, y: 1.1, z: 7, vx: 0, vz: -1, returned: false, hold: 62 - 3 * this.volley }
-    this.lastServe = b.age
-  }
-  private get speed() {
-    return 11.5 + 1.6 * this.progress + 2.2 * this.volley
-  }
-  // Lock the line on release. Adding lateral pull to an already aimed
-  // serve made diagonal shots sail wide even when 07 stood still.
-  private throwAt(b: Boss, ball: Ball, x: number, z: number) {
-    const d = Math.max(1, Math.hypot(x - ball.x, z - 7))
-    ball.vx = ((x - ball.x) / d) * this.speed
-    ball.vz = ((z - 7) / d) * this.speed
-    this.lastServe = b.age
-  }
-  returnNow(b: Boss, g: Game) {
-    const q = this.ball
-    if (!q || q.returned) return false
-    const dx = g.p.x - b.center.x - q.x,
-      dz = g.p.z - b.center.z - q.z
-    // At the net the flight can last just two ticks. Include the windup
-    // so a player reacting to amber has about 0.43s even on the last serve.
-    const reach = ((rallyParryTicks - 2 - q.hold) * this.speed) / HZ
-    if (q.hold) return Math.hypot(dx, dz) - contact <= reach
-    // Once the line is locked, only signal a return within reach.
-    const along = (dx * q.vx + dz * q.vz) / this.speed
-    const across = (dx * q.vz - dz * q.vx) / this.speed
-    return along >= 0 && Math.hypot(Math.max(0, along - reach), across) < contact
+  // Project the committed charge onto each intact target, in arena space.
+  linedUp(b: Boss) {
+    const bull = this.foes.find((f) => !f.dead && (f.state === 'windup' || f.state === 'charge'))
+    if (!bull) return -1
+    let best = -1,
+      distance = 22
+    cores.forEach((q, i) => {
+      const dx = b.center.x + q.x - bull.p.x,
+        dz = b.center.z + q.z - bull.p.z
+      const along = dx * bull.dir.x + dz * bull.dir.z
+      if (
+        !this.broken.has(i) &&
+        along > 0 &&
+        along < distance &&
+        Math.abs(dx * bull.dir.z - dz * bull.dir.x) < coreRadius + bull.radius
+      ) {
+        best = i
+        distance = along
+      }
+    })
+    return best
   }
   hint(b: Boss, g: Game): [label: string, action: string, warning: boolean] {
     switch (this.style) {
@@ -313,8 +262,16 @@ export class Panic {
         ]
       }
       case 'stampede': {
-        const locked = this.foes.some((f) => !f.dead && f.state === 'charge')
-        return ['Bait the charge', locked ? 'Locked · Sidestep!' : 'Stand behind a lit core', locked]
+        const locked = this.foes.some(
+          (f) =>
+            !f.dead && (f.state === 'charge' || (f.state === 'windup' && g.tick - f.since >= windup - 12)),
+        )
+        const aligned = this.linedUp(b) >= 0
+        return [
+          'Bull vs cores · ' + this.progress + ' / 3',
+          locked ? 'Sidestep now!' : aligned ? 'Gold target · Hold steady' : 'Hide behind a mint core',
+          locked,
+        ]
       }
       case 'breakpoints':
         return [
@@ -322,20 +279,12 @@ export class Panic {
           this.open(b) ? 'Warp Pop or stomp mint' : 'Wait for mint',
           false,
         ]
-      case 'rally': {
-        const near = this.returnNow(b, g)
+      case 'relay':
         return [
-          'Rally ' + (this.volley + 1) + ' / ' + this.returns,
-          near && b.deflecting
-            ? 'Parry ready'
-            : g.gathering
-              ? 'Spread to rearm'
-              : near
-                ? 'Tap Gather now!'
-                : 'Watch for the ring at your feet',
-          near,
+          'Power relay · ' + (this.progress + 1) + ' / 3',
+          this.beacon.high ? 'Jump through the crystal' : 'Run through the crystal',
+          false,
         ]
-      }
     }
   }
 }

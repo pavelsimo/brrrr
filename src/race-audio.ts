@@ -83,8 +83,23 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
     const proximity = 1 - Math.sqrt(nearest) / 12
     nearby(540 + proximity * 890, proximity * 0.11, side)
     cooling(310 + 45 * Math.sin(g.tick / 100), 0.036 + 0.012 * Math.sin(g.tick / 77))
-    intake(160 + danger * 590, danger * 0.33)
-    air(320 + 650 * speed + 520 * lift + 1800 * fold * tight, rush + 0.087 * fold, bank * 0.34)
+    if (g.chase.active?.pursuer === 'Firehawk') {
+      // Air displaced by the downstroke, with an irregular roar at the flame front.
+      const travel = g.p.z - g.chase.entryZ
+      const beat = (travel / g.chase.active.speed) * 6.3
+      const rush = (0.5 + 0.5 * Math.sin(beat + 1.75)) ** 3
+      const flicker = Math.sin(beat * 4) + Math.sin(beat * 7.43) * 0.63
+      intake(215 + 77 * rush + 36 * flicker, danger * (0.54 + 0.67 * rush), Math.sin(beat * 0.43) * 0.26)
+    } else if (g.chase.active?.pursuer === 'Toxhop') {
+      const t = (g.p.z - g.chase.entryZ) / g.chase.active.speed
+      const bound = (0.5 + 0.5 * Math.cos(t * 1.51 * 2 * Math.PI)) ** 5
+      intake(190 + bound * 225 + 55 * Math.sin(t * 41), danger * (0.28 + 0.61 * bound))
+    } else intake(160 + danger * 590, danger * 0.33)
+    air(
+      250 + 400 * speed + 280 * lift + 590 * fold * tight,
+      g.boss.active ? 0 : rush * 0.6 + 0.04 * fold,
+      bank * 0.34,
+    )
 
     if (g.overclock) {
       const run = g.overclock

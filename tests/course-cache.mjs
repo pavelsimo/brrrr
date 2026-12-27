@@ -35,8 +35,19 @@ try {
   // Revisit the first three courses after eviction, including the Hopper model.
   for (const [i, key] of Array.from('1234567890-=1232').entries()) {
     await page.keyboard.press(key)
+    if (i === 2) {
+      // Volta has not been previewed. Give the artwork a frame before the first draw.
+      await advance(1)
+      assert.ok(await page.locator('#courseLoad').isVisible())
+      assert.equal(await page.locator('#loadNumber').textContent(), 'Course 03')
+      assert.equal(await page.locator('#loadName').textContent(), 'Volta')
+      assert.equal(await page.locator('#loadTitle').textContent(), 'Coil gardens')
+      assert.match(await page.locator('#loadTip').textContent(), /copper coils/)
+      assert.equal(await page.locator('#time').textContent(), '00.00')
+    }
     await page.evaluate(() => document.querySelector('#skip').click())
     await advance(1)
+    assert.ok(await page.locator('#courseLoad').isHidden())
     const expected = levels['1234567890-='.indexOf(key)]
     const title = await page.locator('#course').textContent()
     assert.ok(

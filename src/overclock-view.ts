@@ -4,9 +4,9 @@ import type { Overclock } from './overclock.ts'
 import type { Game } from './sim.ts'
 import { HZ } from './course.ts'
 
-const violet = bright(0xb668ff, 1.8)
-const ice = bright(0x55faff, 1.8)
 const gold = bright(0xffbb39, 2)
+const samplesPerMetre = 4
+const rim = 5.5
 
 // Cross sections are sampled more finely on the steep walls. The track UVs
 // are in simulation units so the lit strips line up with their contact areas.
@@ -15,11 +15,12 @@ function road(pipe: Overclock) {
     uv = [],
     indices = []
   const columns = 48
-  for (let i = 0; i <= pipe.lip * 2; i++) {
-    const d = i * 0.5
+  for (let i = 0; i <= pipe.lip * samplesPerMetre; i++) {
+    const d = i / samplesPerMetre
+    const center = pipe.center(d)
     for (let j = 0; j <= columns; j++) {
-      const x = 5.5 * Math.sin(Math.PI * (j / columns - 0.5))
-      pos.push(pipe.center(d) + x, pipe.floor(d, x), -pipe.start - d)
+      const x = rim * Math.sin(Math.PI * (j / columns - 0.5))
+      pos.push(center + x, pipe.floor(d, x), -pipe.start - d)
       uv.push(x, d)
       if (!i || !j) continue
       const k = i * (columns + 1) + j
@@ -35,14 +36,8 @@ function road(pipe: Overclock) {
     side: T.DoubleSide,
     uniforms: {
       clock: { value: 0 },
-      trim: {
-        value: {
-          carve: new T.Vector3(0.03, 1.19, 1.42),
-          sweep: new T.Vector3(0.12, 1.45, 0.65),
-          slalom: new T.Vector3(1.48, 0.14, 0.7),
-          rollers: new T.Vector3(0.45, 0.65, 1.65),
-        }[pipe.style],
-      },
+      trim: { value: new T.Color(pipe.route.light).multiplyScalar(1.5) },
+      rail: { value: new T.Color(pipe.route.rail).multiplyScalar(1.45) },
       pads: { value: pipe.strips.map((s) => new T.Vector4(s.start, s.end, s.x, s.half)) },
       boost: { value: 0 },
       leader: { value: new T.Vector2() },
@@ -60,7 +55,7 @@ function road(pipe: Overclock) {
       varying vec2 lane;
       varying vec3 n, eye;
       uniform float clock, boost;
-      uniform vec3 trim;
+      uniform vec3 trim, rail;
       uniform vec2 leader;
       uniform vec4 pads[${pipe.strips.length}];
       float line(float d,float w){
@@ -69,13 +64,29 @@ function road(pipe: Overclock) {
       }
       void main(){
         float x=abs(lane.x), d=lane.y;
-        vec3 violet = vec3(.51,.065,1.3);
+        vec3 violet = rail;
         vec3 cyan = trim;
         vec3 neon=mix(violet,cyan,boost*.55);
         vec3 N=normalize(n);
         float gloss=pow(max(0.,dot(reflect(-normalize(eye),N),normalize(vec3(.25,.68,-.66)))),12.);
         float edge=smoothstep(2.2,5.5,x);
-        vec3 col=mix(vec3(.02,.031,.083),vec3(.103,.031,.24),edge);
+        vec3 col=vec3(.016,.019,.04)+rail*(.038+.18*edge);
+        ${
+          pipe.style === 'rollers'
+            ? `
+            float beats=length(vec2(x,mod(d,9.)-4.5));
+            col+=cyan*line(mod(beats-clock,1.5)-.75,.074)*.19;`
+            : pipe.style === 'slalom'
+              ? `
+            float guide=mix(pads[0].z,pads[1].z,smoothstep(6.,19.,d));
+            guide=mix(guide,pads[2].z,smoothstep(22.,41.,d));
+            guide=mix(guide,pads[3].z,smoothstep(45.,60.,d));
+            col+=cyan*line(lane.x-guide,.09)*.5;`
+              : pipe.style === 'sweep'
+                ? `
+            col+=cyan*line(mod(d+x*.9-clock*6.,6.)-3.,.11)*.23;`
+                : `col+=cyan*line(x-.45,.065)*.34;`
+        }
         col+=vec3(.08,.095,.2)*gloss;
         // Recessed panel seams, lane dots, twin illuminated rails.
         col*=1.-.55*max(line(mod(d+2.,4.)-2.,.035),line(x-2.7,.03));
@@ -109,27 +120,97 @@ function road(pipe: Overclock) {
   return new T.Mesh(geo, mat)
 }
 
+// Sweep a clockwise profile through the very same rows as the road. Adjacent
+// rows share vertices, so the highlight runs uninterrupted through each bend.
+function rail(pipe: Overclock, side: number, profile: number[][], start = 0, end = pipe.lip) {
+  const pos = []
+  const indices = []
+  const n = profile.length
+  const rows = (end - start) * samplesPerMetre
+  const x = side * rim
+  for (let i = 0; i <= rows; i++) {
+    const d = start + i / samplesPerMetre
+    const edge = pipe.center(d) + x
+    const height = pipe.floor(d, x)
+    for (let j = 0; j < n; j++) {
+      const [dx, dy] = profile[j]
+      pos.push(edge + dx, height + dy, -pipe.start - d)
+      if (!i) continue
+      const a = (i - 1) * n + j
+      const b = (i - 1) * n + ((j + 1) % n)
+      indices.push(a, b, b + n, a, b + n, a + n)
+    }
+  }
+  const last = rows * n
+  for (let i = 1; i < n - 1; i++) {
+    indices.push(0, i + 1, i, last, last + i, last + i + 1)
+  }
+  const geometry = new T.BufferGeometry().setIndex(indices)
+  geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// Bevelled channel and inset light guide, in metres relative to the wall.
+const channel = [
+  [-0.2, -0.27],
+  [-0.2, 0.04],
+  [-0.13, 0.12],
+  [0.13, 0.12],
+  [0.2, 0.04],
+  [0.2, -0.27],
+  [0.13, -0.35],
+  [-0.13, -0.35],
+]
+const guide = [
+  [-0.105, 0.12],
+  [-0.105, 0.16],
+  [-0.07, 0.19],
+  [0.07, 0.19],
+  [0.105, 0.16],
+  [0.105, 0.12],
+]
+
 export function overclockArt(root: T.Group, pipe: Overclock, mintX?: number) {
+  const violet = bright(pipe.route.rail, 1.8)
+  const ice = bright(pipe.route.light, 1.8)
   const group = add(root, new T.Group())
   const track = add(group, road(pipe))
   const trim = add(group, new T.Group())
-  // The rims are solid, with luminous edge markers sweeping past at speed.
   for (const side of [-1, 1]) {
-    const x = side * 5.5
-    const point = (d: number) => new T.Vector3(pipe.center(d) + x, pipe.floor(d, x), -pipe.start - d)
-    for (let d = 0; d < pipe.lip; d++) {
-      const a = point(d),
-        b = point(d + 1)
-      const mid = a.clone().lerp(b, 0.5)
-      const beam = box(trim, black, 0.36, 0.48, a.distanceTo(b) + 0.1, mid.x, mid.y - 0.13, mid.z)
-      beam.lookAt(b)
-      const lamp = d >= 56 ? gold : d % 4 ? violet : ice
-      box(trim, lamp, 0.21, 0.1, a.distanceTo(b) * 0.92, mid.x, mid.y + 0.12, mid.z).quaternion.copy(
-        beam.quaternion,
-      )
-      if (d % 4 === 0) {
-        box(trim, steel, 0.47, 0.8, 0.42, a.x, a.y - 0.17, a.z, 0.065)
-        box(trim, lamp, 0.5, 0.16, 0.44, a.x, a.y + 0.15, a.z)
+    add(trim, new T.Mesh(rail(pipe, side, channel), black))
+    add(trim, new T.Mesh(rail(pipe, side, guide, 0, 56), violet))
+    add(trim, new T.Mesh(rail(pipe, side, guide, 56), gold))
+  }
+  // Leave the launch and the airborne transfer clear of the track furniture.
+  for (let d = 18; d <= 54; d += 9) {
+    const y = pipe.floor(d, 0)
+    if (pipe.style === 'rollers') {
+      for (const side of [-1, 1]) {
+        const mast = 2 + (d % 2) * 2
+        const base = pipe.floor(d, side * rim) - 0.25
+        box(
+          trim,
+          steel,
+          0.56,
+          mast,
+          0.68,
+          pipe.center(d) + side * (rim + 0.39),
+          base + mast / 2,
+          -pipe.start - d,
+        )
+        box(trim, ice, 0.64, 0.55, 0.78, pipe.center(d) + side * (rim + 0.39), base + mast, -pipe.start - d)
+      }
+    } else if (pipe.style === 'sweep') {
+      const arc = hoop(trim, d % 2 ? ice : violet, 7.1, 0.14, y + 2.3, false)
+      arc.position.set(pipe.center(d), y + 2.3, -pipe.start - d)
+      arc.scale.y = 0.94
+    } else if (pipe.style === 'slalom') {
+      const side = Math.sign(pipe.center(d) - pipe.entry.x)
+      for (let i = 0; i < 3; i++) {
+        const x = pipe.center(d) + side * (6 + i * 0.8)
+        box(trim, i === 1 ? ice : violet, 0.42, 6 - i, 1.4, x, y + 4, -pipe.start - d).rotation.z =
+          -side * 0.24
       }
     }
   }

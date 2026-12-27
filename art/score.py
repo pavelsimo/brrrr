@@ -1,4 +1,4 @@
-"""Render BRRRR's original stereo loops. Run with numpy, scipy and ffmpeg (libvorbis)."""
+"""Render BRRRR's original stereo loops. Run with numpy, scipy and ffmpeg (libvorbis and AAC)."""
 
 from pathlib import Path
 import subprocess
@@ -201,6 +201,87 @@ SCORES = {
 }
 
 
+# Dome cues. Each pair of lines is a four-bar call and a four-bar response.
+# Spaces separate beats, slashes separate bars. Keep the pickup chimes in key.
+def battle(bpm, root, voice, chords, bass, kick, snare, hats, call, reply):
+    def grid(row):
+        pattern = row.replace(" ", "")
+        assert len(pattern) == 16, row
+        return pattern
+
+    def phrase(line):
+        bars = [grid(bar) for bar in line.split("/")]
+        assert len(bars) == 4
+        return bars
+
+    return (bpm, root, voice, *chords.split(), *map(grid, (bass, kick, snare, hats)),
+            phrase(call), phrase(reply))
+
+
+SCORES.update({
+    # Alternating capacitor discharges
+    "boss-tesla": battle(152, 54, "pulse", "5153 2045",
+        "00.7 ..40 -..7 .4.7", "x... ..x. x..x ..x.", ".... x... .... x...", "x.x. x.xx ..x. x.xx",
+        "5.5. c--. .9.8 7.5. / 1.1. 8--. .5.4 3.1. / 5.5. c--. .9.8 7.9. / a--- .7.5 3--. 45.7",
+        "9--- 7.6. 4.2. .469 / b--- 9.7. 4.2. .247 / 8.6. b.8. d.b. 8.6. / 5--- .c.9 5--- ..45"),
+    # Deadlock's heavy steps, answered by a diving brass figure
+    "boss-hopper": battle(134, 54, "brass", "5521 3354",
+        "0--. 0.4. 7--. 04..", "x... x... x..x x...", ".... .... x... ..x.", "x... ..x. x.x. ..x.",
+        "5--- .5.7 9--- ..c. / b-9- 7-5- 2--- .... / 4--- .4.6 9--- ..b. / a-8- 6-3- 1--- ....",
+        "3.7. a--. 7.5. 3--. / 3.7. c--. a.7. 5--. / 5.9. c--. e.c. 9.7. / 8--- ---- 6-4- .6.8"),
+    # Arc Flash, bouncing against the beat
+    "boss-volta": battle(146, 57, "pluck", "1415 3034",
+        ".0.4 ..7. .04. .7.4", "x..x .... .x.. .x..", ".... x... ...x x...", "..x. ..xx ..x. .xx.",
+        ".3.5 .8.a .8.5 .3.. / .4.6 .8.b .d.b 8--- / .3.5 .8.a .c.a .8.. / 9.7. .5.2 5--- ...2",
+        "37.a ..7. 53.. 57.a / b7.9 ..7. 42.. 47.b / ca.7 ..5. 37.. 5a.c / db.8 ..6. 4--- 6.8."),
+    # Surge, driving quarters under long high phrases
+    "boss-ampere": battle(142, 56, "glass", "5304 1552",
+        "..0- ..4- ..7- .04.", "x... x... x... x...", ".... x... .... x..x", "..xx ..x. ..xx ..x.",
+        "9--- ---- ..75 7--- / a--- ---- 7--- .5.3 / 4--- 797- ---- 4-2- / 6--- ---- 8--- .46.",
+        "8--- a--- c--- 8-5- / 9--- c--- e--- c-9- / .5.7 .9.c .e.c .9.7 / 6--- 4--- 2--- ...."),
+    # Frostbite, crystalline broken thirds over a fast break
+    "boss-kepler": battle(174, 59, "ice", "2155 3142",
+        "0--- ..70 .4.. 0-7.", "x... ..x. .x.. ..x.", ".... x... ..x. x...", "x.xx x.x. xxxx x.x.",
+        "9b97 6496 4--- ..24 / 8a86 5385 3--- ..13 / 9c97 5295 7--- ..57 / ec97 579c e--- ....",
+        "a--- ..75 757a c-a- / 8--- ..53 5358 a-8- / 6--- ..84 68bd b-8- / 9-6- 4-2- 6--- .4.6"),
+    # Helix, a rising three-note spiral
+    "boss-rubin": battle(156, 56, "bell", "0245 4135",
+        "0..4 ..7. .4.. 0.7.", "x..x ..x. .x.. x...", ".... x... .... x...", "x..x ..x. .x.. x.x.",
+        "0.24 .24. 47.7 9--- / 2.46 .46. 69.9 b--- / 4.68 .68. 8b.b d--- / c.97 .97. 75.5 2---",
+        "d--b --8- -6-- 4.6. / a--8 --5- -3-- 1.3. / c--a --7- -5-- 3.5. / 579c ..97 5--- ..42"),
+    # Organ syncopations
+    "boss-fermi": battle(126, 59, "mallet", "1054 3514",
+        "0.4. 7..4 0..2 .47.", "x... .x.. x..x ....", ".... x..x .... x...", "x.xx ..x. x.xx ..xx",
+        "1..5 8.5. .3.5 a..8 / 0..4 7.4. .2.4 9..7 / 5..9 c.9. .7.9 e..c / b.86 .4.6 8--. .6.4",
+        "7a.. 7a.. 7a.c a.75 / 9c.. 9c.. 9c.e c.97 / 58.. 58.. 58.a 8.53 / 68.b ..86 4... 4.68"),
+    # Overheat, a clipped alarm over double kicks
+    "boss-maxwell": battle(164, 55, "reed", "5252 1354",
+        "000. 70.0 0.40 70.0", "xx.. x... xx.. x.x.", ".... x... .... x...", "x.x. x.x. x.x. xxxx",
+        "c..b c..b c--- 9.5. / 9..8 9..8 9--- 6.2. / c..b c..b e--- c.9. / b..9 6..4 2--- ..46",
+        "1-1- 5-5- 8-8- a-8- / 3-3- 7-7- a-a- c-a- / 5-5- 9-9- c-c- e-c- / d--- b--- 8-6- 4..."),
+    # Piston march
+    "boss-pascal": battle(118, 52, "brass", "1315 2504",
+        "0.0. 4..7 0..0 4..7", "x... ..x. x... ...x", ".... x.xx .... xx..", "..x. x... ..x. x...",
+        "1-.. 1-35 8-.. 8-53 / 3-.. 3-57 a-.. a-75 / 1-.. 3-.. 5-.. 8-.. / c--- 9.75 2--- ....",
+        "2469 ---- .6.9 b-9- / 579c ---- .9.c e-c- / b-.. 9-.. 7-.. 4-.. / 6-8b 8-64 6--- ..43"),
+    # Race Condition, displaced echoes
+    "boss-turing": battle(168, 58, "pulse", "5124 4201",
+        "0..7 .0.. 4.70 ..4.", "x... .x.. ..x. x..x", ".... x... .x.. x...", ".xx. .xx. .xx. .xxx",
+        "..59 .c.. 59.c ..97 / .358 ..35 8..5 3..1 / 46.9 ..46 .9.. 64.2 / 6..8 .b.. 86.4 ----",
+        "b-.. 86.8 ..b- ..86 / 9-.. 64.6 ..9- ..64 / 7-.. 42.4 ..7- ..42 / 8a85 ..31 5--- .3.1"),
+    # Blackout, sparse sub and a low sustained warning
+    "boss-blackwell": battle(138, 53, "reed", "5511 2253",
+        "0--- --.. .0.. 7.4.", "x... ...x ..x. ....", ".... .... x... ....", ".... xxxx ..x. ..xx",
+        "5--- ---- ---- .2.5 / 7--- 9--- 5--- .... / 1--- ---- ---- .3.5 / 8--- a--- 5--- 3---",
+        "6--- .4.. 2--- 46.9 / b--- .9.. 6--- 42.4 / 5--- .9.. c--- 97.5 / 3--- ---- .7.a c---"),
+    # Mirage, high prism fanfare and its inverted answer
+    "boss-ada": battle(162, 57, "glass", "5431 0245",
+        "0.47 0.47 0.47 4.2.", "x..x x... x..x x.x.", ".... x... .... x.xx", "x.xx xx.x x.xx xx.x",
+        "e--- c.97 9--. 57.9 / d--- b.86 8--. 46.8 / c--- a.75 7--. 35.7 / a--- 8.53 5--- 3-1-",
+        "0--- 2.47 9--. b9.7 / 2--- 4.69 b--. db.9 / 4--- 6.8b d--. db.8 / 9--c --e- ---- 9.7."),
+})
+
+
 def notes(pattern):
     assert len(pattern) == 16, pattern
     for i, char in enumerate(pattern):
@@ -397,6 +478,13 @@ def render(level):
             "3.5",
             str(OUT / f"{level}.ogg"),
         ],
+        input=mix.astype("<f4").tobytes(),
+        check=True,
+    )
+
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(RATE),
+         "-ac", "2", "-i", "pipe:0", "-c:a", "aac", "-b:a", "112k", str(OUT / f"{level}.m4a")],
         input=mix.astype("<f4").tobytes(),
         check=True,
     )

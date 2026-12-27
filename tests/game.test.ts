@@ -70,7 +70,7 @@ test('unprotected landings remove individual lanes and keep the lead alive', () 
     assert.equal(g.lanes, expected)
   }
 })
-test('at full speed an ungathered warp loses lanes at the final gate', () => {
+test('only a gathered crossing earns the amber lane bonus', () => {
   const gate = gates.at(-1)!
   for (const gather of [false, true]) {
     const g = new Game()
@@ -81,12 +81,15 @@ test('at full speed an ungathered warp loses lanes at the final gate', () => {
     g.lanes = g.awake = 32
     replay(gather ? '45 wg' : '45 w', g)
     assert.ok(g.p.z > gate.z)
-    assert.equal(g.lanes === 32, gather)
+    assert.equal(g.lanes, 32)
+    assert.equal(g.bonuses.size, Number(gather))
+    assert.equal(g.shared, gather ? 4 : 0)
   }
 })
-test('the conveyor cannot carry the leader through the side of a gate', () => {
-  const { g } = replay('60 w,190,30 a,220 wg')
-  assert.ok(Math.abs(g.p.z - gates[0].z) < 0.1)
+test('the conveyor carries the leader past a skipped bonus', () => {
+  const { g } = replay('60 w,190,30 a,60 w')
+  assert.ok(g.p.z > gates[0].z)
+  assert.equal(g.bonuses.size, 0)
   assert.equal(g.p.y, -3.6)
 })
 test('the final long gap is equally reachable with Gather on and off', () => {

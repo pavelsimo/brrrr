@@ -3,7 +3,7 @@ import type { Level } from './levels.ts'
 import { airBuffer, raceAudio } from './race-audio.ts'
 
 type Track = Level | 'boss'
-// MIDI roots in art/score.py. The battle score uses the relative minor.
+// MIDI roots in art/score.py. Dome scores are written six semitones below their courses.
 const tonic: Record<Track, number> = {
   hopper: 60,
   volta: 63,
@@ -19,13 +19,9 @@ const tonic: Record<Track, number> = {
   ada: 63,
   boss: 55,
 }
-const shift = (level?: Level) => (level ? tonic[level] - 61 : 0)
 export function chime(track: Track, degree: number, level?: Level) {
-  const midi =
-    tonic[track] +
-    (track === 'boss' ? shift(level) : 0) +
-    [0, 2, 4, 5, 7, 9, 11][degree % 7] +
-    12 * Math.floor(degree / 7)
+  const root = track === 'boss' && level ? tonic[level] - 6 : tonic[track]
+  const midi = root + [0, 2, 4, 5, 7, 9, 11][degree % 7] + 12 * Math.floor(degree / 7)
   return 440 * 2 ** ((midi - 69) / 12)
 }
 
@@ -138,13 +134,14 @@ export class Audio {
   soundtrack(game?: Game) {
     const level = game?.level
     const track = game?.boss.active ? 'boss' : level
-    if (level !== this.level) {
+    const changed = level !== this.level
+    if (changed) {
       this.request?.abort()
-      if (this.level) this.buffers.delete(this.level)
+      this.buffers.clear()
       this.level = level
       this.loadMusic()
     }
-    if (track === this.track) return
+    if (!changed && track === this.track) return
     this.track = track
     this.switchMusic()
   }
@@ -152,13 +149,14 @@ export class Audio {
   private loadMusic() {
     const { ctx, level } = this
     if (!ctx || !level) return
-    // Keep just the current course and the shared battle loop ready for the dome.
+    // Keep just the current course and its battle loop ready for the dome.
     const { signal } = (this.request = new AbortController())
     const load = async (track: Track) => {
       if (this.buffers.has(track)) return
       try {
+        const file = track === 'boss' ? `boss-${level}` : track
         const decode = async (extension: string) => {
-          const res = await fetch(`${import.meta.env.BASE_URL}music/${track}.${extension}`, { signal })
+          const res = await fetch(`${import.meta.env.BASE_URL}music/${file}.${extension}`, { signal })
           if (!res.ok) throw new Error(res.statusText)
           return ctx.decodeAudioData(await res.arrayBuffer())
         }
@@ -193,7 +191,6 @@ export class Audio {
     const source = ctx.createBufferSource()
     const volume = ctx.createGain()
     source.buffer = buffer
-    if (track === 'boss') source.playbackRate.value = 2 ** (shift(this.level) / 12)
     source.loop = true
     volume.gain.value = 0
     volume.gain.setTargetAtTime(0.35 * this.musicVolume, ctx.currentTime, 0.045)
@@ -244,7 +241,7 @@ export class Audio {
   }
 
   private location?: { pan: number; gain: number }
-  play(event: Signal, listener?: Game['p'], yaw = 0) {
+  play(event: Signal, listener?: Game['p'], yaw = 0, tickLength = 1) {
     const q = event.source
     if (q && listener) {
       const x = q.x - listener.x,
@@ -256,12 +253,12 @@ export class Audio {
       }
     }
     try {
-      this.effect(event)
+      this.effect(event, tickLength)
     } finally {
       this.location = undefined
     }
   }
-  private effect({ type, value }: Signal) {
+  private effect({ type, value }: Signal, tickLength: number) {
     const pitch = (degree: number) => chime(this.track ?? this.level ?? 'tesla', degree, this.level)
     if (!this.ctx || this.muted) return
     const t = this.ctx.currentTime
@@ -314,6 +311,10 @@ export class Audio {
       }
       this.tone(pitch(14), 0.36, 0.05, 'sine', t + 0.155)
     }
+    if (type === 'popReady') {
+      this.tone(490, 0.11, 0.065, 'sine', t, 1190)
+      this.tone(1440, 0.14, 0.042, 'sine', t + 0.075, 1520)
+    }
     if (type === 'warpPop') {
       // Punchy sub-thump + crisp harmonic snap as the 32 threads burst outward!
       this.tone(150, 0.16, 0.22, 'sine', t, 48)
@@ -339,6 +340,10 @@ export class Audio {
       this.tone(75, 0.42, 0.18, 'triangle', t, 588)
       this.tone(147, 0.55, 0.12, 'sine', t + 0.04, 1175)
     }
+    if (type === 'blaster') {
+      this.tone(1480 * variation, 0.13, 0.095, 'triangle', t, 235)
+      this.tone(320, 0.075, 0.075, 'sawtooth', t, 72)
+    }
     if (type === 'roll') {
       this.tone(760, 0.21, 0.079, 'triangle', t, 88)
       this.tone(88, 0.29, 0.105, 'triangle', t + 0.14, 760)
@@ -348,7 +353,7 @@ export class Audio {
       this.tone(pitch * 0.5, 0.24, 0.11, 'triangle', t, pitch)
       this.tone(pitch * 2, 0.29, 0.065, 'sine', t + 0.046)
     }
-    if (type === 'matrix') {
+    if (type === 'memoryShield' || type === 'bonus') {
       for (const [i, hz] of [523, 784, 1047, 1568].entries())
         this.tone(hz, 0.26, 0.095, 'triangle', t + i * 0.049)
     }
@@ -462,7 +467,21 @@ export class Audio {
       ;[392, 587, 784, 1175].forEach((hz, i) => this.tone(hz, 0.42, 0.11, 'triangle', t + i * 0.055))
       this.tone(70, 0.5, 0.18, 'sine', t, 210)
     }
-    if (type === 'chase') {
+    if (type === 'chase' && this.level === 'rubin') {
+      // A throat trill as the sac inflates, then a heavy, wet landing.
+      for (let i = 0; i < 11; i++) {
+        const hz = 125 + 44 * Math.sin(i * 0.36)
+        this.tone(hz, 0.14, 0.12, 'triangle', t + i * 0.055, hz * 0.64)
+        this.tone(hz * 3.1, 0.086, 0.04, 'sawtooth', t + i * 0.055, hz * 1.9)
+      }
+      this.tone(118, 0.72, 0.25, 'sine', t + 0.58, 33)
+    } else if (type === 'chase' && this.level === 'ampere') {
+      // A split, falling raptor cry and a low thump as the plates give way.
+      this.tone(1920, 0.57, 0.066, 'triangle', t, 785)
+      this.tone(1990, 0.43, 0.045, 'sine', t + 0.022, 822)
+      this.tone(1240, 0.52, 0.045, 'triangle', t + 0.23, 392)
+      this.tone(138, 0.62, 0.24, 'sawtooth', t + 0.36, 34)
+    } else if (type === 'chase') {
       this.tone(41, 1.5, 0.24, 'sawtooth', t, 82)
       this.tone(62, 1.3, 0.14, 'square', t + 0.1, 44)
       this.tone(520, 0.7, 0.1, 'sawtooth', t + 0.15, 130)
@@ -470,12 +489,44 @@ export class Audio {
     if (type === 'outrun') {
       ;[523, 659, 784, 1046, 1318].forEach((hz, i) => this.tone(hz, 0.5, 0.11, 'triangle', t + i * 0.06))
       this.tone(120, 0.7, 0.16, 'sawtooth', t, 30)
+      if (this.level === 'ampere') {
+        this.tone(770, 0.53, 0.055, 'triangle', t + 0.15 * tickLength, 1680)
+        return
+      }
+      if (this.level === 'rubin') {
+        this.tone(205, 0.7, 0.14, 'triangle', t + 0.23 * tickLength, 43)
+        this.tone(399, 0.56, 0.086, 'sawtooth', t + 0.29 * tickLength, 74)
+        return
+      }
+      // The intake hits the runway a beat after 07 clears it.
+      const impact = t + 0.34 * tickLength
+      this.tone(152, 0.31, 0.24, 'sine', impact, 31)
+      this.tone(680, 0.09, 0.045, 'sawtooth', impact, 55)
     }
     if (type === 'panic' || type === 'overdrive') {
       const low = type === 'panic' ? 55 : 73
       this.tone(low, 1.1, 0.24, 'sawtooth', t, low * 2)
       for (const beat of [0, 0.18, 0.36]) this.tone(low * 8, 0.14, 0.11, 'square', t + beat, low * 6)
       this.tone(1760, 0.6, 0.06, 'sawtooth', t + 0.5, 220)
+    }
+    if (type === 'spit') {
+      this.tone(106, 0.24, 0.18, 'triangle', t, 508)
+      this.tone(352, 0.26, 0.098, 'sine', t + 0.06, 1060)
+    }
+    if (type === 'splat') {
+      this.tone(226, 0.32, 0.24, 'sine', t, 48)
+      for (let i = 0; i < 6; i++) {
+        const hz = 276 + ((i * 371) % 639)
+        this.tone(hz, 0.095, 0.077, 'sine', t + i * 0.041, hz * 1.65)
+      }
+    }
+    if (type === 'firefall') {
+      this.tone(1620, 0.61, 0.038, 'triangle', t, 305)
+      this.tone(1450, 0.56, 0.025, 'sine', t + 0.03, 224)
+    }
+    if (type === 'firestrike') {
+      this.tone(180, 0.37, 0.18, 'sine', t, 34)
+      this.tone(341, 0.22, 0.079, 'sawtooth', t, 42)
     }
     if (type === 'fireball') {
       this.tone(330, 0.3, 0.095, 'sawtooth', t, 45)

@@ -33,7 +33,7 @@ export const wings = [
   ...blocks.slice(34),
 ].join(',')
 // Dodge the dive, reflect the flywheel, reverse the sweep and chase the last dive.
-export const rally = '1 w,34,60 d,373,1 g,130,38 a,15 ag,85,80 wj,310 w'
+export const rally = '1 w,34,60 dj,373,1 g,130,38 a,15 ag,85,80 wj,310 w'
 // Jump right onto the stack, then tap Jump while moving forward with Gather on.
 export const pads =
   '225 w,46 d,45 dj,55 gb,' +

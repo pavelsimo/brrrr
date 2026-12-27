@@ -471,6 +471,25 @@ export function scanRails(parent: T.Group) {
     }`,
   })
   for (const s of [-1, 1]) add(parent, new T.Mesh(geo, mat), s * 10.15, 1.15, 8)
+  // Broken strips of red light catch the grating beside the feed rollers.
+  const wash = new T.ShaderMaterial({
+    uniforms: mat.uniforms,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    vertexShader: mat.vertexShader,
+    fragmentShader: `varying vec2 p;uniform float time,pressure;
+      void main(){
+        float d=abs(p.x-.5)*2.;
+        float lane=smoothstep(.3,.96,d);
+        float glint=.52+.48*pow(.5+.5*cos(p.y*147.-time*32.),4.);
+        float fade=smoothstep(0.,.18,p.y)*(1.-smoothstep(.68,1.,p.y));
+        vec3 color=vec3(1.,.025,.008)*lane+vec3(1.,.22,.03)*pow(lane,12.)*.7;
+        gl_FragColor=vec4(color,glint*fade*(.12+.72*pressure));
+        #include <colorspace_fragment>
+      }`,
+  })
+  add(parent, new T.Mesh(new T.PlaneGeometry(12.7, 18), wash), 0, 0.058, 9).rotation.x = -Math.PI / 2
   return mat.uniforms
 }
 
@@ -480,8 +499,9 @@ export function driveWall(
   rails: ReturnType<typeof scanRails>,
   time: number,
   reduced: boolean,
+  pilotZ: number,
 ) {
-  const pressure = 1 - T.MathUtils.smoothstep(g.chase.gap(g), 2, 19)
+  const pressure = 1 - T.MathUtils.smoothstep(g.chase.gap(g), 2, 12)
   const t = reduced ? 0 : time
   rails.time.value = t
   rails.pressure.value = pressure
@@ -489,9 +509,12 @@ export function driveWall(
   const jaw = parts.get('wall_jaw')!
   // Snap shut at contact, then release during the simulation's stagger.
   const strike = 1 - T.MathUtils.smoothstep(g.tick - g.chase.caught, 3, 22)
-  const bite = reduced ? 0 : Math.max(strike, Math.pow(0.5 + 0.5 * Math.sin(t * 5.7), 3))
-  head.position.y = 0.12 + 0.08 * Math.sin(t * 3) - bite * 0.19
-  jaw.position.y = 0.12 + 0.08 * Math.sin(t * 3) + bite * (0.45 + 0.19 * pressure)
+  const entry = T.MathUtils.smoothstep(pilotZ - g.chase.entryZ, 0, 7)
+  const opening = reduced ? 0 : Math.sin(entry * Math.PI)
+  const bite = reduced ? 0 : Math.max(strike, 1 - entry, Math.pow(0.5 + 0.5 * Math.sin(t * 5.7), 3) * entry)
+  const bob = 0.12 + 0.08 * Math.sin(t * 3)
+  head.position.y = bob + opening * 0.43 - bite * 0.19
+  jaw.position.y = bob - opening * 0.62 + bite * (0.45 + 0.19 * pressure)
   parts.get('wall_fanL')!.rotation.z = -t * 3.2
   parts.get('wall_fanR')!.rotation.z = t * 3.2
 }

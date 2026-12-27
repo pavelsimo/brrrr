@@ -143,3 +143,26 @@ test('a straight line through the valley runs into Dropouts on sweeps and slalom
     assert.ok(hit, level)
   }
 })
+
+test('Overclock joins the entry straight and eases through the bends, banks and launch', () => {
+  for (const level of levels) {
+    const pipe = approach(level).halfpipe
+    const h = 1 / 64
+    const center = (d: number) => pipe.center(d)
+    assert.equal(center(0), pipe.entry.x)
+    assert.equal(center(pipe.lip), pipe.entry.x)
+    assert.ok(Math.abs(center(h) - center(0)) < 0.00001, level)
+    assert.ok(Math.abs(center(pipe.lip - h) - center(pipe.lip)) < 0.00001, level)
+    assert.ok(Math.abs(pipe.floor(pipe.lip, 0) - pipe.entry.y - 14.1) < 1e-6, level)
+
+    // Compare the second differences along the spine and both edges. A
+    // tangent-only join can still snap the camera as the curvature changes.
+    const heights = [-5.5, 0, 5.5].map((x) => (d: number) => pipe.floor(d, x))
+    for (const path of [center, ...heights]) {
+      const bend = (d: number) => (path(d + h) - 2 * path(d) + path(d - h)) / (h * h)
+      for (let d = h; d < pipe.lip; d += h) {
+        assert.ok(Math.abs(bend(d) - bend(d - h)) < 0.01, level + ' near ' + d)
+      }
+    }
+  }
+})

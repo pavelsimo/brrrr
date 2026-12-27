@@ -6,13 +6,13 @@ import type { Level } from './levels.ts'
 export const farPlane = 116
 export const arenaRange = farPlane + 36
 
-// Each orbit has its own source direction, air column and reflector. These
+// Each district has its own source direction, air column and reflector. These
 // are shared between the horizon, sun shafts, city glass and key light.
 function sky(
   [high, band, air, sun]: [number, number, number, number],
   [azimuth, altitude]: [number, number],
-  body: [number, number, number],
-  [rings, aurora, seed, intensity = 1]: [number, number, number, number?],
+  racks: [number, number, number],
+  [activity, aurora, seed, intensity = 1]: [number, number, number, number?],
 ) {
   return {
     zenith: { value: new T.Color(high) },
@@ -20,15 +20,15 @@ function sky(
     air: { value: new T.Color(air) },
     radiance: { value: new T.Color(sun) },
     daylight: { value: new T.Vector3(azimuth, altitude, -1).normalize() },
-    orbit: { value: new T.Vector3(...body) },
-    weather: { value: new T.Vector4(rings, aurora, seed, intensity) },
+    racks: { value: new T.Vector3(...racks) },
+    weather: { value: new T.Vector4(activity, aurora, seed, intensity) },
   }
 }
 
 export type Sky = ReturnType<typeof sky>
 
-// Sky colours, sun direction, planet centre and radius, then atmospheric
-// features. Place the sun behind the limb for the two eclipses.
+// Sky colours, sun direction, rack bank position and scale, then atmospheric
+// features.
 export const skies = {
   tesla: sky([0x261f60, 0xee784a, 0x484578, 0xffb464], [0.105, 0.088], [-0.143, 0.156, 0.109], [1, 0, 0.51]),
   hopper: sky([0x211d58, 0xe94e3d, 0x513463, 0xff9f58], [-0.113, 0.078], [0.17, 0.143, 0.102], [0, 0, 0.86]),

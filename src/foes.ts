@@ -1,5 +1,6 @@
 import { arenaPoint } from './arena.ts'
 import { HZ, dist, on, type Point } from './course.ts'
+import type { Bot } from './encounters.ts'
 import type { Game } from './sim.ts'
 import { section, under } from './slides.ts'
 
@@ -12,7 +13,7 @@ import { section, under } from './slides.ts'
 // miss        A squadron dives in three beats. Dodge the mark or spread to sweep.
 export type FoeKind = 'interrupt' | 'scoreboard' | 'divergence' | 'leak' | 'conflict' | 'miss'
 export type FoeSpec = Point & { kind: FoeKind; wave?: string; span?: number; size?: number }
-export type SyncSpec = Point & { id: string; width: number }
+export type SyncSpec = Point & { id: string; width: number; duration?: number }
 export type Packet = { p: Point; v: Point; owner?: Foe; returned: boolean; born: number }
 // A frozen contact point for the renderer. The player can cover a platform
 // in the time it takes a defeated enemy to come down.
@@ -24,7 +25,16 @@ export const reload = 168
 export const packetReturnSpeed = 34
 export const stunned = 120
 export const tapWindow = 24
+// How long a barrier stands before a Warp Pop can clear its whole room.
+export const popOffer = 14 * HZ
 export const popRadius = 4.8
+// The reticles and the attack use the same reach, including tethered pairs.
+export function inBlast(g: Game, enemy: Bot | Foe, radius = g.blastRadius) {
+  if (enemy.dead || Math.abs(g.p.y - enemy.p.y) > 3) return false
+  const tether = 'kind' in enemy && enemy.kind === 'divergence' ? enemy.gap(g.tick) : 0
+  return dist(g.p, enemy.p) <= radius + tether
+}
+
 export const giant = 1.4
 export const diveWindup = 70
 export const diveTicks = 44
@@ -257,6 +267,8 @@ export class Foes {
   packets: Packet[] = []
   opened = new Map<string, number>()
   armed = new Map<string, number>()
+  // When each ambush room last ran out of standing attackers.
+  private emptied = new Map<string, number>()
   private lastHurt = -HZ
   constructor(specs: readonly FoeSpec[] = []) {
     this.list = specs.flatMap(spawn)
@@ -306,11 +318,11 @@ export class Foes {
       g.emit('shield')
       return true
     }
-    if (g.boss.active && g.boss.blockWithCrew(g)) return true
+    if (g.boss.active && g.boss.block(g)) return true
     g.emit(type, g.lose(amount))
     return true
   }
-  pop(g: Game) {
+  pop(g: Game, radius = g.blastRadius) {
     for (const f of [...this.list]) {
       // After a prolonged fight, one deliberate Warp Pop can reach a
       // straggler anywhere in this room.
@@ -319,8 +331,7 @@ export class Foes {
         this.kill(g, f)
         continue
       }
-      const reach = (g.hammer ? 8 : popRadius) + (f.kind === 'divergence' ? f.gap(g.tick) : 0)
-      if (f.dead || dist(g.p, f.p) > reach || Math.abs(g.p.y - f.p.y) > 3) continue
+      if (!inBlast(g, f, radius)) continue
       if (f.size > giant && f.kind === 'interrupt') f.set('stun', g.tick)
       else this.kill(g, f)
     }
@@ -556,8 +567,10 @@ export class Foes {
       const swept = !diving && g.tight < 0.4 && g.lanes >= 8 && Math.abs(dx) < 4.2 && dz > -1.15 && dz < 2.7
       if (swept || ((g.armored || g.clone) && d < 2)) this.kill(g, f)
       else if (f.state === 'charge' && d < 1.15) {
-        if (this.tapped(g)) this.kill(g, f)
-        else {
+        if (this.tapped(g)) {
+          g.boss.turned()
+          this.kill(g, f)
+        } else {
           this.hurt(g, diving ? 3 : 1)
           this.kill(g, f, false, 'crash')
         }
@@ -573,13 +586,15 @@ export class Foes {
       this.tapped(g) &&
       f.size <= giant
     ) {
+      g.boss.turned()
       sound(g, 'parry', f.p)
       this.kill(g, f, true, 'parry')
       return
     }
     if (d >= reach || p.y > top + 0.1 || p.y < f.p.y - 1.6) return
     const stomp = g.v.y < 0 && from.y >= top - 0.35
-    if (g.armored && f.size <= giant) this.kill(g, f)
+    // Only the giant bull is too big to smash. A grown Leak still pops.
+    if (g.armored && (f.kind !== 'interrupt' || f.size <= giant)) this.kill(g, f)
     else if (stomp) {
       p.y = top + 0.12
       g.launch(9.4)
@@ -669,6 +684,7 @@ export class Foes {
       if (this.tapped(g)) {
         q.returned = true
         q.born = g.tick
+        g.boss.turned()
         sound(g, 'parry', p)
         return true
       }
@@ -676,29 +692,74 @@ export class Foes {
       return false
     })
   }
+  // Bring a replacement in well clear of 07 and beside or ahead of them,
+  // where the course camera shows the whole wind-up.
+  private entrance(g: Game, s: { x: number; y: number; z: number }): Point {
+    const away = g.p.x > s.x ? -1 : 1
+    const options = [
+      ...[away, -away].flatMap((side) =>
+        [0, 6].map((ahead) => ({
+          x: s.x + side * 8,
+          y: s.y,
+          z: Math.max(s.z - 19, Math.min(s.z - 3, g.p.z + ahead)),
+        })),
+      ),
+      { x: s.x, y: s.y, z: s.z - 9 },
+      { x: s.x, y: s.y, z: s.z - 18 },
+    ].filter((q) => this.supported(g, q))
+    const gap = (q: Point) => Math.hypot(q.x - g.p.x, q.z - g.p.z)
+    return (
+      options.find((q) => gap(q) >= 7) ??
+      options.sort((a, b) => gap(b) - gap(a))[0] ?? { x: s.x, y: s.y, z: s.z - 9 }
+    )
+  }
   // A synchronization barrier. Nobody moves on until the wave has arrived.
   private barriers(g: Game, from: Point) {
     for (const s of g.course.syncs) {
       if (this.opened.has(s.id)) continue
       const to = s.z - g.p.z
       if (to > 34 || to < -3) continue
-      if (to < 30 && !this.armed.has(s.id)) {
+      if (to < (s.duration ? 26 : 30) && !this.armed.has(s.id)) {
         this.armed.set(s.id, g.tick)
         g.emit('ambush')
       }
+      const armed = this.armed.get(s.id)
+      if (armed === undefined) continue
       const wave = this.list.filter((f) => f.spec.wave === s.id)
+      if (s.duration && g.p.z >= s.z - 26) {
+        const side = Math.sign(g.p.x - s.x)
+        const limit = s.width / 2 - 0.7
+        if (Math.abs(g.p.x - s.x) > limit) {
+          g.p.x = s.x + side * limit
+          if (g.v.x * side > 0) g.v.x = 0
+        }
+      }
+      if (s.duration && g.tick - armed >= s.duration) {
+        for (const f of wave) this.kill(g, f, false)
+      }
       let left = wave.some((f) => !f.dead)
       // A room cannot be won by letting every attacker crash. Keep one
       // opponent in reach, even if the whole first wave went over the edge.
-      if (!left && wave.length && wave.every((f) => f.crashed)) {
-        this.add({ kind: 'interrupt', x: s.x, y: s.y, z: s.z - 9, wave: s.id })
-        left = true
+      if (!s.duration && !left && wave.length && wave.every((f) => f.crashed)) {
+        const since = this.emptied.get(s.id)
+        // The offered Warp Pop counts even between two arrivals.
+        const popped = g.tick - armed > popOffer && g.tick - g.warpPopTick <= 1
+        if (popped) this.emptied.delete(s.id)
+        else if (since === undefined) this.emptied.set(s.id, g.tick)
+        else if (g.tick - since > 0.6 * HZ) {
+          this.emptied.delete(s.id)
+          this.add({ kind: 'interrupt', ...this.entrance(g, s), wave: s.id })
+        }
+        left = !popped
       }
       if (!left) {
         this.opened.set(s.id, g.tick)
         g.shared = Math.max(4, g.shared)
         g.wake(8)
         g.emit('sync')
+      } else if (s.duration && from.z >= s.z - 26 && g.p.z < s.z - 26) {
+        g.p.z = s.z - 26
+        g.v.z = Math.max(0, g.v.z)
       } else if (from.z <= s.z - 0.6 && g.p.z > s.z - 0.7) {
         g.p.z = s.z - 0.7
         g.v.z = Math.min(0, g.v.z)

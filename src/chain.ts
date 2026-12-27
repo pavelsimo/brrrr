@@ -8,6 +8,7 @@ export class Chain {
   falls = 0
   private takeoff?: number
   private furthest = -Infinity
+  private popped = -Infinity
 
   update(game: Pick<Game, 'events' | 'p' | 'boss'>) {
     const { events, p, boss } = game
@@ -42,17 +43,23 @@ export class Chain {
         case 'strip':
         case 'dodge':
         case 'jet':
-        case 'matrix':
+        case 'memoryShield':
         case 'breaker':
         case 'strike':
         case 'smash':
-        case 'warpPop':
         case 'coalesce':
         case 'parry':
         case 'sidestep':
         case 'sync':
         case 'outrun':
           clean = true
+          break
+        case 'warpPop':
+          // Pops count while the run moves on, not while pumping on the spot.
+          if (p.z > this.popped + 2) {
+            clean = true
+            this.popped = p.z
+          }
           break
         case 'recover':
           this.falls++

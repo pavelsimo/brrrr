@@ -16,9 +16,6 @@ import { grade, showMedals, targets, tflops } from './medals.ts'
 import { Chain } from './chain.ts'
 import { Flythrough } from './flythrough.ts'
 import { Grid, docks, hopperRoutes, type GridRun } from './grid.ts'
-import './style.css'
-import './menus.css'
-import './title.css'
 import './pause.css'
 import './tutorial.css'
 import { touchControls } from './touch.ts'
@@ -26,6 +23,7 @@ import { clusterMap } from './cluster.ts'
 import { accent, coursePicker, preview } from './carousel.ts'
 import { Clock, Game, direction, type Input } from './sim.ts'
 import { View } from './view.ts'
+import { wallTickLength } from './wall-camera.ts'
 import { Storage, switches, sliders } from './save.ts'
 import { display, pauseMenu } from './pause.ts'
 import { Audio } from './audio.ts'
@@ -65,6 +63,7 @@ const progress = (z: number, level: Level) =>
 type Mode = 'adventure' | 'free'
 let mode: Mode = 'free'
 let warmTimer = 0
+const courseLoad = el('courseLoad')
 let paintLoading = false
 function previewLevel(level: Level) {
   clearTimeout(warmTimer)
@@ -79,6 +78,7 @@ const cluster = clusterMap(
   (level) => restart(level, 'adventure'),
   () => view,
   previewLevel,
+  openShop,
 )
 const onMap = () => selector.open && !el('cluster').hidden
 const lights = Array.from({ length: 32 }, () => el('grid').appendChild(document.createElement('i')))
@@ -98,9 +98,11 @@ function finishLook() {
 const shop = crystalShop(storage, () => {
   game.magnet = storage.wallet.magnet
   if (result.open) finishLook()
-  if (title.open) el('adventure').focus({ preventScroll: true })
+  if (onMap()) el('cluster').focus({ preventScroll: true })
+  else if (title.open) el('adventure').focus({ preventScroll: true })
   el('session').hidden = !storage.sessionOnly
-  if (!title.open && !menu.open && !result.open) {
+  if (!title.open && !menu.open && !result.open && !selector.open) {
+    guardRun()
     el('wallet').blur()
     audio.unlock()
   }
@@ -118,11 +120,15 @@ let pending: Input = {},
   held = new Set<string>(),
   padButtons: boolean[] = []
 let gatherOn = false
+let gatherHeld = false
 let hitstop = 0
 let lastSmash = -Infinity
 let resumeStick: { x: number; z: number; until: number } | undefined
 let lastLook = -Infinity
 let lastTap = -Infinity
+let resultAt = -Infinity
+// A jump mashed through the gate must not press a button on the results.
+const resultReady = () => performance.now() - resultAt > 400
 let criticalUntil = 0
 let lastBossCue: ReturnType<Game['boss']['cue']> | undefined
 let cueUntil = 0
@@ -135,8 +141,7 @@ function toggleGather() {
   if (intro || game.boss.charging || game.chase.active || settings.holdGather) return
   gatherOn = !gatherOn
 }
-function isGatherActive(padButtonsNow: boolean[]) {
-  if (!settings.holdGather) return gatherOn
+function holdingGather(padButtonsNow: boolean[]) {
   const otherShift =
     keys.gather === 'ShiftLeft' && held.has('ShiftRight') && !Object.values(keys).includes('ShiftRight')
   return (
@@ -172,6 +177,9 @@ function controls() {
   gatherKey = device === 'touch' ? 'Gather' : padActive ? 'X' : display(keys.gather, keys)
   courseLabel()
   menu.classList.toggle('gamepad', padActive)
+  el('flightHelp').textContent = padActive
+    ? 'Left stick to fly · Right stick altitude · RT boost'
+    : 'WASD to fly · Drag to steer · Q/E altitude · Shift boost'
   el('resumeKey').textContent = padActive ? 'Start' : 'Esc'
   el('restartKey').textContent = padActive ? 'Y' : display(keys.restart, keys)
   el('coursesKey').textContent = padActive ? 'Back' : 'L'
@@ -280,6 +288,8 @@ function back() {
   selector.close()
   if (title.open) el(wasMap ? 'adventure' : 'start').focus({ preventScroll: true })
   if (!title.open && !menu.open && !result.open) {
+    // The browser's Back button may have used up its step while this was open.
+    guardRun()
     el('choose').blur()
     audio.unlock()
   }
@@ -311,6 +321,9 @@ el('plan').onclick = () => {
   storage.choosePlan(routes[(routes.indexOf(student.plan) + 1) % routes.length])
   restart()
 }
+function courseNumber() {
+  return 'Course ' + String(levels.indexOf(game.level) + 1).padStart(2, '0')
+}
 function showIntro(play: boolean) {
   intro = play && !settings.reduced ? new Flythrough(game) : undefined
   const overlay = el('intro')
@@ -318,7 +331,7 @@ function showIntro(play: boolean) {
   document.body.classList.toggle('touring', !!intro)
   if (!intro) return
   overlay.style.setProperty('--chip', accent(game.level))
-  el('introNumber').textContent = 'Course ' + String(levels.indexOf(game.level) + 1).padStart(2, '0')
+  el('introNumber').textContent = courseNumber()
   el('introName').textContent = game.course.name
   el('introTitle').textContent = game.course.title
   overlay.style.opacity = '1'
@@ -403,9 +416,16 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   game = new Game(level, { bossIntro: true })
   clearTimeout(warmTimer)
   paintLoading = !view.cached(level)
-  el('courseLoad').hidden = !paintLoading
-  if (paintLoading) el('courseLoad').textContent = 'Loading ' + game.course.name + '…'
-  else previewLevel(level)
+  courseLoad.hidden = !paintLoading
+  if (paintLoading) {
+    courseLoad.style.setProperty('--scene', 'url("' + preview(level) + '")')
+    courseLoad.style.setProperty('--chip', accent(level))
+    courseLoad.classList.toggle('longName', game.course.name.length > 9)
+    el('loadNumber').textContent = tutorial ? 'Tutorial' : courseNumber()
+    el('loadName').textContent = game.course.name
+    el('loadTitle').textContent = game.course.title
+    el('loadTip').textContent = tutorial ? 'Follow the gold rings to wake up your crew.' : game.course.tips[0]
+  } else previewLevel(level)
   game.magnet = storage.wallet.magnet
   earnedCrystals = payoutUntil = 0
   grid = new Grid(
@@ -418,13 +438,15 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   splitUntil = 0
   chain = new Chain()
   view.signal('recover', 0, game.p.z)
-  view.flash = view.landTime = view.springTime = -99
+  view.flash = view.landTime = view.springTime = view.shakeTime = view.popTime = -99
   view.last.set(game.p.x, game.p.y, -game.p.z)
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   audio.unlock()
   if (previousMode !== mode) controls()
   refresh()
   showIntro(!tutorial && !!course)
+  // Cover the last title or course frame until the tour camera has rendered.
+  canvas.style.visibility = intro ? 'hidden' : ''
 }
 function seconds(ticks: number) {
   return (ticks / HZ).toFixed(2) + 's'
@@ -595,12 +617,13 @@ function finish() {
   }
   details(false)
   refresh()
-  clear()
+  clear(true)
   celebration = settings.reduced ? 2 : 0
   result.classList.toggle('entering', !settings.reduced)
   el('saveWarning').hidden = !storage.sessionOnly
   finishLook()
   result.showModal()
+  resultAt = performance.now()
   el('next').focus()
 }
 function details(open: boolean) {
@@ -621,15 +644,19 @@ for (let i = 0; i < 30; i++) {
   el('sparks').append(spark)
 }
 el('restart').onclick = el('again').onclick = () => restart()
-result.oncancel = (e) => {
-  e.preventDefault()
+function leaveResult() {
   if (!el('runDetails').hidden) details(false)
   else choose()
+}
+result.oncancel = (e) => {
+  e.preventDefault()
+  leaveResult()
 }
 // Keyup still runs in menus. Keep held movement on manual pause and quick retry.
 function clear(keepHeld = false) {
   if (!keepHeld) held.clear()
   touch.clear()
+  gatherHeld = false
   pending = {}
   clock.fraction = 0
 }
@@ -717,6 +744,15 @@ for (const id of sliders) {
     refresh()
   }
 }
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'brrrr.warp.settings' || !e.newValue || !ready) return
+  const { holdGather, low } = settings
+  storage.readSettings()
+  if (settings.holdGather !== holdGather) gatherOn = false
+  refresh()
+  controls()
+  if (settings.low !== low) resize()
+})
 const courseKeys = [...'1234567890'].map((n) => 'Digit' + n).concat('Minus', 'Equal')
 window.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || !ready) return
@@ -767,8 +803,19 @@ window.addEventListener('keydown', (e) => {
       return
     }
   }
+  // Chrome closes a dialog on the second Escape in a row whatever oncancel
+  // says, so answer the key itself.
+  if (code === 'Escape' && (selector.open || result.open)) {
+    e.preventDefault()
+    if (!e.repeat) selector.open ? back() : leaveResult()
+    return
+  }
   if (selector.open) return
   if (result.open) {
+    if (activate && (e.repeat || !resultReady())) {
+      e.preventDefault()
+      return
+    }
     if (code === 'ArrowLeft' || code === 'ArrowRight') {
       e.preventDefault()
       const choices = Array.from(result.querySelectorAll('button'))
@@ -849,7 +896,8 @@ function navigate(panel: HTMLDialogElement, pressed: (n: number) => boolean) {
 function poll(dt: number) {
   const pad = controller()
   const b = pad?.buttons.map((k) => k.pressed) ?? []
-  if (pad) {
+  if (onMap() && !shop.dialog.open) cluster.steer(pad)
+  else if (pad) {
     b[12] ||= pad.axes[1] < -0.6
     b[13] ||= pad.axes[1] > 0.6
     b[14] ||= pad.axes[0] < -0.6
@@ -881,7 +929,12 @@ function poll(dt: number) {
     if (pressed(1) || pressed(8)) back()
     else if (pressed(3)) choose(onMap() ? 'free' : 'adventure')
     else if (pressed(0)) active.play()
-    else if (pressed(12) || pressed(14)) active.move(-1)
+    else if (onMap()) {
+      if (pressed(12)) cluster.direction(0, -1)
+      else if (pressed(13)) cluster.direction(0, 1)
+      else if (pressed(14)) cluster.direction(-1, 0)
+      else if (pressed(15)) cluster.direction(1, 0)
+    } else if (pressed(12) || pressed(14)) active.move(-1)
     else if (pressed(13) || pressed(15)) active.move(1)
     padButtons = b
     return {}
@@ -900,6 +953,11 @@ function poll(dt: number) {
     return {}
   }
   if (result.open) {
+    // X is also Gather, so a late tap can land here too.
+    if (!resultReady()) {
+      padButtons = b
+      return {}
+    }
     if (pressed(1)) choose()
     else if (pressed(2)) advanceRound()
     else if (pressed(3)) restart()
@@ -929,7 +987,9 @@ function poll(dt: number) {
   padButtons = b
   const down = (a: string, b: string) => Number(held.has(a) || held.has(b))
   const x = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft')
-  const z = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')
+  // Running into a tunnel often leaves W held. Pressing S there means down.
+  const reverse = down('KeyS', 'ArrowDown')
+  const z = game.tunnel && reverse ? -1 : down('KeyW', 'ArrowUp') - reverse
   // Take both axes from one device so drift cannot bypass the stick dead zone.
   if (
     game.tick >= (resumeStick?.until ?? 0) ||
@@ -947,14 +1007,29 @@ function poll(dt: number) {
   const axis = (value: number) => Math.round(value * 64) / 64
   const forward = axis(move?.z ?? -(pad?.axes[1] ?? 0))
   if (!game.tunnel) forwardHeld = forward > 0.25
-  else if (forward < 0.25 || (device === 'touch' && Math.abs(touch.input.x) > 0.28)) forwardHeld = false
-  const opening = game.tunnel?.tube.walls[game.tunnel.next]?.opening
-  const sideways = opening === 'left' || opening === 'right'
+  else if (
+    (forward < 0.25 && !down('KeyW', 'ArrowUp')) ||
+    (device === 'touch' && Math.abs(touch.input.x) > 0.28)
+  )
+    forwardHeld = false
+  const wall = game.tunnel?.tube.walls[game.tunnel.next]
+  const steer = axis(move?.x ?? pad?.axes[0] ?? 0)
+  // W held since the entrance doesn't climb at a side gate, unless 07 is
+  // reaching for a packet or gold port up on that side.
+  const passed = !!wall && !wall.express && game.tunnel!.packet > game.tunnel!.next
+  const reaching = !!wall && !passed && wall.packet.y > 0 && steer * wall.packet.x > 0
+  // A tap latches Gather. Holding through the charge also lets the same
+  // press fire on release, across keyboard, controller and touch.
+  const heldNow = holdingGather(b)
+  if (!settings.holdGather && gatherHeld && !heldNow && game.drainingCoherence && game.coherence.popReady)
+    gatherOn = false
+  gatherHeld = heldNow
+  const sideways = (wall?.opening === 'left' || wall?.opening === 'right') && !reaching
   return {
-    x: axis(move?.x ?? pad?.axes[0] ?? 0),
-    z: forwardHeld && sideways ? 0 : forward,
+    x: steer,
+    z: forwardHeld && sideways && forward > 0 ? 0 : forward,
     jumpHeld: held.has(keys.jump) || !!b[0] || touch.input.jumpHeld,
-    gather: isGatherActive(b),
+    gather: settings.holdGather ? gatherHeld : gatherOn,
     brake: held.has(keys.brake) || !!b[6] || touch.input.brake,
     yaw: game.boss.active ? 0 : Math.round(view.yaw * 512) / 512,
   }
@@ -992,14 +1067,23 @@ function updateCoherence() {
     button.classList.toggle('charging', active)
     button.style.setProperty('--charge', (1 - fraction) * 100 + '%')
     button.style.setProperty('--signal', color)
-    hudText('gatherLabel', gathered ? (settings.holdGather ? 'Release' : 'Spread') : 'Gather')
+    const ready = game.drainingCoherence && popReady
+    const action = settings.holdGather || (ready && gatherHeld) ? 'Release' : ready ? 'Blast' : 'Spread'
+    hudText('gatherLabel', gathered ? action : 'Gather')
   }
 }
 function formationStatus() {
   const { stage, popReady, overheat } = game.coherence
   if (overheat > 0) return 'Cooling…'
-  if (game.hammer && popReady) return 'Spread · Hammer'
-  if (game.drainingCoherence && popReady) return stage === 'critical' ? 'Spread now!' : 'Warp Pop Ready'
+  if (game.glide) return 'Drones ' + game.glide.kills + '/' + game.glide.drones.length
+  if (game.drainingCoherence && popReady) {
+    const release = settings.holdGather || gatherHeld
+    if (stage === 'critical')
+      return release ? 'Release now!' : device === 'touch' ? 'Tap Blast!' : 'Tap ' + gatherKey + '!'
+    if (device === 'touch') return game.hammer ? 'Hammer Ready' : 'Warp Pop Ready'
+    return (release ? 'Release ' : 'Tap ') + gatherKey + (game.hammer ? ' · Hammer' : ' · Blast')
+  }
+  if (game.drainingCoherence && game.coherence.charge > 0) return 'Charging…'
   if (tutorial?.stage === 'rings') return '32 = 1 warp'
   if (game.overclock) return 'Overclock · ' + game.overclock.hits.size + '/' + game.overclock.strips.length
   if (game.split) return 'Warp Split'
@@ -1032,8 +1116,8 @@ function hud() {
       device !== 'keyboard',
       jumpKey,
       gatherKey,
-      isGatherActive(padButtons),
-      settings.holdGather,
+      settings.holdGather ? gatherHeld : gatherOn,
+      settings.holdGather || gatherHeld,
     )
     if (el('guideAction').textContent !== action || el('guideKey').textContent !== key) {
       el('guideProgress').textContent = '08 · Tutorial · ' + n + ' / 7'
@@ -1096,7 +1180,7 @@ function hud() {
     el('touchControls').classList.toggle('flying', !!run)
     el('touchControls').classList.toggle('routing', run?.tube.name === 'InfiniBand')
     el('jump').classList.toggle('charged', !!run?.loaded && !run.armed)
-    hudText('jumpLabel', run ? (run.armed ? 'Armed' : 'Boost') : 'Jump')
+    hudText('jumpLabel', run ? (run.armed ? 'Armed' : 'Boost') : game.glide ? 'Roll' : 'Jump')
   }
   const boss = game.boss
   const fork = !!pipe || !!game.split
@@ -1127,17 +1211,31 @@ function hud() {
     ) {
       tip = onSplitPad(game) ? [launch, 'Warp Split'] : ['← Warp Split', launch + ' on twin arrows']
       caption = tip[0] !== launch
-    } else if (flight && (game.glide || flight.startsWith('Gather'))) {
+    } else if (flight) {
       caption = true
-      tip = [
-        game.glide && game.glide.next === game.glide.gates.length - 1
-          ? 'Then ' + jumpKey + ' to roll'
-          : 'Glider',
-        game.glide ? flight : flight.replace('Gather + Jump', launch),
-      ]
+      const glide = game.glide
+      let label = 'Glider · Gather to fire'
+      if (glide) {
+        const gate = glide.gates[glide.next]
+        label = 'Landing'
+        if (gate) {
+          label = 'Gate ' + (glide.next + 1) + '/' + glide.gates.length
+          if (glide.next === glide.gates.length - 1)
+            label += device === 'touch' ? ' · Then tap Roll' : ' · Then ' + jumpKey + ' to roll'
+          else if (gate.fold) label += ' · Gather to fire'
+          else if (!glide.path.stunts.has(glide.next)) label += ' · Roll for a crystal'
+        }
+      }
+      const cue = glide
+        ? flight.replace('Jump to roll', device === 'touch' ? 'Roll' : jumpKey + ' to roll')
+        : flight.replace('Gather + Jump', launch)
+      tip = [label, cue]
     } else {
       const move = !storage.best && coach(game, device !== 'keyboard', jumpKey, gatherKey, device === 'touch')
-      tip = briefing(game, gatherKey, !!move && move[0].includes(jumpKey))
+      const lineUp = !!move && /^Steer|left|right/.test(move[1])
+      tip = briefing(game, gatherKey, !!move && move[0].includes(jumpKey), lineUp)
+      // Hopping straight ahead is no help if the next tile is off to one side.
+      if (tip?.[0] === 'Cache lines' && lineUp) tip = undefined
       caption = !!tip && tip[0] !== gatherKey && tip[0] !== 'Spread'
       if (!tip && move) tip = move
       if (!tip && !game.ride && !game.glide && game.breakers.hint) {
@@ -1146,11 +1244,28 @@ function hud() {
       }
     }
   }
+  const guards = game.encounters.foes
+  const room = game.course.syncs.find((s) => guards.armed.has(s.id) && !guards.opened.has(s.id))
+  const barrier = el('syncStatus')
+  barrier.hidden = !room || !!intro
+  if (room) {
+    const age = game.tick - guards.armed.get(room.id)!
+    const count = guards.list.filter((f) => !f.dead && f.spec.wave === room.id).length
+    hudText(
+      'syncCount',
+      room.duration
+        ? 'Clear or survive ' + Math.max(0, (room.duration - age) / HZ).toFixed(1) + 's'
+        : count
+          ? 'Defeat ' + count + (count === 1 ? ' enemy' : ' enemies')
+          : 'One more incoming',
+    )
+  }
   const chased = !!game.chase.active
   const alarm = el('wall')
   alarm.hidden = !chased
   if (chased) {
     const gap = Math.max(0, game.chase.gap(game))
+    hudText('pursuer', game.chase.active!.pursuer)
     hudText('wallGap', Math.round(gap) + ' m')
     tip = undefined
     alarm.classList.toggle('near', gap < 9)
@@ -1158,10 +1273,14 @@ function hud() {
     alarm.style.setProperty('--proximity', Math.max(0, 100 - Math.round(gap * 8)) + '%')
   }
   document.body.classList.toggle('chased', chased)
-  if (criticalUntil > game.tick) tip = undefined
+  // A hit message can wait for a cue that prevents the next fall.
+  const urgent =
+    !!tip &&
+    (tip[0].includes(jumpKey) || ['Memory banks', 'Sync barrier'].includes(tip[0]) || /decks$/.test(tip[1]))
+  if (criticalUntil > game.tick && !urgent) tip = undefined
   hudVisible(coaching, !!tip)
   if (tip) {
-    if (criticalUntil <= game.tick) toastUntil = 0
+    if (criticalUntil <= game.tick || urgent) toastUntil = 0
     coaching.classList.toggle('captioned', caption || tip[0].length > 9)
     hudText('cueLine', tip[1])
     const key = el('cueKey')
@@ -1207,7 +1326,7 @@ function hud() {
       !lastBossCue ||
       game.tick >= cueUntil ||
       (candidate.warning && !lastBossCue.warning) ||
-      /now!|Jump!|defeated|Parry ready/i.test(candidate.action + candidate.label) ||
+      /now!|Jump!|Dodge!|tap Gather|defeated|Parry ready/i.test(candidate.action + candidate.label) ||
       boss.charging
     ) {
       if (candidate.action !== lastBossCue?.action) cueUntil = game.tick + HZ * 0.6
@@ -1293,20 +1412,28 @@ function message(type: string, value: number) {
   if ((game.boss.active || game.tunnel || game.split) && (type === 'warpPop' || type === 'shuffle')) return
   const dropped = game.loose.some((q) => q.tick === game.tick)
   switch (type) {
+    case 'stunt':
+      return 'Barrel roll · Violet crystal!'
     case 'glideMiss':
       return 'Slowed · Wrong ' + (value ? 'wing shape' : 'side')
     case 'warpPop':
-      return 'Warp Pop! · Speed surge'
+      return 'Warp Pop! · Shockwave'
     case 'overheat':
       return 'Overheated · Cooling down'
     case 'parry':
       return game.boss.reversal === game.boss.age ? 'Sweep reversed!' : 'Parry! · Guard ready'
     case 'chase':
-      return 'Memory Wall · Steer left or right'
+      if (game.chase.active?.pursuer === 'Toxhop') return 'Toxhop · Dodge the poison'
+      return game.chase.active?.pursuer === 'Firehawk'
+        ? 'Firehawk · Dodge blocks and fire'
+        : 'Memory Wall · Steer left or right'
     case 'outrun':
-      return 'Outran the Memory Wall! · Shared Memory ×4'
+      if (game.chase.escape?.run.pursuer === 'Toxhop') return 'Escaped Toxhop! · Shared Memory ×4'
+      return game.chase.escape?.run.pursuer === 'Firehawk'
+        ? 'Escaped Firehawk! · Shared Memory ×4'
+        : 'Outran the Memory Wall! · Shared Memory ×4'
     case 'ambush':
-      return 'Sync barrier · Clear the wave'
+      return 'Sync barrier · Fight to open'
     case 'sync':
       return 'Synchronized! · Barrier open'
     case 'panic':
@@ -1315,8 +1442,10 @@ function message(type: string, value: number) {
       return game.boss.crewShield ? 'Overdrive · Thread shield ready' : 'OVERDRIVE!'
     case 'sidestep':
       return 'Dodged! · Flow up'
-    case 'matrix':
-      return 'Matrix hit! · Shared Memory ×' + value
+    case 'bonus':
+      return 'Amber lane! · 4 thread saves'
+    case 'memoryShield':
+      return 'Shield · Protects 4 threads on landings'
     case 'breaker':
       return 'Breaker ×' + value + ' · Shared Memory ×4'
     case 'decoy':
@@ -1380,7 +1509,8 @@ function message(type: string, value: number) {
     case 'catapult':
       return 'SM launch!'
     case 'slipstream':
-      return 'CUDA Stream!'
+      if (game.ride?.stream && game.streamRewards.has(game.ride.stream.id)) return 'CUDA Stream!'
+      return game.ride?.stream?.side === 1 ? 'Gold slide · Crystal' : 'Mint slide · 4 thread saves'
     case 'heat':
       return 'Thermal throttle · Slowed'
     case 'unlock':
@@ -1555,6 +1685,7 @@ function step(input: Input) {
       { type, value: type === 'wake' || type === 'regroup' ? game.lanes : value, source },
       game.p,
       view.yaw,
+      wallTickLength(game, settings.reduced),
     )
     view.signal(type, game.tick / HZ, game.p.z, value, game.p)
     if (type === 'strike' && game.boss.defeated) audio.play({ type: 'defeat', value: 1 })
@@ -1601,9 +1732,12 @@ function step(input: Input) {
       )
       // Make room for 08's explanation of the new attack.
       const changingAct = type === 'panic' || type === 'overdrive'
-      toastUntil = game.tick + Math.round(HZ * (changingAct && settings.dialogue ? 0.75 : 1.65))
+      const duration = game.glide ? 0.4 : changingAct && settings.dialogue ? 0.75 : 1.65
+      toastUntil = game.tick + Math.round(HZ * duration)
       if (notice.classList.contains('loss') || type === 'shared' || type === 'glideMiss')
-        criticalUntil = toastUntil
+        criticalUntil = Math.min(toastUntil, game.tick + Math.round(0.8 * HZ))
+      // Bring the next instruction straight back for the retry.
+      if (type === 'recover') criticalUntil = game.tick
     }
   }
 }
@@ -1674,19 +1808,7 @@ function frame(now: number) {
     requestAnimationFrame(frame)
     return
   }
-  if (paintLoading && (intro || settings.reduced)) {
-    // Let the browser paint the status before constructing a cold course.
-    paintLoading = false
-    time = now
-    requestAnimationFrame(frame)
-    return
-  }
   try {
-    if (!el('courseLoad').hidden) {
-      paintLoading = false
-      el('courseLoad').hidden = true
-      void view.warm(game.level).catch((error) => console.warn('Course preview unavailable', error))
-    }
     animate(now)
   } catch (error) {
     console.error(error)
@@ -1704,6 +1826,18 @@ function animate(now: number) {
     return
   }
   if (!title.open && !selector.open && !menu.open && !result.open) {
+    // Polling can launch a course too. Paint its artwork before building the scene.
+    if (!courseLoad.hidden) {
+      const paint = paintLoading && (intro || settings.reduced || tutorial)
+      paintLoading = false
+      if (paint) {
+        // Keep prompts and the race clock in sync even before the first 3D frame.
+        hud()
+        requestAnimationFrame(frame)
+        return
+      }
+      void view.warm(game.level).catch((error) => console.warn('Course preview unavailable', error))
+    }
     if (intro) {
       const move = direction(input)
       if (move.x || move.z) showIntro(false)
@@ -1720,9 +1854,17 @@ function animate(now: number) {
       requestAnimationFrame(frame)
       return
     }
-    const alpha = intro ? 1 : clock.advance(dt, () => step(input))
+    const alpha = intro
+      ? 1
+      : clock.advance(
+          dt,
+          () => step(input),
+          () => wallTickLength(game, settings.reduced),
+        )
     hud()
     view.render(game, settings, dt, alpha, tutorial ? undefined : storage.ghost, student, grid.reserve, intro)
+    canvas.style.visibility = ''
+    if (!courseLoad.hidden) courseLoad.hidden = true
     dialogue()
     audio.drive(game, settings.reduced)
     if (!intro && game.tick > HZ) view.adapt(dt)
@@ -1769,7 +1911,7 @@ async function boot() {
   requestAnimationFrame(frame)
 }
 boot().catch((error) => {
-  el('load').textContent = 'Unable to start'
+  el('load').hidden = true
   failure(
     canvas.getContext('webgl2')
       ? 'Game assets failed to load. Check your connection.'

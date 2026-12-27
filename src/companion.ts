@@ -3,6 +3,7 @@ import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
 import type { Style } from './panic.ts'
 import { foeNames } from './briefing.ts'
+import type { Foe, FoeKind } from './foes.ts'
 
 const greetings: Record<Level, string> = {
   hopper: 'Hey, 07! Let’s wake the crew!',
@@ -24,7 +25,7 @@ const greetings: Record<Level, string> = {
 const bosses: Record<Level, [string, string, string]> = {
   hopper: [
     'Deadlock! Stomp the cyan eye!',
-    'See the eye flash cyan?',
+    'Gold springs bounce us onto the eye!',
     'Jump before the slam. Stomp the eye!',
   ],
   volta: [
@@ -102,7 +103,7 @@ function tactic(g: Game, direct: boolean) {
 const panics: Record<Style, string> = {
   wave: 'It called for backup! Clear them out!',
   stampede: 'Let that bull hit the cores for us!',
-  rally: 'Gather on amber. Spread after each hit!',
+  relay: 'Grab the crystals! Jump for the high ones.',
   breakpoints: 'Stomp or Warp Pop when it turns mint!',
 }
 
@@ -134,6 +135,8 @@ export class Companion {
     if (this.until > g.tick && this.until < this.expires && !g.boss.active) this.until++
   }
   private line = ''
+  // What the line is about. It ends with its subject.
+  private about?: (g: Game) => boolean
   private style?: Style
   private misses = 0
   private hits = 0
@@ -145,21 +148,24 @@ export class Companion {
     this.retry = retry
   }
 
-  private say(g: Game, id: string, line: string) {
+  private say(g: Game, id: string, line: string, about?: (g: Game) => boolean) {
     this.seen.add(id)
     this.line = line
+    this.about = about
     this.expires = g.tick + HZ * 5
     this.until = g.tick + Math.round(HZ * (line.length > 30 ? 3 : 2.5))
   }
 
+  private near(g: Game, f: Foe, reach: number) {
+    if (f.dead || Math.abs(f.p.y - g.p.y) > 4 || (!g.boss.active && f.p.z < g.p.z - 2)) return false
+    return Math.hypot(f.p.x - g.p.x, f.p.z - g.p.z) < reach
+  }
   private enemy(g: Game) {
     let closest = 21
-    let advice
+    let advice: FoeKind | undefined
     for (const f of g.encounters.foes.list) {
-      if (f.dead || Math.abs(f.p.y - g.p.y) > 4 || (!g.boss.active && f.p.z < g.p.z - 2)) continue
-      const d = Math.hypot(f.p.x - g.p.x, f.p.z - g.p.z)
-      if (d >= closest) continue
-      closest = d
+      if (!this.near(g, f, closest)) continue
+      closest = Math.hypot(f.p.x - g.p.x, f.p.z - g.p.z)
       advice = f.kind
     }
     if (!advice || this.seen.has(advice)) return
@@ -168,6 +174,7 @@ export class Companion {
       g,
       advice,
       advice === 'miss' ? 'Warp Pop can clear the swarm!' : name + '! ' + move.replace('{gather}', 'Gather'),
+      (g) => g.encounters.foes.list.some((f) => f.kind === advice && this.near(g, f, 26)),
     )
   }
 
@@ -272,12 +279,13 @@ export class Companion {
             : g.halfpipe.style === 'sweep'
               ? 'Stay on the gold bank past the bot!'
               : 'Purple halfpipe! Ride the gold strips!',
+        (g) => (g.ground || g.anchor.id) === 'dispatch',
       )
   }
 
   message(g: Game, racing: boolean) {
     if (g.boss.charging) return bosses[g.level][0]
-    if (g.tick < this.until) return this.line
+    if (g.tick < this.until && (this.about?.(g) ?? true)) return this.line
     if (
       !g.boss.entered &&
       !g.tunnel &&

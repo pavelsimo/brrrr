@@ -77,7 +77,7 @@
 }
 
 /* Match the metallic cut in the logo without changing text metrics. */
-:is(#clusterTitle, #pickerTitle, #introName, #pauseTitle, #settingsTitle, #shopTitle, #verdict) {
+:is(#clusterTitle, #pickerTitle, #introName, #loadName, #pauseTitle, #settingsTitle, #shopTitle, #verdict) {
   color: transparent;
   background: linear-gradient(176deg, #fff 39%, #dff7ff 50%, #a9d8ff 51%, #fff 80%);
   background-clip: text;
@@ -94,7 +94,8 @@
 @media (forced-colors: active) {
   .screen h1,
   .screen h1 em,
-  #introName {
+  #introName,
+  #loadName {
     -webkit-text-fill-color: CanvasText;
   }
 }
