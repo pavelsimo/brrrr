@@ -486,7 +486,7 @@ export class View {
   private prepare(g: Game) {
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
-      art = stage(g.level, g.paths)
+      art = stage(g)
       if (!this.frog && g.course.chases.some((run) => run.pursuer === 'Toxhop')) {
         const frog = (this.frog = new Toxhop(this.scene))
         const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)

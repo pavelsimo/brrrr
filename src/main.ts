@@ -1534,6 +1534,10 @@ function message(type: string, value: number) {
     case 'checkpoint':
       if (game.anchor.id === 'dispatch')
         return {
+          wide: 'Overclock · Cross once through the S',
+          wall: 'Overclock · Hold the high wall',
+          rhythm: 'Overclock · Jump on the keys',
+          stairs: 'Overclock · Climb both shelves',
           carve: 'Overclock · Ride both banks',
           sweep: 'Overclock · Stay high past the bot',
           rollers: 'Overclock · Ride the hills',

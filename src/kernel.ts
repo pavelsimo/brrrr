@@ -173,7 +173,7 @@ export function extend(level: Level, course: Course) {
   // Patrol the valley under the strips. Use the same positions and
   // swept shell collision as regular Dropouts, including jump clears.
   const pipe = new Overclock({ level, course: { terrain } })
-  if (pipe.style === 'slalom' || pipe.style === 'sweep') {
+  if (pipe.style === 'slalom' || pipe.style === 'sweep' || pipe.style === 'wall') {
     for (const d of pipe.style === 'slalom' ? [22, 44] : [32]) {
       extra.enemies.push({
         kind: 'dropout',

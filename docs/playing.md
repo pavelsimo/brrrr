@@ -153,7 +153,14 @@ Lean in the direction of the gold arrows as you pass them to boost. You can also
 
 ### Overclock
 
-Follow the gold arrows. On Tesla, Hopper and Pascal, carve across the halfpipe from one bank to the other. Kepler, Fermi and Turing add rolling hills. On Volta, Rubin and Blackwell, ride the same bank around the bend to avoid the Dropout. On Ampere, Maxwell and Ada, weave between two Dropouts as you change banks. Tap **Jump** on a wall to cut across the bend. Aim to touch down on the next strip.
+Follow the gold arrows. Tap **Jump** on a wall to cut across a bend and aim for the next strip.
+
+- **Tesla** has a wide S. Ride left, cross to the right bank once, then steer back to the middle.
+- **Volta** has a tall outer wall. Hold right through both high strips to pass above the Dropout.
+- **Fermi** has three hills. Tap **Jump** on each set of lit piano keys and land on gold. Rolling over a landing strip skips its boost. You can still jump on the next set of keys.
+- **Pascal** has two shelves. Climb the left bank, stay up for the second strip on that side, then return to the center.
+
+On Hopper, carve from one bank to the other. Kepler and Turing add rolling hills. On Rubin and Blackwell, ride the same bank around the bend to avoid the Dropout. On Ampere, Maxwell and Ada, weave between two Dropouts as you change banks.
 
 Each strip gives you a boost. The first time you hit a strip you also earn crystals and wake or revive up to two threads. Hit all four in one run to refill **Shared Memory**. The ramp launches you automatically. Steer in the air to line up with the checkpoint ring.
 

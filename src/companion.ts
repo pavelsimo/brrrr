@@ -274,11 +274,16 @@ export class Companion {
         'fork',
         g.splitRoute && !g.splitUsed && g.lanes > 1
           ? 'Twin arrows on the left! Let’s split!'
-          : g.halfpipe.style === 'slalom'
-            ? 'Dodge the bots! Cross between strips.'
-            : g.halfpipe.style === 'sweep'
-              ? 'Stay on the gold bank past the bot!'
-              : 'Purple halfpipe! Ride the gold strips!',
+          : {
+              wide: 'Left bank, then right! Follow the gold.',
+              carve: 'Purple halfpipe! Ride the gold strips!',
+              slalom: 'Dodge the bots! Cross between strips.',
+              sweep: 'Stay on the gold bank past the bot!',
+              rollers: 'Purple halfpipe! Ride the gold strips!',
+              wall: 'Hold right! Ride high above the bot.',
+              rhythm: 'Jump on the lit keys! Land on gold.',
+              stairs: 'Climb both shelves on the left!',
+            }[g.halfpipe.style],
         (g) => (g.ground || g.anchor.id) === 'dispatch',
       )
   }

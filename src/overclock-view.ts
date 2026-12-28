@@ -1,12 +1,51 @@
 import * as T from 'three'
 import { add, batch, black, box, bright, hoop, steel } from './geometry.ts'
-import type { Overclock } from './overclock.ts'
+import { rim, takeoffKey, type Overclock } from './overclock.ts'
 import type { Game } from './sim.ts'
 import { HZ } from './course.ts'
 
 const gold = bright(0xffbb39, 2)
 const samplesPerMetre = 4
-const rim = 5.5
+
+// Paint in road coordinates. The piano keys mark takeoff, gold always marks contact.
+const patterns = {
+  wide: `
+    col+=cyan*line(x-.44,.055)*.46;
+    col+=violet*smoothstep(2.,5.,x)*.28;
+  `,
+  wall: `
+    float high=smoothstep(.15,3.,lane.x);
+    col+=high*(violet*.36+cyan*line(mod(d+lane.x*1.25,3.)-1.5,.32)*.45);
+    col+=cyan*line(lane.x-2.42,.09)*.8;
+  `,
+  rhythm: `
+    float key=0.;
+    for(int i=1;i<4;i++) key=max(key,line(d-(pads[i].x-${takeoffKey.lead.toFixed(1)}),${takeoffKey.half.toFixed(1)}));
+    float tooth=mod(d,1.5);
+    float ivory=line(tooth-.75,.66)*line(x-4.,1.);
+    float ebony=line(mod(d,4.5)-1.5,.4)*line(x-4.5,.55);
+    col=mix(col,cyan*(.28+key*.55),ivory*(1.-ebony));
+    col+=key*line(x,2.95)*cyan*(.12+.65*line(mod(d+.55*x,2.)-1.,.15));
+  `,
+  stairs: `
+    float shoulder=line(lane.x+1.5,1.05);
+    col+=shoulder*violet*(.17+.54*line(mod(d-lane.x*1.2,2.4)-1.2,.52));
+    col+=cyan*line(lane.x+2.67,.08)*.85;
+    col+=violet*line(lane.x+3.99,1.22)*.27;
+  `,
+  rollers: `
+    float beats=length(vec2(x,mod(d,9.)-4.5));
+    col+=cyan*line(mod(beats-clock,1.5)-.75,.074)*.19;
+  `,
+  slalom: `
+    float guide=mix(pads[0].z,pads[1].z,smoothstep(6.,19.,d));
+    guide=mix(guide,pads[2].z,smoothstep(22.,41.,d));
+    guide=mix(guide,pads[3].z,smoothstep(45.,60.,d));
+    col+=cyan*line(lane.x-guide,.09)*.5;
+  `,
+  sweep: 'col+=cyan*line(mod(d+x*.9-clock*6.,6.)-3.,.11)*.23;',
+  carve: 'col+=cyan*line(x-.45,.065)*.34;',
+}
 
 // Cross sections are sampled more finely on the steep walls. The track UVs
 // are in simulation units so the lit strips line up with their contact areas.
@@ -71,22 +110,7 @@ function road(pipe: Overclock) {
         float gloss=pow(max(0.,dot(reflect(-normalize(eye),N),normalize(vec3(.25,.68,-.66)))),12.);
         float edge=smoothstep(2.2,5.5,x);
         vec3 col=vec3(.016,.019,.04)+rail*(.038+.18*edge);
-        ${
-          pipe.style === 'rollers'
-            ? `
-            float beats=length(vec2(x,mod(d,9.)-4.5));
-            col+=cyan*line(mod(beats-clock,1.5)-.75,.074)*.19;`
-            : pipe.style === 'slalom'
-              ? `
-            float guide=mix(pads[0].z,pads[1].z,smoothstep(6.,19.,d));
-            guide=mix(guide,pads[2].z,smoothstep(22.,41.,d));
-            guide=mix(guide,pads[3].z,smoothstep(45.,60.,d));
-            col+=cyan*line(lane.x-guide,.09)*.5;`
-              : pipe.style === 'sweep'
-                ? `
-            col+=cyan*line(mod(d+x*.9-clock*6.,6.)-3.,.11)*.23;`
-                : `col+=cyan*line(x-.45,.065)*.34;`
-        }
+        ${patterns[pipe.style]}
         col+=vec3(.08,.095,.2)*gloss;
         // Recessed panel seams, lane dots, twin illuminated rails.
         col*=1.-.55*max(line(mod(d+2.,4.)-2.,.035),line(x-2.7,.03));
@@ -181,6 +205,32 @@ export function overclockArt(root: T.Group, pipe: Overclock, mintX?: number) {
     add(trim, new T.Mesh(rail(pipe, side, channel), black))
     add(trim, new T.Mesh(rail(pipe, side, guide, 0, 56), violet))
     add(trim, new T.Mesh(rail(pipe, side, guide, 56), gold))
+  }
+  // Keep the high bank open. Fins trace Volta's outer arc and stacked
+  // light bars mark the height of each Pascal shelf.
+  if (pipe.style === 'wall' || pipe.style === 'stairs') {
+    for (const [i, strip] of pipe.strips.slice(1, 3).entries()) {
+      for (let d = strip.start; d <= strip.end; d += 2.5) {
+        const x = pipe.center(d) + pipe.side * (rim + 0.4)
+        const y = pipe.floor(d, pipe.side * rim)
+        const z = -pipe.start - d
+        const rows = pipe.style === 'wall' ? 1 : i + 1
+        const height = pipe.style === 'wall' ? 2.6 : rows * 0.72
+        box(trim, steel, 0.55, height + 1, 1.15, x, y + (height - 1) / 2, z)
+        for (let j = 0; j < rows; j++) box(trim, ice, 0.64, 0.34, 1.22, x, y + height - j * 0.72, z)
+      }
+    }
+  }
+  if (pipe.style === 'rhythm') {
+    for (const [i, strip] of pipe.strips.slice(1).entries()) {
+      const d = strip.start - takeoffKey.lead
+      for (const side of [-1, 1]) {
+        const x = pipe.center(d) + side * (rim + 0.4)
+        const y = pipe.floor(d, side * rim)
+        box(trim, steel, 0.55, 3.8, 0.68, x, y + 0.9, -pipe.start - d)
+        for (let j = 0; j <= i; j++) box(trim, ice, 0.72, 0.38, 0.84, x, y + 2.8 - j * 0.67, -pipe.start - d)
+      }
+    }
   }
   // Leave the launch and the airborne transfer clear of the track furniture.
   for (let d = 18; d <= 54; d += 9) {

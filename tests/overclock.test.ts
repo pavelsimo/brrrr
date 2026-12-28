@@ -20,6 +20,7 @@ for (const level of levels) {
     const pipe = g.halfpipe
     const chain = new Chain()
     const hits: number[] = []
+    const keys = level === 'fermi' ? [7, 25, 43] : []
     let apex = 0,
       launches = 0,
       crystals = 0
@@ -28,7 +29,9 @@ for (const level of levels) {
       const first = Math.sign(pipe.strips[1].x)
       const second = Math.sign(pipe.strips[2].x)
       const x = d < 6 ? 0 : d < 22 ? first : d < 45 ? second : d < 52 ? -second : 0
-      g.step({ z: 1, x })
+      const jump = keys.length > 0 && d >= keys[0]
+      if (jump) keys.shift()
+      g.step({ z: 1, x, jump })
       chain.update(g)
       if (pipe.flight) apex = Math.max(apex, g.p.y - pipe.flight.from.y)
       for (const e of g.events) {
@@ -56,6 +59,54 @@ for (const level of levels) {
     assert.ok(g.v.z > speed)
   })
 }
+
+test('Tesla crosses a shallow S while Volta holds the high outside wall', () => {
+  const s = approach('tesla').halfpipe
+  assert.ok(s.center(21) < s.entry.x - 8 && s.center(43) > s.entry.x + 8)
+  assert.ok(s.floor(21, 4) - s.floor(21, 0) < 1.5)
+  assert.ok(s.strips[1].x < 0 && s.strips[2].x > 0)
+
+  const wall = approach('volta').halfpipe
+  assert.ok(wall.center(32) > wall.entry.x + 15)
+  assert.ok(wall.floor(32, 4) - wall.floor(32, -4) > 4)
+  assert.ok(wall.bank(32, 4) > Math.PI / 3)
+  assert.ok(wall.strips[1].x > 3 && wall.strips[2].x > 3)
+})
+
+test('Pascal climbs two left shelves with a flat riding line and a steep shoulder', () => {
+  const pipe = approach('pascal').halfpipe
+  let last = pipe.entry.y
+  for (const strip of pipe.strips.slice(1, 3)) {
+    const d = (strip.start + strip.end) / 2
+    const y = pipe.floor(d, strip.x)
+    assert.ok(strip.x < -3 && y > last + 7)
+    assert.ok(y > pipe.floor(d, 0) + 2)
+    assert.ok(Math.abs(pipe.bank(d, strip.x)) < 0.4)
+    assert.ok(pipe.bank(d, -1.5) < -0.8)
+    last = y
+  }
+})
+
+test('Fermi rewards each downslope landing, even after coasting through a missed key', () => {
+  for (const timing of [-2.5, 0, 2.5]) {
+    const g = approach('fermi')
+    const pipe = g.halfpipe
+    const keys = [25 + timing, 43 + timing]
+    while (g.ground !== 'join1') {
+      const d = g.p.z - pipe.start
+      const jump = keys.length > 0 && d >= keys[0]
+      if (jump) keys.shift()
+      g.step({ z: 1, jump })
+      if (d > 4 && g.events.some((e) => e.type === 'strip')) {
+        assert.ok(g.events.some((e) => e.type === 'land'))
+        assert.ok(pipe.floor(d + 0.1, 0) < pipe.floor(d, 0))
+      }
+      assert.ok(g.tick < 700)
+    }
+    assert.deepEqual([...pipe.hits], [0, 2, 3])
+    assert.equal(g.shared, 0)
+  }
+})
 
 test('jumping off a bank lets 07 cut across the bowl and ride the other wall', () => {
   const g = approach()

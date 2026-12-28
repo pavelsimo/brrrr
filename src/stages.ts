@@ -6,8 +6,8 @@ import { railArt, skyline } from './rail-view.ts'
 import { ribbon, skyway } from './skyways.ts'
 import * as T from 'three'
 import { barrierArt, guide, slab } from './board.ts'
-import { courses, type Level } from './levels.ts'
-import type { FlightPath } from './glide.ts'
+import type { Level } from './levels.ts'
+import type { Game } from './sim.ts'
 import {
   add,
   box,
@@ -124,9 +124,8 @@ function pedestal(g: T.Group, level: Level, x: number, y: number, z: number, r: 
   }
 }
 
-export function stage(level: Level, flights: readonly FlightPath[]) {
-  const course = courses[level],
-    root = new T.Group(),
+export function stage({ level, course, paths: flights, halfpipe }: Game) {
+  const root = new T.Group(),
     g = add(root, new T.Group())
   const volta = level === 'volta',
     ampere = level === 'ampere'
@@ -294,6 +293,8 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
         box(g, j % 4 ? low : lit, 0.14, 0.12, 2.1, sign * 26.8, top - 2 * j - 1, -z)
       }
       if (volta) {
+        // Leave the outer wall and the chase camera clear through the apex.
+        if (halfpipe.edge(sign, z, 11) + 4 > Math.abs(x)) continue
         // Copper windings sit on a forest of porcelain insulators.
         drum(g, paint, 2.68, top + 17, 0, 24).position.set(x, (top - 17) / 2, -z)
         for (let j = 0; j < 7; j++)

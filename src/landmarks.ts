@@ -121,7 +121,7 @@ export function motherboard(g: T.Group, game: Game) {
     // Allow room for the entire crossing including its alternate paths.
     const edge = game.course.terrain.reduce(
       (max, q) => (Math.abs(q.z - at) < 20 ? Math.max(max, side * q.x + (q.w ? q.w / 2 : q.r)) : max),
-      Math.max(12, railEdge(game.course.rails, side, at, 10) + 1.5),
+      Math.max(12, game.halfpipe.edge(side, at, 7), railEdge(game.course.rails, side, at, 10) + 1.5),
     )
     component(g, game, side * (edge + 7), s.y - 2, -at, board, lamp)
   }
