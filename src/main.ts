@@ -1426,7 +1426,7 @@ function message(type: string, value: number) {
       if (game.chase.active?.pursuer === 'Toxhop') return 'Toxhop · Dodge the poison'
       return game.chase.active?.pursuer === 'Firehawk'
         ? 'Firehawk · Dodge blocks and fire'
-        : 'Memory Wall · Steer left or right'
+        : 'Memory Wall · Steer clear of bolts'
     case 'outrun':
       if (game.chase.escape?.run.pursuer === 'Toxhop') return 'Escaped Toxhop! · Shared Memory ×4'
       return game.chase.escape?.run.pursuer === 'Firehawk'

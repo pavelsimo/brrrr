@@ -4,9 +4,9 @@ import test from 'node:test'
 import { Box3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { fireRain, poison } from '../src/chase.ts'
+import { fireRain, poison, shock } from '../src/chase.ts'
 import { HZ, type Point } from '../src/course.ts'
-import { courses, levels } from '../src/levels.ts'
+import { courses } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 
 test('the compressed Firehawk retains its pivots and spans both sides of the runway', async () => {
@@ -43,21 +43,17 @@ test('Toxhop retains its throat, eyes, legs and suction pad pivots in the runtim
   assert.ok(box.max.x - box.min.x > courses.rubin.chases[0].runway.w!)
 })
 
-test('other pursuits keep their Memory Wall', () => {
-  for (const level of levels)
-    if (level !== 'ampere' && level !== 'rubin') {
-      for (const run of courses[level].chases) {
-        assert.equal(run.pursuer, 'Memory Wall', level)
-        assert.equal(run.shots.length, 0)
-      }
-    }
-})
-
 for (const [level, pursuer, shot, launch, land, count] of [
+  ['tesla', 'Memory Wall', shock, 'wallBolt', 'wallShock', 4],
+  ['maxwell', 'Memory Wall', shock, 'wallBolt', 'wallShock', 8],
+  ['turing', 'Memory Wall', shock, 'wallBolt', 'wallShock', 7],
+  ['blackwell', 'Memory Wall', shock, 'wallBolt', 'wallShock', 7],
+  ['ada', 'Memory Wall', shock, 'wallBolt', 'wallShock', 8],
   ['ampere', 'Firehawk', fireRain, 'firefall', 'firestrike', 7],
   ['rubin', 'Toxhop', poison, 'spit', 'splat', 6],
 ] as const) {
-  test(pursuer + ' destroys the road and restores it after a checkpoint restart', () => {
+  const name = pursuer + ' on ' + level
+  test(name + ' destroys the road and restores it after a checkpoint restart', () => {
     const g = new Game(level)
     const [run] = g.course.chases
     assert.equal(run.pursuer, pursuer)
@@ -80,18 +76,18 @@ for (const [level, pursuer, shot, launch, land, count] of [
     assert.equal(g.chase.active, undefined)
   })
 
-  test(pursuer + '’s five attacks give warning and leave a route to each next ring', () => {
+  test(name + ' gives warning and leaves a route to each next ring', () => {
     const g = new Game(level)
     const [run] = g.course.chases
     const rings = g.course.rings.filter((q) => q.z >= run.z && q.z < run.end)
     const strikes = new Set(run.shots.map((q) => q.z))
-    assert.equal(strikes.size, 5)
+    assert.equal(strikes.size, rings.length - 1)
     assert.equal(run.shots.length, count)
     assert.ok(run.shots[0].z - shot.warning >= run.z + 13.3)
     for (const q of run.shots) {
       const next = rings.find((r) => r.z > q.z)!
       assert.ok(Math.abs(q.x - next.x) > shot.radius)
-      assert.ok(rings.every((r) => Math.abs(q.z - r.z) > 8))
+      assert.ok(rings.every((r) => Math.abs(q.z - r.z) > (pursuer === 'Memory Wall' ? 5 : 8)))
     }
     g.p = { x: run.x, y: run.y, z: run.z + 0.05 }
     g.land(run.start)
@@ -118,7 +114,7 @@ for (const [level, pursuer, shot, launch, land, count] of [
     assert.equal(impacts, run.shots.length)
   })
 
-  test(pursuer + ' hazards hit once per pass, respect protection and rearm on retry', () => {
+  test(name + ' hazards hit once per pass, respect protection and rearm on retry', () => {
     const g = new Game(level)
     const [run] = g.course.chases
     const [q] = run.shots

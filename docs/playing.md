@@ -203,7 +203,7 @@ On Ampere, Rubin, Fermi, Maxwell, Pascal and Ada, choose a side before the downh
 
 ## Outrun the Memory Wall, Firehawk and Toxhop
 
-On Tesla, Maxwell, Turing, Blackwell and Ada Lovelace, a wall of memory wakes up behind you. Two other pursuers destroy the runway as they chase you.
+On Tesla, Maxwell, Turing, Blackwell and Ada Lovelace, the **Memory Wall** fires electric bolts as it tears up the runway. Yellow lightning symbols mark where the bolts will land. Steer toward the next ring as soon as you pass the blocks. If two lanes light up, take the unmarked lane. A shock slows 07 and costs up to four threads.
 
 On Ampere, **Firehawk** burns the deck. Watch for red circles with an exclamation mark. Fireballs land there and leave burning patches. Steer toward the next ring as soon as you clear each row of blocks. When both outside lanes light up, take the middle. A hit slows 07 and costs up to four threads.
 

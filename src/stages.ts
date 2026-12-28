@@ -153,7 +153,7 @@ export function stage(level: Level, flights: readonly FlightPath[]) {
       box(g, black, r * 2.15, 0.18, 0.21, x, y + 0.035 * r, -z).rotation.y = (i * tau) / 12
     }
   }
-  const pursuit = course.chases.find((q) => q.pursuer !== 'Memory Wall')
+  const [pursuit] = course.chases
   const breakawayDeck = pursuit && new BreakawayDeck(root, pursuit, neon)
   for (const s of course.terrain) {
     if (breakawayDeck?.replace(s)) continue

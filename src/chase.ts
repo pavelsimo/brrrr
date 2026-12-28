@@ -15,6 +15,12 @@ const head = 11
 // Distances ahead of the pilot. A speed loss buys time to read the next drop.
 export const fireRain = { warning: 23, descent: 16, impact: 5.5, radius: 1.65 }
 export const poison = { warning: 23, descent: 19, impact: 6.5, radius: 1.88 }
+export const shock = { warning: 21, descent: 17, impact: 5.75, radius: 1.55 }
+const attacks = {
+  'Memory Wall': { ...shock, launch: 'wallBolt', land: 'wallShock' },
+  Firehawk: { ...fireRain, launch: 'firefall', land: 'firestrike' },
+  Toxhop: { ...poison, launch: 'spit', land: 'splat' },
+}
 
 export class Chase {
   active?: ChaseSpec
@@ -46,14 +52,12 @@ export class Chase {
     p.z += v.z / HZ
     g.land(p.z < runway.z - runway.d! / 2 ? start : runway)
     g.encounters.hazards.touch(g, p.y)
-    const toxic = pursuer === 'Toxhop'
-    const { descent, impact, radius } = toxic ? poison : fireRain
+    const { descent, impact, radius, launch, land } = attacks[pursuer]
     for (const q of shots) {
       const distance = q.z - p.z
       if (distance > descent || distance < -radius) continue
-      if (q.z - previous > descent) g.events.push({ type: toxic ? 'spit' : 'firefall', value: 0, source: q })
-      if (distance <= impact && q.z - previous > impact)
-        g.events.push({ type: toxic ? 'splat' : 'firestrike', value: 0, source: q })
+      if (q.z - previous > descent) g.events.push({ type: launch, value: 0, source: q })
+      if (distance <= impact && q.z - previous > impact) g.events.push({ type: land, value: 0, source: q })
       if ((q.x - p.x) ** 2 + distance ** 2 < radius ** 2) g.encounters.hazards.strike(g, q)
     }
     g.after()
@@ -95,7 +99,7 @@ export class Chase {
     // shutter costs about two metres of the starting lead.
     this.z += (speed + 0.43 + Math.max(0, gap - head)) / HZ
     // A hit knocks the pursuer back. Destroyed panels must stay down.
-    if (this.active.pursuer !== 'Memory Wall') this.destroyedZ = Math.max(this.destroyedZ, this.z)
+    this.destroyedZ = Math.max(this.destroyedZ, this.z)
     if (gap > 1.4 || g.tick - this.caught < HZ) return
     // The first bites strip the crew. A solo pilot goes back to the checkpoint.
     if (g.lanes === 1 && !g.armored && !g.clone) {

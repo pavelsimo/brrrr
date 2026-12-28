@@ -9,6 +9,7 @@ import { coreRadius, cores, openTicks } from './panic.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
+import { WallBolts } from './wall-bolts.ts'
 import { armour, finish, flightParts, hazardPaint, turretParts } from './malware.ts'
 import { CacheMisses } from './cache-misses.ts'
 import { Gun, Scoreboards } from './scoreboard.ts'
@@ -147,6 +148,7 @@ export class Threats {
   private jaws: T.Object3D[] = []
   private scanners = add(this.root, new T.Group())
   private rails = scanRails(this.scanners)
+  private bolts = new WallBolts(this.root)
   private gates: ReturnType<Threats['gate']>[] = []
   private decks = new Map<string, { root: T.Group; update: ReturnType<typeof deckMachines> }>()
   private arena = new T.Group()
@@ -476,6 +478,7 @@ export class Threats {
     if (decks?.root.visible) decks.update(g, reduced ? 0 : t, air)
 
     this.chase(g, t, reduced, pilotZ)
+    this.bolts.update(g, pilotZ, reduced, low)
     this.fight(g, t, reduced, low)
   }
 

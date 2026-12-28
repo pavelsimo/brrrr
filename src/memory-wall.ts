@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { add, box, drum, tau } from './geometry.ts'
 import type { Game } from './sim.ts'
+import { scanRail } from './wall-bolts.ts'
 
 // These are bake inputs. Use the same finishes as the smaller malware rigs.
 function coat(name: string, color: number) {
@@ -470,7 +471,7 @@ export function scanRails(parent: T.Group) {
       #include <colorspace_fragment>
     }`,
   })
-  for (const s of [-1, 1]) add(parent, new T.Mesh(geo, mat), s * 10.15, 1.15, 8)
+  for (const s of [-1, 1]) add(parent, new T.Mesh(geo, mat), s * scanRail.x, scanRail.y, 8)
   // Broken strips of red light catch the grating beside the feed rollers.
   const wash = new T.ShaderMaterial({
     uniforms: mat.uniforms,

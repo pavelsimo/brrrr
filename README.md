@@ -40,7 +40,7 @@ In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 
 ## The hardware fights back
 
-Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. Outrun the [Memory Wall](docs/playing.md#outrun-the-memory-wall-firehawk-and-toxhop) on Tesla, dodge Firehawk’s fireballs on Ampere and steer clear of Toxhop’s poison on Rubin. Follow the rings by steering left and right.
+Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. Dodge the [Memory Wall](docs/playing.md#outrun-the-memory-wall-firehawk-and-toxhop)’s electric bolts on Tesla, Firehawk’s fireballs on Ampere and Toxhop’s poison on Rubin. Follow the rings by steering left and right.
 
 [Six enemies](docs/playing.md#enemies) each need a different answer. Sidestep an Interrupt, bat a Scoreboard's packet back at it, or stomp a Memory Leak before it grows. Bring eight threads into the later [boss acts](docs/playing.md#three-acts) to form a shield and turn Warp Pop into a hammer.
 

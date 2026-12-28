@@ -345,33 +345,33 @@ export function stageAct(
         ada: [-1, 0, 1, -1, 1, 0, -1, 1],
       }
       const pattern = lanes[level]!
+      const pursuer = level === 'ampere' ? 'Firehawk' : level === 'rubin' ? 'Toxhop' : 'Memory Wall'
+      // The Wall's later courses have as little as 14 m between shutters.
+      const spacing = 98 / (pattern.length - 1)
+      const offset = {
+        Firehawk: 10.8,
+        Toxhop: 11.4,
+        'Memory Wall': Math.min(11.5, spacing * 0.6),
+      }[pursuer]
       const shots: Point[] = []
       const start = road(0, 8, 34, 13)
       const runway = road(0, 34, 148, 13)
       pattern.forEach((lane, i) => {
-        const z = 34 + (i * 98) / (pattern.length - 1)
+        const z = 34 + i * spacing
         ring(lane * 3.8, z)
-        // Strike the lane just vacated, halfway to the next row. The two
-        // later crossfires leave the centre ring's approach clear.
-        if (level === 'ampere' && i + 1 < pattern.length) {
-          const strike = z + 10.8
-          shots.push(at(lane * 3.8, strike))
-          if (i >= 2 && pattern[i + 1] === 0) shots.push(at(-lane * 3.8, strike))
-        }
-        // Toxhop spits down the open lane. When two gates line up,
-        // split the shot around the player so holding course pays off.
-        if (level === 'rubin' && i + 1 < pattern.length) {
-          const strike = z + 11.4
-          if (lane === pattern[i + 1]) shots.push(at(0, strike), at(-lane * 3.8, strike))
-          else shots.push(at(lane * 3.8, strike))
-        }
+        // Hit the lane just vacated. Split around aligned gates, or cover
+        // both sides on later approaches to the centre ring.
+        const next = pattern[i + 1]
+        const split = lane === next || (tier > 1 && pursuer !== 'Toxhop' && i >= 2 && next === 0)
         for (const other of [-1, 0, 1]) {
           if (other !== lane) block(other * 3.8, z, tier === 3 && i % 2 ? 0.65 : 0)
+          if (next !== undefined && other !== next && (split || other === lane))
+            shots.push(at(other * 3.8, z + offset))
         }
       })
       c.chases.push({
         ...at(0, 8),
-        pursuer: level === 'ampere' ? 'Firehawk' : level === 'rubin' ? 'Toxhop' : 'Memory Wall',
+        pursuer,
         shots,
         start,
         runway,

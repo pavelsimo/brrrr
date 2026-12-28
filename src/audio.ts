@@ -509,6 +509,14 @@ export class Audio {
       for (const beat of [0, 0.18, 0.36]) this.tone(low * 8, 0.14, 0.11, 'square', t + beat, low * 6)
       this.tone(1760, 0.6, 0.06, 'sawtooth', t + 0.5, 220)
     }
+    if (type === 'wallBolt') {
+      this.tone(245, 0.23, 0.065, 'sawtooth', t, 1220)
+      this.tone(810, 0.39, 0.07, 'triangle', t + 0.08, 190)
+    }
+    if (type === 'wallShock') {
+      this.tone(165, 0.24, 0.17, 'sine', t, 42)
+      this.tone(1180, 0.12, 0.05, 'square', t, 98)
+    }
     if (type === 'spit') {
       this.tone(106, 0.24, 0.18, 'triangle', t, 508)
       this.tone(352, 0.26, 0.098, 'sine', t + 0.06, 1060)
