@@ -42,6 +42,8 @@ try {
   const page = await browser.newPage({
     viewport: gpu ? { width: 1440, height: 900 } : { width: 800, height: 500 },
   })
+  // On CI, software rendering can delay the next DOM read by over 30s after a long advance.
+  if (process.env.CI && !gpu) page.setDefaultTimeout(120_000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (res) => {
