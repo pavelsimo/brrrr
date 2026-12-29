@@ -154,12 +154,14 @@ export function extend(level: Level, course: Course) {
     const id = String(i)
     if (section === 'forkL' || section === 'forkR') {
       const side = section === 'forkL' ? -1 : 1
+      const glider = level === 'fermi' || level === 'maxwell'
       terrain.push(
         // Flat entry collider only. The halfpipe handles contact after entry.
-        rect('mask' + id, x - side * 1.5, z + 15, y, 12.4, 14),
-        rect('uniform' + id, x + side * 7, z + 24, y, 4.6, 32),
+        rect('mask' + id, x - side * (glider ? 2.5 : 1.5), z + 15, y, glider ? 10.4 : 12.4, 14),
+        rect('uniform' + id, x + side * (glider ? 6 : 7), z + 24, y, glider ? 5.6 : 4.6, 32),
       )
-      powers.push({ kind: 'clone', x: x + side * 6.2, z: z + 8, y: y + 1 })
+      // Tesla's mint branch rewards a clean landing with shared memory.
+      if (level !== 'tesla') powers.push({ kind: 'clone', x: x + side * 6.2, z: z + 8, y: y + 1 })
     } else if (section === 'drop') {
       y -= 18
       links.push([checkpoints.at(-1)!, 'join' + id, -10])

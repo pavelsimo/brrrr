@@ -4,14 +4,14 @@ import { HZ, highway } from '../src/course.ts'
 import { Bot } from '../src/encounters.ts'
 import { inBlast } from '../src/foes.ts'
 import { Game } from '../src/sim.ts'
-import { capacity, overheatCooldown } from '../src/coherence.ts'
+import { capacity } from '../src/coherence.ts'
 import { frames } from './routes.ts'
 
 function advance(game: Game, ticks: number, gather = true) {
   for (let i = 0; i < ticks; i++) game.step({ gather })
 }
 
-test('Thermal Overclock charges Warp Pop on hold and safely blows off at redline without losing threads', () => {
+test('Gather charges Warp Pop and releasing early keeps the crew together', () => {
   const g = new Game()
   advance(g, HZ)
   assert.equal(g.tick, 0)
@@ -26,14 +26,82 @@ test('Thermal Overclock charges Warp Pop on hold and safely blows off at redline
   assert.equal(g.warpPops, 1)
   assert.ok(g.warpPopBoost > 0.9)
   assert.equal(g.lanes, 4)
+})
 
-  // Holding all the way to redline triggers a safe thermal blow-off (zero silent thread deletion).
-  advance(g, capacity + 2, true)
-  assert.ok(g.coherence.overheat > 0)
-  assert.equal(g.coherence.stage, 'overheat')
+test('heat warns, sheds one thread per second and leaves a single rescue after Warp Pop', () => {
+  const g = new Game('tesla')
+  g.tick = 1
+  advance(g, Math.round(3.4 * HZ))
+  assert.equal(g.coherence.stage, 'unstable')
+  assert.ok(g.events.some((e) => e.type === 'heatWarning'))
+  advance(g, Math.round(0.9 * HZ))
+  assert.equal(g.coherence.stage, 'critical')
+  advance(g, g.coherence.remaining - 1)
   assert.equal(g.lanes, 4)
-  advance(g, overheatCooldown + 2, false)
+  advance(g, 1)
+  assert.equal(g.coherence.stage, 'overheat')
+  assert.ok(g.events.some((e) => e.type === 'overheat'))
+  assert.equal(g.lanes, 3)
+  advance(g, HZ - 1)
+  assert.equal(g.lanes, 3)
+  advance(g, 1)
+  assert.equal(g.lanes, 2)
+  assert.equal(g.gathering, true)
+  assert.equal(g.tight, 1)
+  assert.equal(g.loose.length, 0)
+  advance(g, 1, false)
+  assert.equal(g.coherence.remaining, capacity)
   assert.equal(g.coherence.overheat, 0)
+  assert.equal(g.warpPops, 1)
+  assert.deepEqual(
+    g.loose.map((q) => q.count),
+    [2],
+  )
+  g.p = { ...g.loose[0] }
+  advance(g, 25, false)
+  assert.equal(g.lanes, 4)
+  assert.equal(g.loose.length, 0)
+})
+
+test('07 survives prolonged heat and can still fire a Pop', () => {
+  const g = new Game()
+  g.tick = 1
+  advance(g, 10 * HZ)
+  assert.equal(g.lanes, 1)
+  assert.equal(g.fallen.length, 0)
+  advance(g, 1, false)
+  assert.equal(g.warpPops, 1)
+  assert.deepEqual(
+    g.loose.map((q) => q.count),
+    [3],
+  )
+})
+
+test('an immediate re-tuck still allows a safe exit when the heat warning sounds', () => {
+  const g = new Game('tesla')
+  g.tick = 1
+  advance(g, HZ)
+  advance(g, 1, false)
+  advance(g, capacity - 1)
+  assert.ok(g.coherence.popReady)
+  advance(g, 1, false)
+  assert.equal(g.warpPops, 2)
+  assert.equal(g.lanes, 4)
+})
+
+test('the Memory Wall takes over a charged Gather without firing or losing a thread to heat', () => {
+  const g = new Game('tesla')
+  const chase = g.course.chases[0]
+  g.tick = 1
+  g.p = { x: chase.x, y: chase.y, z: chase.z + 0.1 }
+  g.ground = chase.start.id
+  g.coherence.remaining = 2
+  advance(g, 1)
+  assert.ok(g.chase.active)
+  advance(g, 40)
+  assert.equal(g.warpPops, 0)
+  assert.equal(g.lanes, 4)
+  assert.ok(g.coherence.remaining > 100)
 })
 
 test('automatic rail formation restores thermal charge even with Gather held', () => {

@@ -128,11 +128,12 @@ export function performanceRig(
       )
       const side = injured ? -1 : 1
       const twist = side * (0.43 * pull - 0.36 * strike) * (1 - open) * (bare ? 0.25 : 1)
+      const clearance = b.launched ? 0 : rise(g.p.z - b.center.z, -4, 4)
       const reach = rise(h, 10, 43) * (1 - stance)
       core.position.set(
         x * (1 - stance) - side * (hit * 1.4 - stagger * 0.74),
         5.74 + 0.11 * breathe + 0.42 * pull - 0.79 * strike + hit * 0.64 - 1.6 * fall - 0.78 * open,
-        -7.65 - 1.74 * stance - 1.84 * hit + 0.92 * strike + 0.53 * open,
+        -7.65 - 3.8 * clearance - 1.74 * stance - 1.84 * hit + 0.92 * strike + 0.53 * open,
       )
       core.scale.setScalar(1.56 - 0.25 * stance)
       core.rotation.set(
@@ -182,7 +183,7 @@ export function performanceRig(
       const spook = still ? 0 : pulse(h, -27, -3, 0, 19)
       core.position.set(
         aim * 2.35 - side * 2.34 * hit + 1.2 * stagger + 3.1 * fall,
-        5.17 +
+        6.07 +
           0.54 * beat +
           0.81 * fold +
           1.12 * brake -
@@ -190,7 +191,7 @@ export function performanceRig(
           0.47 * spook +
           0.59 * hit -
           1.6 * fall,
-        -8.16 - 1.35 * stance - 0.91 * fold + 2.18 * rake - 1.38 * brake - 1.85 * hit + 1.25 * stagger,
+        -10.66 - 1.35 * stance - 0.91 * fold + 2.18 * rake - 1.38 * brake - 1.85 * hit + 1.25 * stagger,
       )
       core.scale.setScalar(1.5 + 0.23 * far - 0.21 * stance)
       core.rotation.set(

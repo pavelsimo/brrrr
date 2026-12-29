@@ -30,18 +30,27 @@ test('Kernel Strike fires in either formation and chains once, even after switch
   }
 })
 
-test('Tesla introduces the first power after the gate and clears the Collector on approach', () => {
+test('Tesla lets the player land narrow and Pop through a patrol without a power-up', () => {
   const g = new Game('tesla')
-  for (const i of frames('113 w,55 wja,67 w,200 wjg,110 wjg')) g.step(i)
-  assert.equal(g.ground, 'address')
-  assert.equal(g.encounters.effect, 'salvo')
+  for (const i of frames('113 w,55 wja,67 w,155 wjg,45 w,110 wj,155 wjg,25 w,45 wj,45 wg')) g.step(i)
+  assert.equal(g.ground, 'byte')
+  assert.equal(g.lanes, 32)
+  for (const i of frames('72 wg')) g.step(i)
+  assert.equal(g.ground, 'runout')
+  assert.equal(g.encounters.smashed, 0)
+  assert.ok(g.coherence.popReady)
+  g.step({ z: 1 })
+  assert.ok(g.events.some((e) => e.type === 'warpPop'))
   assert.equal(g.encounters.smashed, 1)
-  assert.equal(g.lanes, 24)
-  assert.equal(g.encounters.used.size, 1)
+  for (const i of frames('99 w')) g.step(i)
+  assert.equal(g.ground, 'dispatch')
+  assert.equal(g.lanes, 32)
+  assert.equal(g.encounters.used.size, 0)
+  assert.equal(g.encounters.items.length, 0)
 })
 
 test('all four effects use one timer and each diamond can be picked up only once', () => {
-  const g = new Game('tesla')
+  const g = new Game('volta')
   const e = g.encounters
   for (const q of e.items) {
     g.tick += HZ

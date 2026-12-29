@@ -4,7 +4,7 @@ import { deckMachines } from './deck-machines.ts'
 import { arenaFloor } from './arena-floor.ts'
 import { add, amber, box, black, bright, halo, hoop, mint, steel, world } from './geometry.ts'
 import { lightSurfaces } from './lighting.ts'
-import { windup, type Foe, type FoeKind } from './foes.ts'
+import { cageDepth, windup, type Foe, type FoeKind } from './foes.ts'
 import { coreRadius, cores, openTicks } from './panic.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
@@ -494,11 +494,17 @@ export class Threats {
     }
     const cage = add(root, new T.Group())
     // The rear seal sits between camera and player. Only outline its sill.
-    box(cage, red, 22, 0.1, 0.14, 0, 0.1, 26)
+    box(cage, red, 22, 0.1, 0.14, 0, 0.1, cageDepth)
     for (const sign of [-1, 1]) {
-      const wall = add(cage, new T.Mesh(new T.PlaneGeometry(26, 5), field.material), sign * 11, 2.5, 13)
+      const wall = add(
+        cage,
+        new T.Mesh(new T.PlaneGeometry(cageDepth, 5), field.material),
+        sign * 11,
+        2.5,
+        cageDepth / 2,
+      )
       wall.rotation.y = Math.PI / 2
-      box(cage, red, 0.14, 0.12, 26, sign * 11, 0.13, 13)
+      box(cage, red, 0.14, 0.12, cageDepth, sign * 11, 0.13, cageDepth / 2)
     }
     return { root, field, posts, cage }
   }
@@ -517,7 +523,7 @@ export class Threats {
     const fall = ease(elapsed, 0.31, 0.79)
     const kick = Math.sin(Math.PI * ease(elapsed, 0.3, 0.48))
     const travel = escape ? Math.min(3, run.end - g.chase.z - 2) * crash : 0
-    // Match the interpolated pilot between ticks during the slow push in.
+    // Keep the intake aligned with the interpolated pilot between ticks.
     const offset = active ? g.p.z - pilotZ : 0
     root.position.set(run.x, run.y + kick * 0.38 - fall * 12, -g.chase.z - travel + offset)
     root.rotation.set(0, Math.PI, 0)
@@ -574,7 +580,7 @@ export class Threats {
       core.light.color
         .setHex(p!.style === 'stampede' ? (i === aimed ? 0xffd041 : mint) : p!.open(b) ? mint : amber)
         .multiplyScalar(i === aimed ? 3 : 1.6)
-      const rise = reduced ? 1 : ease(b.age - b.actAt, 10 + i * 12, 50 + i * 12)
+      const rise = reduced ? 1 : p!.coreRise(b)
       core.root.position.y = b.elevation(cores[i].x, cores[i].z) - 3 * (1 - rise)
       const open = broken
         ? 1.5

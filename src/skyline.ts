@@ -2,7 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { cityReflections } from './lighting.ts'
-import { shops, type Flight } from './flight.ts'
+import { cities, columnWidth, rowDepth, shops, type Flight } from './flight.ts'
 import { halo, shade, box, drum, hoop, metal, bright, black, steel, gold } from './geometry.ts'
 import type { View } from './view.ts'
 import { Bloom } from './bloom.ts'
@@ -168,9 +168,11 @@ function signs(scene: T.Scene, view: View) {
     const accent = '#' + courses[id].color.toString(16).padStart(6, '0')
     const name = courses[id].name.toUpperCase()
     const width = Math.min(12, 4.1 + name.length * 0.85)
-    function paintCity(ctx: CanvasRenderingContext2D, locked: boolean) {
-      const w = Math.round((width * 160) / 2.45)
-      ctx.canvas.width = w
+    function paintCity(ctx: CanvasRenderingContext2D, locked: boolean, compact: boolean) {
+      // Keep the WebGL texture dimensions fixed as the sign changes shape.
+      ctx.canvas.width = Math.round((width * 160) / 2.45)
+      const w = compact ? 160 : ctx.canvas.width
+      ctx.scale(ctx.canvas.width / w, 1)
       const panel = ctx.createLinearGradient(0, 0, 0, 160)
       panel.addColorStop(0, '#243b60')
       panel.addColorStop(1, '#040d20')
@@ -179,42 +181,53 @@ function signs(scene: T.Scene, view: View) {
       ctx.fillStyle = locked ? '#ff849b' : accent
       ctx.fillRect(0, 0, w, 6)
       ctx.fillRect(0, 150, w, 10)
-      ctx.save()
-      ctx.transform(1, 0, -0.22, 1, 0, 0)
-      ctx.fillRect(40, 17, 119, 122)
-      for (let j = 0; j < 3; j++) ctx.fillRect(w - 43 + j * 18, 19, 9, 33)
-      ctx.restore()
+      if (!compact) {
+        ctx.save()
+        ctx.transform(1, 0, -0.22, 1, 0, 0)
+        ctx.fillRect(40, 17, 119, 122)
+        for (let j = 0; j < 3; j++) ctx.fillRect(w - 43 + j * 18, 19, 9, 33)
+        ctx.restore()
+      }
       ctx.font = 'italic 900 98px "Barlow Condensed"'
       ctx.textAlign = 'center'
-      ctx.fillStyle = '#06132b'
+      if (!compact) ctx.fillStyle = '#06132b'
       if (locked) {
-        ctx.strokeStyle = '#08152a'
+        ctx.strokeStyle = ctx.fillStyle
         ctx.lineWidth = 12
         ctx.beginPath()
         ctx.arc(82, 66, 24, Math.PI, 0)
         ctx.lineTo(106, 81)
         ctx.stroke()
         ctx.fillRect(46, 67, 72, 52)
-        ctx.fillStyle = '#ff9bab'
+        ctx.fillStyle = compact ? '#08152a' : '#ff9bab'
         ctx.fillRect(77, 81, 10, 24)
       } else ctx.fillText(String(i + 1).padStart(2, '0'), 82, 112)
+      if (compact) return
       ctx.fillStyle = '#ffffff'
       ctx.font = 'italic 900 126px "Barlow Condensed"'
       ctx.fillText(name, (w + 109) / 2, 122, w - 208)
     }
-    const billboard = sign(width, 2.45, (ctx) => paintCity(ctx, false))
+    const billboard = sign(width, 2.45, (ctx) => paintCity(ctx, false, false))
     billboard.userData.locked = false
-    billboard.userData.update = (locked: boolean) => {
-      if (billboard.userData.locked === locked) return
+    const pole = box(scene, steel, 0.4, 8, 0.35, p.x, p.y + 4.65, p.z - 8.9)
+    billboard.userData.update = (locked: boolean, compact: boolean, nearby: boolean) => {
+      billboard.visible = pole.visible = nearby
+      if (!nearby) return
+      if (billboard.userData.locked === locked && billboard.userData.compact === compact) return
+      // Keep neighboring markers low over their roofs, clear of the corner controls.
+      const rise = compact ? 7 : 9.35
+      billboard.position.y = p.y + rise
+      pole.position.y = billboard.position.y - 4.7
+      billboard.scale.x = compact ? 2.45 / width : 1
+      billboard.userData.compact = compact
       const texture = billboard.material.map!
-      paintCity((texture.image as HTMLCanvasElement).getContext('2d')!, locked)
+      paintCity((texture.image as HTMLCanvasElement).getContext('2d')!, locked, compact)
       texture.needsUpdate = true
       billboard.userData.locked = locked
       billboard.material.color.setHex(locked ? 0xebdce3 : 0xffffff)
     }
     billboard.position.copy(p).add(vec(0, 9.35, -8.6))
     box(billboard, steel, width + 0.24, 2.68, 0.36, 0, 0, -0.19, 0.1)
-    box(scene, steel, 0.4, 8, 0.35, p.x, p.y + 4.65, billboard.position.z - 0.3)
     billboards.push(billboard)
 
     const pad = sign(2.84, 1.03, (ctx) => {
@@ -402,7 +415,7 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
     const portrait = camera.aspect < 1
     if (portrait) focus.x -= 1.35
     const bob = Math.sin(elapsed * 0.58)
-    const offset = vec(-10 + pan + 0.7 * bob, 12.1 + 0.28 * bob, 22.75)
+    const offset = vec(-10.8 + pan + 0.7 * bob, 14.4 + 0.28 * bob, 26.5)
     if (portrait) offset.multiplyScalar(1.24)
     // Move in behind the squad as the rail leaves the station.
     const heading = shortcut
@@ -426,7 +439,10 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
     camera.updateMatrixWorld()
     for (const [i, board] of billboards.entries()) {
       board.quaternion.copy(camera.quaternion)
-      board.userData.update(i > clears)
+      // Mark the current district and its immediate surroundings.
+      const nearby =
+        Math.abs(cities[i].x - p.x) <= columnWidth * 1.4 && Math.abs(cities[i].z - p.z) <= rowDepth * 1.4
+      board.userData.update(i > clears, i !== Math.round(index), nearby)
     }
     if (dirty || lastShadow.distanceTo(p) > 8) {
       sun.target.position.copy(p)
@@ -499,7 +515,7 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
       .project(camera)
     const board = billboards[i]
     const top = vec(0, -1.32, 0).applyQuaternion(board.quaternion).add(board.position).project(camera)
-    return { center, top, sign: board.position.clone().project(camera) }
+    return { center, top, sign: board.visible ? board.position.clone().project(camera) : undefined }
   }
   return { resize, draw, project, ready }
 }

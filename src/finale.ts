@@ -18,7 +18,7 @@ export function finale(course: Course) {
 }
 
 type Layout = ReturnType<typeof finale> &
-  Pick<Course, 'terrain' | 'powers'> &
+  Pick<Course, 'terrain' | 'powers' | 'rings'> &
   Required<Pick<Course, 'beams' | 'railLinks'>>
 
 export function build(name: FinaleSection | (string & {}), c: Layout, origin: Point) {
@@ -36,8 +36,8 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
   function bot(x: number, z: number, range: number, y = 0, kind: 'dropout' | 'collector' = 'dropout') {
     c.enemies.push({ kind, ...point(x, z, y), range })
   }
-  function block(x: number, z: number, range = 0, y = 0) {
-    c.blockers.push({ ...point(x, z, y), range })
+  function block(x: number, z: number, range = 0, y = 0, platform?: string) {
+    c.blockers.push({ ...point(x, z, y), range, platform })
   }
   function beam(x: number, z: number, width: number, phase: number, y = 0) {
     c.beams.push({ ...point(x, z, y), width, phase })
@@ -56,6 +56,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
     phase: number,
   ) {
     const deck = rect(id, origin.x + x, origin.z + z, origin.y + y, width, depth)
+    deck.travel = { center: deck.x, range }
     c.moving.push((t) => ({ ...deck, x: deck.x + range * Math.sin((t / HZ) * 1.6 + phase) }))
   }
   function piston(id: string, z: number, base: number, phase: number, x = 0, width = 8) {
@@ -64,6 +65,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
   }
   function pulse(id: string, x: number, z: number, y: number, phase: number) {
     const deck = rect(id, origin.x + x, origin.z + z, origin.y + y, 12, 12)
+    deck.full = { w: deck.w!, d: deck.d! }
     c.moving.push((t) => {
       const u = 0.5 + 0.5 * Math.cos((t / HZ) * 2.7 + phase)
       return { ...deck, w: 3.3 + 8.7 * u, d: 10.8 + 1.2 * u }
@@ -72,20 +74,15 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
   switch (name) {
     case 'stride':
       road('interleave', 0, 8, 18, 12)
-      road('strideA', -3, 21, 29, 6, 1)
-      road('strideB', 3, 21, 29, 6, 1)
+      road('stride', 0, 21, 29, 5, 1)
+      c.rings.push(point(0, 25, 2))
       road('write', 0, 33, 40, 10, 2)
-      item('clone', -3, 23, 1)
-      lock(-3, 27, 1)
-      item('mega', 3, 23, 1)
-      bot(3, 27, 1, 1)
       return 2
     case 'burst':
       road('fragmentA', -3, 11, 19, 7)
       road('fragmentB', 2, 22, 30, 7)
       road('burstEnd', 0, 32, 40, 14)
       block(-3, 16, 2)
-      item('cache', 2, 25)
       break
     case 'chimes':
       drum('bellA', -2, 15, 4.5, 1)
@@ -195,7 +192,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       road('northBus', 3, 8, 23, 9)
       road('southBus', -1, 23, 40, 9)
       item('mega', 3, 15)
-      block(5, 20, 2)
+      block(4.4, 20, 2)
       lock(-1, 27)
       bot(-2, 33, 1.8, 0, 'collector')
       road('feed', -6, 8, 13, 6)
@@ -240,8 +237,8 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       road('iceShelf', 0, 35, 40, 12)
       item('cache', 0, 9)
       beam(0, 18, 12, 90)
-      block(-3, 26, 1.2)
-      block(3, 26, 1.2)
+      block(-2.2, 26, 1.2)
+      block(2.2, 26, 1.2)
       break
     case 'crystals':
       road('westIce', -4, 8, 20, 10)
@@ -249,7 +246,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       road('westHook', -5, 30, 40, 6.5)
       item('mega', -4.5, 15)
       block(-4.5, 16.9, 0.75)
-      lock(-0.9, 23)
+      lock(-2, 23)
       bot(-1.6, 27, 0.8)
       bot(-5.3, 32, 0.8)
       lock(-5, 37)
@@ -289,7 +286,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       item('clone', -0.5, 3.5)
       lock(-3, 16.3, 2)
       block(-3, 21.6, 0.95, 2)
-      block(2, 25.8, 0.55, 2)
+      block(2.8, 25.8, 0.55, 2)
       block(2.5, 34, 0.65, 2)
       item('cache', -1.7, 37, 2)
       for (const side of [-1, 1]) {
@@ -301,8 +298,8 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
     case 'helix':
       road('runout', 0, 8, 40, 15)
       item('cache', 0, 9)
-      block(-4.7, 14, 2)
-      block(4.7, 20, 2)
+      block(-4.4, 14, 2)
+      block(4.4, 20, 2)
       beam(0, 34, 14, 100)
       break
     // Opposing freight pallets swing close together and then separate.
@@ -340,14 +337,14 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
     case 'transfer':
       ferry('palletA', 0.5, 15, 0, 6.5, 14, 2.8, 4.52)
       ferry('palletB', 7, 33.5, 1.4, 8.5, 13, 2.7, 5.35)
-      block(1.45, 20, 1.1)
+      block(1.45, 20, 1.1, 0, 'palletA')
       item('cache', 5, 31, 1.4)
       road('gantry', -8.7, 10, 20, 5, 1.4)
       road('catwalk', -10, 20, 31, 4, 1.4)
       road('escape', -7.6, 31, 40, 6, 1.4)
       item('cache', -8, 14, 1.4)
-      block(-8.8, 23, 0, 1.4)
-      block(-10.2, 33, 0, 1.4)
+      block(-9.1, 23, 0, 1.4)
+      block(-9.5, 33, 0, 1.4)
       return 1.4
     case 'crusher':
       road('foundry', 4.5, 8, 40, 10)
@@ -397,8 +394,8 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       pulse('blink', 0, 26, 0, -1)
       road('reset', 0, 36, 40, 12)
       item('cache', 0, 9)
-      block(-3.8, 15, 1.8)
-      block(3.8, 15, 1.8)
+      block(-3.1, 15, 1.8)
+      block(3.1, 15, 1.8)
       break
     case 'flip':
       pulse('flip', 4.5, 15, 0, 0)
@@ -449,14 +446,14 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       drum('bit', 0, 16, 5.4, -1.5)
       pulse('byte', 0, 32, -3, 1)
       item('mega', 0, 16, -1.5)
-      block(0, 32, 2.4, -3)
+      block(0, 32, 0.5, -3)
       // The outside line stays grounded. Carry a wide turn through
       // the bend then cut inside the second blocker on the runout.
-      const bend = chute('switchback', 8, 7, origin.z + 8, origin.z + 40, origin.y, 6.4, 3)
+      const bend = chute('switchback', 8, 9.6, origin.z + 8, origin.z + 40, origin.y, 6.4, 3)
       bend.drop = 3
       c.slides.push(bend)
       // The next deck ends short of the slide's outer edge.
-      road('runoff', 9.6, 40, 50, 3.2, -3)
+      road('runoff', 10.4, 40, 50, 4.8, -3)
       for (const [offset, side] of [
         [17, -1.45],
         [29, 1.35],

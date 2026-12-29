@@ -287,3 +287,62 @@ body:has(#shop[open], #courses[open]) #title #gameTitle .logo::after {
     translate: -22% 2%;
   }
 }
+#watchIntro {
+  position: absolute;
+  z-index: 2;
+  right: var(--pad);
+  bottom: var(--pad);
+  background: var(--glass);
+  color: #e0f6ff;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #61cfff80;
+}
+@media (orientation: portrait) {
+  #watchIntro {
+    inset: var(--pad) auto auto 50%;
+    translate: -50% 0;
+  }
+}
+@media (max-width: 350px) {
+  #watchIntro,
+  #titleSettings {
+    padding-inline: 8px;
+  }
+}
+#watchIntro svg {
+  color: var(--gold);
+  width: 0.72em;
+  height: 0.72em;
+}
+#prologue {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  background: black;
+  overflow: hidden;
+}
+#prologue video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#prologue button {
+  position: absolute;
+  right: var(--pad);
+  top: var(--pad);
+  color: white;
+  min-height: 44px;
+  background: #051026ab;
+}
+
+#prologue[aria-busy='true']::before {
+  content: 'Loading…';
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: #e0f6ff;
+}

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { roundedBox } from './batch.ts'
+import { roundedBox, Scenery } from './batch.ts'
 import type { Point } from './course.ts'
 export { batch } from './batch.ts'
 export const tau = Math.PI * 2
@@ -55,11 +55,20 @@ export const box = (
   y = 0,
   z = 0,
   r = 0,
-) => add(g, new T.Mesh(r ? roundedBox(w, h, d, r) : new T.BoxGeometry(w, h, d), mat), x, y, z)
-export const drum = (g: T.Object3D, mat: T.Material, r: number, h: number, y: number, n = 64) =>
-  add(g, new T.Mesh(new T.CylinderGeometry(r, r, h, n), mat), 0, y)
+) => {
+  const create = () => (r ? roundedBox(w, h, d, r) : new T.BoxGeometry(w, h, d))
+  const geo = g instanceof Scenery ? g.template(`box:${w}:${h}:${d}:${r}`, create) : create()
+  return add(g, new T.Mesh(geo, mat), x, y, z)
+}
+export const drum = (g: T.Object3D, mat: T.Material, r: number, h: number, y: number, n = 64) => {
+  const create = () => new T.CylinderGeometry(r, r, h, n)
+  const geo = g instanceof Scenery ? g.template(`drum:${r}:${h}:${n}`, create) : create()
+  return add(g, new T.Mesh(geo, mat), 0, y)
+}
 export const hoop = (g: T.Object3D, mat: T.Material, r: number, t: number, y = 0, flat = true) => {
-  const mesh = add(g, new T.Mesh(new T.TorusGeometry(r, t, 8, 64), mat), 0, y)
+  const create = () => new T.TorusGeometry(r, t, 8, 64)
+  const geo = g instanceof Scenery ? g.template(`hoop:${r}:${t}`, create) : create()
+  const mesh = add(g, new T.Mesh(geo, mat), 0, y)
   if (flat) mesh.rotation.x = Math.PI / 2
   return mesh
 }

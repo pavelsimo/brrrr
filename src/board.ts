@@ -1,8 +1,9 @@
+import { Scenery } from './batch.ts'
 import * as T from 'three'
 import { deckFace, housing, inlay } from './deck.ts'
 import { roofGrate } from './grating.ts'
 import type { Level } from './levels.ts'
-import { intakeAt } from './turbines.ts'
+import { grateHeight, intakeAt } from './turbines.ts'
 import { sunrise } from './frame.ts'
 import { highway, gates, shuttleAt, exitX, roofs, runway, type Surface } from './course.ts'
 import {
@@ -222,10 +223,19 @@ export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level
   }
   const supported = !!grate && w >= 10
   if (supported) trestle(group, s)
+  else if (level && w < 10 && d >= 1 && grateHeight(level, x, s.z) === undefined) {
+    const h = y + 14.5
+    const depth = Math.min(1.8, d * 0.7)
+    if (h > 0) {
+      box(group, steel, Math.min(1.8, w * 0.45), h, depth, x, y - 1.1 - h / 2, z)
+      box(group, copper, Math.min(2.4, w * 0.7), 0.42, depth + 0.25, x, y - 1.42, z)
+      return true
+    }
+  }
   return supported
 }
 export function board(scene: T.Group, finish: number) {
-  const g = new T.Group(),
+  const g = new Scenery(),
     shuttle = new T.Group()
   scene.add(g, shuttle)
   const x = exitX
@@ -250,7 +260,7 @@ export function board(scene: T.Group, finish: number) {
           box(g, n % 2 ? steel : trace, 0.16, 0.02, 0.22, tx, s.y + 0.012, -s.z + s.d! * 0.085)
         }
     }
-    if (!supported && s.w! > 7) {
+    if (!supported && s.w! >= 10) {
       housing(g, s.w! - 0.65, 23, s.d! - 0.75, s.x, s.y - 12.5, -s.z, 0.24)
       for (let j = 0; j < 8; j++) box(g, steel, s.w! - 0.5, 0.2, s.d! - 0.58, s.x, s.y - 2 - j * 2, -s.z)
     }
@@ -323,6 +333,7 @@ export function barrierArt(scene: T.Group, gates: { x: number; y: number; z: num
     return g
   })
 }
+let finishImage: T.CanvasTexture | undefined
 export function goal(scene: T.Group, x: number, z: number, y: number) {
   const root = add(scene, new T.Group(), x, y, -z)
   const g = add(root, new T.Group())
@@ -340,10 +351,12 @@ export function goal(scene: T.Group, x: number, z: number, y: number) {
   for (let i = 0; i < 16; i++)
     for (let j = 0; j < 2; j++)
       box(g, (j + i) % 2 ? white : black, 0.75, 0.03, 0.75, 0 + (i - 7.5) * 0.75, 0.03, j * 0.75 + 0.6)
-  const image = new T.CanvasTexture(sunrise())
-  image.magFilter = T.NearestFilter
-  image.colorSpace = T.SRGBColorSpace
-  add(root, new T.Mesh(new T.PlaneGeometry(27, 10), new T.MeshBasicMaterial({ map: image })), 0, 5, -7)
+  if (!finishImage) {
+    finishImage = new T.CanvasTexture(sunrise())
+    finishImage.magFilter = T.NearestFilter
+    finishImage.colorSpace = T.SRGBColorSpace
+  }
+  add(root, new T.Mesh(new T.PlaneGeometry(27, 10), new T.MeshBasicMaterial({ map: finishImage })), 0, 5, -7)
   box(g, black, 27.7, 10.7, 0.6, 0, 5, -7.35)
   halo(g, amber, 20, 0.36, 0, 4.5, 0)
 

@@ -58,8 +58,9 @@ export class Flight {
     this.height = clamp(this.height + lift * dt * 12, 8, 26)
     const bank = this.z + 9
     const distanceToBank = Math.abs(bank - rowDepth * Math.round(bank / rowDepth))
-    const floor = 8 + 6 * clamp((15 - distanceToBank) / 10, 0, 1)
-    this.y += (Math.max(floor, this.height) - this.y) * (1 - Math.exp(-7 * dt))
+    // Allow for the last follower trailing a boosted pilot by over five metres.
+    const floor = 11 + 6 * clamp((15 - distanceToBank) / 8, 0, 1)
+    this.y = Math.max(floor, this.y + (Math.max(floor, this.height) - this.y) * (1 - Math.exp(-7 * dt)))
     this.blend = reduced ? 1 : Math.min(1, this.blend + dt * 2)
     this.distance = Infinity
     for (const dock of docks) {

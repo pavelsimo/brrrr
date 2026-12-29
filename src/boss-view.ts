@@ -130,7 +130,7 @@ export function encounterArt(
           const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / 300
           mark(!piano && ready && b.lift < 0.13, x, -z, time, fill, false, 0.16 + b.elevation(x, z), color)
           prism.visible = glow.visible = ready && level === 'ada'
-          prism.position.set(x, high ? 2.45 : 0.68, -z)
+          prism.position.set(x, b.elevation(x, z) + (high ? 2.45 : 0.68), -z)
           prism.scale.setScalar(high ? 1 : 0.54)
           prism.rotation.y = reduced ? 0 : time * 1.7
           glow.position.copy(prism.position)
@@ -142,7 +142,8 @@ export function encounterArt(
         }
       }
       case 'rubin': {
-        const ring = add(parts, new T.Group())
+        const aperture = add(parts, new T.Group())
+        const ring = add(aperture, new T.Group())
         const light = bright(gold, 1.52)
         hoop(ring, copper, 1.98, 0.17, 0, false)
         hoop(ring, light, 1.8, 0.114, 0, false)
@@ -177,7 +178,7 @@ export function encounterArt(
           const hand = wings[castFrom]
           hand.updateMatrix()
           from.set(0, 0, 0.92).applyMatrix4(hand.matrix).applyMatrix4(core.matrix)
-          ring.position.lerp(from, 1 - progress)
+          aperture.position.lerp(from, 1 - progress)
         }
         return (g, time, _, reduced) => {
           const b = g.boss
@@ -190,11 +191,14 @@ export function encounterArt(
           footprint(ring.visible, x, -z, time, clamp(b.phase / 90), false, 0.15, tint)
           light.color.setHex(tint).multiplyScalar(1.62)
           through.color.copy(light.color)
-          ring.position.set(x, high ? 2.95 : 0.96, -z)
+          const height = (high ? 2.95 : 1.45) + b.elevation(x, z)
+          aperture.position.set(x, height, -z)
           ring.rotation.z = time * (high ? 1 : -1) * 1.57
+          // Keep the opening as wide as the scoring lane while the rim spins.
+          aperture.scale.y = high ? 1 : 0.62
           ring.scale.setScalar(reduced ? 1 : 0.76 + 0.24 * cast)
-          burst(x, high ? 2.95 : 0.96, -7, reduced ? 1 : (b.phase - 90) / 25, 2.2)
-          castFrom = b.damage === 0 || b.damage >= b.pips - 1 ? 0 : 1
+          burst(x, height, -7, reduced ? 1 : (b.phase - 90) / 25, 2.2)
+          castFrom = x < 0 ? 0 : 1
           progress = reduced ? 1 : T.MathUtils.smoothstep(b.phase, 57, 90)
         }
       }
@@ -738,6 +742,7 @@ export function encounterArt(
               const turn = aim ? Math.atan2(aim.x - 5 * s, Math.max(3, -aim.z)) : 0
               const rack = b.act === 3 && !reduced ? 1 - smooth((b.age - b.actAt) / 35) : 0
               wing.rotation.x += 0.34 * draw + 0.21 * wind + 0.51 * punch - 0.28 * recoil
+              wing.position.x += s * 1.35 * stow
               wing.rotation.y += turn * draw * 0.72 + s * 0.32 * stow
               wing.rotation.z += s * (0.48 * wind - 0.66 * punch - 0.63 * thrust - 0.81 * stow)
               wing.position.z +=
@@ -967,11 +972,20 @@ export function encounterArt(
             gem.scale.setScalar(focus ? 1.26 : 1)
             gem.position.y = 2.92 + 0.99 * sink + 0.19 * Math.sin(time * 5 + i)
             gem.rotation.y = time * 2.7
-            glow.material.opacity = focus ? 0.98 : 0.56
+            glow.material.opacity = reveal * (focus ? 0.98 : 0.56)
             glow.material.color.setHex(focus ? tint : gold)
           })
           const q = aim >= 0 ? towers[aim] : b.lock
-          armed(aim >= 0 && !locked, q.x, -q.z, time * 2, 1, false, 0.15 + b.lift, locked ? 0xff2342 : mint)
+          armed(
+            aim >= 0 && !locked,
+            q.x,
+            -q.z,
+            time * 2,
+            1,
+            false,
+            0.15 + b.elevation(q.x, q.z),
+            locked ? 0xff2342 : mint,
+          )
           const show = live && b.phase > 0 && age > 17
           track(
             show,
@@ -980,7 +994,7 @@ export function encounterArt(
             locked ? 0 : -time * 2,
             locked ? 1 - power : b.phase / lockTick,
             locked,
-            0.16 + b.lift,
+            0.16 + b.elevation(x, z),
             tint,
           )
           beam.visible = flare.visible = show
@@ -989,7 +1003,7 @@ export function encounterArt(
             const brace = reduced ? 0 : smooth((b.phase - lockTick + 42) / 42)
             wings[0].position.x -= 1.46 * brace
             wings[1].position.x += 1.46 * brace
-            impactPoint.set(x, 0.16, -z)
+            impactPoint.set(x, 0.16 + b.elevation(x, z), -z)
             const w = locked ? 0.083 + 0.22 * power ** 3 : 0.043
             beam.scale.setScalar(w)
             laser.color.setHex(tint)
@@ -998,7 +1012,7 @@ export function encounterArt(
           }
           explosion.visible = age < 22
           if (explosion.visible) {
-            explosion.position.set(b.blast.x, 0, -b.blast.z)
+            explosion.position.set(b.blast.x, b.elevation(b.blast.x, b.blast.z), -b.blast.z)
             const u = 1 - smooth(age / 22)
             flame.scale.setScalar(0.52 + 2.7 * (1 - u))
             shock.scale.set(1 - u * 0.58, u, 1 - u * 0.58)
@@ -1034,7 +1048,7 @@ export function encounterArt(
           0.07,
         )
         ice.rotation.x = -Math.PI / 2
-        const track = hoop(parts, blue, 6, 0.045, 0.11)
+        const track = hoop(parts, blue, 8.5, 0.045, 0.11)
         track.position.z = 2
         const dangerIce = metal(0xf4174a, 0.19, 0.26)
         dangerIce.emissive.setHex(0x910e24)
@@ -1135,10 +1149,10 @@ export function encounterArt(
             const exposed = b.launched && b.launchAge < 130 && !g.ground
             const lift =
               b.launched && !reduced ? smooth(b.launchAge / 7) * (1 - smooth((b.launchAge - 7) / 31)) : 0
-            piston.visible = !b.switching && b.contactAge >= 24
+            piston.visible = !b.switching && !b.resting && b.lift < 0.13 && b.contactAge >= 24
             piston.position.set(pad.x, b.elevation(pad.x, pad.z), -pad.z)
             crown.position.y = 0.12 + lift * 1.52
-            const ready = piston.visible && !b.resting
+            const ready = piston.visible
             landing(
               ready,
               pad.x,
@@ -1209,7 +1223,7 @@ export function encounterArt(
           const ready = b.phase >= shuffled
           const hit = b.act !== 2 && b.contactAge < 42
           const struck = 1 - smooth((b.contactAge - 22) / 20)
-          const revealNext = smooth((b.contactAge - 39) / 18)
+          const revealNext = smooth((b.contactAge - 42) / 18)
           // After a miss let the player see the crown start moving.
           const fade = reveal + (b.attempts ? (shuffled - reveal) / 3 : 0)
           const opening = 1 - smooth((b.phase - fade + 8) / 17)
@@ -1261,9 +1275,10 @@ export function encounterArt(
                 b.elevation(x, z) +
                 0.53 * display +
                 recoil * 1.24 +
-                panic * 1.76,
+                panic * 2.65,
               -z - recoil * 0.84,
             )
+            if (fleeing) body.position.y = Math.max(body.position.y, 3.25 + panic)
             body.rotation.set(
               -0.37 - recoil * 0.52 - 0.38 * coil + 0.19 * land,
               0.5 * Math.atan2(p.x - b.center.x - x, Math.max(5, z + b.center.z - p.z)) -

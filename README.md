@@ -1,10 +1,10 @@
 # BRRRR
 
-[![Watch 07 glide over Hopper, fly between GPU cities and face Deadlock and Mirage.](docs/trailer.gif)](docs/trailer.mp4)
+[![Mirage erases a city. Follow 07 and the crew into the GPU.](docs/trailer.gif)](docs/trailer.mp4)
 
-[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the gameplay trailer (1:05)](docs/trailer.mp4)
+[Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the trailer (1:25)](docs/trailer.mp4) · [Watch the opening film (0:32)](public/blackout.mp4)
 
-**Mirage is erasing the GPU cities to make room for copies of himself.** Wake your crew and help 08 trace his signal from Tesla to Ada Lovelace. In **Adventure**, use the arrows or D-pad to explore three rows of cities. Check the overview for pink locks, or tap a city to select it. Fly between GPU cities and shops with **WASD** or the left stick. On touch, select **Free flight** and drag to steer. Clear each course to unlock the next. Choose **Free Play** (**F** or controller **Y**) to race any course.
+**Mirage is erasing the GPU cities to make room for copies of himself.** Wake your crew and help 08 trace his signal from Tesla to Ada Lovelace. In **Adventure**, use the arrows or D-pad to explore three rows of cities. Open **Routes** to see which cities are locked or tap a city to select it. Fly between GPU cities and shops with **WASD** or the left stick. On touch, select **Routes → Free flight** and drag to steer. Clear each course to unlock the next. Choose **Free Play** (**F** or controller **Y**) to race any course.
 
 **First run?** Tap **Tutorial** on the title screen, press **T** or use the controller’s **left bumper**.
 
@@ -22,7 +22,7 @@ You’re **Thread 07**, a little robot running on a GPU. Every robot in your pac
 
 You and three other robots start awake. Each gold ring wakes four more until all 32 of you are running together.
 
-A jump that’s easy for you can leave half the warp in the gap. Tap **Gather** for a narrow landing without losing speed. Tap **Spread** when the ring turns gold for a **Warp Pop** speed boost. If the ring fills, the pack briefly overheats and spreads out. Your score is **threads delivered per second**. Land all 32 on a platform too narrow for your spread formation without using shared memory for a **Perfect Gather**.
+A jump that’s easy for you can leave half the warp in the gap. Tap **Gather** for a narrow landing without losing speed. Tap **Spread** when the ring turns gold for a **Warp Pop** speed boost. At five seconds of Gather, one thread slips away every second. Spread to fire your Pop and look for the rescue ring. Your score is **threads delivered per second**. Land all 32 on a platform too narrow for your spread formation without using shared memory for a **Perfect Gather**.
 
 Pick up a diamond to activate one of [four power-ups](docs/playing.md#power-ups). The next one replaces it. The yellow bolt fires automatically.
 
@@ -40,7 +40,7 @@ In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 
 ## The hardware fights back
 
-Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. Dodge the [Memory Wall](docs/playing.md#outrun-the-memory-wall-firehawk-and-toxhop)’s electric bolts on Tesla, Firehawk’s fireballs on Ampere and Toxhop’s poison on Rubin. Follow the rings by steering left and right.
+Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Cache lines hold for one landing, then evict. Dodge the [Memory Wall](docs/playing.md#outrun-the-memory-wall-firehawk-and-stingwing)’s electric bolts on Tesla, Firehawk’s fireballs on Ampere and Stingwing’s poison on Rubin. Follow the rings by steering left and right.
 
 [Six enemies](docs/playing.md#enemies) each need a different answer. Sidestep an Interrupt, bat a Scoreboard's packet back at it, or stomp a Memory Leak before it grows. Bring eight threads into the later [boss acts](docs/playing.md#three-acts) to form a shield and turn Warp Pop into a hammer.
 
@@ -53,6 +53,6 @@ npm ci
 npm run dev
 ```
 
-Open the printed URL and press **Enter** twice to start or resume Adventure. Move with **WASD** or the **arrow keys**, jump with **Space**, and tap **Shift** to toggle Gather.
+Open the printed URL and press **Enter** for Adventure. After the opening film, press **Enter** on the map to start. Choose **Intro** on the title screen to watch the film again. Move with **WASD** or the **arrow keys**, jump with **Space**, and tap **Shift** to toggle Gather.
 
 [Player’s guide](docs/playing.md) · [Development](DEVELOPMENT.md) · [Playtest plan](PLAN.md)

@@ -6,8 +6,8 @@ import { airBuffer } from './race-audio.ts'
 import type { Game } from './sim.ts'
 
 // Only short voices, so a restart or a course change never leaves a
-// motor running. The shared master handles mute, pause and peak limiting.
-function instrument(ctx: AudioContext, master: GainNode) {
+// motor running. The effects bus feeds the master for mute, pause and peak limiting.
+function instrument(ctx: AudioContext, effects: GainNode) {
   const noise = airBuffer(ctx)
   return function play(
     wave: 'sine' | 'triangle' | 'air',
@@ -44,7 +44,7 @@ function instrument(ctx: AudioContext, master: GainNode) {
     env.gain.linearRampToValueAtTime(gain, at + attack)
     env.gain.exponentialRampToValueAtTime(gain * 0.035, end - 0.008)
     env.gain.linearRampToValueAtTime(0, end)
-    env.connect(stereo).connect(master)
+    env.connect(stereo).connect(effects)
     if (source instanceof OscillatorNode) source.start(at)
     else source.start(at, at % 1.5)
     source.stop(end)
@@ -54,13 +54,13 @@ function instrument(ctx: AudioContext, master: GainNode) {
 const instruments = new WeakMap<GainNode, ReturnType<typeof instrument>>()
 
 export function battleSound(audio: Audio, game: Game) {
-  const { ctx, master } = audio
+  const { ctx, effects } = audio
   const { boss: b, level } = game
-  if (!ctx || !master || audio.muted || !game.tick || !b.active) return
-  let play = instruments.get(master)
+  if (!ctx || !effects || audio.muted || !game.tick || !b.active) return
+  let play = instruments.get(effects)
   if (!play) {
-    play = instrument(ctx, master)
-    instruments.set(master, play)
+    play = instrument(ctx, effects)
+    instruments.set(effects, play)
   }
   if (b.charging) {
     // Short, rising pulses converge from the two banks of hardware.

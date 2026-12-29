@@ -8,7 +8,7 @@ import type { Foe, FoeKind } from './foes.ts'
 const greetings: Record<Level, string> = {
   hopper: 'Hey, 07! Let’s wake the crew!',
   volta: 'See those coils? They’re springs!',
-  ampere: 'Gather on orange. We’ll hitch a ride!',
+  ampere: 'Jump when the carriers line up!',
   blackwell: 'Race you to the top, 07!',
   kepler: 'Ice slides! Can we go first?',
   maxwell: 'We’re hopping freight trains!',
@@ -112,7 +112,7 @@ const reactions: Record<string, string> = {
   outrun: 'Ha! Compute wins this time!',
   sync: 'Everyone’s arrived. Barrier’s down!',
   sidestep: 'Smooth! It never touched you.',
-  overheat: 'Whoa, too hot! Spread before redline!',
+  overheat: 'Too hot! Spread to save the crew!',
   recover: 'I’m still with you, 07.',
   regroup: 'There you are! I counted twice.',
   exit: 'NVLink! Usually only data rides that.',
@@ -122,7 +122,6 @@ const reactions: Record<string, string> = {
   hit: 'Try bouncing off the next one!',
   shared: 'Shared memory caught us!',
   breaker: 'Remember that move for the boss!',
-  slipstream: 'We’re surfing a CUDA stream!',
   rail: 'I could ride these rails all day!',
 }
 
@@ -267,7 +266,12 @@ export class Companion {
     )
       this.say(g, 'rings', 'Each ring wakes four more of us!')
     else if (!this.seen.has('charge') && g.ground && g.drainingCoherence && g.coherence.stage === 'critical')
-      this.say(g, 'charge', 'Spread when it’s safe to recharge!')
+      this.say(
+        g,
+        'charge',
+        'Spread before we lose a thread!',
+        (g) => g.drainingCoherence && g.coherence.stage === 'critical',
+      )
     else if (!this.seen.has('fork') && g.ground === 'dispatch')
       this.say(
         g,

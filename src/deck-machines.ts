@@ -320,6 +320,8 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
     uniforms.clock.value = t
     uniforms.air.value.copy(air)
     const now = state.array
+    let moved = false,
+      changed = false
     decks.forEach((s, i) => {
       const k = s.mech!
       let solid = 1,
@@ -350,11 +352,21 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
           }
         }
       }
-      now[i * 4] = solid
-      now[i * 4 + 1] = urgent
-      now[i * 4 + 2] = progress
-      if (k.kind === 'cache') mesh.setMatrixAt(i, m.makeTranslation(s.x, s.y - 0.6 - sink, -s.z))
+      const j = i * 4
+      if (now[j] !== solid || now[j + 1] !== Math.fround(urgent) || now[j + 2] !== Math.fround(progress)) {
+        state.setXYZ(i, solid, urgent, progress)
+        changed = true
+      }
+      // Only a sinking cache line moves. Belts and banks animate in the shader.
+      if (k.kind === 'cache') {
+        const y = Math.fround(s.y - 0.6 - sink)
+        if (mesh.instanceMatrix.array[i * 16 + 13] !== y) {
+          mesh.setMatrixAt(i, m.makeTranslation(s.x, y, -s.z))
+          moved = true
+        }
+      }
     })
-    state.needsUpdate = mesh.instanceMatrix.needsUpdate = true
+    if (changed) state.needsUpdate = true
+    if (moved) mesh.instanceMatrix.needsUpdate = true
   }
 }

@@ -1,5 +1,6 @@
 import { splitRun } from './split-route.ts'
 import { powerUpTicks } from '../src/boss.ts'
+import { levels } from '../src/levels.ts'
 import { chromium, firefox } from 'playwright'
 import { preview } from 'vite'
 import { readdir, stat, writeFile, mkdir } from 'node:fs/promises'
@@ -24,7 +25,7 @@ import {
   ada,
 } from './routes.ts'
 const all = await readdir('dist', { recursive: true })
-assert.ok(!all.some((x) => /^(art|docs)\/|\.(blend|wav|pdf|mp4)$/i.test(x)))
+assert.ok(!all.some((x) => x !== 'blackout.mp4' && /^(art|docs)\/|\.(blend|wav|pdf|mp4)$/i.test(x)))
 for (const file of ['hopper.glb', 'lane.glb']) assert.ok((await stat('dist/' + file)).size > 500000)
 const server = await preview({ preview: { host: '127.0.0.1', port: 4317 } })
 const ff = process.env.BROWSER === 'firefox'
@@ -101,6 +102,14 @@ try {
     performance.getEntriesByType('resource').reduce((n, r) => n + r.transferSize, 0),
   )
   assert.ok(size < 10000000)
+  assert.equal(
+    await page.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/hopper.glb')),
+    ),
+    false,
+  )
+  assert.ok(all.includes('blackout.mp4'))
+  assert.equal(await page.locator('#prologue video').getAttribute('src'), null)
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.warp.best.hopper.acts1')))
   const advance = (n) => page.evaluate((n) => window.advance(n), n)
   const checkRaceUI = async () => {
@@ -120,6 +129,10 @@ try {
   for (const key of ['Enter', 'Space']) {
     await page.keyboard.down(key)
     await page.keyboard.down(key)
+    if (key === 'Enter') {
+      assert.ok(await page.locator('#prologue:modal').isVisible())
+      await page.keyboard.press('Escape')
+    }
     await page.locator('#mapLoading').waitFor({ state: 'hidden', timeout: 45000 })
     const marker = page.locator('#cityTag')
     const startX = await marker.evaluate((tag) => tag.style.left)
@@ -135,17 +148,26 @@ try {
       await page.keyboard.down('d')
       await advance(84)
       await page.keyboard.up('d')
+      await page.keyboard.press('t')
+      assert.ok(await page.locator('#courses:modal').isVisible())
       assert.equal(await page.locator('#clusterTitle').textContent(), 'Crystal shop')
       await page.keyboard.press('Enter')
       assert.ok(await page.locator('#shop:modal').isVisible())
       await page.keyboard.press('Escape')
       assert.ok(await page.locator('#cluster').isVisible())
+      await page.locator('#mapToggle').evaluate((b) => b.click())
+      assert.ok(await page.locator('#routeChart i').isVisible())
       await page.locator('#fly').evaluate((b) => b.click())
     }
     await page.keyboard.press('=')
     const route = 'RRRULLLURRR'
     const arrows = { R: 'ArrowRight', L: 'ArrowLeft', U: 'ArrowUp', D: 'ArrowDown' }
+    assert.ok(await page.locator('#mapOptions').isHidden())
+    await page.locator('#mapToggle').evaluate((b) => b.click())
     assert.equal(await page.locator('#routeChart .locked:visible').count(), 11)
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('#mapOptions').isHidden())
+    assert.ok(await page.locator('#deploy:focus').isVisible())
     for (const step of route) await page.keyboard.press(arrows[step])
     assert.equal(await page.locator('#nodeName').textContent(), '12 · Ada Lovelace')
     assert.equal(await page.locator('#deploy').isDisabled(), true)
@@ -159,11 +181,48 @@ try {
     assert.equal(await page.locator('#courses').isVisible(), false)
     assert.ok(await page.locator('#adventure:focus').isVisible())
   }
+  await page.locator('#watchIntro').evaluate((button) => button.click())
+  assert.ok(await page.locator('#prologue:modal').isVisible())
+  await page.keyboard.press('Space')
+  assert.ok(await page.locator('#title:modal').isVisible())
+  assert.ok(await page.locator('#courses').isHidden())
+  assert.equal(await page.locator('#prologue video').getAttribute('src'), null)
+  // The hidden picker should already have its artwork when Free Play opens.
+  const previews = await page.locator('#list img').evaluateAll(async (images) => {
+    await Promise.all(images.map((img) => img.decode()))
+    return images.map((img) => img.currentSrc.split('/').pop())
+  })
+  assert.deepEqual(
+    previews,
+    levels.map((id) => id + '.webp'),
+  )
   const start = await page.locator('#start').boundingBox()
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  assert.match(
+    await page.locator('#start:hover').evaluate((b) => getComputedStyle(b).backgroundImage),
+    /linear-gradient/,
+  )
   await page.mouse.click(start.x + start.width / 2, start.y + start.height / 2)
   assert.ok(await page.locator('#courses').isVisible())
   assert.equal(await selected(), 'Tesla')
   assert.equal(await page.locator('#warning').isVisible(), false)
+  // Jump across the carousel without waiting for any transition between selections.
+  for (const [i, id] of levels.entries()) {
+    await page
+      .locator('#markers button')
+      .nth(i)
+      .evaluate((b) => b.click())
+    const image = page.locator('#list .current img')
+    assert.ok(await image.isVisible(), id)
+    assert.ok(
+      await image.evaluate(
+        (img) =>
+          img.getBoundingClientRect().left < innerWidth / 2 &&
+          img.getBoundingClientRect().right > innerWidth / 2,
+      ),
+      id,
+    )
+  }
   await page.locator('#back').evaluate((b) => b.click())
   const holdPad = (index) =>
     page.evaluate((index) => {
@@ -344,6 +403,9 @@ try {
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
   assert.ok(await page.locator('#preferences').isVisible())
+  const checks = await page.locator('#preferences .checks').boundingBox()
+  const bindings = await page.locator('#preferences .keySettings').boundingBox()
+  assert.ok(checks.x + checks.width <= bindings.x && Math.abs(checks.y - bindings.y) < 1)
   await click('hints')
   await click('bind-jump')
   await page.keyboard.press('j')
@@ -374,6 +436,7 @@ try {
   await click('hints')
   await click('dialogue')
   await click('reduced')
+  assert.equal(await page.locator('#title.still, #pauseMenu.still').count(), 2)
   await click('settingsBack')
   await advance(120 * 9)
   assert.equal(await tip(), firstTip)
@@ -384,6 +447,7 @@ try {
   await holdPad(13)
   assert.ok(await page.locator('#muted:focus').isVisible())
   await click('reduced')
+  assert.equal(await page.locator('#title.still, #pauseMenu.still').count(), 0)
   await holdPad(1)
   await page.evaluate(() => delete navigator.getGamepads)
   assert.ok(await page.locator('#settings:focus').isVisible())
@@ -432,6 +496,20 @@ try {
   await advance(52)
   assert.equal(await page.locator('#state').textContent(), 'Release Shift · Blast')
   await page.keyboard.up('Shift')
+  await advance(4)
+  assert.equal(await page.locator('#state').textContent(), 'WARP POP!')
+  await page.keyboard.press('r')
+  await advance(1)
+  // A tap keeps the crew folded through redline until a second tap fires the Pop.
+  await page.keyboard.press('Shift')
+  await page.keyboard.press('Space')
+  await advance(530)
+  assert.equal(await page.locator('#state').textContent(), 'Tap Shift!')
+  assert.equal(await page.locator('#lanes').textContent(), '4')
+  await advance(80)
+  assert.equal(await page.locator('#lanes').textContent(), '3')
+  assert.equal(await page.locator('#state').textContent(), 'Tap Shift!')
+  await page.keyboard.press('Shift')
   await advance(4)
   assert.equal(await page.locator('#state').textContent(), 'WARP POP!')
   await page.keyboard.press('r')

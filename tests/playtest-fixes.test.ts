@@ -8,7 +8,9 @@ import { HZ, on } from '../src/course.ts'
 import { levels } from '../src/levels.ts'
 import { scatter } from '../src/rescue.ts'
 import { Game, type Input } from '../src/sim.ts'
-import { coreRadius, cores } from '../src/panic.ts'
+import { fists } from '../src/boss.ts'
+import { blockerCenter, blockerX } from '../src/hazards.ts'
+import { Panic, coreRadius, cores } from '../src/panic.ts'
 import { section } from '../src/slides.ts'
 import { Tutorial } from '../src/tutorial.ts'
 import { frames } from './routes.ts'
@@ -375,6 +377,96 @@ test('clearing a checkpoint in the air does not raise the kill height', () => {
   }
 })
 
+function overdrive(level: 'ampere' | 'fermi') {
+  const g = arena(level)
+  const b = g.boss
+  b.act = 2
+  b.hits = b.spec.hp
+  b.panic = new Panic(level)
+  b.panic.progress = 3
+  b.lastHit = b.age - 60
+  b.step(g)
+  assert.equal(b.act, 3)
+  assert.equal(b.pips - b.damage, 2)
+  return g
+}
+
+test('Surge restores both fists and only drops the visor after a ram', () => {
+  for (const i of [0, 1]) {
+    const g = overdrive('ampere')
+    const b = g.boss
+    assert.deepEqual(
+      [0, 1, 2].map((n) => b.ramTarget(n)),
+      [true, true, false],
+    )
+    g.encounters.activate(g, 'mega')
+    g.p = { x: b.center.x + fists[i].x, y: b.center.y, z: b.center.z + fists[i].z }
+    g.v.z = 10
+    b.step(g)
+    assert.ok(b.broken.has(i))
+    assert.deepEqual(
+      [0, 1, 2].map((n) => b.ramTarget(n)),
+      [false, false, true],
+    )
+  }
+})
+
+test('Discord gives each moving key a windup and sends 07 across the arena', () => {
+  const g = overdrive('fermi')
+  const b = g.boss
+  const initial = b.socket.x
+  for (let t = 1; t <= 24; t++) {
+    g.p = { x: b.center.x + b.socket.x, y: b.center.y, z: b.center.z + b.socket.z }
+    g.v.z = 10
+    b.step(g)
+    if (t < 24) assert.equal(b.pips - b.damage, 2)
+    if (t === 12) assert.ok(b.socket.x > initial)
+  }
+  assert.equal(b.pips - b.damage, 1)
+  assert.ok(b.socket.x < -5 && initial > 5)
+})
+
+test('Stampede labels the current round from one to three', () => {
+  const g = arena('hopper')
+  const p = new Panic('hopper')
+  assert.match(p.hint(g.boss, g)[0], /1 \/ 3/)
+  p.progress = 2
+  assert.match(p.hint(g.boss, g)[0], /3 \/ 3/)
+})
+
+test('recovery restores shutters from the checkpoint and clears only unfinished chords', () => {
+  const g = new Game('tesla')
+  const { tripped } = g.encounters.hazards
+  const shutters = g.course.blockers!
+  const last = shutters.at(-1)!
+  g.anchor = { ...g.anchor, z: last.z + 2 }
+  tripped.add(shutters[0])
+  tripped.add(last)
+  g.recover()
+  assert.deepEqual([...tripped], [shutters[0]])
+  const piano = new Game('fermi')
+  for (const [played, keep] of [
+    [0b011111, 0b000111],
+    [0b111101, 0b111000],
+  ]) {
+    piano.bankKeys = played
+    piano.recover()
+    assert.equal(piano.bankKeys, keep)
+  }
+})
+
+test('the Maxwell shutter and its rail stay on pallet A over a full cycle', () => {
+  const g = new Game('maxwell')
+  const q = g.course.blockers!.find((q) => q.platform === 'palletA')!
+  for (let t = 0; t < 4 * HZ; t += 5) {
+    g.tick = t
+    g.lifts = g.course.lifts(t)
+    const deck = g.lifts.find((s) => s.id === q.platform)!
+    assert.ok(Math.abs(blockerCenter(q, g) - deck.x) + q.range + 0.95 <= deck.w! / 2)
+    assert.ok(Math.abs(blockerX(q, g) - deck.x) + 0.95 <= deck.w! / 2)
+  }
+})
+
 test('every core is solid until it breaks, and one stomp scores one round', () => {
   const g = arena('fermi')
   const b = g.boss
@@ -384,6 +476,12 @@ test('every core is solid until it breaks, and one stomp scores one round', () =
   assert.equal(b.act, 2)
   const panic = b.panic!
   const { x, y, z } = b.center
+  g.p = { x: x + cores[0].x, y, z: z + cores[0].z }
+  g.v = { x: 0, y: 0, z: 0 }
+  g.step()
+  assert.equal(g.p.z, z + cores[0].z)
+  for (let i = 1; i < 21; i++) g.step()
+  assert.equal(panic.coreRise(b), 1)
   for (const [i, q] of cores.entries()) {
     g.p = { x: x + q.x + 0.1, y, z: z + q.z }
     g.v = { x: 0, y: 0, z: 0 }
@@ -397,6 +495,7 @@ test('every core is solid until it breaks, and one stomp scores one round', () =
   g.ground = ''
   while (!panic.progress) g.step()
   assert.equal(panic.style, 'relay')
+  assert.equal(panic.coreRise(b), 1)
   for (let i = 0; i < 2 * HZ; i++) g.step()
   assert.equal(panic.progress, 1)
 })

@@ -184,7 +184,7 @@ test('Dropout contact costs up to four lanes once, leaving the player alive', ()
   g.encounters.touch(g, g.p.y)
   assert.equal(g.lanes, 5)
 })
-test('Warp Shield cools a gathered pack for four seconds without changing speed', () => {
+test('Warp Shield protects for four seconds without changing charge or speed', () => {
   const g = new Game('volta')
   const e = g.encounters
   const shield = e.items.find((p) => p.kind === 'clone')!
@@ -196,14 +196,14 @@ test('Warp Shield cools a gathered pack for four seconds without changing speed'
   g.v.z = speed
   g.step({ z: 1, gather: true })
   assert.equal(g.v.z, speed)
-  assert.equal(g.coherence.remaining, capacity)
+  assert.equal(g.coherence.remaining, capacity - 4)
   g.tick = 4 * HZ
   e.advance(g.tick)
   e.touch(g, g.p.y)
   assert.equal(e.effect, null)
   g.step({ z: 1, gather: true })
   assert.equal(g.v.z, speed)
-  assert.equal(g.coherence.remaining, capacity - 1)
+  assert.equal(g.coherence.remaining, capacity - 5)
 })
 test('Thread Block protects the entire team and smashes on contact for four seconds', () => {
   const g = new Game('ampere'),

@@ -28,7 +28,7 @@ export function chime(track: Track, degree: number, level?: Level) {
 export class Audio {
   ctx?: AudioContext
   master?: GainNode
-  private effects?: GainNode
+  effects?: GainNode
   private volume = 1
   private musicVolume = 0.8
   private fxVolume = 1
@@ -134,7 +134,7 @@ export class Audio {
   soundtrack(game?: Game) {
     const level = game?.level
     const track = game?.boss.active ? 'boss' : level
-    const changed = level !== this.level
+    const changed = level !== undefined && level !== this.level
     if (changed) {
       this.request?.abort()
       this.buffers.clear()
@@ -322,6 +322,7 @@ export class Audio {
       this.tone(587, 0.24, 0.11, 'sine', t + 0.03, 1175)
       this.tone(1568, 0.28, 0.06, 'sine', t + 0.06)
     }
+    if (type === 'heatWarning') this.tone(440, 0.32, 0.11, 'triangle', t, 1320)
     if (type === 'overheat') {
       this.tone(520, 0.24, 0.14, 'sawtooth', t, 140)
       this.tone(190, 0.32, 0.12, 'triangle', t + 0.04, 72)
@@ -553,8 +554,7 @@ export class Audio {
       for (let j = 0; j < 3; j++)
         this.tone(f * (1 + j), 0.4, 0.15, 'triangle', t + 0.076 * j, f * (1 + j) * 2)
     }
-    if (['cache', 'catapult', 'slipstream', 'pulse'].includes(type))
-      this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
+    if (['cache', 'catapult', 'pulse', 'updraft'].includes(type)) this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
     if (['unlock', 'clone', 'dock'].includes(type))
       [196, 294, 392].forEach((hz, i) => this.tone(hz, 0.45, 0.18, 'triangle', t + 0.055 * i, hz * 2))
     if (['heat', 'busy'].includes(type)) this.tone(175, 0.35, 0.15, 'triangle', t, 62)

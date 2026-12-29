@@ -16,7 +16,7 @@ test('Frostbite skating never starts noise voices, even when the attack clock is
     createBuffer: (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
     createGain: () => assert.fail('Unexpected voice while skating'),
   }
-  const audio = { ctx, master: {}, muted: false } as unknown as Audio
+  const audio = { ctx, effects: {}, muted: false } as unknown as Audio
   for (const act of [1, 2] as const) {
     g.boss.act = act
     assert.ok(g.boss.active)

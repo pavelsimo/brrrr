@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { HZ } from './course.ts'
 import { FireRain, flameShader } from './fire-rain.ts'
-import { localLights } from './geometry.ts'
 import type { Game } from './sim.ts'
 
 const { smoothstep } = T.MathUtils
@@ -18,10 +17,11 @@ function fire() {
       clock: { value: 0 },
       burn: { value: 0 },
       gap: { value: 0 },
+      jet: { value: 1 },
     },
     vertexShader: `
       uniform vec3 mouth,hit;
-      uniform float clock,burn,gap;
+      uniform float clock,burn,gap,jet;
       varying vec2 q;
       varying vec3 life;
       float hash(float x){return fract(sin(x*74.39)*15431.329);}
@@ -36,7 +36,7 @@ function fire() {
           t=(i+.5)/32.;
           p=mix(mouth,hit,t);
           p.x+=t*(.29*sin(14.*t-clock*18.)+.22*(a-.5));
-          size=(.72+2.55*t*t+.55*b*t)*smoothstep(0.,.22,burn-t*.75);
+          size=jet*(.72+2.55*t*t+.55*b*t)*smoothstep(0.,.22,burn-t*.75);
           heat=.95-.33*t;
         }else if(i<100.){
           p.x=mix(hit.x,side*7.6,t);
@@ -96,7 +96,7 @@ export class Firehawk {
       }`,
     }),
   )
-  private group = new T.Group()
+  readonly group = new T.Group()
   private rain = new FireRain(this.group)
 
   constructor(scene: T.Scene, asset: T.Group) {
@@ -115,12 +115,6 @@ export class Firehawk {
       wrist: part('Wrist' + s),
       foot: part('Claw' + s),
     }))
-    this.rig.traverse((obj) => {
-      if (obj instanceof T.Mesh) {
-        obj.material.side = T.FrontSide
-        obj.material.onBeforeCompile = localLights
-      }
-    })
   }
 
   update(g: Game, p: T.Vector3, reduced: boolean, low: boolean) {
@@ -167,5 +161,6 @@ export class Firehawk {
     if (!this.group.visible) return
     // Keep the wings and flame jet behind the chase lens during steering.
     this.rig.visible = camera.position.z < this.rig.position.z - 5.4
+    this.flames.material.uniforms.jet.value = Number(this.rig.visible)
   }
 }

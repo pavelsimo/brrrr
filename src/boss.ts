@@ -194,7 +194,8 @@ export class Boss {
   }
   // Hits left to land once overdrive starts.
   private get finale() {
-    return this.level === 'ada' ? 3 : 1
+    if (this.level === 'ada') return 3
+    return this.level === 'ampere' || this.level === 'fermi' ? 2 : 1
   }
   get pips() {
     return this.acts ? this.spec.hp + 3 + this.finale : this.spec.hp
@@ -572,6 +573,16 @@ export class Boss {
       const z = ([-6, 2, -4][this.hits] ?? 0) + 1.4 * Math.sin(this.phase / 80)
       return { x, z, high, gather: !high }
     }
+    if (this.level === 'fermi' && this.act === 3) {
+      // Start across the arena from the final breakpoint, then reverse the run.
+      const side = this.hits === 1 ? 1 : -1
+      return {
+        x: side * (6 + 1.5 * Math.sin(this.phase / 54)),
+        z: -3 + side * 2 * Math.sin(this.phase / 48),
+        high: false,
+        gather: false,
+      }
+    }
     const keys = this.level === 'fermi' ? [-6, 6, -2] : [-5, 5, 0]
     const x = keys[this.hits] ?? 0
     const z = this.level === 'fermi' ? ([-4, 0, -4][this.hits] ?? -4) : this.hits === 2 ? 2 : -3
@@ -710,7 +721,7 @@ export class Boss {
           this.level === 'tesla'
             ? this.chargeTicks >= socketCharge
             : this.level === 'fermi'
-              ? !!g.ground && speed >= 8 && g.tight < 0.3
+              ? (this.act !== 3 || t >= 24) && !!g.ground && speed >= 8 && g.tight < 0.3
               : q.high
                 ? y > 1.2
                 : folded

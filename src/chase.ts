@@ -4,13 +4,17 @@ import type { Game } from './sim.ts'
 import { approach } from './landing.ts'
 
 export type ChaseSpec = Point & {
-  pursuer: 'Memory Wall' | 'Firehawk' | 'Toxhop'
+  pursuer: 'Memory Wall' | 'Firehawk' | 'Stingwing'
   shots: Point[]
   start: Surface
   runway: Surface
+  turnZ: number
   end: number
   speed: number
 }
+// About 1.6 seconds. Whole 27-tick crown cycles preserve Turing’s three
+// target choices when an older demonstration crosses the longer runway.
+export const revealTicks = 7 * 27
 const head = 11
 // Distances ahead of the pilot. A speed loss buys time to read the next drop.
 export const fireRain = { warning: 23, descent: 16, impact: 5.5, radius: 1.65 }
@@ -19,7 +23,7 @@ export const shock = { warning: 21, descent: 17, impact: 5.75, radius: 1.55 }
 const attacks = {
   'Memory Wall': { ...shock, launch: 'wallBolt', land: 'wallShock' },
   Firehawk: { ...fireRain, launch: 'firefall', land: 'firestrike' },
-  Toxhop: { ...poison, launch: 'spit', land: 'splat' },
+  Stingwing: { ...poison, launch: 'spit', land: 'splat' },
 }
 
 export class Chase {
@@ -84,7 +88,7 @@ export class Chase {
       g.p.y = next.y
       g.emit('chase')
     }
-    const { end, speed } = this.active!
+    const { end, speed, turnZ } = this.active!
     if (g.p.z >= end && g.ground) {
       this.escape = { tick: g.tick, run: this.active! }
       this.done.add(this.active!)
@@ -97,7 +101,9 @@ export class Chase {
     const gap = this.gap(g)
     // A clean line keeps the intake in view. Losing speed to a
     // shutter costs about two metres of the starting lead.
-    this.z += (speed + 0.43 + Math.max(0, gap - head)) / HZ
+    // Match the crew on the clear approach so the reveal costs no head start.
+    const gain = g.p.z < turnZ ? 0 : 0.43 + Math.max(0, gap - head)
+    this.z += (speed + gain) / HZ
     // A hit knocks the pursuer back. Destroyed panels must stay down.
     this.destroyedZ = Math.max(this.destroyedZ, this.z)
     if (gap > 1.4 || g.tick - this.caught < HZ) return

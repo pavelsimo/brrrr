@@ -93,8 +93,13 @@ export function contact(
   pascal: boolean,
 ) {
   let hit: Surface | undefined
+  // A contact lies between the two positions, plus the rim margin and
+  // at most one tick of conveyor travel. Reject distant decks before
+  // looking up their previous pose or interpolating a crossing.
+  const span = Math.abs(p.z - before.z) + 0.28 + tileSpeed * dt
   for (const s of tops) {
     if (p.y > s.y || (hit && hit.y >= s.y)) continue
+    if (Math.abs(s.z - p.z) > span + (s.d ? s.d / 2 : s.r)) continue
     const index = lifts.indexOf(s)
     const prev = index >= 0 ? old[index] : s
     // The current lift already carried us before we saved "before".

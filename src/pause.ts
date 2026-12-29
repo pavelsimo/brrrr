@@ -20,6 +20,7 @@ function gameTips(game: Game) {
     ...course.tips,
     'Warp Shuffle once per jump. Stay spread, steer sideways, hold Brake and tap Jump. On touch, steer lightly to brake.',
     'Hold Gather until the ring turns gold. Release to blast nearby bots and boost your speed!',
+    'Gather for five seconds and one thread slips away every second. Spread to cool down and rescue them.',
     'Collect crystals inside the gold rings. Open the shop to upgrade your magnet or dress up your crew.',
     'Each gold ring wakes four threads. Earn TFLOPS from speed, full warp, Clean Chains and Warp Pops.',
     'Stomp bots for a bounce. A side hit blows them up and costs up to four threads. Gather to dodge purple Collectors.',
@@ -32,12 +33,13 @@ function gameTips(game: Game) {
     0,
     'Jump while gathered on a wing pad. Spread for gold and gather for mint. Jump again to roll through the drones.',
   )
-  tips.splice(
-    game.encounters.effect ? 0 : 2,
-    0,
-    'One power at a time. Green arrows boost speed. A purple shield cools the warp and blocks hits. Breaking a lock spends the shield.',
-    'The pink Thread Block turns you into a giant and doubles ring rewards. The yellow Kernel Strike automatically fires at bots.',
-  )
+  if (course.powers.length)
+    tips.splice(
+      game.encounters.effect ? 0 : 2,
+      0,
+      'One power at a time. Green arrows boost speed. A purple shield blocks hits. Breaking a lock spends the shield.',
+      'The pink Thread Block turns you into a giant and doubles ring rewards. The yellow Kernel Strike automatically fires at bots.',
+    )
   if (course.tunnel) tips.splice(game.tunnel ? 0 : 1, 0, flight)
   if (course.beams?.length)
     tips.push(

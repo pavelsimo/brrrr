@@ -193,6 +193,11 @@ export class Overclock {
     const slope = (this.wall(d, x + 0.001) - this.wall(d, x - 0.001)) / 0.002
     return Math.atan(this.bow(d) * slope)
   }
+  // Keep the banks alongside mint until the camera passes under the bend.
+  // On Warp Split the rising track would obscure the twin gate cues.
+  inView(g: Game) {
+    return !g.split && (g.p.z - this.start < 35 || !!g.overclock)
+  }
   // Did a jump cross the road's surface anywhere before the ramp?
   catches(from: Point, to: Point) {
     const height = (p: Point) => {

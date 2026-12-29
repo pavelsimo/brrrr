@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
-import { rideSample } from '../src/pulse.ts'
+import { planPulse, rideSample } from '../src/pulse.ts'
 import { socketCharge } from '../src/boss.ts'
 import { frames } from './routes.ts'
 
@@ -42,7 +42,8 @@ test('Tesla welcomes left, straight and right jumps before the first gathered bu
       assert.equal(g.encounters.used.size, 0)
     }
     assert.equal(g.ground, 'bus')
-    assert.ok(g.p.z > g.course.gates[0].z)
+    assert.ok(g.p.z > g.anchor.z + 5)
+    assert.ok(g.coherence.popReady)
     assert.equal(g.lanes, dir ? 20 : 16)
   }
 })
@@ -95,6 +96,18 @@ test('Ada can change destinations once before halfway without a jump in position
     assert.equal(g.ground, early ? 'west' : 'east')
     assert.equal(g.dock, early ? '111' : '112')
   }
+})
+
+test('Ada hides the prism arc when a gathered jump will launch the glider', () => {
+  const g = new Game('ada')
+  const wing = g.paths.find((path) => path.from.id === 'prism')!
+  g.p = { ...wing.pad }
+  g.ground = wing.from.id
+  g.step({ z: 1, gather: true })
+  assert.equal(planPulse(g), undefined)
+  assert.match(g.glideHint!, /Jump to fly/)
+  g.step({ jump: true, gather: true })
+  assert.equal(g.glide?.path, wing)
 })
 
 test('both low routes on Ada rejoin at the final gate with a full warp', () => {

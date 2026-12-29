@@ -1,5 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { revealTicks } from '../src/chase.ts'
 import { courses, levels } from '../src/levels.ts'
 import { Storage } from '../src/save.ts'
 import { Demonstration, readLesson, Student } from '../src/student.ts'
@@ -116,12 +117,14 @@ test('an obsolete preferred route falls back to a passing SM and cannot run as r
   const model = 'brrrr.student.blackwell.acts1'
   values.set(model, JSON.stringify(legacy('100 w', '32')))
   values.set(model + '.32', values.get(model)!)
-  values.set(model + '.31', JSON.stringify(legacy(blackwell, '31')))
+  // The old layout went straight into the first dodge without the clear approach.
+  values.set(model + '.31', JSON.stringify(legacy(blackwell.replace(`,${revealTicks},`, ','), '31')))
   values.set('brrrr.plan.blackwell.acts1', JSON.stringify('32'))
   for (const storage of [new Storage(), new Storage()]) {
     storage.level = 'blackwell'
     assert.equal(storage.plan?.sm, '31')
     assert.ok(storage.plan?.passed)
+    assert.equal(storage.plan.ticks, frames(blackwell).length)
     assert.equal(storage.reserve, undefined)
     assert.deepEqual([...storage.paths.blackwell.keys()], ['31'])
   }
@@ -249,22 +252,27 @@ test('the winning demonstration also serves as its dock recording without a seco
   assert.equal(new Storage().paths.hopper.get('02')?.passed, true)
 })
 
-test('a longer fork keeps old records but races the best trace on the new layout', (t) => {
-  const values = saves(t)
-  const end = courses.ada.finish * 100
-  const old = { ticks: 8, lanes: 32, trace: [0, end - 6000, 0] }
-  values.set('brrrr.warp.best.ada.acts1', JSON.stringify(old))
-  const storage = new Storage()
-  storage.level = 'ada'
-  assert.equal(storage.ghost, undefined)
-  const fresh = { ticks: 16, lanes: 32, trace: [0, 0, 0, 0, end - 25, 0] }
-  storage.submit(fresh)
-  const reload = new Storage()
-  reload.level = 'ada'
-  assert.deepEqual(reload.best, old)
-  assert.deepEqual(reload.ghost, fresh)
-  assert.ok(reload.full.has('ada'))
-})
+for (const [level, offset] of [
+  ['ada', -6000],
+  ['tesla', 9900],
+] as const) {
+  test(level + ' keeps old records but races the best trace on the new layout', (t) => {
+    const values = saves(t)
+    const end = courses[level].finish * 100
+    const old = { ticks: 8, lanes: 32, trace: [0, end + offset, 0] }
+    values.set('brrrr.warp.best.' + level + '.acts1', JSON.stringify(old))
+    const storage = new Storage()
+    storage.level = level
+    assert.equal(storage.ghost, undefined)
+    const fresh = { ticks: 16, lanes: 32, trace: [0, 0, 0, 0, end - 25, 0] }
+    storage.submit(fresh)
+    const reload = new Storage()
+    reload.level = level
+    assert.deepEqual(reload.best, old)
+    assert.deepEqual(reload.ghost, fresh)
+    assert.ok(reload.full.has(level))
+  })
+}
 
 test('layout 25 clears retain their timing with explicit brake taps when charging again', (t) => {
   const values = saves(t)

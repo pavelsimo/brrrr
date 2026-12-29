@@ -14,6 +14,7 @@ import { coach } from './coaching.ts'
 import { briefing } from './briefing.ts'
 import { grade, showMedals, targets, tflops } from './medals.ts'
 import { Chain } from './chain.ts'
+import { prologue } from './prologue.ts'
 import { Flythrough } from './flythrough.ts'
 import { Grid, docks, hopperRoutes, type GridRun } from './grid.ts'
 import './pause.css'
@@ -36,6 +37,7 @@ const storage = new Storage(),
   settings = storage.settings,
   audio = new Audio(),
   clock = new Clock()
+const film = prologue(settings)
 const teach = trainer(storage)
 storage.level = levels[0]
 let companion = new Companion()
@@ -130,8 +132,6 @@ let resultAt = -Infinity
 // A jump mashed through the gate must not press a button on the results.
 const resultReady = () => performance.now() - resultAt > 400
 let criticalUntil = 0
-let lastBossCue: ReturnType<Game['boss']['cue']> | undefined
-let cueUntil = 0
 let forwardHeld = false
 function recenter() {
   view.yaw = view.pitch = 0
@@ -177,9 +177,12 @@ function controls() {
   gatherKey = device === 'touch' ? 'Gather' : padActive ? 'X' : display(keys.gather, keys)
   courseLabel()
   menu.classList.toggle('gamepad', padActive)
-  el('flightHelp').textContent = padActive
-    ? 'Left stick to fly · Right stick altitude · RT boost'
-    : 'WASD to fly · Drag to steer · Q/E altitude · Shift boost'
+  el('flightHelp').textContent =
+    device === 'touch'
+      ? 'Drag to fly · Release to hover'
+      : padActive
+        ? 'Left stick to fly · Right stick altitude · RT boost'
+        : 'WASD to fly · Q/E altitude · Shift boost'
   el('resumeKey').textContent = padActive ? 'Start' : 'Esc'
   el('restartKey').textContent = padActive ? 'Y' : display(keys.restart, keys)
   el('coursesKey').textContent = padActive ? 'Back' : 'L'
@@ -192,6 +195,7 @@ function controls() {
     ['courseTutorial', 'T', 'LB'],
     ['toAdventure', 'A', 'Y'],
     ['toFree', 'F', 'Y'],
+    ['deploy', 'Enter', 'A'],
   ])
     el(id).querySelector('kbd')!.textContent = padActive ? button : key
   const gatherVerb = settings.holdGather ? 'Hold Gather' : 'Toggle Gather'
@@ -233,6 +237,7 @@ function courseLabel() {
   el('browse').querySelector('span')!.textContent = adventure ? 'Free play' : 'Courses'
 }
 function refresh() {
+  for (const dialog of [title, menu, selector, result]) dialog.classList.toggle('still', settings.reduced)
   courseLabel()
   const [pace, combo] = targets[game.level]
   el('timeTarget').textContent = '< ' + pace + 's'
@@ -262,6 +267,7 @@ function refresh() {
   for (const id of sliders) (el(id) as HTMLInputElement).value = String(settings[id])
   audio.volumes(settings.volume, settings.musicVolume, settings.effectsVolume)
   audio.mute(settings.muted)
+  film.syncVolume()
   syncMusic()
 }
 function syncMusic() {
@@ -270,6 +276,13 @@ function syncMusic() {
 // Browsing the other mode doesn't change the run underneath the dialog.
 function choose(target: Mode = mode) {
   if (!ready) return
+  if (target === 'adventure' && title.open && !storage.adventureClears) {
+    film.play(() => openCourses(target))
+    return
+  }
+  openCourses(target)
+}
+function openCourses(target: Mode) {
   clear(true)
   audio.pause()
   const map = target === 'adventure'
@@ -309,8 +322,11 @@ function startTutorial() {
 }
 el('tutorial').onclick = el('courseTutorial').onclick = startTutorial
 function advanceRound() {
-  if (tutorial) restart('tesla', 'adventure')
-  else if (mode === 'adventure') choose()
+  if (tutorial) {
+    const start = () => restart('tesla', 'adventure')
+    if (storage.adventureClears) start()
+    else film.play(start)
+  } else if (mode === 'adventure') choose()
   else restart(nextCourse())
 }
 el('next').onclick = advanceRound
@@ -409,8 +425,8 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   if (result.open) result.close()
   gatherOn = false
   recenter()
-  cueUntil = criticalUntil = hitstop = 0
-  lastBossCue = resumeStick = undefined
+  criticalUntil = hitstop = 0
+  resumeStick = undefined
   lastSmash = -Infinity
   forwardHeld = false
   game = new Game(level, { bossIntro: true })
@@ -758,6 +774,14 @@ window.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || !ready) return
   const code = e.code
   useDevice('keyboard')
+  if (film.open) {
+    if (code === keys.mute && !e.repeat) mute()
+    if (['Enter', 'NumpadEnter', 'Space', 'Escape', keys.jump].includes(code)) {
+      e.preventDefault()
+      if (!e.repeat) film.skip()
+    }
+    return
+  }
   if (shop.dialog.open || lostGraphics) return
   const shortcut = levels[courseKeys.indexOf(code)]
   if (menu.open && !selector.open && paused.keydown(e, !!shortcut)) return
@@ -770,7 +794,7 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault()
       return
     }
-    if (!e.repeat && code === 'KeyT') {
+    if (!e.repeat && code === 'KeyT' && !onMap()) {
       e.preventDefault()
       startTutorial()
       return
@@ -907,6 +931,12 @@ function poll(dt: number) {
   const usingPad = pad && (b.some(Boolean) || pad.axes.some((a) => Math.abs(a) > 0.2))
   if (usingPad) useDevice('gamepad')
   else if (!pad && device === 'gamepad') useDevice(defaultDevice())
+  if (film.open) {
+    if (pressed(0) || pressed(1) || pressed(9)) film.skip()
+    else if (pressed(2)) mute()
+    padButtons = b
+    return {}
+  }
   if (shop.dialog.open) {
     shop.gamepad(pressed)
     padButtons = b
@@ -934,8 +964,8 @@ function poll(dt: number) {
       else if (pressed(13)) cluster.direction(0, 1)
       else if (pressed(14)) cluster.direction(-1, 0)
       else if (pressed(15)) cluster.direction(1, 0)
-    } else if (pressed(12) || pressed(14)) active.move(-1)
-    else if (pressed(13) || pressed(15)) active.move(1)
+    } else if (pressed(12) || pressed(14)) picker.move(-1)
+    else if (pressed(13) || pressed(15)) picker.move(1)
     padButtons = b
     return {}
   }
@@ -1052,7 +1082,15 @@ function updateCoherence() {
   meter.hidden = !active
   const fraction = remaining / capacity
   const color =
-    stage === 'overheat' ? '#ff4d4f' : stage === 'critical' ? '#ff625d' : popReady ? '#ffe45e' : 'var(--mint)'
+    stage === 'overheat'
+      ? '#ff4d4f'
+      : stage === 'critical'
+        ? '#ff625d'
+        : stage === 'unstable'
+          ? '#ff9d38'
+          : popReady
+            ? '#ffe45e'
+            : 'var(--mint)'
   if (active) {
     meter.setAttribute('aria-valuenow', String(Math.ceil((1 - fraction) * 100)))
     meter.style.setProperty('--charge', String(1 - fraction))
@@ -1074,12 +1112,11 @@ function updateCoherence() {
 }
 function formationStatus() {
   const { stage, popReady, overheat } = game.coherence
-  if (overheat > 0) return 'Cooling…'
+  const release = settings.holdGather || gatherHeld
+  if (game.drainingCoherence && (overheat || stage === 'critical'))
+    return release ? 'Release now!' : device === 'touch' ? 'Tap Blast!' : 'Tap ' + gatherKey + '!'
   if (game.glide) return 'Drones ' + game.glide.kills + '/' + game.glide.drones.length
   if (game.drainingCoherence && popReady) {
-    const release = settings.holdGather || gatherHeld
-    if (stage === 'critical')
-      return release ? 'Release now!' : device === 'touch' ? 'Tap Blast!' : 'Tap ' + gatherKey + '!'
     if (device === 'touch') return game.hammer ? 'Hammer Ready' : 'Warp Pop Ready'
     return (release ? 'Release ' : 'Tap ') + gatherKey + (game.hammer ? ' · Hammer' : ' · Blast')
   }
@@ -1118,7 +1155,9 @@ function hud() {
       gatherKey,
       settings.holdGather ? gatherHeld : gatherOn,
       settings.holdGather || gatherHeld,
+      game.coherence.overheat > 0,
     )
+    el('guide').classList.toggle('battle', tutorial.stage === 'stomp')
     if (el('guideAction').textContent !== action || el('guideKey').textContent !== key) {
       el('guideProgress').textContent = '08 · Tutorial · ' + n + ' / 7'
       el('guideKey').textContent = key
@@ -1160,10 +1199,11 @@ function hud() {
   hudText('lanes', String(game.lanes))
   el('lanes').classList.toggle('full', game.lanes === 32)
   const vote = settings.hints && game.landingVote
+  const hot = game.drainingCoherence && (game.coherence.stage === 'critical' || game.coherence.overheat > 0)
   lights.forEach((lamp, n) => {
     const state =
       n < game.lanes
-        ? vote && vote.risk & (1 << n)
+        ? (hot && n === game.lanes - 1 && n > 0) || (vote && vote.risk & (1 << n))
           ? 'risk'
           : game.split && n % 2 === 0
             ? 'gold'
@@ -1198,7 +1238,10 @@ function hud() {
   let tip
   let caption = false
   if (settings.hints && !tutorial && !intro && !boss.active && !game.ascending && !fork && !run) {
-    const flight = game.glideHint
+    const flight =
+      game.level !== 'tesla' || game.glide || game.paths.some(({ pad }) => Math.abs(pad.x - game.p.x) < 2.5)
+        ? game.glideHint
+        : undefined
     const pad = game.splitRoute?.pad
     const launch = (game.gathering ? '' : gatherKey + ' + ') + jumpKey
     if (
@@ -1320,23 +1363,16 @@ function hud() {
     for (let i = 0; i < hp.childElementCount; i++)
       hp.children[i].classList.toggle('empty', i >= hp.childElementCount - damage)
     hp.classList.toggle('impact', !settings.reduced && boss.contactAge >= 0 && boss.contactAge < 22)
-    const candidate = boss.cue(game)
-    // Keep instructions readable while allowing urgent action windows to preempt.
-    if (
-      !lastBossCue ||
-      game.tick >= cueUntil ||
-      (candidate.warning && !lastBossCue.warning) ||
-      /now!|Jump!|Dodge!|tap Gather|defeated|Parry ready/i.test(candidate.action + candidate.label) ||
-      boss.charging
-    ) {
-      if (candidate.action !== lastBossCue?.action) cueUntil = game.tick + HZ * 0.6
-      lastBossCue = candidate
-    }
-    const cue = lastBossCue
+    const cue = boss.cue(game)
+    const gathered = settings.holdGather ? game.gathering : gatherOn
     hudText('rushCount', boss.charging && !tutorial ? jumpKey + ' to skip' : cue.label)
-    const parry = gatherOn ? 'Spread, then gather' : cue.action.replace(/(tap) Gather/i, '$1 ' + gatherKey)
+    const parry = gathered
+      ? settings.holdGather
+        ? 'Release, then gather'
+        : 'Spread, then gather'
+      : cue.action.replace(/(tap) Gather/i, '$1 ' + gatherKey)
     hudText('rushCue', /tap Gather/i.test(cue.action) ? parry : cue.action)
-    el('rushMeter').style.width = candidate.progress * 100 + '%'
+    el('rushMeter').style.width = cue.progress * 100 + '%'
     el('rush').classList.toggle('warning', cue.warning)
   } else {
     el('rush').classList.remove('warning')
@@ -1419,16 +1455,16 @@ function message(type: string, value: number) {
     case 'warpPop':
       return 'Warp Pop! · Shockwave'
     case 'overheat':
-      return 'Overheated · Cooling down'
+      return 'Overheated · −1 thread'
     case 'parry':
       return game.boss.reversal === game.boss.age ? 'Sweep reversed!' : 'Parry! · Guard ready'
     case 'chase':
-      if (game.chase.active?.pursuer === 'Toxhop') return 'Toxhop · Dodge the poison'
+      if (game.chase.active?.pursuer === 'Stingwing') return 'Stingwing · Dodge the poison'
       return game.chase.active?.pursuer === 'Firehawk'
         ? 'Firehawk · Dodge blocks and fire'
         : 'Memory Wall · Steer clear of bolts'
     case 'outrun':
-      if (game.chase.escape?.run.pursuer === 'Toxhop') return 'Escaped Toxhop! · Shared Memory ×4'
+      if (game.chase.escape?.run.pursuer === 'Stingwing') return 'Escaped Stingwing! · Shared Memory ×4'
       return game.chase.escape?.run.pursuer === 'Firehawk'
         ? 'Escaped Firehawk! · Shared Memory ×4'
         : 'Outran the Memory Wall! · Shared Memory ×4'
@@ -1508,9 +1544,10 @@ function message(type: string, value: number) {
       return 'Three keys · Chord complete!'
     case 'catapult':
       return 'SM launch!'
-    case 'slipstream':
-      if (game.ride?.stream && game.streamRewards.has(game.ride.stream.id)) return 'CUDA Stream!'
-      return game.ride?.stream?.side === 1 ? 'Gold slide · Crystal' : 'Mint slide · 4 thread saves'
+    case 'updraft':
+      return 'Updraft!'
+    case 'roof':
+      return 'High route · Run to the edge'
     case 'heat':
       return 'Thermal throttle · Slowed'
     case 'unlock':
@@ -1522,11 +1559,7 @@ function message(type: string, value: number) {
     case 'hit':
       return dropped ? 'Threads loose · Grab them!' : 'Impact!'
     case 'loss':
-      return game.coherence.remaining === 0
-        ? 'Decoupled · Spread out!'
-        : dropped
-          ? 'Threads loose · Grab them!'
-          : undefined
+      return dropped ? 'Threads loose · Grab them!' : undefined
     case 'fall':
       return 'Missed the landing'
     case 'recover':
@@ -1648,7 +1681,6 @@ function step(input: Input) {
     if (type === 'recover' && !settings.reduced) {
       canvas.animate([{ opacity: 0.18 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })
     }
-    if (type === 'overheat') gatherOn = false
     if (type === 'crystal' && !tutorial) {
       storage.refreshWallet()
       const gain = storage.wallet.earn(value)
@@ -1674,6 +1706,7 @@ function step(input: Input) {
       )
     }
     if (type === 'regroup' && notice.classList.contains('loss')) toastUntil = 0
+    if (type === 'elevator' || type === 'dome') toastUntil = criticalUntil = 0
     if (type === 'dome' || type === 'clear') syncMusic()
     if (!settings.reduced) {
       if (type === 'strike') hitstop = Math.max(hitstop, 0.055)
@@ -1825,7 +1858,7 @@ function animate(now: number) {
   const dt = Math.min(0.25, Math.max(0, (now - time) / 1000))
   time = now
   const input = poll(dt)
-  if (shop.dialog.open) {
+  if (film.open || shop.dialog.open) {
     requestAnimationFrame(frame)
     return
   }
@@ -1884,7 +1917,6 @@ function animate(now: number) {
   requestAnimationFrame(frame)
 }
 async function boot() {
-  title.classList.toggle('still', settings.reduced)
   view = new View(canvas)
   view.resize(settings.low)
   await view.load()
@@ -1902,7 +1934,6 @@ async function boot() {
       .register(import.meta.env.BASE_URL + 'sw.js')
       .catch((error) => console.warn('Offline play unavailable', error))
   }
-  void view.loadHopper().catch((error) => console.warn('Hopper scenery unavailable', error))
   previewLevel(game.level)
   el('load').hidden = true
   el('tutorial').hidden = false
@@ -1910,6 +1941,8 @@ async function boot() {
   el('adventure').hidden = false
   el('titleSettings').hidden = false
   el('titleSettings').onclick = () => paused.open(game, true)
+  el('watchIntro').hidden = false
+  el('watchIntro').onclick = () => film.play()
   el('titleShop').hidden = false
   el('adventure').focus({ preventScroll: true })
   requestAnimationFrame(frame)

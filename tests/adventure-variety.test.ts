@@ -5,7 +5,6 @@ import { cities, neighbor } from '../src/flight.ts'
 import { Game } from '../src/sim.ts'
 import { levels } from '../src/levels.ts'
 import { spacing } from '../src/warp-split.ts'
-import { rideSample, streamPoint, type Ride } from '../src/pulse.ts'
 
 test('the city grid has reciprocal directions and one winding progression path', () => {
   const turns = new Set<string>()
@@ -93,28 +92,26 @@ test('Hopper split gates and both flight paths clear the bank through touchdown'
     }
 })
 
-test('Ampere forks carry the pack along separate banks and pay just once', () => {
-  for (const x of [-1, 1]) {
+test('Ampere carriers and ferries let the gathered pack run and jump freely', () => {
+  for (const [from, to] of [
+    ['carrier', 'sync'],
+    ['carrier3', 'merge'],
+    ['k0xf0', 'k0xf1'],
+    ['k0xf5', 'hub0'],
+  ]) {
     const g = new Game('ampere')
-    for (const first of [true, false]) {
-      if (first) g.tick = 1
-      g.ground = 'carrier'
-      g.p = { ...g.lifts[0], z: 43 }
-      g.v = { x: 0, y: 0, z: 0 }
-      g.shared = 0
-      for (let i = 0; i < 23; i++) g.step({ z: 1, x, gather: true })
-      const ride = g.ride!
-      assert.equal(ride.stream?.side, x)
-      for (let i = 0; i < 44; i++) g.step()
-      assert.ok((g.p.x - (ride.from.x + ride.to.x) / 2) * x > 3)
-      while (g.ride && g.tick < 350) g.step()
-      assert.equal(g.ground, 'sync')
-      assert.equal(g.shared, first && x === -1 ? 4 : 0)
-      assert.equal(
-        g.events.some((e) => e.type === 'crystal' && e.value === 2),
-        first && x === 1,
-      )
-    }
+    g.tick = 1
+    g.lifts = g.course.lifts(g.tick)
+    g.ground = from
+    g.p = { ...g.lifts.find((s) => s.id === from)! }
+    const input = { z: 1, gather: true }
+    for (let i = 0; i < 30; i++) g.step(input)
+    assert.equal(g.ride, undefined)
+    assert.equal(g.ground, from)
+    g.step({ ...input, jump: true, jumpHeld: true })
+    assert.ok(g.v.y > 0)
+    for (let i = 0; i < 120 && !g.ground; i++) g.step({ ...input, jumpHeld: true })
+    assert.equal(g.ground, to)
   }
 })
 
@@ -143,32 +140,5 @@ test('rolling through a wide stunt span awards a crystal once and preserves the 
     assert.equal(flight.hits, flight.gates.length)
     assert.equal(flight.kills, flight.drones.length)
     g.recover()
-  }
-})
-
-test('Ampere tracks have separate sockets and never pull late launches backwards', () => {
-  const g = new Game('ampere')
-  for (const lift of g.lifts) {
-    const id = lift.id === 'carrier' ? 'sync' : lift.id.startsWith('k0xf') ? 'hub0' : 'merge'
-    const to = g.course.terrain.find((s) => s.id === id)!
-    for (let i = 0; i <= 40; i++) {
-      const l = streamPoint(lift, to, -1, i / 40)
-      const r = streamPoint(lift, to, 1, i / 40)
-      assert.ok(r.x - l.x > 3.5)
-      assert.equal(l.y, r.y)
-      if (lift.id === 'carrier' || lift.id === 'carrier3') assert.ok(l.y < to.y + 0.3)
-    }
-    for (const side of [-1, 1]) {
-      const from = { ...lift, z: lift.z + lift.d! / 2 - 0.01 }
-      const ride: Ride = {
-        from,
-        to,
-        kind: 'slipstream',
-        start: 0,
-        duration: 88,
-        stream: { id: lift.id, side, lift },
-      }
-      for (let tick = 1; tick <= 88; tick++) assert.ok(rideSample(ride, tick / 88).v.z > 0)
-    }
   }
 })

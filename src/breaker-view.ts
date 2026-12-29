@@ -1,3 +1,5 @@
+import { target as socketMarker } from './boss-signals.ts'
+import { socketCharge, socketRadius } from './boss.ts'
 import { crystalTier, gems as crystals } from './crystals.ts'
 import * as T from 'three'
 import { HZ } from './course.ts'
@@ -14,6 +16,7 @@ import {
   halo,
   hoop,
   metal,
+  mint as socketColor,
   shade,
   steel,
   tau,
@@ -221,7 +224,8 @@ const plane = new T.PlaneGeometry(3.2, 2.4).rotateX(-Math.PI / 2)
 
 function build(kind: Counter) {
   const group = new T.Group()
-  const body = add(group, breakerModel(kind))
+  const socket = kind === 'socket' ? socketMarker(group, socketRadius, socketColor) : undefined
+  const body = add(group, socket ? new T.Group() : breakerModel(kind))
   const arrow = kind === 'eye' ? add(group, new T.Group()) : undefined
   const sight = kind === 'eye' ? add(group, new T.Group(), 0, 1.12) : undefined
   if (sight) {
@@ -261,7 +265,7 @@ function build(kind: Counter) {
     }
     batch(lock)
   }
-  return { group, body, wings, decoys, shade, ring, gems, bolt, lock, arrow, sight }
+  return { group, body, socket, wings, decoys, shade, ring, gems, bolt, lock, arrow, sight }
 }
 
 function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, reduced: boolean) {
@@ -271,9 +275,10 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
   const t = reduced ? 0 : g.tick / HZ
   const age = hit < 0 ? 0 : (g.tick - hit) / HZ
   const distance = p.z - g.p.z
-  const escape = hit < 0 ? T.MathUtils.smoothstep(-distance, 0.5, 3) : 0
+  const escape = hit < 0 || bolt ? T.MathUtils.smoothstep(-distance, 0.5, 3) : 0
   const phase = t * 6 + base.z
   group.position.set(p.x, p.y, -p.z)
+  model.socket?.(hit < 0, 0, 0, t, target.chargeTicks / socketCharge)
   const flung = wings.length > 0 || kind === 'ram'
   const squash = T.MathUtils.smoothstep(age, 0, 0.12)
   const swell = 1 + Math.sin(squash * Math.PI) * 0.3
@@ -294,7 +299,7 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
     arrow.position.y = 0.12 * Math.sin(phase * 2)
   }
   shade.position.y = base.y + 0.115 - p.y
-  shade.visible = body.visible && kind !== 'wave' && kind !== 'crystal'
+  shade.visible = body.visible && !model.socket && kind !== 'wave' && kind !== 'crystal'
   for (const w of wings) w.rotation.z = w.scale.x * (0.32 + Math.sin(phase * 3) * 0.38)
   if (flung) {
     // The compressed casing springs back, cartwheels off the line and
@@ -339,8 +344,16 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
     }
   }
   if (bolt) {
-    bolt.visible = hit < 0 && distance > -1
+    // Bank the beetle away while its spark stays in the pilot's lane.
+    const bank = 1 - T.MathUtils.smoothstep(distance, 2.5, 6.5)
+    const side = target.index % 2 ? 1 : -1
+    body.position.x += side * 4.5 * bank
+    body.position.y += 3.2 * bank
+    body.rotation.z -= side * 0.4 * bank
+    shade.position.x = body.position.x
+    shade.scale.setScalar(1 - bank)
     const caught = target.caught >= 0
+    bolt.visible = hit < 0 && distance > (caught ? -3 : -1)
     const u = caught ? 1 : T.MathUtils.smoothstep(12 - distance, 0, 10) * 0.83
     bolt.position.set((g.p.x - p.x) * u, 1 + u * (g.p.y - p.y + 0.88), distance * u)
     bolt.rotation.z = t * 4

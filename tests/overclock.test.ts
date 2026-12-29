@@ -25,6 +25,7 @@ for (const level of levels) {
       launches = 0,
       crystals = 0
     while (g.ground !== 'join1') {
+      assert.ok(pipe.inView(g))
       const d = g.p.z - pipe.start
       const first = Math.sign(pipe.strips[1].x)
       const second = Math.sign(pipe.strips[2].x)
@@ -143,6 +144,22 @@ test('recovery allows a new boost without double-paying for a strip', () => {
     g.recover()
     assert.equal(g.overclock, undefined)
   }
+})
+
+test('Hopper hides the halfpipe during Warp Split and restores it on recovery at dispatch', () => {
+  const g = approach('hopper')
+  const pipe = g.halfpipe
+  g.p = { ...g.splitRoute!.pad }
+  assert.ok(pipe.inView(g))
+  g.step({ jump: true, gather: true })
+  assert.ok(g.split)
+  for (let i = 0; i < 120; i++) {
+    assert.ok(!pipe.inView(g))
+    g.step({ x: -1 })
+  }
+  g.recover()
+  assert.equal(g.ground, 'dispatch')
+  assert.ok(pipe.inView(g))
 })
 
 test('Hopper can cut across the early hoops to the mint lane', () => {

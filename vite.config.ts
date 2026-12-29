@@ -21,7 +21,13 @@ export default defineConfig({
           )
           .filter((path) => path !== 'sw.js' && !path.startsWith('licenses/'))
           .sort()
-        const shell = files.filter((path) => !path.startsWith('music/') && !path.startsWith('cluster/'))
+        const shell = files.filter(
+          (path) =>
+            path !== 'blackout.mp4' &&
+            path !== 'hopper.glb' &&
+            !path.startsWith('music/') &&
+            !path.startsWith('cluster/'),
+        )
         const hash = createHash('sha256').update(worker)
         for (const path of files) hash.update(path).update(readFileSync(join(dir, path)))
         const version = 'brrrr-game-' + hash.digest('hex').slice(0, 20)

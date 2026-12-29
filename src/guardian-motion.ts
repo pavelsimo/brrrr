@@ -32,17 +32,17 @@ export function gesture(g: Game, core: Object3D, wings: Object3D[], time: number
       const reach = 2.6 * throwOrb - 1.42 * cock
       core.position.x += lean * reach + target * alarm * 2.35 - side * flinch * 1.63
       core.position.z += 2.26 * throwOrb - 1.33 * alarm + recover
-      core.position.y += -0.92 * throwOrb + 0.72 * alarm + 0.33 * wobble - 0.92 * recover - 0.68 * flinch
+      core.position.y += -0.35 * throwOrb + 0.72 * alarm + 0.33 * wobble - 0.92 * recover - 0.68 * flinch
       core.rotation.x += -0.29 * cock + 0.56 * throwOrb - 0.25 * alarm + 0.37 * recover
       core.rotation.z +=
-        lean * (0.42 * cock - 0.46 * throwOrb) + 0.23 * wobble + side * (0.42 * flinch - 0.24 * recover)
+        lean * (0.42 * cock - 0.25 * throwOrb) + 0.23 * wobble + side * (0.42 * flinch - 0.24 * recover)
       core.rotation.y += lean * (0.52 * cock - 0.43 * throwOrb) + 0.23 * target * alarm
       wings.forEach((wing, i) => {
         const s = i ? 1 : -1
         const reach = s === lean ? 1 : 0.36
         wing.rotation.y += s * (0.65 * cock - 0.87 * throwOrb + 0.44 * wobble)
-        wing.rotation.z += s * (0.51 * cock - 0.7 * throwOrb - 0.84 * recover + 0.6 * flinch)
-        wing.position.y += reach * (0.82 * cock - 1.05 * throwOrb) + 0.74 * wobble
+        wing.rotation.z += s * (0.51 * cock - 0.38 * throwOrb - 0.84 * recover + 0.6 * flinch)
+        wing.position.y += reach * (0.82 * cock - 0.45 * throwOrb) + 0.74 * wobble
         wing.position.z += reach * (2.2 * throwOrb - 1.35 * cock)
       })
       break

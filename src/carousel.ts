@@ -10,7 +10,7 @@ const hooks: Record<Level, string> = {
   rubin: 'Ride four PCIe rails between rooftops. Choose a dock before the first drop.',
   hopper: 'Ride the PCIe Rail, climb the HBM Stack or dive into the L2 Bypass.',
   volta: 'Launch off a copper coil into NVLink. Dodge four gates.',
-  ampere: 'Surf a CUDA Stream or dodge sliding blocks on the bridges.',
+  ampere: 'Jump between moving carriers and dodge sliding blocks on the bridges.',
   blackwell: 'Race through InfiniBand. Two different docks unlock 09.',
   kepler: 'Dodge patrols on the five slides of the Shader Pipeline.',
   maxwell: 'Ride freight platforms and thread the round NVLink ports.',
@@ -29,16 +29,6 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
   let selected = 0
   const play = () => launch(levels[selected])
   const worldOf = (id: Level) => worlds.find((world) => world.courses.some((course) => course === id))!
-  const icons = { 1: 'core', 2: 'boost', 3: 'prism' }
-  const selectors = worlds.map((world) => {
-    const button = document.createElement('button')
-    button.innerHTML = `
-      <svg aria-hidden="true"><use href="#${icons[world.id]}" /></svg>
-      <span><small>${world.name}</small>${world.title}</span>`
-    button.onclick = () => select(levels.indexOf(world.courses[0]))
-    el('worlds').append(button)
-    return button
-  })
   const cards = levels.map((id, i) => {
     const card = document.createElement('button')
     const course = courses[id]
@@ -46,11 +36,11 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
     card.style.setProperty('--chip', accent(id))
     card.classList.toggle('longName', course.name.length > 9)
     card.innerHTML = `
-      <img loading="lazy" alt="" draggable="false" src="${preview(id)}">
+      <img fetchpriority="low" alt="" draggable="false" src="${preview(id)}">
       <span class="number"><b>${world.name}</b> Course ${String(i + 1).padStart(2, '0')}</span>
       <span class="caption"><strong>${course.name}</strong><span>${course.title}</span></span>
       <span class="medals"></span><span class="fastest"></span>`
-    card.onclick = () => (i === selected ? play() : select(i))
+    card.onclick = () => (i === selected ? play() : select(i, true))
     list.append(card)
     return card
   })
@@ -61,13 +51,14 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
     el('markers').append(dot)
     return dot
   })
-  function select(index: number) {
+  function select(index: number, slide = false) {
     if (list.contains(document.activeElement)) el('play').focus({ preventScroll: true })
+    // Jump straight to a marker, or when input outruns the previous slide.
+    list.classList.toggle('sliding', slide && !cards[selected].getAnimations().length)
     selected = wrap(index)
     const id = levels[selected]
     warm(id)
     const active = worldOf(id)
-    selectors.forEach((button, i) => button.setAttribute('aria-pressed', String(worlds[i] === active)))
     dialog.style.setProperty('--chip', accent(id))
     dialog.style.setProperty('--scene', 'url("' + preview(id) + '")')
     el('hook').textContent = hooks[id]
@@ -83,6 +74,11 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
     cards.forEach((card, i) => {
       // Only the two neighbors are visible. Wrap cards on the far side offscreen.
       const offset = wrap(i - selected + size / 2) - size / 2
+      // Retry failed background requests when a card comes into view.
+      if (Math.abs(offset) <= 1) {
+        const image = card.querySelector('img')!
+        if (image.complete && !image.naturalWidth) image.src = preview(levels[i])
+      }
       card.style.setProperty('--offset', String(offset))
       card.dataset.side = offset > 0 ? 'right' : 'left'
       card.classList.toggle('near', Math.abs(offset) === 1)
@@ -95,7 +91,7 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
     })
   }
   function move(delta: number) {
-    select(selected + delta)
+    select(selected + delta, true)
   }
   el('prevCourse').onclick = () => move(-1)
   el('nextCourse').onclick = () => move(1)
@@ -174,9 +170,6 @@ export function coursePicker(storage: Storage, launch: (id: Level) => void, warm
 
   function open(level: Level, running: boolean) {
     cards.forEach((card, i) => {
-      // Offscreen cards can stay lazy indefinitely in a wrapped carousel.
-      // Start their fetches only once Free Play is opened.
-      card.querySelector('img')!.loading = 'eager'
       const goals = storage.goals(levels[i])
       showMedals(card.querySelector('.medals')!, goals)
       markers[i].classList.toggle(

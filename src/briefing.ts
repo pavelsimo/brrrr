@@ -131,11 +131,16 @@ export function briefing(
   if (g.boss.active || g.tunnel || g.glide || g.ride || !g.tick) return
   const { p } = g
   if (g.chase.active) return
-  if (g.level === 'ampere' && /^(carrier|k0xf)/.test(g.ground))
-    return [
-      gather + ' + forward',
-      g.streamRewards.has(g.ground) ? 'Ride the stream' : '← Save 4 threads · Crystal →',
-    ]
+  if (g.level === 'tesla') {
+    if (g.ground === 'bus' && g.drainingCoherence && g.coherence.popReady && p.z < 67)
+      return ['Warp Pop', gather === 'Gather' ? 'Tap Blast for speed' : 'Spread for speed']
+    if (g.ground === 'k2x0' && g.breakers.hint) return ['Mint socket', g.breakers.hint]
+    const patrol = g.encounters.bots[0]
+    if ((g.ground === 'byte' || g.ground === 'runout') && patrol && !patrol.dead && p.z < patrol.p.z)
+      return g.gathering
+        ? ['Warp Pop', (gather === 'Gather' ? 'Blast' : 'Spread') + ' when the bot lights up']
+        : [gather, 'Gather to charge Warp Pop']
+  }
   const fork = g.course.slides?.find((s) => s.id === 'goldChute')
   if (fork && fork.z - p.z < 17 && fork.z > p.z)
     return ['Choose a slide', fork.bend < 0 ? '← Crystals · Shield →' : '← Shield · Crystals →']

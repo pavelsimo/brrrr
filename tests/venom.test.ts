@@ -5,7 +5,7 @@ import { poison } from '../src/chase.ts'
 import { Game } from '../src/sim.ts'
 import { Venom } from '../src/venom.ts'
 
-test('Toxhop marks both split targets, turns them into puddles on impact and clears them on contact', () => {
+test('Stingwing marks both split targets, turns them into puddles on impact and clears them on contact', () => {
   for (const reduced of [false, true]) {
     const g = new Game('rubin')
     const [run] = g.course.chases

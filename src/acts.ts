@@ -1,5 +1,5 @@
 import { HZ, rect, type Point, type Surface } from './course.ts'
-import type { ChaseSpec } from './chase.ts'
+import { revealTicks, type ChaseSpec } from './chase.ts'
 import type { FoeKind, FoeSpec, SyncSpec } from './foes.ts'
 import type { Mech } from './machinery.ts'
 import type { Level, Power } from './levels.ts'
@@ -9,6 +9,7 @@ import type { finale } from './finale.ts'
 // tier raises the pressure, flip mirrors the layout.
 export type Act = {
   kind:
+    | 'socketRun'
     | 'ringRun'
     | 'highRail'
     | 'coilRun'
@@ -53,10 +54,7 @@ const a = (kind: Act['kind'], tier: Act['tier'] = 1, flip = false, ...foes: FoeK
 // [before the last section, after it]. Every course gets its own order,
 // its own mix of enemies and one headline idea it returns to.
 export const acts: Record<Level, [Act[], Act[]]> = {
-  tesla: [
-    [a('pipeline'), a('ambush', 1, false, 'interrupt', 'interrupt')],
-    [a('ringRun'), a('chase')],
-  ],
+  tesla: [[], [a('ringRun'), a('chase'), a('socketRun')]],
   hopper: [
     [a('cache'), a('ambush', 1, false, 'leak', 'interrupt')],
     [a('registers'), a('highRail', 1)],
@@ -141,10 +139,18 @@ export function stageAct(
   function ferry(x: number, z: number, width: number, depth: number, range: number, phase: number, y = 0) {
     const q = at(x, z, y)
     const deck = rect(tag + 'f' + count++, q.x, q.z, q.y, width, depth)
+    deck.travel = { center: deck.x, range }
     c.moving.push((t) => ({ ...deck, x: deck.x + s * range * Math.sin((t / HZ) * 1.5 + phase) }))
   }
 
   switch (kind) {
+    case 'socketRun': {
+      // The chase camera has time to settle before the first live socket.
+      road(0, 8, 40, 14)
+      ring(0, 13)
+      ring(0, 35)
+      return { length: 48, rise: 0 }
+    }
     case 'ringRun': {
       // A slalom up two staircases. Follow the rings to charge for the wall.
       for (let i = 0; i < 6; i++) {
@@ -253,7 +259,7 @@ export function stageAct(
         road(-side * 3.1, z, z + 20, 6.2, 0, { kind: 'belt', x: 0, z: -3 - tier })
         ring(side * 3.1, z + 7)
         if (tier > 1 && i) foe('interrupt', side * 3.1, z + 17)
-        if (tier > 2) block(side * 3.1, z + 11, 1.6)
+        if (tier > 2) block(-side * 3.1, z + 11, 1.6)
       }
       foe(tier > 2 ? 'conflict' : 'leak', 3.1, 28, 0, { span: 2 })
       item('cache', -3.1, 13)
@@ -345,24 +351,29 @@ export function stageAct(
         ada: [-1, 0, 1, -1, 1, 0, -1, 1],
       }
       const pattern = lanes[level]!
-      const pursuer = level === 'ampere' ? 'Firehawk' : level === 'rubin' ? 'Toxhop' : 'Memory Wall'
+      const pursuer = level === 'ampere' ? 'Firehawk' : level === 'rubin' ? 'Stingwing' : 'Memory Wall'
       // The Wall's later courses have as little as 14 m between shutters.
       const spacing = 98 / (pattern.length - 1)
       const offset = {
         Firehawk: 10.8,
-        Toxhop: 11.4,
+        Stingwing: 11.4,
         'Memory Wall': Math.min(11.5, spacing * 0.6),
       }[pursuer]
       const shots: Point[] = []
-      const start = road(0, 8, 34, 13)
-      const runway = road(0, 34, 148, 13)
+      // Run at full speed facing the pursuer, then allow 26 m for the turn and first dodge.
+      const speed = 13 + tier
+      const turn = 8 + (speed * revealTicks) / HZ
+      const first = turn + 26
+      const end = first + 114
+      const start = road(0, 8, first, 13)
+      const runway = road(0, first, end, 13)
       pattern.forEach((lane, i) => {
-        const z = 34 + i * spacing
+        const z = first + i * spacing
         ring(lane * 3.8, z)
         // Hit the lane just vacated. Split around aligned gates, or cover
         // both sides on later approaches to the centre ring.
         const next = pattern[i + 1]
-        const split = lane === next || (tier > 1 && pursuer !== 'Toxhop' && i >= 2 && next === 0)
+        const split = lane === next || (tier > 1 && pursuer !== 'Stingwing' && i >= 2 && next === 0)
         for (const other of [-1, 0, 1]) {
           if (other !== lane) block(other * 3.8, z, tier === 3 && i % 2 ? 0.65 : 0)
           if (next !== undefined && other !== next && (split || other === lane))
@@ -375,10 +386,11 @@ export function stageAct(
         shots,
         start,
         runway,
-        end: o.z + 148,
-        speed: 13 + tier,
+        turnZ: o.z + turn,
+        end: o.z + end,
+        speed,
       })
-      return { length: 156, rise: 0 }
+      return { length: end + 8, rise: 0 }
     }
     // A second, short fight. Clearing the guards beats the clock.
     case 'cage': {

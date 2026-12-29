@@ -141,7 +141,7 @@ test('Pascal can race all four outside banks without riding any pistons', () => 
 
 test('Turing can take either outside rim instead of jumping to a pulse', () => {
   for (const [turn, inputs, bank] of [
-    [890, '101 wd,68 w,57 wa,24 w', 'bank1'],
+    [874, '108 wd,61 w,57 wa,34 w', 'bank1'],
     [['cutIn4', 3666, -1], '42 wa,58 w,54 wd,25 w', 'bank4'],
   ] as const) {
     const { g, events, contacts } = branch('turing', turn, inputs)

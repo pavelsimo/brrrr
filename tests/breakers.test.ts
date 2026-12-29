@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { socketCharge, socketRadius } from '../src/boss.ts'
 import { Game } from '../src/sim.ts'
 import { levels } from '../src/levels.ts'
 import { Chain } from '../src/chain.ts'
@@ -116,4 +117,26 @@ test('a side impact sends a practice beetle flying once without a stomp reward',
   assert.equal(g.lanes, 4)
   g.recover()
   assert.equal(eye.bumped, -1)
+})
+
+test('Tesla teaches the Short Circuit hold on a safe deck after the chase', () => {
+  const g = new Game('tesla')
+  const target = g.breakers.targets.find((q) => q.kind === 'socket')!
+  g.tick = 1
+  g.p = { ...target.base }
+  g.ground = 'k2x0'
+  g.tight = 1
+  const hold = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) g.step({ gather: true })
+  }
+  hold(socketCharge - 1)
+  assert.equal(g.breakers.count, 0)
+  g.p.x += socketRadius + 0.1
+  hold(1)
+  g.p.x = target.base.x
+  hold(socketCharge - 1)
+  assert.equal(g.breakers.count, 0)
+  hold(1)
+  assert.equal(g.breakers.count, 1)
+  assert.equal(g.shared, 4)
 })

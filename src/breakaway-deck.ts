@@ -41,7 +41,7 @@ export class BreakawayDeck {
       box(model, copper, w - 0.38, 0.14, 0.19, 0, -0.56, side * (d / 2 - 0.105))
       box(model, this.rim, w * 0.4, 0.07, 0.04, 0, -0.38, side * (d / 2 - 0.09))
     }
-    const core = bright(this.run.pursuer === 'Toxhop' ? 0xabff14 : 0xff6517, 1.7)
+    const core = bright(this.run.pursuer === 'Stingwing' ? 0xabff14 : 0xff6517, 1.7)
     for (const x of [-0.7, 0, 0.7]) box(model, core, 0.31, 0.12, d * 0.66, x, -1.05, 0)
     batch(model)
     const tiles = model.children.map((part) => {
@@ -68,7 +68,7 @@ export class BreakawayDeck {
 
   private place(front: number, reduced: boolean) {
     const m = this.pose
-    const corroded = this.run.pursuer === 'Toxhop'
+    const corroded = this.run.pursuer === 'Stingwing'
     for (const { tiles, surface: s, rows } of this.banks) {
       const d = s.d! / rows
       let n = 0

@@ -25,7 +25,7 @@ function visible(lens: PerspectiveCamera, point: Vector3, label: string) {
   assert.ok(Math.abs(x) < 0.95 && Math.abs(y) < 0.95 && Math.abs(z) < 1, label + ' ' + [x, y, z].join(', '))
 }
 
-test('the reveal holds for 1.5 real seconds and restores full speed before steering', () => {
+test('the crew runs at full speed on a clear deck while the camera faces each pursuer', () => {
   for (const level of levels) {
     if (!courses[level].chases.length) continue
     for (const fps of [12, 30, 60, 144]) {
@@ -33,28 +33,26 @@ test('the reveal holds for 1.5 real seconds and restores full speed before steer
       const wall = new WallCamera()
       const clock = new Clock()
       const base = new PerspectiveCamera(49, 16 / 9)
-      const advance = () =>
+      const gap = g.chase.gap(g)
+      for (let frame = 1; frame <= 1.5 * fps; frame++) {
         clock.advance(
           1 / fps,
           () => g.step({ z: 1 }),
           () => wallTickLength(g, false),
         )
-      for (let i = 0; i < fps * 1.5; i++) {
-        advance()
         const p = pilot(g)
         const lens = wall.frame(g, p, base, false, 1 / fps)!
+        assert.equal(wallTickLength(g, false), 1, level)
         assert.ok(lens.position.z < p.z && Math.abs(lens.position.x - p.x) < 0.01, level)
+        assert.equal(g.ground, run.start.id)
+        assert.ok(Math.abs(g.chase.gap(g) - gap) < 0.01, level)
       }
-      assert.ok(Math.abs(g.p.z - g.chase.entryZ - run.speed * 0.3) < 0.001)
-      for (let i = 0; i < fps * 1.75; i++) advance()
-      assert.equal(wallTickLength(g, false), 1)
-      assert.ok(g.p.z - run.z >= 13.3 && g.p.z - run.z < 26)
-      assert.ok(wall.frame(g, pilot(g), base, false, 1 / fps)!.position.z > -g.p.z)
+      assert.ok(Math.abs(g.p.z - g.chase.entryZ - 1.5 * run.speed) < 0.001, level)
     }
   }
 })
 
-test('a long frame entering the runway switches playback speed on the entry tick', () => {
+test('steering responds at full speed even during a long frame entering the runway', () => {
   const { g, run } = enter('tesla')
   g.chase.reset()
   const clock = new Clock()
@@ -62,16 +60,30 @@ test('a long frame entering the runway switches playback speed on the entry tick
     0.25,
     () => {
       if (!g.chase.active) g.chase.step(g)
-      else g.step({ z: 1 })
+      else g.step({ x: 1 })
     },
     () => wallTickLength(g, false),
   )
-  // One tick to enter, five complete slow ticks and four fifths of another.
-  assert.ok(Math.abs(g.p.z - g.chase.entryZ - (5 * run.speed) / HZ) < 0.001)
-  assert.ok(Math.abs(alpha - 0.8) < 0.001)
+  // One tick to enter, then 29 ticks to steer.
+  assert.ok(Math.abs(g.p.z - g.chase.entryZ - (29 * run.speed) / HZ) < 0.001)
+  assert.ok(g.p.x - run.x > 2)
+  assert.ok(Math.abs(alpha) < 0.001)
 })
 
-test('the Memory Wall sweep keeps 07 in frame and shows all lanes before the first shutter', () => {
+test('a long frame crossing the finish slows only the ticks after escape', () => {
+  const { g, run } = enter('tesla')
+  g.p.z = run.end - run.speed / (2 * HZ)
+  const alpha = new Clock().advance(
+    0.25,
+    () => g.step({ z: 1 }),
+    () => wallTickLength(g, false),
+  )
+  // One normal tick to finish, then 14.5 ticks at half speed.
+  assert.equal(g.tick - g.chase.escape!.tick, 14)
+  assert.ok(Math.abs(alpha - 0.5) < 0.001)
+})
+
+test('the camera turns before the first warning and leaves room to steer into any lane', () => {
   for (const level of levels) {
     if (!courses[level].chases.length) continue
     for (const aspect of [16 / 9, 390 / 844]) {
@@ -80,18 +92,20 @@ test('the Memory Wall sweep keeps 07 in frame and shows all lanes before the fir
         const base = new PerspectiveCamera(49, aspect, 0.08, 300)
         const wall = new WallCamera()
         const label = level + ' ' + aspect + ' ' + edge
-        while (g.p.z - run.z < 16) {
+        const first = g.course.blockers.find((q) => q.z >= run.z)!
+        assert.ok(first.z - run.turnZ >= 26 - 0.001, level)
+        while (g.p.z - run.turnZ < 16) {
           const p = pilot(g)
           const lens = wall.frame(g, p, base, false, 1 / HZ)!
           lens.updateMatrixWorld()
           visible(lens, p.clone().setY(run.y + 0.8), label)
-          if (g.tick === 1) {
+          if (g.p.z <= run.turnZ) {
             assert.ok(lens.position.z < p.z)
             visible(lens, new Vector3(run.x, run.y + 5, -g.chase.z), label)
           }
-          if (g.p.z - run.z >= 14) {
+          if (g.p.z - run.turnZ >= 13.3) {
             assert.ok(lens.position.z > p.z)
-            for (const x of [-4, 0, 4]) visible(lens, new Vector3(run.x + x, run.y + 1, -run.z - 26), label)
+            for (const x of [-4, 0, 4]) visible(lens, new Vector3(run.x + x, run.y + 1, -first.z), label)
           }
           g.step({ z: 1 })
         }
@@ -102,8 +116,17 @@ test('the Memory Wall sweep keeps 07 in frame and shows all lanes before the fir
   }
 })
 
-test('late entries skip the reveal and the close Wall widens the chase view', () => {
-  const { g } = enter('tesla', 0, 6)
+test('a jump across the start line shortens the look back without delaying the steering view', () => {
+  const { g, run } = enter('tesla', 0, 10)
+  const wall = new WallCamera()
+  const base = new PerspectiveCamera(49, 16 / 9)
+  assert.ok(wall.frame(g, pilot(g), base, false, 1 / HZ)!.position.z < -g.p.z)
+  while (g.p.z < run.turnZ + 13.3) g.step({ z: 1 })
+  assert.ok(wall.frame(g, pilot(g), base, false, 1 / HZ)!.position.z > -g.p.z)
+})
+
+test('very late entries skip the reveal and the close Wall widens the chase view', () => {
+  const { g } = enter('tesla', 0, 18)
   assert.equal(wallTickLength(g, false), 1)
   const base = new PerspectiveCamera(49, 16 / 9)
   const wall = new WallCamera()

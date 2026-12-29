@@ -20,6 +20,7 @@ export type Packet = { p: Point; v: Point; owner?: Foe; returned: boolean; born:
 export type Strike = Point & { move: 'smash' | 'stomp' | 'parry' | 'return' | 'crash' }
 type State = 'idle' | 'windup' | 'charge' | 'stun' | 'open'
 
+export const cageDepth = 29
 export const windup = 54
 export const reload = 168
 export const packetReturnSpeed = 34
@@ -726,7 +727,7 @@ export class Foes {
       const armed = this.armed.get(s.id)
       if (armed === undefined) continue
       const wave = this.list.filter((f) => f.spec.wave === s.id)
-      if (s.duration && g.p.z >= s.z - 26) {
+      if (s.duration && g.p.z >= s.z - cageDepth) {
         const side = Math.sign(g.p.x - s.x)
         const limit = s.width / 2 - 0.7
         if (Math.abs(g.p.x - s.x) > limit) {
@@ -757,8 +758,8 @@ export class Foes {
         g.shared = Math.max(4, g.shared)
         g.wake(8)
         g.emit('sync')
-      } else if (s.duration && from.z >= s.z - 26 && g.p.z < s.z - 26) {
-        g.p.z = s.z - 26
+      } else if (s.duration && from.z >= s.z - cageDepth && g.p.z < s.z - cageDepth) {
+        g.p.z = s.z - cageDepth
         g.v.z = Math.max(0, g.v.z)
       } else if (from.z <= s.z - 0.6 && g.p.z > s.z - 0.7) {
         g.p.z = s.z - 0.7

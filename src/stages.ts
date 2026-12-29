@@ -1,3 +1,7 @@
+import { gantryLights } from './lighting.ts'
+import { docks } from './grid.ts'
+import { checkpointSlab } from './arena.ts'
+import { Scenery } from './batch.ts'
 import { BreakawayDeck } from './breakaway-deck.ts'
 import { deckFace, housing, inlay } from './deck.ts'
 import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
@@ -126,7 +130,7 @@ function pedestal(g: T.Group, level: Level, x: number, y: number, z: number, r: 
 
 export function stage({ level, course, paths: flights, halfpipe }: Game) {
   const root = new T.Group(),
-    g = add(root, new T.Group())
+    g = add(root, new Scenery())
   const volta = level === 'volta',
     ampere = level === 'ampere'
   const extra = level === 'kepler' || level === 'turing' || level === 'maxwell' || level === 'pascal'
@@ -154,19 +158,23 @@ export function stage({ level, course, paths: flights, halfpipe }: Game) {
   }
   const [pursuit] = course.chases
   const breakawayDeck = pursuit && new BreakawayDeck(root, pursuit, neon)
-  for (const s of course.terrain) {
-    if (breakawayDeck?.replace(s)) continue
+  for (const surface of course.terrain) {
+    if (breakawayDeck?.replace(surface)) continue
+    const s = checkpointSlab(surface, course)
     if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
     if (s.w) {
       const supported = slab(g, s, s.id === 'port' ? gold : neon, level)
       if (
+        !docks[level].some((dock) => dock.surface === surface.id) &&
         !course.pulses?.[s.id] &&
         s.d! >= 11 &&
         !course.shields.has(s.id) &&
-        !course.rails.some((link) => link.from === s)
-      )
-        guide(g, s, course.terrain, z + 1, neon, flights.find((path) => path.from === s)?.pad.z)
+        !course.rails.some((link) => link.from === surface)
+      ) {
+        const launch = flights.find((path) => path.from === surface)
+        guide(g, surface, course.terrain, surface.z + 1, neon, launch?.pad.z)
+      }
       if (level === 'fermi' && /^k3x[0-7]$/.test(s.id)) {
         // An octave of inlaid keys, with the playable key picked out in gold.
         const key = Number(s.id.slice(-1))
@@ -195,7 +203,7 @@ export function stage({ level, course, paths: flights, halfpipe }: Game) {
       }
     }
   }
-  const initial = course.lifts(0)
+  const initial = course.lifts(0).map((s) => (s.full ? { ...s, ...s.full } : s))
   const lifts = initial.map((s) => {
     const mesh = add(root, new T.Group())
     slab(mesh, { ...s, x: 0, z: 0, y: 0 }, gold)
@@ -209,16 +217,20 @@ export function stage({ level, course, paths: flights, halfpipe }: Game) {
     } else {
       inlay(mesh, 0, 0, 0, 0, gold.color, 'slide', Math.min(4.7, s.w! * 0.62), 3.2)
       for (const sign of [-1, 1]) {
-        // Stop the tracks short of Blackwell's walkable west stairway.
-        const left = s.id.startsWith('shift') ? -4 : intakeAt(level, -1, s.z, 3) ? -15.6 : -19
-        const right = intakeAt(level, 1, s.z, 3) ? 15.6 : 19
+        // Cover the full stroke and the two jaws, with stops before side intakes.
+        const span = (s.travel?.range ?? 0) + s.w! / 2
+        const left = Math.max(
+          intakeAt(level, -1, s.z, 3) ? -15.6 : -19,
+          s.travel ? s.travel.center - span : -19,
+        )
+        const right = Math.min(intakeAt(level, 1, s.z, 3) ? 15.6 : 19, s.travel ? s.travel.center + span : 19)
         const center = (left + right) / 2
         const z = -s.z + sign * 2.7
         box(g, copper, right - left, 0.22, 0.33, center, s.y - 1.8, z)
         box(g, low, right - left, 0.07, 0.07, center, s.y - 1.66, z)
         // The rails terminate on independent bearings clear of the rotor.
         for (const x of [left, right]) {
-          if (Math.abs(x) !== 15.6) continue
+          if (Math.abs(x) >= 18) continue
           box(g, steel, 0.74, s.y + 14, 0.72, x, (s.y - 18) / 2, z)
           box(g, black, 1.22, 1.14, 1.14, x, s.y - 1.91, z)
           box(g, copper, 1.27, 0.23, 1.25, x, s.y - 1.47, z)
@@ -236,6 +248,10 @@ export function stage({ level, course, paths: flights, halfpipe }: Game) {
     batch(mesh)
     return mesh
   })
+  // Cull a whole moving deck before traversing its fittings. Only the
+  // parent moves, so its local bounds include the trim and piston shaft.
+  const bounds = lifts.map((lift) => new T.Box3().setFromObject(lift).expandByScalar(0.01))
+  const boxAt = new T.Box3()
   const barriers = barrierArt(root, course.gates)
   const length = course.finish + 42
   box(g, black, 90, 1, length, 0, -16, -length / 2 + 12)
@@ -271,12 +287,31 @@ export function stage({ level, course, paths: flights, halfpipe }: Game) {
     ribbon(g, slide, metal(rich ? 0x934115 : 0x106758), rich ? gold : bright(0x44ffcc, 1.5), gold)
   }
   for (const rail of course.rails) railArt(g, rail)
+  function finish() {
+    batch(g, 'course')
+    const lights = extra ? gantryLights(root) : undefined
+    function cull(frustum: T.Frustum) {
+      lights?.(frustum)
+      for (const [i, lift] of lifts.entries()) {
+        lift.updateMatrix()
+        lift.visible = frustum.intersectsBox(boxAt.copy(bounds[i]).applyMatrix4(lift.matrix))
+      }
+    }
+    return {
+      root,
+      barriers,
+      lifts,
+      initial,
+      scenery: g,
+      breakawayDeck,
+      cull: lights || lifts.length ? cull : undefined,
+    }
+  }
   if (extra || level === 'rubin' || course.pulses) {
     if (course.pulses) pulseCity(g, level, length, neon)
     else if (level === 'rubin') skyline(g, length, neon, course.rails)
     else skyway(level, g, root, neon, gold)
-    batch(g, 'course')
-    return { root, barriers, lifts, initial, scenery: g, breakawayDeck }
+    return finish()
   }
   for (const sign of [-1, 1]) {
     for (let i = 0; i < length / 6; i++) {
@@ -380,6 +415,5 @@ export function stage({ level, course, paths: flights, halfpipe }: Game) {
     }
     add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
   }
-  batch(g, 'course')
-  return { root, barriers, lifts, initial, scenery: g, breakawayDeck }
+  return finish()
 }

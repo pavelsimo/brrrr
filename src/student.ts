@@ -1,4 +1,5 @@
 import { bankAge, beat } from './machinery.ts'
+import { revealTicks } from './chase.ts'
 import { beamPhase, blockerX } from './hazards.ts'
 import { HZ } from './course.ts'
 import { Game, type Input } from './sim.ts'
@@ -21,7 +22,7 @@ export type Lesson = {
 }
 // Bump when course geometry, physics or the policy changes. The lesson's
 // version counts training generations and survives a layout migration.
-const lessonLayout = 27
+const lessonLayout = 30
 export function currentLesson(lesson: Lesson) {
   return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
@@ -82,19 +83,27 @@ function controls(x: number, z: number, yaw: number, b: number): Input {
   return { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2), brake: !!(b & 4), jumpHeld: !(b & 8) }
 }
 
-// Before layout 26, starting Gather cut an active Warp Pop short. Replay
-// the old demonstration once to put a Brake tap at exactly those moments.
+// Older demonstrations need a brake tap for Gather and time to cross the
+// extra clear runway before replaying their first dodge.
 export function migrateLesson(level: Level, saved: Lesson) {
-  if ((saved.layout ?? 0) >= 26) return validateLesson(level, saved.chunks, saved.version)
+  const layout = saved.layout ?? 0
+  const longerChase = layout < 28 && courses[level].chases.length > 0
+  if (layout >= 26 && !longerChase) return validateLesson(level, saved.chunks, saved.version)
   const game = new Game(level)
   const demo = new Demonstration()
   for (const [count, x, z, yaw, b] of saved.chunks) {
     const input = controls(x, z, yaw, b)
     for (let i = 0; i < count; i++) {
-      const cut = input.gather && !game.gathering && game.warpPopBoost > 0
+      const cut = layout < 26 && input.gather && !game.gathering && game.warpPopBoost > 0
       const action = cut ? { ...input, brake: true } : input
       demo.record(action)
       game.step(action)
+      if (longerChase && game.events.some((e) => e.type === 'chase')) {
+        for (let tick = 0; tick < revealTicks; tick++) {
+          demo.record({})
+          game.step({})
+        }
+      }
     }
   }
   return validateLesson(level, demo.chunks, saved.version)
@@ -145,7 +154,7 @@ function observe(g: Game) {
     features.push(!b.dead && Math.abs(p.z - b.p.z) < 12 ? b.p.x * 0.4 : 0, b.caught * 0.25)
   for (const q of g.course.beams ?? []) features.push(Math.abs(p.z - q.z) < 12 ? beamPhase(q, g.tick) : 0)
   for (const q of g.course.blockers ?? [])
-    if (q.range) features.push(Math.abs(p.z - q.z) < 12 ? blockerX(q, g.tick) * 0.4 : 0)
+    if (q.range) features.push(Math.abs(p.z - q.z) < 12 ? blockerX(q, g) * 0.4 : 0)
   // How long an ambush has lasted, where its nearest bots are, how the banks
   // underfoot stand, and how close the Memory Wall is.
   const { armed, opened, list } = g.encounters.foes

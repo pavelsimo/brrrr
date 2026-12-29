@@ -1,5 +1,6 @@
-import { streamArt } from './stream-view.ts'
 import { railArt } from './rail-view.ts'
+import { dockArt, fanArt, fanColor } from './dock-view.ts'
+import { dockRadius } from './dock-routes.ts'
 import { pulseArt } from './pulse-view.ts'
 import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
@@ -27,7 +28,7 @@ import {
   tau,
 } from './geometry.ts'
 import { docks, hopperRoutes, recharge } from './grid.ts'
-import { heatCycle, hot, beamPhase, blockerX, blockerY, live } from './hazards.ts'
+import { heatCycle, hot, beamPhase, blockerCenter, blockerX, blockerY, live } from './hazards.ts'
 import { HZ, railAt, cones, deck } from './course.ts'
 import type { Game } from './sim.ts'
 import type { Student } from './student.ts'
@@ -350,11 +351,23 @@ export class Hardware {
       } else if (to.y > from.y)
         plaque(root, '▲ ' + String(to.y), 6, '#7effe2', to.x, to.y - 3.85, -to.z + to.d! / 2 + 0.1)
     }
+    for (const lift of game.updrafts) {
+      this.ticks.push(dockArt(root, lift))
+      const { fan } = lift
+      if (lift.onDock) continue // The SM dock carries its own sign.
+      const label = plaque(root, 'SPREAD ↑', 4.65, '#83ffff', fan.x, fan.y + 2.85, -fan.z - 2.6)
+      this.ticks.push((g) => {
+        const distance = fan.z - g.p.z
+        label.visible = distance < 38 && distance > 1 && g.p.y < lift.roof.y
+      })
+    }
     for (const [index, d] of docks[game.level].entries()) {
       const s = c.terrain.find((q) => q.id === d.surface)!
+      const fan = game.updrafts.some((lift) => lift.onDock && lift.deck === s)
+      const color = fan ? fanColor : c.color
       const g = add(root, new T.Group(), s.x, s.y, -s.z)
-      const radius = Math.min(3, s.w ? s.w / 2 - 0.28 : s.r - 0.25)
-      const ring = bright(c.color, 1.35)
+      const radius = dockRadius(s)
+      const ring = bright(color, 1.35)
       for (let i = 0; i < 3; i++) hoop(g, i === 1 ? steel : ring, radius - i * 0.23, 0.06, 0.085)
       const rot = add(g, new T.Group())
       for (let i = 0; i < 12; i++) {
@@ -370,6 +383,7 @@ export class Hardware {
           Math.max(0.45, radius - 0.91) * Math.cos(a),
         ).rotation.y = a
       }
+      if (fan) fanArt(rot)
       batch(rot)
       for (const side of [-1, 1]) {
         const x = side * radius
@@ -377,6 +391,7 @@ export class Hardware {
         box(g, ring, 0.23, 0.04, 1.62, x, 0.09, -1)
       }
       batch(g)
+      const label = fan ? plaque(g, 'SPREAD ↑', 4.65, '#83ffff', 0, 2.85, -3.4) : undefined
       const sign = plaque(g, 'SM ' + d.id, d.id === '33' ? 3.3 : 4.1, '#fff6b8', 0, 3.55, -1.62)
       const marker = plaque(g, '08', 1.65, '#53faff', 0, 4.53, -1.62)
       const extra = plaque(g, '09', 1.65, '#afff4b', 0, 4.53, -1.62)
@@ -395,7 +410,7 @@ export class Hardware {
         box(burst, ring, 0.085, 1.2 + (i % 3) * 0.65, 0.085, radius * Math.sin(a), 0, radius * Math.cos(a))
       }
       batch(burst)
-      const glow = halo(g, c.color, 6, 0.52, 0, 0.35, 0)
+      const glow = halo(g, color, 6, 0.52, 0, 0.35, 0)
       this.ticks.push((player, b, t, third) => {
         extra.visible = !!third?.racing && third.plan === d.id
         const planned = b?.racing && b.plan === d.id
@@ -405,14 +420,15 @@ export class Hardware {
           Math.max(player.dock === d.id ? player.dockedAt : -999, occupied ? occupied.game.dockedAt : -999)
         const active = ago < recharge
         ring.color
-          .setHex(active ? 0xff8222 : extra.visible ? 0xa9ff44 : planned ? 0x36efff : c.color)
+          .setHex(active ? 0xff8222 : extra.visible ? 0xa9ff44 : planned ? 0x36efff : color)
           .multiplyScalar(1.38)
-        rot.rotation.y = t * 2
+        rot.rotation.y = t * (fan ? 5 : 2)
         marker.visible = !!planned
         trace.visible = !!planned && !player.dock
         // The large numbers on Hopper's towers already mark the routes.
         // Reserve overhead dock IDs for races, where 08/09 pick a dock.
         const distance = s.z - player.p.z
+        if (label) label.visible = distance < 38 && distance > 1 && !b?.racing && !third?.racing
         sign.visible =
           !!(b?.racing || third?.racing) && distance < 38 && distance > (c.pulses?.[s.id] ? 7 : -1)
         g.visible = player.p.z < s.z + 14
@@ -467,23 +483,25 @@ export class Hardware {
         const rail = add(root, new T.Group(), 0, q.y, -q.z)
         const block = add(rail, prototype.clone())
         if (q.range) {
-          box(rail, steel, 2 * q.range + 1.9, 0.12, 0.64, q.x)
-          box(rail, orange, 2 * q.range + 1.9, 0.05, 0.11, q.x, 0.07)
+          box(rail, steel, 2 * q.range + 1.9, 0.12, 0.64, 0)
+          box(rail, orange, 2 * q.range + 1.9, 0.05, 0.11, 0, 0.07)
         }
         this.ticks.push((g) => {
-          rail.position.y = blockerY(q, g)
-          block.position.x = blockerX(q, g.tick)
+          rail.position.set(blockerCenter(q, g), blockerY(q, g), -q.z)
+          block.position.x = blockerX(q, g) - rail.position.x
           block.visible = !g.encounters.hazards.tripped.has(q) && g.p.z < q.z + 1
         })
       }
     }
     game.encounters.hazards.locks.forEach((q, i) => {
       const m = add(root, new T.Group(), q.x, q.y, -q.z)
+      m.scale.x = q.scale
       this.ticks.push(lock(m, i))
       contact(m, 7, 3.5)
     })
     game.encounters.hazards.heat.forEach((q) => {
       const g = add(root, new T.Group(), q.x, q.y, -q.z)
+      g.scale.x = q.scale
       const jets = add(g, new T.Group())
       const strip = bright(0xff5d10)
       for (let j = -10; j <= 10; j++) {
@@ -503,7 +521,6 @@ export class Hardware {
         strip.color.setHex(heatCycle(game.tick) > 0.55 ? 0xff4b14 : 0x357991).multiplyScalar(1.6)
       })
     })
-    if (game.level === 'ampere') this.ticks.push(streamArt(root, game))
   }
   update(game: Game, student: Student | undefined, reduced: boolean, third?: Student, preview = false) {
     this.freight?.(game, reduced)

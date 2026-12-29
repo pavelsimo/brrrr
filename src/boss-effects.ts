@@ -1,3 +1,4 @@
+import { pilotWindow } from './arena-machines.ts'
 import { performanceRig } from './arena-performance.ts'
 import * as T from 'three'
 import { linkage, stops, followThrough } from './arena-linkage.ts'
@@ -245,6 +246,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
   batch(display)
   const fx = add(arena, new T.Group())
   const act = performanceRig(arena, fx, core, head, wings, level)
+  const pilot = pilotWindow(core)
   const shadow = contactShadow(fx, act ? 15 : 10.6, act ? 7.5 : 5.4)
   const lensPoint = new T.Vector3()
   const hit = impact(fx, game.course.color)
@@ -258,6 +260,7 @@ export function guardianRig(arena: T.Group, core: T.Object3D, wings: T.Object3D[
     })
   return (g: Game, t: number, back: T.Group, still: boolean, encounter: () => void) => {
     const b = g.boss
+    pilot.set(g.p.x, g.p.y + 0.91, -g.p.z)
     fx.visible = b.active
     if (!b.active) {
       joint(b, still)

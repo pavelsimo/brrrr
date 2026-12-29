@@ -134,10 +134,13 @@ function drop() {
 }
 
 export class FireRain {
-  private drops: ReturnType<typeof drop>[] = []
+  // Give course warmup a warning decal and a fire trail to compile.
+  private drops = [drop()]
   private parent: T.Group
   constructor(parent: T.Group) {
     this.parent = parent
+    this.drops[0].group.visible = false
+    parent.add(this.drops[0].group)
   }
 
   update(g: Game, z: number, reduced: boolean, low: boolean) {

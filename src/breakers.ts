@@ -1,3 +1,4 @@
+import { socketCharge, socketRadius } from './boss.ts'
 import { crystalTier } from './crystals.ts'
 import { HZ, type Point, type Surface } from './course.ts'
 import type { Game } from './sim.ts'
@@ -14,6 +15,7 @@ const instructions = {
   crown: 'Tag the crowned moth',
   high: 'Jump through gold',
   low: 'Gather through mint',
+  socket: 'Stay gathered inside mint',
 }
 export type Counter = keyof typeof instructions
 
@@ -71,8 +73,8 @@ function placements(g: Game) {
       break
     case 'tesla':
       set('low', 'word2', 3)
-      set('low', 'word4', 3)
-      set('low', 'write')
+      set('low', 'byte', -3)
+      set('socket', 'k2x0')
       break
     case 'fermi':
       set('ram', 'bank2')
@@ -105,6 +107,7 @@ export class Breaker {
   caught = -1
   lock?: Point
   started = -1
+  chargeTicks = 0
   constructor(kind: Counter, surface: Surface, lift: number, side: number, offset: number, index: number) {
     this.kind = kind
     this.side = side
@@ -134,6 +137,11 @@ export class Breaker {
   update(g: Game) {
     const { p, tick } = g
     const to = this.base.z - p.z
+    if (this.kind === 'socket') {
+      const inside = Math.hypot(p.x - this.base.x, to) <= socketRadius
+      this.chargeTicks = inside && g.ground && g.tight > 0.7 ? this.chargeTicks + 1 : 0
+      return this.chargeTicks >= socketCharge
+    }
     if (to < -5 || to > 25) return
     const deck = g.lifts[this.lift]
     if (deck) {
@@ -199,6 +207,7 @@ export class Breakers {
     for (const q of this.targets) {
       q.bumped = q.caught = q.started = -1
       q.lock = undefined
+      q.chargeTicks = 0
     }
   }
 

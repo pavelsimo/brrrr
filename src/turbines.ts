@@ -120,9 +120,8 @@ const stations: Record<Level, Intake[]> = {
     [233, 8, -9],
     [314, 7, 11],
     [398, 8, 7],
-    [484, 10, -10],
-    [593, 8, 9],
-    [679, 7, -8],
+    [484, 15, -10],
+    [559, 14, 9],
   ],
   hopper: [
     [77, 15, 9],
@@ -686,11 +685,23 @@ export function coolingWorks(root: T.Group, level: Level, time: { value: number 
     return { pose, bounds: assembly.boundingBox!.clone().applyMatrix4(pose) }
   })
   const array = new T.InstancedMesh(assembly, intakeMaterial(level, time, low), units.length)
+  // Rotor spin lives in the shader. Only a change of visible housings
+  // requires a new instance transform, even during a camera reversal.
+  const uploaded: T.Matrix4[] = []
   array.intersectsFrustum = (frustum) => {
     let n = 0
-    for (const unit of units) if (frustum.intersectsBox(unit.bounds)) array.setMatrixAt(n++, unit.pose)
+    let changed = false
+    for (const unit of units) {
+      if (!frustum.intersectsBox(unit.bounds)) continue
+      if (uploaded[n] !== unit.pose) {
+        uploaded[n] = unit.pose
+        array.setMatrixAt(n, unit.pose)
+        changed = true
+      }
+      n++
+    }
     array.count = n
-    array.instanceMatrix.needsUpdate = true
+    if (changed) array.instanceMatrix.needsUpdate = true
     return n > 0
   }
   root.add(array)

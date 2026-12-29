@@ -277,10 +277,9 @@ export function overclockArt(root: T.Group, pipe: Overclock, mintX?: number) {
   }
   const uniforms = track.material.uniforms
   return (g: Game, _: unknown, t: number) => {
-    const d = g.p.z - pipe.start
-    // Keep the banks visible alongside mint until its camera passes under the bend.
-    group.visible = d < 35 || !!g.overclock
+    group.visible = pipe.inView(g)
     if (!group.visible) return
+    const d = g.p.z - pipe.start
     hoops.visible = !!g.overclock?.canCross(g)
     uniforms.clock.value = t
     uniforms.boost.value =

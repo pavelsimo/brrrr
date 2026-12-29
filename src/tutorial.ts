@@ -94,11 +94,19 @@ export class Tutorial {
     gather: string,
     gathered = false,
     holdGather = false,
+    overheated = false,
   ): [number, string, string, string] {
     const up = pad ? 'Stick ↑' : 'W'
     const left = pad ? 'Stick ←' : 'A / ←'
     const pull = (holdGather ? 'Hold ' : 'Tap ') + gather
     const spread = holdGather ? 'Release ' + gather : 'Tap ' + (gather === 'Gather' ? 'Blast' : gather)
+    if (overheated && (this.stage === 'gather' || this.stage === 'pop'))
+      return [
+        this.stage === 'gather' ? 4 : 5,
+        spread,
+        'Too hot!',
+        'Spread to fire Warp Pop and stop losing threads.',
+      ]
     switch (this.stage) {
       case 'rings':
         return [
@@ -157,9 +165,9 @@ export class Tutorial {
       case 'stomp':
         return [
           6,
-          jump,
-          'Jump onto the cyan eye!',
-          'Dodge the slam, then run onto a gold spring. Touching the shell hurts!',
+          pad ? 'Stick' : 'WASD',
+          'Dodge the slam, then run onto a gold spring',
+          'The spring launches you onto the cyan eye. Avoid the shell!',
         ]
       case 'finish':
         return [

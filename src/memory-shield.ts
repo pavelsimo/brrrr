@@ -11,7 +11,7 @@ const placements: Record<Level, Record<string, [number, number]>> = {
   fermi: { treble: [2.85, 2], join2: [-2.85, 2] },
   maxwell: { merge: [1.6, 0.5], join2: [-2.85, 2] },
   pascal: { join0: [2.85, 2], join2: [-2.85, 2] },
-  tesla: { buffer: [2.85, 2], join0: [2.85, 2] },
+  tesla: { buffer: [2.85, 2], uniform0: [0, 0] },
   turing: { join0: [2.85, 2], join2: [-2.85, 2] },
   blackwell: { sync: [2, 1], peak: [-2.7, -1.5] },
   ada: { merge: [2.7, -1.5], join2: [-2.85, 2] },

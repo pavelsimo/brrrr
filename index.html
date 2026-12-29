@@ -95,15 +95,8 @@
           <path d="M75 41l3-10 2 10 10 3-10 2-2 10-3-10-10-2zM12 47l2-5 2 5 5 2-5 2-2 6-2-6-5-2z" />
         </g>
       </defs>
-      <symbol id="core" viewBox="0 0 24 24">
-        <path d="M5 8l3-3h11v11l-3 3H5z" />
-        <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z" />
-      </symbol>
       <symbol id="boost" viewBox="0 0 24 24">
         <path d="M1 4h6l6 8-6 8H1l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor" stroke="none" />
-      </symbol>
-      <symbol id="prism" viewBox="0 0 24 24">
-        <path d="M12 2 22 12 12 22 2 12zM12 8l4 4-4 4-4-4z" />
       </symbol>
       <symbol id="sound" viewBox="0 0 24 24">
         <path d="M2 9h5l5-5v16l-5-5H2zM16 8l3 4-3 4m3-11 4 7-4 7" />
@@ -324,6 +317,10 @@
     </section>
     <dialog id="title" class="screen still" aria-labelledby="gameTitle" closedby="none">
       <button id="titleSettings" class="tutorialButton" hidden>Settings</button>
+      <button id="watchIntro" class="tutorialButton" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1v14l12-7z" /></svg>
+        Intro
+      </button>
       <button id="titleShop" class="tutorialButton" hidden>
         <img src="./shop/Azure.png" alt="" />Shop <kbd>S</kbd>
       </button>
@@ -357,6 +354,14 @@
       // Cover the HUD while the game bundle downloads.
       document.getElementById('title').showModal()
     </script>
+    <dialog id="prologue" aria-label="Blackout · Opening film">
+      <video
+        playsinline
+        preload="none"
+        aria-label="Mirage erases a city and escapes into the GPU. Thread 07 leads the pursuit."
+      ></video>
+      <button class="panel" autofocus>Skip</button>
+    </dialog>
     <dialog id="pauseMenu" class="screen" aria-labelledby="pauseTitle">
       <div id="pauseHome">
         <div class="pauseActions">
@@ -557,43 +562,46 @@
           <canvas id="skyline" aria-hidden="true"></canvas>
           <div id="mapLoading" role="status"><span class="loading">Flying to the cluster</span></div>
         </div>
-        <div class="clusterTop">
-          <div class="clusterScore">
-            <svg><use href="#network" /></svg>
-            <strong id="clears"></strong> cleared
+        <button id="closeMap" aria-label="Close cluster map" title="Back (Esc)">
+          <svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8" /></svg>
+        </button>
+        <div id="mapTools">
+          <button id="mapToggle" aria-expanded="false" aria-controls="mapOptions">
+            <svg><use href="#network" /></svg> Routes
+            <svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" /></svg>
+          </button>
+          <div id="mapOptions" hidden>
+            <div id="routeChart" role="group" aria-label="Cluster overview"></div>
+            <button id="fly" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z" /></svg>
+              <span>Free flight</span>
+            </button>
+            <button id="toFree">
+              <svg><use href="#tiles" /></svg> Free play <kbd>F</kbd>
+            </button>
           </div>
-          <div id="flightHelp">WASD to fly · Drag to steer · Q/E altitude · Shift boost</div>
-          <button id="fly" aria-pressed="false">Free flight</button>
-          <button id="toFree" class="tutorialButton">
-            <svg><use href="#tiles" /></svg> Free play <kbd>F</kbd>
-          </button>
-          <button id="closeMap" aria-label="Close cluster map" title="Back (Esc)">
-            <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" /></svg>
-          </button>
         </div>
         <div id="cityTag" aria-live="polite">
           <strong id="nodeName"></strong>
           <span id="nodeTitle" aria-live="polite"></span>
         </div>
         <div id="crossing" hidden></div>
-        <div class="destination">
+        <button id="deploy" class="launch">
+          <kbd aria-hidden="true">Enter</kbd><span></span><svg><use href="#boost" /></svg>
+        </button>
+        <div class="mapMessage">
           <img id="mirage" src="/cluster/mirage.webp" alt="Mirage" hidden />
-          <div class="nodeInfo">
-            <div id="sector"></div>
-            <h1 id="clusterTitle"></h1>
-            <span id="mapHint" aria-live="polite"></span>
+          <span id="mapHint" aria-live="polite"></span>
+          <span id="flightHelp"></span>
+        </div>
+        <div class="destination">
+          <div id="sector"></div>
+          <h1 id="clusterTitle"></h1>
+          <div class="clusterScore">
+            <div id="mapProgress" aria-hidden="true"></div>
+            <svg><use href="#flag" /></svg>
+            <strong id="clears"></strong>
           </div>
-          <div id="mapNav">
-            <button id="previousGPU" aria-label="Previous GPU">
-              <svg><use href="#right" /></svg>
-            </button>
-            <button id="nextGPU" aria-label="Next GPU">
-              <svg><use href="#right" /></svg>
-            </button>
-          </div>
-          <button id="deploy" class="launch">
-            <span></span><svg><use href="#boost" /></svg>
-          </button>
         </div>
       </div>
       <div class="picker" id="freePlay">
@@ -615,7 +623,6 @@
           </button>
         </div>
         <h1 id="pickerTitle">Free <em>play</em></h1>
-        <div id="worlds" role="group" aria-label="Campaign worlds"></div>
         <div class="strip">
           <div id="list" aria-label="Courses" role="group"></div>
           <button id="prevCourse" class="step" aria-label="Previous course">

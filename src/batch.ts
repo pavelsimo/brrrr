@@ -1,10 +1,13 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeAttributes } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Match the two-segment RoundedBoxGeometry profile on the original indexed
 // grid. The game uses solid materials or deck coordinates, so no UV unwrap.
 const segments = 5
 const halfStep = 0.5 / segments
+const identity = new T.Matrix3()
+const noRotation = new T.Quaternion()
+const unitScale = new T.Vector3(1, 1, 1)
 const grid = new T.BoxGeometry(1, 1, 1, segments, segments, segments)
 export function roundedBox(w: number, h: number, d: number, radius: number) {
   const geo = new T.BufferGeometry()
@@ -26,8 +29,7 @@ export function roundedBox(w: number, h: number, d: number, radius: number) {
 
 // Copy just the attributes used by the batched materials. GLB attributes
 // can be interleaved or quantized and must be decoded before transforming.
-export function bake(mesh: T.Mesh) {
-  const source: T.BufferGeometry = mesh.geometry
+function attributes(source: T.BufferGeometry) {
   const geo = new T.BufferGeometry()
   for (const key of ['position', 'normal']) {
     const attr = source.getAttribute(key)
@@ -42,22 +44,97 @@ export function bake(mesh: T.Mesh) {
   }
   if (source.index) geo.setIndex(source.index)
   else geo.setIndex(Array.from({ length: source.attributes.position.count }, (_, i) => i))
+  return geo
+}
+
+export function bake(mesh: T.Mesh) {
   mesh.updateMatrix()
-  return geo.applyMatrix4(mesh.matrix)
+  return attributes(mesh.geometry).applyMatrix4(mesh.matrix)
+}
+
+// Reuse primitive templates only while constructing static scenery. Deck
+// details with their own plate coordinates must keep private geometry.
+export class Scenery extends T.Group {
+  templates = new Map<string, T.BufferGeometry>()
+
+  template(key: string, create: () => T.BufferGeometry) {
+    let geo = this.templates.get(key)
+    if (!geo) this.templates.set(key, (geo = create()))
+    return geo
+  }
+}
+
+// Most scenery consists of translated copies of a few shapes. Keep a
+// single normalized copy per shape and translate into the final buffer.
+type Part = { geo: T.BufferGeometry; offset: T.Vector3; bounds: T.Box3 }
+function courseParts(meshes: T.Mesh[]) {
+  const templates = new Map<T.BufferGeometry, T.BufferGeometry>()
+  const origin = new T.Vector3()
+  return meshes.map((mesh) => {
+    const translated = mesh.quaternion.equals(noRotation) && mesh.scale.equals(unitScale)
+    let geo = translated ? templates.get(mesh.geometry) : undefined
+    const offset = translated ? mesh.position : origin
+    if (!geo) {
+      geo = translated ? attributes(mesh.geometry) : bake(mesh)
+      // Match applyMatrix4's normal normalization on translated copies.
+      if (translated) geo.attributes.normal.applyNormalMatrix(identity)
+      geo.computeBoundingBox()
+      if (translated) templates.set(mesh.geometry, geo)
+    }
+    const bounds = geo.boundingBox!.clone().translate(offset)
+    // Match the Float32 rounding of the uploaded positions at section edges.
+    for (const p of [bounds.min, bounds.max]) p.set(Math.fround(p.x), Math.fround(p.y), Math.fround(p.z))
+    return { geo, offset, bounds }
+  })
+}
+
+function pack(parts: Part[]) {
+  let vertices = 0,
+    indices = 0
+  for (const { geo } of parts) {
+    vertices += geo.attributes.position.count
+    indices += geo.index!.count
+  }
+  const result = new T.BufferGeometry()
+  const position = new Float32Array(vertices * 3)
+  const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices)
+  let vertex = 0,
+    cursor = 0
+  for (const { geo, offset } of parts) {
+    const src = geo.attributes.position.array
+    for (let i = 0, j = vertex * 3; i < src.length; i += 3, j += 3) {
+      position[j] = src[i] + offset.x
+      position[j + 1] = src[i + 1] + offset.y
+      position[j + 2] = src[i + 2] + offset.z
+    }
+    const ids = geo.index!.array
+    for (let i = 0; i < ids.length; i++) index[cursor++] = vertex + ids[i]
+    vertex += geo.attributes.position.count
+  }
+  result.setIndex(new T.BufferAttribute(index, 1))
+  result.setAttribute('position', new T.BufferAttribute(position, 3))
+  for (const key of ['normal', 'plate', 'ink']) {
+    if (parts[0].geo.hasAttribute(key))
+      result.setAttribute(
+        key,
+        mergeAttributes(parts.map(({ geo }) => geo.getAttribute(key) as T.BufferAttribute))!,
+      )
+  }
+  return result
 }
 
 // Static course meshes are baked in world coordinates. Keep nearby parts
 // contiguous so the visible stretch still costs one draw per material.
 const sectionLength = 16
-function courseMesh(parts: T.BufferGeometry[], material: T.Material) {
-  const bins = new Map<number, T.BufferGeometry[]>()
+function courseMesh(parts: Part[], material: T.Material) {
+  const bins = new Map<number, Part[]>()
   for (const part of parts) {
-    const { min, max } = part.boundingBox!
+    const { min, max } = part.bounds
     const section = Math.floor(-(min.z + max.z) / (2 * sectionLength))
     if (!bins.has(section)) bins.set(section, [])
     bins.get(section)!.push(part)
   }
-  const ordered: T.BufferGeometry[] = []
+  const ordered: Part[] = []
   let offset = 0
   const ranges = [...bins.keys()]
     .sort((a, b) => a - b)
@@ -65,13 +142,13 @@ function courseMesh(parts: T.BufferGeometry[], material: T.Material) {
       const bounds = new T.Box3()
       const start = offset
       for (const part of bins.get(key)!) {
-        bounds.union(part.boundingBox!)
+        bounds.union(part.bounds)
         ordered.push(part)
-        offset += part.index!.count
+        offset += part.geo.index!.count
       }
       return { start, end: offset, bounds }
     })
-  const mesh = new T.Mesh(mergeGeometries(ordered), material)
+  const mesh = new T.Mesh(pack(ordered), material)
   mesh.intersectsFrustum = (frustum) => {
     let first = 0,
       last = ranges.length - 1
@@ -86,29 +163,36 @@ function courseMesh(parts: T.BufferGeometry[], material: T.Material) {
 }
 
 export function batch(g: T.Group, mode: 'indexed' | 'faces' | 'course' = 'indexed') {
-  const buckets = new Map<T.Material, T.BufferGeometry[]>()
-  for (const m of [...g.children]) {
-    if (!(m instanceof T.Mesh) || m instanceof T.InstancedMesh || Array.isArray(m.material)) continue
+  const buckets = new Map<T.Material, T.Mesh[]>()
+  // Compact in one pass. Object3D.remove searches and splices the remaining
+  // children for every part, which is quadratic on a whole city block.
+  let kept = 0
+  for (const m of g.children) {
+    if (!(m instanceof T.Mesh) || m instanceof T.InstancedMesh || Array.isArray(m.material)) {
+      g.children[kept++] = m
+      continue
+    }
     if (!buckets.has(m.material)) buckets.set(m.material, [])
-    buckets.get(m.material)!.push(bake(m))
-    g.remove(m)
+    buckets.get(m.material)!.push(m)
+    m.parent = null
   }
-  for (const [mat, parts] of buckets) {
+  g.children.length = kept
+  if (g instanceof Scenery) g.templates.clear()
+  for (const [mat, meshes] of buckets) {
     if (mode === 'course') {
       // A floor or rail spanning many sections would hold the draw range
       // open even when all adjacent scenery lies outside the camera.
-      const long: T.BufferGeometry[] = []
-      const local: T.BufferGeometry[] = []
-      for (const part of parts) {
-        part.computeBoundingBox()
-        const { min, max } = part.boundingBox!
+      const long: Part[] = []
+      const local: Part[] = []
+      for (const part of courseParts(meshes)) {
+        const { min, max } = part.bounds
         if (max.z - min.z > 3 * sectionLength) long.push(part)
         else local.push(part)
       }
       if (local.length) g.add(courseMesh(local, mat))
-      if (long.length) g.add(new T.Mesh(mergeGeometries(long), mat))
+      if (long.length) g.add(new T.Mesh(pack(long), mat))
     } else {
-      const geo = mergeGeometries(parts)
+      const geo = mergeGeometries(meshes.map((mesh) => bake(mesh)))
       g.add(new T.Mesh(mode === 'faces' ? geo.toNonIndexed() : geo, mat))
     }
   }

@@ -7,7 +7,16 @@ export const HZ = 120,
   boost = 21.6,
   spin = 0.18
 export type Point = { x: number; z: number; y: number }
-export type Surface = Point & { id: string; r: number; w?: number; d?: number; mech?: Mech }
+export type Surface = Point & {
+  id: string
+  r: number
+  w?: number
+  d?: number
+  mech?: Mech
+  // Horizontal ferry stroke and the fully expanded size of a pulse pad.
+  travel?: { center: number; range: number }
+  full?: { w: number; d: number }
+}
 export function disc(id: string, x: number, z: number, y: number, r: number): Surface {
   return { id, x, z, y, r }
 }
@@ -88,10 +97,12 @@ export const gates = [
 export const surfaces = [runway, spring, deck, spindle, ...steps, ...cones, ...roofs, vent, ...highway]
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export function on(p: Point, s: Surface, margin = 0.28) {
-  return s.w
-    ? Math.hypot(Math.max(0, Math.abs(p.x - s.x) - s.w / 2), Math.max(0, Math.abs(p.z - s.z) - s.d! / 2)) <=
-        margin
-    : dist(p, s) <= s.r + margin
+  const dz = Math.abs(p.z - s.z)
+  if (!s.w) return dz <= s.r + margin && dist(p, s) <= s.r + margin
+  const edge = Math.max(0, dz - s.d! / 2)
+  if (edge > margin) return false
+  const side = Math.max(0, Math.abs(p.x - s.x) - s.w / 2)
+  return side <= margin && (side === 0 || edge === 0 || Math.hypot(side, edge) <= margin)
 }
 export const tileSpeed = 5.8
 export const tiles = (tick: number) =>

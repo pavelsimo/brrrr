@@ -119,8 +119,8 @@ export function battleCamera(
     const advance = MathUtils.smoothstep(b.charge, 0, 0.62)
     position.lerp(new Vector3(x, y + 7 - 1.65 * advance, -z + 24 - 4.5 * advance), opening)
   }
-  // The rear core and flanking enemies need to stay above the HUD even
-  // when the player is right up against the guardian.
+  // Back up and aim higher to clear the cue above the guardian's face
+  // while keeping the rear core above the controls.
   const overview =
     b.act === 2
       ? still
@@ -132,8 +132,8 @@ export function battleCamera(
     position.lerp(
       new Vector3(
         x + shift * 0.78,
-        y + 13.4 + rear * 0.32 + 2.4 * skirt,
-        -z + (giant ? 21 : 20) + rear * 0.66 + 7 * skirt,
+        y + 14.9 + rear * 0.32 + 2.4 * skirt,
+        -z + (giant ? 27.5 : 26.5) + rear * 0.66 + 7 * skirt,
       ),
       overview,
     )
@@ -174,7 +174,7 @@ export function battleCamera(
     aim.lerp(
       new Vector3(
         x + shift * 0.35,
-        y + (giant ? 4.2 : 3.9) + arrival - 3.23 * skirt,
+        y + (giant ? 6 : 5.7) + arrival - 3.23 * skirt,
         -z + 5.2 + rear * 0.2 + 1.93 * skirt,
       ),
       overview,

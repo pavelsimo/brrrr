@@ -118,7 +118,6 @@ export class Panic {
         if (f.spec.y >= b.center.y && !f.dead) g.encounters.foes.kill(g, f, false)
       g.encounters.foes.packets = []
       this.foes.length = 0
-      b.actAt = b.age
       b.plates.stroke = 0
     }
   }
@@ -135,9 +134,14 @@ export class Panic {
     this.foes.push(...next)
     g.emit('summon')
   }
+  // Only the initial entry raises the casings. scored drives subsequent rounds.
+  coreRise(b: Boss) {
+    const u = Math.min(1, Math.max(0, (b.age - b.actAt) / 20))
+    return u * u * (3 - 2 * u)
+  }
   // The casings are solid until they break. Slide around them.
   private block(b: Boss, g: Game, y: number) {
-    if (y >= 1.9) return
+    if (y >= 1.9 - 3 * (1 - this.coreRise(b))) return
     const size = coreRadius + 0.4
     for (const [i, q] of cores.entries()) {
       const x = g.p.x - b.center.x - q.x,
@@ -268,7 +272,7 @@ export class Panic {
         )
         const aligned = this.linedUp(b) >= 0
         return [
-          'Bull vs cores · ' + this.progress + ' / 3',
+          'Bull vs cores · ' + Math.min(3, this.progress + 1) + ' / 3',
           locked ? 'Sidestep now!' : aligned ? 'Gold target · Hold steady' : 'Hide behind a mint core',
           locked,
         ]

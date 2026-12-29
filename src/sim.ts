@@ -1,4 +1,5 @@
 import { pickups } from './pickups.ts'
+import { updrafts, type Updraft } from './dock-routes.ts'
 import { crystalTier } from './crystals.ts'
 import { planPulse, refract, rideSample, type Ride } from './pulse.ts'
 import { inBlast, popRadius } from './foes.ts'
@@ -62,6 +63,8 @@ export type Run = { ticks: number; lanes: number; trace: number[] }
 export const throughput = (r: Run) => (r.lanes * HZ) / r.ticks
 export const entrance = { x: -2.55, z: -7.9, y: 0.14 }
 const dt = 1 / HZ
+// A standard jump lasts 93 ticks on level ground. Leave room for drops.
+const forecastTicks = 2 * HZ
 const decayFlow = (flow: number, slow: boolean) => Math.max(0, flow - (slow ? 0.55 : 0.04) * dt)
 const popBoost = (remaining: number) => Math.max(0, Math.min(1, remaining / (0.8 * HZ)))
 function wakeCount(awake: number, amount: number, revive: number) {
@@ -123,9 +126,17 @@ export function ghostAt(r: Run, tick: number): Point | undefined {
 function railSample(link: Rail, p: Point, ground = '') {
   const start = link.path[0]
   if (p.z < start.z || p.z > link.path.at(-1)!.z - 1) return
-  return ground === link.from.id && Math.abs(p.x - start.x) < 2.2
-    ? start
-    : link.path.find((q) => Math.abs(p.y - q.y) < 0.64 && dist(p, q) < 0.8)
+  if (ground === link.from.id && Math.abs(p.x - start.x) < 2.2) return start
+  // railLink samples are uniformly spaced along Z. Preserve the first
+  // matching point on bends and include both boundary samples.
+  const last = link.path.length - 1
+  const density = last / (link.path[last].z - start.z)
+  const first = Math.max(0, Math.floor((p.z - start.z - 0.8) * density))
+  const end = Math.min(last, Math.ceil((p.z - start.z + 0.8) * density))
+  for (let i = first; i <= end; i++) {
+    const q = link.path[i]
+    if (Math.abs(p.y - q.y) < 0.64 && dist(p, q) < 0.8) return q
+  }
 }
 
 function pipeSample(p: Point) {
@@ -145,17 +156,18 @@ export class Game {
   private brake = 0
   gathering = false
   get autoGather() {
-    return !!this.chase.active || !!this.tunnel || this.rail >= 0 || this.railExit
+    const ride = this.ride
+    const landing = ride?.kind === 'downdraft' && ride.start + ride.duration - this.tick <= 20
+    return !!this.chase.active || !!this.tunnel || this.rail >= 0 || this.railExit || !!landing
   }
   get drainingCoherence() {
-    return this.gathering && !this.autoGather && !this.clone
+    return this.gathering && !this.autoGather && !this.ascending
   }
   readonly coherence = new Coherence()
   private steering = direction({})
   private voteTick = -1
   private vote?: LandingVote
   gatherPressed = false
-  private gatherInput = false
   // The last fresh Gather. A tap just before contact turns an attack.
   tapAt = -999
   readonly chase = new Chase()
@@ -213,6 +225,13 @@ export class Game {
   flight = 0
   level: Level
   course: (typeof courses)[Level]
+  rings: Point[]
+  readonly updrafts: Updraft[]
+  get updraft() {
+    return this.updrafts.find(
+      (u) => this.ground === u.deck.id || this.ground === u.roof.id || u.lifting(this),
+    )
+  }
   boss: Boss
   liftAge = 0
   get ascending() {
@@ -284,12 +303,18 @@ export class Game {
   private lastPerfect = -Infinity
   paths: FlightPath[]
   glide?: Glide
+  get glideLaunch() {
+    if (this.gathering || this.tight > 0.45) return padUnder(this)
+  }
   get glideHint() {
     if (this.glide) return this.glide.hint
     if (this.boss.active || this.tunnel || this.rail >= 0) return
     const under = padUnder(this)
     // Past the middle of the pad the edge of the deck is what matters.
-    if (under) return under.pad.z - this.p.z > -1 ? 'Gather + Jump to fly' : undefined
+    if (under)
+      return this.course.pulses?.[this.ground] || under.pad.z - this.p.z > -1
+        ? 'Gather + Jump to fly'
+        : undefined
     for (const { pad } of this.paths) {
       const dx = pad.x - this.p.x
       const dz = pad.z - this.p.z
@@ -309,6 +334,8 @@ export class Game {
   constructor(level: Level = 'hopper', { bossIntro = false } = {}) {
     this.level = level
     this.course = courses[level]
+    this.updrafts = updrafts(level, this.course)
+    this.rings = [...this.course.rings]
     this.halfpipe = new Overclock(this)
     if (this.hopper) this.banks.set(undefined, banks())
     for (const link of this.course.rails) this.banks.set(link, banks(link))
@@ -337,6 +364,7 @@ export class Game {
   events: Signal[] = []
   fallen: (Point & { tick: number; lane?: number })[] = []
   loose: Loose[] = []
+  private overheatedThreads = 0
   trace: number[] = []
   finished = false
   route = ''
@@ -354,9 +382,9 @@ export class Game {
   get armored() {
     return this.mega
   }
-  streamRewards = new Set<string>()
   private startRide(ride: Ride) {
     this.ride = ride
+    if (ride.kind === 'updraft') this.v.x = this.v.z = 0
     this.ground = ''
     this.coyote = this.buffer = this.flight = this.hold = 0
     this.emit(ride.kind)
@@ -373,21 +401,15 @@ export class Game {
     this.p = sample.p
     if (u >= 1) {
       this.ride = undefined
-      if (kind !== 'pulse') {
+      if (kind === 'catapult') {
         this.brake = 1
         this.tight = 1
       }
+      if (kind === 'updraft') this.emit('roof')
+      if (kind === 'downdraft' && this.course.slides?.some((s) => s.id === to.id)) this.emit('slide')
       this.land(to)
-      if (ride.stream && !this.streamRewards.has(ride.stream.id)) {
-        this.streamRewards.add(ride.stream.id)
-        if (ride.stream.side > 0) this.emit('crystal', 2)
-        else {
-          this.shared = 4
-          this.emit('charged')
-        }
-      }
       this.v.x = 0
-      this.v.z = speed
+      this.v.z = kind === 'updraft' ? 0 : speed
     }
     this.after(before)
   }
@@ -479,6 +501,19 @@ export class Game {
     }
     return this.vote
   }
+  // Only platform motion is independent of steering, hazards and pickups.
+  // Overlapping forecasts can share those samples, even if the player
+  // changes direction. Bound the cache to one prediction window per game.
+  private forecastLifts: { tick: number; decks: Surface[] }[] = []
+  private liftsAt(tick: number) {
+    const index = tick % forecastTicks
+    let sample = this.forecastLifts[index]
+    if (sample?.tick !== tick) {
+      sample = { tick, decks: this.course.lifts(tick) }
+      this.forecastLifts[index] = sample
+    }
+    return sample.decks
+  }
   private projectJump(): LandingVote | undefined {
     const p = { ...this.p },
       v = { ...this.v },
@@ -488,8 +523,6 @@ export class Game {
       brake = this.brake,
       tight = this.tight,
       lifts = this.lifts
-    // A standard jump lasts 93 ticks on level ground. Leave room for drops.
-    const horizon = 2 * HZ
     const reach = 2 * Math.max(18, Math.abs(v.z))
     const near = (s: Surface) => Math.abs(s.z - p.z) <= reach + (s.d ? s.d / 2 : s.r) + 1
     const nearby = this.course.terrain.filter(near)
@@ -501,12 +534,12 @@ export class Game {
     const items = this.encounters.items.filter(
       (q, i) => !this.encounters.used.has(i) && Math.abs(q.z - p.z) <= reach + 1.35,
     )
-    const rings = this.course.rings.filter(
+    const rings = this.rings.filter(
       (q, i) => this.lanes < 32 && !this.taken.has(i) && Math.abs(q.z - p.z) <= reach + 1.65,
     )
     let lanes = this.lanes,
       awake = this.awake
-    for (let n = 1; n <= horizon; n++) {
+    for (let n = 1; n <= forecastTicks; n++) {
       const tick = this.tick + n
       if (tick >= until) effect = null
       const armored = effect === 'mega'
@@ -516,7 +549,9 @@ export class Game {
       flow = decayFlow(flow, this.braking)
       if (n > this.flight)
         this.steerAir(p, v, this.airSpeed(effect, brake, flow, popBoost(this.warpPopUntil - tick)))
-      Object.assign(before, p)
+      before.x = p.x
+      before.y = p.y
+      before.z = p.z
       move(p, v, before, tick, this.shuffle, this.hopper, false)
       if (n >= this.detach) {
         if (v.z > 0 && v.y <= 0 && this.course.rails.some((r) => railSample(r, p))) return
@@ -525,9 +560,9 @@ export class Game {
       const old = lifts
       tops.length = fixed
       for (const s of mechs) if (solid(s, tick, tight, this.touched)) tops.push(s)
-      if (this.moving.length && p.y <= this.moving[0].y) tops.push(...tiles(tick))
+      if (this.hopper && p.y <= this.moving[0].y) tops.push(...tiles(tick))
       if (moving) {
-        lifts = this.course.lifts(tick)
+        lifts = this.liftsAt(tick)
         tops.push(...lifts)
       }
       let hit = contact(p, v, before, tops, lifts, old, -1, false, this.level === 'pascal')
@@ -543,7 +578,6 @@ export class Game {
         let exposed = this.shared + landingCap
         if (
           !armored &&
-          effect !== 'clone' &&
           (v.y < -4.5 || hit.id.startsWith('uniform')) &&
           hit.id !== 'dome' &&
           hit.id !== 'elevator' &&
@@ -591,6 +625,11 @@ export class Game {
   recoveries = 0
   recover(lost = 0) {
     this.recoveries++
+    this.moving = this.hopper ? tiles(this.tick) : []
+    const { tripped } = this.encounters.hazards
+    for (const q of tripped) if (q.z >= this.anchor.z - 2) tripped.delete(q)
+    // Keep completed chords paid, but restart any interrupted sequence.
+    for (const chord of [7, 7 << 3]) if ((this.bankKeys & chord) !== chord) this.bankKeys &= ~chord
     this.fallWarned = false
     const { x, y, id } = this.anchor
     const deck = this.course.terrain.find((s) => s.id === id)
@@ -640,7 +679,6 @@ export class Game {
       !this.gathering &&
       this.lanes === 32 &&
       !this.armored &&
-      !this.clone &&
       !this.boss.active
         ? this.p.z
         : undefined
@@ -661,7 +699,7 @@ export class Game {
     return n
   }
   checkFormation(supports: (x: number) => boolean) {
-    if (this.armored || this.clone) return
+    if (this.armored) return
     let lost = 0,
       saved = 0
     for (let i = 1; i < this.lanes; i++) {
@@ -732,12 +770,9 @@ export class Game {
     this.jumpReleased = i.jumpHeld === false
     if (!this.tick && !dir.x && !dir.z && !i.jump) return
     if (this.ascending) i = {}
-    // Compare with the last input, not the formation: a button held through
-    // an overheat is still one press.
-    this.gatherPressed = !!i.gather && !this.gatherInput
-    this.gatherInput = !!i.gather
+    const wantGather = !!i.gather
+    this.gatherPressed = wantGather && !this.gathering
     if (this.gatherPressed) this.tapAt = this.tick
-    const wantGather = !!i.gather && this.coherence.overheat === 0
     const gatherReleased = !wantGather && this.gathering
     this.gathering = wantGather
     this.primed = this.gathering && !!this.ground
@@ -756,9 +791,12 @@ export class Game {
       this.trace.push(...[this.p.x, this.p.z, this.p.y].map((n) => Math.round(n * 100) || 0))
     const transfer = !i.jump && i.gather && dir.x > 0.45 && this.overclock?.canCross(this)
     this.tick++
-    this.fallen = this.fallen.filter((q) => this.tick - q.tick < 90)
+    if (this.fallen.length) this.fallen = this.fallen.filter((q) => this.tick - q.tick < 90)
     const wasReady = this.coherence.popReady
-    const thermal = this.coherence.step(this.drainingCoherence, gatherReleased && !automatic)
+    const thermal = this.coherence.step(
+      this.drainingCoherence,
+      gatherReleased && !automatic && !this.ascending,
+    )
     if (!wasReady && this.coherence.popReady && this.drainingCoherence) this.emit('popReady')
     if (thermal === 'pop') {
       this.warpPopUntil = this.tick + Math.round(1.15 * HZ)
@@ -783,16 +821,29 @@ export class Game {
         }
       }
       this.emit('warpPop', this.warpPops)
-    } else if (thermal === 'overheat') {
-      this.gathering = false
-      this.flow = Math.max(0, this.flow - 0.3)
-      this.emit('overheat')
+    } else if (thermal === 'warning') {
+      this.emit('heatWarning')
+    } else if (thermal === 'overheat' && this.lanes > 1) {
+      this.overheatedThreads += this.lose(1, false)
+      const off = slot(this.lanes, this.tight)
+      this.fallen.push({
+        x: this.p.x + off.x,
+        y: this.p.y + off.y,
+        z: this.p.z + off.z,
+        tick: this.tick,
+        lane: this.lanes,
+      })
+      this.emit('overheat', 1)
     }
     // Gentle flow decay when stationary or braking.
     this.flow = decayFlow(this.flow, this.braking || (!!this.ground && Math.hypot(dir.x, dir.z) < 0.2))
     if (this.hopper) this.moving = tiles(this.tick)
+    else this.moving.length = 0
+    const liftRoute = this.updraft
+    if (liftRoute?.solid(this)) this.moving.push(liftRoute.roof)
     const old = this.lifts
-    this.lifts = this.course.lifts(this.tick)
+    const predicted = this.forecastLifts[this.tick % forecastTicks]
+    this.lifts = predicted?.tick === this.tick ? predicted.decks : this.course.lifts(this.tick)
     this.encounters.advance(this.tick, this.lifts)
     this.encounters.resolveFireball(this)
     if (this.ascending) {
@@ -829,7 +880,7 @@ export class Game {
       this.split = new WarpSplit(this, this.splitRoute)
       return
     }
-    const pad = gatheredPad && (i.jump || this.buffer) && padUnder(this)
+    const pad = (i.jump || this.buffer) && this.glideLaunch
     if (pad) {
       this.wideJump = undefined
       takeOff(this, pad)
@@ -856,35 +907,21 @@ export class Game {
       this.after(before)
       return
     }
-    if (i.jump || this.buffer) {
+    const jumping = !!(i.jump || this.buffer)
+    const departure = this.updraft?.departure(this, jumping)
+    if (departure) return this.startRide(departure)
+    if (jumping) {
       const ride = planPulse(this)
       if (ride) return this.startRide(ride)
     }
     const catapult = this.hopper && ['02', '06'].includes(this.ground) && dir.z > 0.92
-    const ferry = this.level === 'ampere' && this.ground.startsWith('k0xf')
-    const surf =
-      (ferry || (this.level === 'ampere' && this.ground.startsWith('carrier'))) && i.gather && dir.z > 0.7
-    this.hold = catapult || surf ? this.hold + 1 : 0
-    if (!i.jump && this.hold >= (catapult ? 14 : 23)) {
-      const id = ferry ? 'hub0' : catapult ? '04' : this.ground === 'carrier' ? 'sync' : 'merge'
+    this.hold = catapult ? this.hold + 1 : 0
+    if (!i.jump && this.hold >= 14) {
       return this.startRide({
         from: { ...this.p },
-        to: this.course.terrain.find((s) => s.id === id)!,
-        kind: catapult ? 'catapult' : 'slipstream',
-        stream: surf
-          ? {
-              id: this.ground,
-              side: dir.x > 0.25 ? 1 : -1,
-              lift: { ...this.lifts.find((q) => q.id === this.ground)! },
-            }
-          : undefined,
-        duration: ferry
-          ? Math.max(50, Math.round((this.course.terrain.find((s) => s.id === id)!.z - this.p.z) * 5))
-          : catapult
-            ? 93
-            : this.ground === 'carrier2'
-              ? 135
-              : 88,
+        to: this.course.terrain.find((s) => s.id === '04')!,
+        kind: 'catapult',
+        duration: 93,
         start: this.tick,
       })
     }
@@ -1109,11 +1146,10 @@ export class Game {
   private checkGather(start: number, hit?: Surface) {
     if (
       this.armored ||
-      this.clone ||
       this.boss.active ||
       this.lanes !== 32 ||
       this.events.some((e) =>
-        ['shared', 'loss', 'hit', 'crash', 'heat', 'snatch', 'tunnel', 'rail'].includes(e.type),
+        ['shared', 'loss', 'hit', 'crash', 'heat', 'overheat', 'snatch', 'tunnel', 'rail'].includes(e.type),
       )
     ) {
       this.wideJump = undefined
@@ -1250,6 +1286,8 @@ export class Game {
       this.shared = 4
       this.emit('memoryShield', 4)
     }
+    const updraft = this.updraft?.contact(this)
+    if (updraft) this.startRide(updraft)
   }
   // Dormant threads wake first. Gates and boost strips revive lost threads with
   // whatever is left over. A ring lies on the way, so it only revives one.
@@ -1263,10 +1301,22 @@ export class Game {
   // Guided motion bypasses deck hazards and pickups, but still crosses patrols.
   after(guidedFrom?: Point) {
     if (guidedFrom) this.encounters.patrols(this, guidedFrom)
+    // A single detour can reclaim the whole hold. Wait for playable ground
+    // so a Pop over a gap doesn't strand the rescue behind the landing.
+    if (
+      this.overheatedThreads &&
+      !this.coherence.overheat &&
+      this.ground &&
+      !this.autoGather &&
+      !this.ascending &&
+      !this.overclock
+    ) {
+      if (this.lanes === 32 || scatter(this, this.overheatedThreads)) this.overheatedThreads = 0
+    }
     regroup(this)
     // A magnet can pull the gem out of a ring. Keep thread collection
     // independent so upgrades never change recorded routes or race times.
-    this.course.rings.forEach((q, n) => {
+    this.rings.forEach((q, n) => {
       const dz = Math.abs(q.z - this.p.z)
       const reach = 1.65 + this.magnet
       if (dz > reach || Math.abs(this.p.y + 0.9 - q.y) > 2) return
@@ -1310,7 +1360,7 @@ export class Clock {
   fraction = 0
   advance(elapsed: number, run: () => void, tickLength?: () => number) {
     // Sample playback timing at tick boundaries so a long frame crossing
-    // into slow motion cannot consume the whole opening at normal speed.
+    // the finish line slows down as soon as the exit shot begins.
     let remaining = Math.min(HZ / 4, elapsed * HZ)
     let length = tickLength?.() ?? 1
     while (remaining >= (1 - this.fraction) * length - 1e-9) {

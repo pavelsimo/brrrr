@@ -54,14 +54,14 @@ export function flightPaths(g: Game) {
       add('join0', 'join3', 0, 1, -1, 'lRrlLrlR')
       break
     case 'tesla':
-      add('bus', 'dispatch', 3.5, 2, -3, 'rLlRrL')
+      add('bus', 'dispatch', 4.5, 0, -3, 'rLlRrL')
       add('join0', 'join1', -3, 1, -1, 'LrR')
       break
     case 'fermi':
       add('join0', 'join1', 3, 1, -1, 'rLR')
       break
     case 'ada':
-      add('prism', 'dispatch', 4, 1, -3, 'lRrlLR')
+      add('prism', 'dispatch', -2.9, 4.6, -3, 'lRrlLR')
       add('join0', 'join1', -3, 1, -1, 'RlL')
       break
     case 'rubin':

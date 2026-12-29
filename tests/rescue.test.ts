@@ -60,18 +60,43 @@ test('every course puts scattered threads on solid ground', () => {
   for (const level of levels) {
     const g = full(level)
     for (const s of courses[level].terrain) {
-      if (!s.w || ['dome', 'elevator', 'port'].includes(s.id)) continue
+      if (['dome', 'elevator', 'port'].includes(s.id)) continue
       g.loose = []
       g.p = { x: s.x, y: s.y, z: s.z }
       g.lanes = 32
       g.lose(4)
-      if (g.course.checkpoints.includes(s.id) || s.id === 'runway')
+      if (
+        (s.w && g.course.checkpoints.includes(s.id)) ||
+        ['runway', 'vent', 'cone1', 'coil1', 'coil4', 'k0x0', 'k0x2'].includes(s.id)
+      )
         assert.equal(g.loose.length, 1, level + ' ' + s.id)
-      for (const q of g.loose)
+      for (const q of g.loose) {
+        const name = level + ' ' + s.id
+        assert.ok(q.y - s.y <= 3.5 && s.y - q.y <= 5 && Math.abs(q.x - s.x) <= 6, name)
         assert.ok(
-          g.course.terrain.some((d) => d.y === q.y && on(q, d, 0)),
-          level + ' ' + s.id,
+          g.course.terrain.some((d) => {
+            if (d.y !== q.y || !on(q, d, 0)) return false
+            if (d.id === 'vent' && s.y >= -1) return false
+            if (
+              d.w &&
+              d.w <= 6 &&
+              d.d! <= 6 &&
+              g.course.foes.some((f) => f.kind === 'scoreboard' && on(f, d, 0))
+            )
+              return false
+            const r = q.radius!
+            return d.w
+              ? Math.abs(q.x - d.x) + r <= d.w / 2 + 1e-6 && Math.abs(q.z - d.z) + r <= d.d! / 2 + 1e-6
+              : Math.hypot(q.x - d.x, q.z - d.z) + r <= d.r
+          }),
+          name,
         )
+        const { locks, heat } = g.encounters.hazards
+        for (const h of [...locks, ...heat]) {
+          if (Math.abs(q.y - h.y) >= 2 || Math.abs(q.z - h.z) >= 3) continue
+          assert.ok(Math.abs(q.x - h.x) >= 2 + h.scale * ('broken' in h ? 3.15 : 5.67), name)
+        }
+      }
     }
   }
 })

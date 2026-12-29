@@ -36,7 +36,7 @@ test('Hopper can drive the convoy and open both locks without jumping', () => {
   const first = fromCheckpoint('hopper', 'join0', '64 wd,375 w')
   assert.equal(first.g.ground, 'join1')
   // The set pieces between the two halves have their own tests.
-  const second = fromCheckpoint('hopper', 'hub1', '430 w')
+  const second = fromCheckpoint('hopper', 'hub1', '170 w,50 wg,210 w')
   assert.equal(second.g.ground, 'join2')
   const events = [...first.events, ...second.events]
   assert.ok(!events.includes('land'))
@@ -118,7 +118,7 @@ for (const [level, start, end] of [
 }
 
 test('Turing can carve around both sweepers and descend without a jump', () => {
-  const { g, events } = fromCheckpoint('turing', 'join2', '103 wd,20 w,55 wd,28 w,63 wa,170 w')
+  const { g, events } = fromCheckpoint('turing', 'join2', '113 wd,20 w,55 wd,28 w,63 wa,170 w')
   assert.equal(g.ground, 'join3')
   assert.ok(events.includes('slide'))
   assert.ok(!events.includes('jump'))
@@ -172,7 +172,7 @@ test('Rubin smashes the lock on the needle, crosses right and banks left for War
 })
 
 test('Maxwell can thread the upper catwalk between the staggered blockers', () => {
-  const { g, events } = fromCheckpoint('maxwell', 'join2', '85 wa,35 waj,45 wgb,48 w,15 wa,61 w,25 wd,105 w')
+  const { g, events } = fromCheckpoint('maxwell', 'join2', '85 wa,35 waj,38 wgb,48 w,15 wa,61 w,25 wd,105 w')
   assert.equal(g.ground, 'join3')
   assert.equal(events.filter((e) => e === 'jump').length, 1)
   assert.ok(events.includes('cache'))

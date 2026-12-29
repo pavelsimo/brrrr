@@ -25,7 +25,7 @@ test('Perfect Gather needs a wide takeoff, all 32 threads and an unassisted land
       landed.push(...g.events.filter((e) => e.type === 'coalesce' || e.type === 'shared'))
     }
     assert.equal(g.ground, 'link', mode)
-    assert.equal(g.perfectGathers, Number(mode === 'clean'), mode)
+    assert.equal(g.perfectGathers, Number(mode === 'clean' || mode === 'shield'), mode)
     if (mode === 'clean') assert.deepEqual(landed, [{ type: 'coalesce', value: 1 }])
     if (mode === 'rescue') assert.ok(landed.some((e) => e.type === 'shared'))
   }
@@ -75,7 +75,11 @@ test('twin gates check both packs, reward clean pairs and rejoin at the checkpoi
     assert.ok(split)
     while (g.split) {
       const q = split.gate
-      g.step(perfect && q ? { x: Math.sign(q.x - split.route.center), gather: q.gather } : { gather: true })
+      g.step(
+        perfect && q
+          ? { x: Math.sign(q.x - split.route.center), gather: q.gather }
+          : { gather: !!q && !q.gather },
+      )
       assert.ok(g.tick < 900)
     }
     assert.equal(split.hits, perfect ? 3 : 0)

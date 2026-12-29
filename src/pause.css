@@ -307,8 +307,15 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   #preferences h2 {
     margin-top: 0;
   }
+  .checks,
+  .sliders,
+  #fullScreen {
+    grid-column: 1;
+  }
   .keySettings,
   #touchHelp {
+    grid-column: 2;
+    grid-row: 3 / span 3;
     padding: clamp(16px, 2vw, 32px);
     border-radius: 4px;
     background: var(--glass);
@@ -335,6 +342,10 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   #settingsTitle {
     grid-row: 1;
     font-size: 40px;
+  }
+  .keySettings,
+  #touchHelp {
+    grid-row-start: 2;
   }
   #preferences label {
     min-height: 38px;

@@ -1,4 +1,4 @@
-import { HZ, type Point } from './course.ts'
+import { HZ, on, type Point } from './course.ts'
 import type { Course } from './levels.ts'
 import type { Game } from './sim.ts'
 
@@ -6,11 +6,23 @@ export const heatCycle = (tick: number) => (tick % (HZ * 3)) / (HZ * 3)
 export const hot = (tick: number) => heatCycle(tick) > 0.69
 
 export type Beam = Point & { width: number; phase: number }
-export type Blocker = Point & { range: number; piston?: number }
+export type Blocker = Point & { range: number; piston?: number; platform?: string }
 export const blockerY = (q: Blocker, g: Game) => (q.piston === undefined ? q.y : g.lifts[q.piston].y)
 export const beamPhase = (q: Beam, tick: number) => ((tick + q.phase) % 300) / 300
 export const live = (q: Beam, tick: number) => beamPhase(q, tick) < 0.5
-export const blockerX = (q: Blocker, tick: number) => q.x + q.range * Math.sin((tick / HZ) * 2.4 + q.z)
+export function blockerCenter(q: Blocker, g: Game) {
+  if (!q.platform) return q.x
+  const lift = g.lifts.find((s) => s.id === q.platform)!
+  return q.x + lift.x - lift.travel!.center
+}
+export const blockerX = (q: Blocker, g: Game) =>
+  blockerCenter(q, g) + q.range * Math.sin((g.tick / HZ) * 2.4 + q.z)
+
+// Scale the model and its contact area together on narrow or offset decks.
+function fit(course: Course, p: Point, half: number) {
+  const deck = course.terrain.find((s) => s.w && s.y === p.y && on(p, s, 0))
+  return deck ? Math.min(1, (deck.w! / 2 - Math.abs(p.x - deck.x)) / half) : 1
+}
 
 export class Hazards {
   shieldHit = -HZ
@@ -29,11 +41,11 @@ export class Hazards {
     const lost = g.lose(4)
     g.emit('crash', lost)
   }
-  locks: (Point & { broken: boolean; impact?: { tick: number; x: number } })[]
-  heat: (Point & { last: number })[]
+  locks: (Point & { scale: number; broken: boolean; impact?: { tick: number; x: number } })[]
+  heat: (Point & { scale: number; last: number })[]
   constructor(course: Course) {
-    this.locks = course.locks.map((p) => ({ ...p, broken: false }))
-    this.heat = course.heat.map((p) => ({ ...p, last: -HZ * 3 }))
+    this.locks = course.locks.map((p) => ({ ...p, scale: fit(course, p, 3.15), broken: false }))
+    this.heat = course.heat.map((p) => ({ ...p, scale: fit(course, p, 5.67), last: -HZ * 3 }))
   }
   touch(g: Game, prevY: number) {
     const p = g.p
@@ -50,13 +62,13 @@ export class Hazards {
     for (const q of g.course.blockers ?? []) {
       if (Math.abs(q.z - p.z) >= 0.85) continue
       const y = blockerY(q, g)
-      if (Math.abs(blockerX(q, g.tick) - p.x) < 1.3 && p.y >= y - 0.5 && p.y < y + 3.25) this.strike(g, q)
+      if (Math.abs(blockerX(q, g) - p.x) < 1.3 && p.y >= y - 0.5 && p.y < y + 3.25) this.strike(g, q)
     }
     for (const q of this.locks) {
       if (
         q.broken ||
         Math.abs(q.z - p.z) > 1.23 ||
-        Math.abs(q.x - p.x) > 3.15 ||
+        Math.abs(q.x - p.x) > 3.15 * q.scale ||
         p.y < q.y - 0.65 ||
         p.y > q.y + 1.85
       )
@@ -85,7 +97,7 @@ export class Hazards {
         g.tick - q.last < HZ ||
         g.armored ||
         g.clone ||
-        Math.abs(q.x - p.x) > 5 ||
+        Math.abs(q.x - p.x) > 5 * q.scale ||
         Math.abs(q.z - p.z) > 0.85 ||
         p.y < q.y - 0.2 ||
         p.y > q.y + 1.15

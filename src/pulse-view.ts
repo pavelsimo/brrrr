@@ -194,7 +194,17 @@ export function pulseArt(
       const side = gather ? -1 : 1
       const x = s.x + (dual ? side * s.w! * 0.24 : 0)
       const w = Math.min(dual ? 5 : 7, s.w! - 1.25)
-      const mat = inlay(root, x, s.y, s.z + (dock ? 3.7 : 0), 0, new T.Color(), 'pulse', w, 5)
+      const mat = inlay(
+        root,
+        x,
+        s.y,
+        s.z + (dock ? 3.7 : id === 'prism' ? -0.6 : 0),
+        0,
+        new T.Color(),
+        'pulse',
+        w,
+        5,
+      )
       const text = dual ? (gather ? '← GATHER' : 'SPREAD →') : gather ? 'GATHER + JUMP' : 'SPREAD + JUMP'
       // Frame the two launch arcs from the low starting camera. Keep
       // both rooftop edges visible beneath the signs.
@@ -210,9 +220,9 @@ export function pulseArt(
       )
       updates.push((g) => {
         const dz = s.z - g.p.z
-        // Adjacent docks can share a destination. Only label the one under 07.
-        sign.visible = !g.ride && (dock ? g.ground === id && dz > -3 : dz < 34 && dz > 0)
         const ready = g.gathering === gather
+        // Adjacent docks can share a destination. Only label the one under 07.
+        sign.visible = !g.ride && (dock ? ready && g.ground === id && dz > -3 : dz < 34 && dz > 0)
         mat.color.setHex(color).multiplyScalar(ready ? 1.65 : 0.6)
       })
     }

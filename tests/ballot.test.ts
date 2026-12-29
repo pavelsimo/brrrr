@@ -107,3 +107,28 @@ test('a pickup on descent replaces an active boost in the forecast without consu
   assert.equal(g.encounters.effect, 'clone')
   assert.equal(used.size, 1)
 })
+
+test('successive landing forecasts and live movement reuse each carrier pose once', () => {
+  const g = new Game('ampere')
+  const sample = g.course.lifts
+  const ticks = new Set<number>()
+  g.course = {
+    ...g.course,
+    lifts(tick) {
+      assert.ok(!ticks.has(tick), 'duplicate lift sample at ' + tick)
+      ticks.add(tick)
+      return sample(tick)
+    },
+  }
+  g.tick = 150
+  g.lifts = sample(g.tick)
+  g.ground = 'bank'
+  g.p = { x: 1, y: 2, z: 37 }
+  g.v.z = 12
+  for (let i = 0; i < 30; i++) {
+    g.step({ z: 1, jump: i === 0, gather: i >= 10 })
+    assert.ok(g.landingVote)
+    assert.deepEqual(g.lifts, sample(g.tick))
+  }
+  assert.ok(ticks.size > 30)
+})

@@ -11,7 +11,7 @@ const tesla: Course = {
   color: 0xffc247,
   tips: [
     'Jump to either dock. Gather and jump from the mint stripes to cross a whole row in one burst.',
-    'Missed a burst? Hop along the small decks. Spread on the wide ones to recharge.',
+    'Gather for the narrow landing. Spread when the bot lights up to blast it with Warp Pop.',
   ],
   flythrough: {
     seconds: 6.8,
@@ -38,21 +38,21 @@ const tesla: Course = {
     rect('word4', -2, 110, 4, 6, 10),
     rect('buffer', 0, 125, 5, 15, 14),
     rect('byte', 0, 143, 6, 5, 14),
-    rect('word5', -3, 158, 6, 7, 10),
-    rect('port', 0, 175, 7, 16, 16),
+    // Run straight off the narrow byte. The wide runout gives a charged Pop room to accelerate.
+    rect('runout', 0, 158.5, 6, 14, 17),
+    rect('port', 0, 175, 6, 16, 16),
   ],
   pulses: {
     west: { gather: 'bus' },
     east: { gather: 'bus' },
     address: { gather: 'buffer' },
-    byte: { gather: 'dispatch' },
     join1: { gather: 'burstEnd' },
   },
   lifts: () => [],
   pads: [],
   checkpoints: ['bus', 'address', 'buffer', 'byte'],
   finish: 177,
-  gates: [{ x: 0, z: 69, y: 2, width: 4.5 }],
+  gates: [],
   rings: [
     ring(0, 4, 0),
     ring(0, 10, 0),
@@ -66,18 +66,11 @@ const tesla: Course = {
     ring(-2, 109, 4),
     ring(0, 125, 5),
     ring(0, 143, 6),
-    ring(-3, 157, 6),
-    ring(0, 175, 7),
+    ring(0, 165, 6),
+    ring(0, 175, 6),
   ],
-  powers: [
-    { kind: 'salvo', ...ring(0, 78, 3) },
-    { kind: 'clone', ...ring(-3.8, 126, 5) },
-  ],
-  enemies: [
-    { kind: 'collector', x: 0, z: 86, y: 3, range: 3 },
-    { kind: 'dropout', x: 0, z: 160, y: 6, range: 1 },
-  ],
-  blockers: [{ x: 4, z: 130, y: 5, range: 2 }],
+  powers: [],
+  enemies: [{ kind: 'dropout', x: 0, z: 160, y: 6, range: 1 }],
   locks: [],
   heat: [],
 }
@@ -236,7 +229,7 @@ const ada: Course = {
     { kind: 'clone', ...ring(-8, 123, 8) },
   ],
   enemies: [
-    { kind: 'collector', x: 10, z: 66, y: 4, range: 2 },
+    { kind: 'collector', x: 11.5, z: 66, y: 4, range: 1.5 },
     { kind: 'dropout', x: -9, z: 152, y: 10, range: 3 },
   ],
   locks: [{ x: -5, z: 139, y: 9 }],

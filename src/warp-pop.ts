@@ -28,7 +28,7 @@ function capacitor() {
   const mat = new T.ShaderMaterial({
     ...glow,
     blending: T.NormalBlending,
-    uniforms: { charge: { value: 0 }, clock: { value: 0 }, opacity: { value: 1 } },
+    uniforms: { heat: { value: 0 }, charge: { value: 0 }, clock: { value: 0 }, opacity: { value: 1 } },
     vertexShader: `
       varying vec2 coord;
       void main(){
@@ -38,7 +38,7 @@ function capacitor() {
     fragmentShader:
       energy +
       `
-      uniform float charge, clock, opacity;
+      uniform float heat, charge, clock, opacity;
       void main(){
         float r = length(coord);
         float angle = atan(coord.x, coord.y) / tau + .5;
@@ -48,7 +48,7 @@ function capacitor() {
         float cell = line(fract(angle * 24.) - .5, .44);
         float band = line(d, .095);
         float guide = line(d, .14);
-        vec3 tint = mix(mint, gold, full);
+        vec3 tint = mix(mix(mint, gold, full), vec3(1.,.025,.01), heat);
         float fill = band * mix(cell,1.,full) * light;
         float trim = line(d + .16,.019) * (.35 + .55 * charge);
         // Current runs inward along curved paths and collects on the rim.
@@ -160,12 +160,19 @@ export class WarpPop {
 
   update(g: Game, pilot: T.Vector3, reduced: boolean) {
     const charge = g.drainingCoherence ? g.coherence.charge : 0
-    // Flash gold once at full charge, then leave just the enemy markers.
-    const opacity = 1 - T.MathUtils.smoothstep(g.coherence.chargedTicks, 0, HZ * 0.12)
+    // Flash gold at full charge. Bring the ring back as the crew heats up.
+    const heat = g.coherence.strain
+    const opacity =
+      heat > 0
+        ? reduced
+          ? 1
+          : 0.75 + 0.25 * Math.cos((g.tick / HZ) * 16)
+        : 1 - T.MathUtils.smoothstep(g.coherence.chargedTicks, 0, HZ * 0.12)
     this.ring.visible = charge > 0 && opacity > 0
     if (this.ring.visible) {
       this.ring.position.copy(pilot).y += 0.28
       const u = this.ring.material.uniforms
+      u.heat.value = Math.min(1, heat * 1.6)
       u.charge.value = charge
       u.clock.value = reduced ? 0 : g.tick / HZ
       u.opacity.value = opacity

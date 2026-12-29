@@ -90,10 +90,10 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
       const rush = (0.5 + 0.5 * Math.sin(beat + 1.75)) ** 3
       const flicker = Math.sin(beat * 4) + Math.sin(beat * 7.43) * 0.63
       intake(215 + 77 * rush + 36 * flicker, danger * (0.54 + 0.67 * rush), Math.sin(beat * 0.43) * 0.26)
-    } else if (g.chase.active?.pursuer === 'Toxhop') {
+    } else if (g.chase.active?.pursuer === 'Stingwing') {
       const t = (g.p.z - g.chase.entryZ) / g.chase.active.speed
-      const bound = (0.5 + 0.5 * Math.cos(t * 1.51 * 2 * Math.PI)) ** 5
-      intake(190 + bound * 225 + 55 * Math.sin(t * 41), danger * (0.28 + 0.61 * bound))
+      const beat = 0.5 + 0.5 * Math.cos(t * 27)
+      intake(420 + beat * 160 + 55 * Math.sin(t * 4), danger * (0.29 + 0.24 * beat))
     } else intake(160 + danger * 590, danger * 0.33)
     air(
       250 + 400 * speed + 280 * lift + 590 * fold * tight,

@@ -120,8 +120,7 @@ test('right then forward clears the HBM Stack with early, late and gathered jump
     for (const gather of [false, true]) {
       const { g } = replay(approach)
       for (const pad of [...cones, roofs[5]]) {
-        // Vent heat between jumps so the 5-second thermal limit never
-        // forces a spread on the final pad.
+        // Pop between jumps to keep all 32 below redline.
         if (gather && pad === cones[3]) replay('30', g)
         const held = pad === cones[0] ? { x: 1, gather } : { z: 1, gather }
         g.step({ ...held, jump: true })

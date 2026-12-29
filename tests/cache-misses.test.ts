@@ -7,7 +7,7 @@ import { Game } from '../src/sim.ts'
 // Isolate the captain on a flat approach, without any of the wing drones
 // crossing the escape lane. Start gathered so a tap cannot parry at impact.
 function approach() {
-  const g = new Game('tesla')
+  const g = new Game('volta')
   const gate = g.course.syncs[0]
   g.tick = 1
   g.ground = 'k1x0'

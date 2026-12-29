@@ -1,3 +1,4 @@
+import { Scenery } from './batch.ts'
 import * as T from 'three'
 import { add, batch, black, box, copper, drum, steel } from './geometry.ts'
 import { railEdge, vent } from './course.ts'
@@ -137,7 +138,7 @@ export class Circuitry {
 
   install(game: Game, root: T.Group, tunnelShell?: T.Group) {
     if (tunnelShell && game.course.tunnel) lightConduit(tunnelShell, game.course.tunnel, game.level, this.low)
-    const g = add(root, new T.Group())
+    const g = add(root, new Scenery())
     const { course: c } = game
     coolingWorks(root, game.level, this.uniforms.time, this.low)
     const color = new T.Color(c.color).lerp(new T.Color(0x48a2c2), 0.78).multiplyScalar(0.65)

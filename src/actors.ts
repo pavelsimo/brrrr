@@ -5,7 +5,7 @@ import { spark, WeaponView } from './weapon-view.ts'
 import { impact } from './boss-effects.ts'
 import { throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
-import { center, radius } from './tunnel.ts'
+import { bank, center, openings, radius } from './tunnel.ts'
 import { blockerX, blockerY } from './hazards.ts'
 import { slot } from './sim.ts'
 import { courses, type Power } from './levels.ts'
@@ -560,13 +560,43 @@ export class Actors {
         // Duck below 07's shoulder in the upper left corner. Follow the
         // octagonal cross-section of the ribs on the way in.
         const duck = smooth(axis.x - game.p.x, 1, 3) * smooth(game.p.y - axis.y, 0, 2.3)
-        const y = Math.max(axis.y - 3.1, game.p.y + 1.27 - 1.7 * duck)
+        const y = T.MathUtils.clamp(game.p.y + 1.27 - 1.7 * duck, axis.y - 3.1, axis.y + 4.1)
         const wall = Math.min(radius, radius * Math.SQRT2 - Math.abs(y + 0.33 - axis.y)) - 0.88
-        const x = Math.max(axis.x - wall, game.p.x - 1.66)
+        const x = T.MathUtils.clamp(game.p.x - 1.66, axis.x - wall, axis.x + wall)
         this.pupil.position.x += (x - this.pupil.position.x) * tuck
         this.pupil.position.y += (y - this.pupil.position.y) * tuck
+        // Slip through the same port as 07, including the alternate gold socket.
+        for (const gate of tube.walls) {
+          const gap = Math.abs(gate.z + this.pupil.position.z)
+          if (gap >= 6) continue
+          const dir = openings[gate.opening]
+          const player = center(tube, game.p.z)
+          const dx = game.p.x - player.x,
+            dy = game.p.y + 0.8 - player.y
+          const gold =
+            gate.express &&
+            Math.hypot(dx - gate.packet.x, dy - gate.packet.y) <
+              Math.hypot(dx - dir.x * bank, dy - dir.y * bank)
+          const blend = 1 - smooth(gap, 1, 6)
+          this.pupil.position.x = T.MathUtils.lerp(
+            this.pupil.position.x,
+            axis.x + (gold ? gate.packet.x : dir.x * bank) - 0.48,
+            blend,
+          )
+          this.pupil.position.y = T.MathUtils.lerp(
+            this.pupil.position.y,
+            axis.y + (gold ? gate.packet.y : dir.y * bank) - 0.33,
+            blend,
+          )
+        }
         this.pupil.rotation.y -= 0.37 * tuck
-      } else if (watching && !game.link) {
+      }
+      if (watching && !game.link && !game.tunnel) {
+        const chase = game.chase.active ?? game.chase.escape?.run
+        if (chase?.pursuer === 'Memory Wall') {
+          const travel = game.chase.escape ? Math.min(3, chase.end - game.chase.z - 2) : 0
+          this.pupil.position.z = Math.min(this.pupil.position.z, -game.chase.z - travel - 2.5)
+        }
         // Clear the moving block with the whole hover ring, then peek
         // down as it slips behind 07. Ease out even if the block breaks.
         const p = this.pupil.position
@@ -574,7 +604,7 @@ export class Actors {
         for (const q of game.course.blockers ?? []) {
           const dz = Math.abs(q.z + p.z)
           if (dz >= 6) continue
-          const dx = Math.abs(blockerX(q, game.tick) - p.x)
+          const dx = Math.abs(blockerX(q, game) - p.x)
           const gap = blockerY(q, game) + 3.64 - p.y
           if (gap <= 0 || gap >= 6) continue
           const cross = (1 - smooth(dx, 1.9, 3.8)) * (1 - smooth(dz, 1.65, 6))
@@ -728,10 +758,14 @@ export class Actors {
     if (game.clone || strike) {
       const onRail = game.rail >= 0 && !strike
       for (let i = 0; i < (onRail ? 1 : game.lanes); i++) {
-        const d = slot(i || 1, game.tight)
-        let x = game.p.x + (i ? d.x : 0)
+        const raw = slot(i || 1, game.tight)
+        const trail = 2.2 * Math.min(1, u * 1.65)
+        const d = game.overclock
+          ? carve(game, { x: i ? raw.x : 0, y: raw.y, z: (i ? raw.z : 0) - trail })
+          : raw
+        let x = game.p.x + (i || game.overclock ? d.x : 0)
         let y = game.p.y + 0.6 + d.y
-        let z = game.p.z - 2.2 * Math.min(1, u * 1.65) + (i ? d.z : 0)
+        let z = game.p.z + (game.overclock ? d.z : (i ? d.z : 0) - trail)
         let size = onRail ? 0.82 : i ? 1.5 : 2.6
         if (strike) {
           const { lock, aim, age, fade } = strike
@@ -770,8 +804,11 @@ export class Actors {
       }
     }
     this.echoes.count = count
-    this.echoes.instanceMatrix.needsUpdate = true
-    if (this.echoes.instanceColor) this.echoes.instanceColor.needsUpdate = true
+    this.echoes.visible = count > 0
+    if (count) {
+      this.echoes.instanceMatrix.needsUpdate = true
+      this.echoes.instanceColor!.needsUpdate = true
+    }
     this.aura.visible = game.mega
     this.aura.scale.setScalar(0.5 + 0.5 * Math.min(1, u * 2))
     this.aura.position.copy(world(game.p))

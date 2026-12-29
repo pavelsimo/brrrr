@@ -140,10 +140,11 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       const foot = grateHeight(level, x, z) ?? -15
       drum(g, black, 1.58, bottom - 2 - foot, 0, 20).position.set(x, (bottom - 2 + foot) / 2, -z)
       drum(g, copper, 2, 0.81, 0, 20).position.set(x, bottom - 1.99, -z)
-    } else if (!forge) {
+    } else if (lift.full) {
+      const { w, d } = lift.full
       for (const sign of [-1, 1]) {
-        box(g, dim, 12, 0.05, 0.1, x, y - 0.5, -z + sign * 5)
-        box(g, dim, 0.1, 0.05, 10, x + sign * 6, y - 0.5, -z)
+        box(g, dim, w, 0.05, 0.1, x, y - 0.5, -z + (sign * d) / 2)
+        box(g, dim, 0.1, 0.05, d, x + (sign * w) / 2, y - 0.5, -z)
       }
       for (let j = 0; j < 3; j++)
         hoop(g, j === 1 ? accent : steel, 2 + j * 0.76, 0.085).position.set(x, y - 2 - j * 0.35, -z)
@@ -197,9 +198,9 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
       room = c.syncs.some((q) => z > q.z - 54 && z < q.z + 2),
       // Keep the gantry clear of the conduit even at the top of a turn.
       axis = c.tunnel && z >= c.tunnel.entry.z && z <= c.tunnel.end ? center(c.tunnel, z) : undefined,
-      y = axis ? axis.y : base(z) + (launch || room ? 9 : climb ? 8 : 0)
+      y = axis ? axis.y : base(z) + (launch ? 9 : climb ? 8 : 0)
     // Keep crossbeams out of the halfpipe and its launch arc.
-    if (z > end.z + 15 && z < end.z + 105) continue
+    if (room || (z > end.z + 15 && z < end.z + 105)) continue
     if (Math.abs(z - c.arena.z) < 23 || (climb && z > end.z)) continue
     if (j % 2 === 0 && z < end.z) add(root, new T.PointLight(c.color, 360, 40), 0, y + 8, -z)
     if (intakeAt(level, 1, z) || intakeAt(level, -1, z)) continue

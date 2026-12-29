@@ -14,7 +14,7 @@ const turn = (v: number) => Math.atan2(Math.sin(v), Math.cos(v))
 // When the ram passes between the camera and 07, cut a small window
 // through the foreground armor. Project onto the player's sightline
 // in view space so the window follows a jump without another render.
-function pilotWindow(core: T.Object3D) {
+export function pilotWindow(core: T.Object3D) {
   const pilot = { value: new T.Vector3() }
   const patched = new Set<T.Material>()
   core.traverse((o) => {
@@ -92,9 +92,14 @@ function wreck(fx: T.Group, panel: T.Mesh, s: number, coil: boolean, bull: boole
       panel.updateWorldMatrix(true, false)
       matrix.copy(fx.parent!.matrixWorld).invert().multiply(panel.matrixWorld).decompose(p, q, k)
     }
-    const x = (bull ? 13.5 : 10.4) * s,
-      z = bull ? 2.8 : 1.7
-    dest.set(x, b.elevation(x, -z) + (coil ? 0.02 : bull ? 0.53 : 0.18), z).addScaledVector(offset, -scale)
+    const x = (bull ? 13.5 : coil ? 10.4 : 12.6) * s,
+      z = bull ? 2.8 : coil ? 1.7 : 3.5
+    let floor = b.elevation(x, -z)
+    if (coil) {
+      for (let dx = -2; dx <= 2; dx++)
+        for (let dz = -1; dz <= 1; dz++) floor = Math.max(floor, b.elevation(x + dx, dz - z))
+    }
+    dest.set(x, floor + (coil ? 0.02 : bull ? 0.53 : 0.18), z).addScaledVector(offset, -scale)
     part.position.lerpVectors(p, dest, u)
     part.position.y += u * (1 - u) * (bull ? 9 : 10.5)
     part.quaternion.slerpQuaternions(q, rotation, u)
@@ -155,7 +160,6 @@ export function machineRig(
       wire: rotor ? undefined : arc(fx, coil ? 0x54faff : 0xff8234),
     }
   })
-  const pilot = pilotWindow(core)
   const blend = followThrough([core, head, ...wings])
   const tip = new T.Vector3(),
     ground = new T.Vector3(),
@@ -164,7 +168,6 @@ export function machineRig(
     tick = -1,
     heading = 0
   return (g: Game, time: number, still: boolean, back: T.Group) => {
-    pilot.set(g.p.x, g.p.y + 0.91, -g.p.z)
     const b = g.boss,
       h = b.contactAge,
       t = b.phase
@@ -209,13 +212,14 @@ export function machineRig(
       const hook = b.crossfire ? 0.34 : 1
       const roll = lean * (0.18 * curl - 0.2 * ram) * hook
       const dig = rise(t, beamStart - 1, beamStart + 15) * (1 - rise(t, beamStart + 16, beamStart + 64))
+      const clearance = b.act === 2 ? 0 : rise(g.p.z - b.center.z, -4, 4)
       const reach = aim * 2.4 + lean * (1.46 * curl - 1.6 * ram)
       core.scale.setScalar(1.47)
       core.rotation.order = 'YXZ'
       core.position.set(
         reach + 1.53 * hit,
         5.92 + 0.19 * idle + 0.57 * curl - 1.25 * ram + 0.98 * hit - 1.16 * late - 1.52 * fall,
-        -8.12 - 1.51 * curl + 2.55 * ram - 2 * hit + 0.77 * late,
+        -8.12 - clearance * (3.2 + 2.55 * ram) - 1.51 * curl + 2.55 * ram - 2 * hit + 0.77 * late,
       )
       core.rotation.set(
         0.04 - 0.17 * curl + 0.18 * ram - 0.44 * hit + 0.21 * late,

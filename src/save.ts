@@ -110,13 +110,15 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
 // previous layout keys intact so an older build can still use them.
 const layout = (level: Level) => level + '.acts1'
 const recordKey = (level: Level) => key + '.' + layout(level)
-// Split slides and timed arenas moved the finish. Keep earlier records for medals and
+// Split slides, timed arenas and chase runways moved the finish. Keep earlier records for medals and
 // progression, but race a trace that actually reaches the new gate.
 const forkKey = (level: Level) => recordKey(level) + '.spillway'
-function shortRoute(level: Level, run: Run) {
+function previousRoute(level: Level, run: Run) {
   return (
-    run.trace.at(-2)! < (courses[level].finish - 10) * 100 &&
-    (courses[level].checkpoints.includes('spillway') || courses[level].syncs.some((s) => s.duration))
+    Math.abs(run.trace.at(-2)! - courses[level].finish * 100) > 1000 &&
+    (courses[level].chases.length > 0 ||
+      courses[level].checkpoints.includes('spillway') ||
+      courses[level].syncs.some((s) => s.duration))
   )
 }
 const modelKey = (level: Level) => 'brrrr.student.' + layout(level)
@@ -237,7 +239,7 @@ export class Storage {
   }
   private forkGhosts: Partial<Record<Level, Run>> = {}
   get ghost() {
-    return this.best && shortRoute(this.level, this.best) ? this.forkGhosts[this.level] : this.best
+    return this.best && previousRoute(this.level, this.best) ? this.forkGhosts[this.level] : this.best
   }
   get best() {
     return this.records[this.level]
@@ -306,9 +308,9 @@ export class Storage {
       for (const level of levels) {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)), level)
         const bestRun = this.records[level]
-        if (bestRun && shortRoute(level, bestRun)) {
+        if (bestRun && previousRoute(level, bestRun)) {
           const ghost = decode(localStorage.getItem(forkKey(level)))
-          if (ghost && !shortRoute(level, ghost)) this.forkGhosts[level] = ghost
+          if (ghost && !previousRoute(level, ghost)) this.forkGhosts[level] = ghost
         }
         this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))
         const high = Number(localStorage.getItem('brrrr.chain.' + layout(level)))
@@ -424,7 +426,7 @@ export class Storage {
       this.write('brrrr.fastest.' + layout(this.level), r.ticks)
     }
     if (this.best && throughput(r) <= throughput(this.best)) {
-      if (shortRoute(level, this.best) && !shortRoute(level, r)) {
+      if (previousRoute(level, this.best) && !previousRoute(level, r)) {
         const previous = this.forkGhosts[level]
         if (!previous || throughput(r) > throughput(previous)) {
           this.forkGhosts[level] = r

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { checkpointSlab, liftApronDepth } from '../src/arena.ts'
 import { HZ, on, type Surface } from '../src/course.ts'
 import { courses, levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
@@ -9,7 +10,7 @@ import { frames } from './routes.ts'
 test('course decks can share an edge without cutting into each other', () => {
   for (const level of levels) {
     const course = courses[level]
-    // The arena elevator has an apron under the final checkpoint.
+    // The elevator trigger overlaps the final checkpoint.
     const fixed = course.terrain.filter((s) => s !== course.elevator && s !== course.arena)
     const decks = fixed.filter((s) => s.w)
     function check(deck: Surface, other: Surface) {
@@ -30,6 +31,20 @@ test('course decks can share an edge without cutting into each other', () => {
         for (const other of moving.slice(i + 1)) check(deck, other)
       }
     }
+  }
+})
+
+test('each final checkpoint meets the lift apron without a gap or overlapping faces', () => {
+  for (const level of levels) {
+    const course = courses[level]
+    const { terrain, checkpoints, elevator } = course
+    const pad = terrain.find((s) => s.id === checkpoints.at(-1))!
+    const start = pad.z - pad.d! / 2
+    const apron = elevator.z - elevator.d! / 2 - liftApronDepth
+    const slab = checkpointSlab(pad, course)
+    assert.ok(slab.d! > 0 && slab.y === elevator.y, level)
+    assert.ok(Math.abs(slab.z - slab.d! / 2 - start) < 1e-6, level)
+    assert.ok(Math.abs(slab.z + slab.d! / 2 - apron) < 1e-6, level)
   }
 })
 

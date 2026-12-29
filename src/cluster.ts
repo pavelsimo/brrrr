@@ -39,8 +39,10 @@ export function clusterMap(
   const tag = el('cityTag')
   const crossing = el('crossing')
   const deploy = button('deploy')
-  const previous = button('previousGPU')
-  const next = button('nextGPU')
+  const tools = el('mapTools')
+  const toggle = button('mapToggle')
+  const options = el('mapOptions')
+  const segments = levels.map(() => el('mapProgress').appendChild(document.createElement('i')))
   const canvas = el('skyline') as HTMLCanvasElement
   let inRun = false
   let city: ReturnType<typeof skyline> | undefined
@@ -84,11 +86,24 @@ export function clusterMap(
     if (!stickX && !stickZ && !lift) centered = true
     else if (!centered) stickX = stickZ = lift = 0
   }
+  function showRoutes(open: boolean) {
+    if (open === !options.hidden) return
+    options.hidden = !open
+    toggle.setAttribute('aria-expanded', String(open))
+  }
+  toggle.onclick = () => showRoutes(Boolean(options.hidden))
+  panel.addEventListener('pointerdown', (event) => {
+    if (!tools.contains(event.target as Node)) showRoutes(false)
+  })
+  tools.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !tools.contains(event.relatedTarget as Node)) showRoutes(false)
+  })
   function freeFlight(active: boolean) {
+    showRoutes(false)
     if (active && !ready) return
     pilot = active ? new Flight(rail(index)) : undefined
     fly.setAttribute('aria-pressed', String(active))
-    fly.textContent = active ? 'City view' : 'Free flight'
+    fly.querySelector('span')!.textContent = active ? 'City view' : 'Free flight'
     panel.classList.toggle('flying', active)
     if (active) {
       panel.focus({ preventScroll: true })
@@ -121,11 +136,7 @@ export function clusterMap(
     return node
   })
 
-  // A persistent overview keeps off-camera locks and the pilot in the same frame.
-  const chart = document.createElement('div')
-  chart.id = 'routeChart'
-  chart.setAttribute('role', 'group')
-  chart.setAttribute('aria-label', 'Cluster overview')
+  const chart = el('routeChart')
   const pins = nodes.map((node, i) => {
     const pin = document.createElement('button')
     pin.innerHTML = node.innerHTML + '<b>' + number(i) + '</b>'
@@ -137,12 +148,13 @@ export function clusterMap(
   })
   const dot = document.createElement('i')
   chart.append(dot)
-  panel.append(chart)
   let highlighted = -1
   function highlight() {
     if (highlighted === selected) return
     pins[highlighted]?.removeAttribute('aria-current')
     pins[selected].setAttribute('aria-current', 'true')
+    segments[highlighted]?.classList.remove('current')
+    segments[selected].classList.add('current')
     highlighted = selected
   }
   function draw() {
@@ -170,16 +182,20 @@ export function clusterMap(
     tag.hidden = !!pilot || t < 0.95
     dot.hidden = !pilot
     if (pilot) {
-      dot.style.left = 12.5 + (pilot.x / columnWidth) * 25 + '%'
-      dot.style.top = (100 * (2.5 + pilot.z / rowDepth)) / 3 + '%'
+      // Keep the dot and its outline inside the rounded corners on small maps.
+      dot.style.left = `clamp(10px, ${12.5 + (pilot.x / columnWidth) * 25}%, 100% - 10px)`
+      dot.style.top = `clamp(10px, ${(100 * (2.5 + pilot.z / rowDepth)) / 3}%, 100% - 10px)`
     }
     if (pilot) return
     for (const [i, node] of nodes.entries()) {
       const { top, center, sign } = city.project(i)
       const active = selected === i
       const point = active ? center : sign
-      node.hidden = point.z > 1 || point.z < -1 || Math.abs(point.x) > 0.96 || Math.abs(point.y) > 0.88
-      if (node.hidden) continue
+      if (!point || point.z > 1 || point.z < -1 || Math.abs(point.x) > 0.96 || Math.abs(point.y) > 0.88) {
+        node.hidden = true
+        continue
+      }
+      node.hidden = false
       node.style.left = 50 * (1 + point.x) + '%'
       node.style.top = 50 * (1 - point.y) + '%'
       if (active) {
@@ -224,10 +240,8 @@ export function clusterMap(
             ? 'Starting a course ends this run.'
             : courses[id].title,
     )
-    previous.disabled = selected === 0
-    next.disabled = selected === last
-    deploy.disabled = !p.inRange || locked
-    const action = !p.inRange ? 'Approach' : locked ? 'Locked' : dock.shop ? 'Shop' : 'Play course'
+    deploy.hidden = deploy.disabled = !p.inRange || locked
+    const action = dock.shop ? 'Shop' : 'Play'
     label(deploy.querySelector('span')!, action)
     deploy.setAttribute('aria-label', action + ' · ' + name)
   }
@@ -268,19 +282,21 @@ export function clusterMap(
     el('cluster').style.setProperty('--chip', accent(id))
     const course = courses[id]
     const world = worlds.find((w) => w.courses.some((c) => c === id))!
-    el('sector').textContent = 'Adventure  ·  ' + world.name
+    el('sector').textContent = world.name
     el('clusterTitle').textContent = world.title
     el('nodeName').textContent = number(i) + ' · ' + course.name
     const best = storage.fastest[id]
     const earned = storage.goals(id).filter((m) => m.earned).length
-    el('mapHint').textContent =
-      inRun && !locked
+    el('mapHint').textContent = locked
+      ? ''
+      : inRun
         ? 'Starting a course ends this run.'
         : storage.adventureClears === levels.length
           ? 'Cluster complete!'
           : story[id]
     el('mirage').hidden =
-      (inRun && !locked) ||
+      locked ||
+      inRun ||
       storage.adventureClears === levels.length ||
       !['tesla', 'maxwell', 'ada'].includes(id)
     el('nodeTitle').textContent = locked
@@ -294,16 +310,12 @@ export function clusterMap(
           ' TFLOPS'
         : course.title
     crossing.textContent = (Math.abs(i - from) > 1 ? 'Flying to ' : 'InfiniBand  /  ') + course.name
-    deploy.disabled = locked
-    deploy.querySelector('span')!.textContent = locked
-      ? 'Locked'
-      : i < storage.adventureClears
-        ? 'Replay course'
-        : 'Play course'
-    deploy.setAttribute('aria-label', deploy.textContent + ' · ' + course.name)
-    previous.disabled = i === 0
-    next.disabled = i === last
+    deploy.hidden = deploy.disabled = locked
+    const action = i < storage.adventureClears ? 'Replay' : 'Play'
+    deploy.querySelector('span')!.textContent = action
+    deploy.setAttribute('aria-label', action + ' · ' + course.name)
     nodes.forEach((node, j) => {
+      node.title = i === j ? '' : pins[j].title
       node.setAttribute('aria-current', String(i === j))
       node.hidden = true
     })
@@ -320,11 +332,13 @@ export function clusterMap(
     const current = game ? levels.indexOf(game.level) : Math.min(count, last)
     const destination = game?.finished ? Math.min(current + 1, last) : current
     el('clears').textContent = count + ' / ' + levels.length
+    el('clears').setAttribute('aria-label', count + ' of ' + levels.length + ' cities cleared')
     nodes.forEach((node, i) => {
       node.classList.toggle('locked', !storage.canPlay(levels[i]))
       node.classList.toggle('cleared', i < count)
       const state = i < count ? 'cleared' : i === count ? 'available' : 'locked'
       const name = `${number(i)} ${courses[levels[i]].name}, ${state}`
+      segments[i].classList.toggle('cleared', i < count)
       node.setAttribute('aria-label', name)
       pins[i].setAttribute('aria-label', name)
       pins[i].title = name
@@ -369,21 +383,26 @@ export function clusterMap(
     }
     if (storage.canPlay(levels[selected])) launch(levels[selected])
   }
-  function move(delta: number) {
-    select(selected + delta, pilot ? selected : index)
-  }
   function direction(x: number, z: number) {
     const i = neighbor(selected, x, z)
     if (i !== undefined) select(i, selected)
   }
   el('cluster').onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === 'Escape' && !options.hidden) {
+      e.preventDefault()
+      e.stopPropagation()
+      showRoutes(false)
+      const focus = pilot || deploy.disabled ? panel : deploy
+      focus.focus({ preventScroll: true })
+      return
+    }
     if (/^Key[WASDQE]$|^Shift(Left|Right)$/.test(e.code)) {
       if (!e.code.startsWith('Shift')) e.preventDefault()
       if (!e.repeat) held.add(e.code)
       return
     }
-    if (pilot && e.target === panel && ['Enter', 'Space', 'NumpadEnter'].includes(e.code)) {
+    if (e.target === panel && ['Enter', 'Space', 'NumpadEnter'].includes(e.code)) {
       e.preventDefault()
       if (!e.repeat) play()
       return
@@ -441,8 +460,6 @@ export function clusterMap(
     },
     { passive: false },
   )
-  previous.onclick = () => move(-1)
-  next.onclick = () => move(1)
   deploy.onclick = play
-  return { open, play, move, direction, advance, steer }
+  return { open, play, direction, advance, steer }
 }

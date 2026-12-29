@@ -61,7 +61,8 @@ function puddle() {
 // A single batch for the jet, globs, splash crowns and rising gas bubbles.
 // Sphere normals keep the liquid highlights round as the camera turns.
 export class Venom {
-  private pools: ReturnType<typeof puddle>[] = []
+  // Include the first warning decal in course warmup.
+  private pools = [puddle()]
   private pose = new T.Object3D()
   private drops = new T.InstancedMesh(
     new T.SphereGeometry(1, 16, 12),
@@ -95,7 +96,8 @@ export class Venom {
   constructor(parent: T.Group) {
     this.parent = parent
     this.drops.frustumCulled = false
-    parent.add(this.drops)
+    this.pools[0].visible = false
+    parent.add(this.drops, this.pools[0])
   }
 
   private glob(x: number, y: number, z: number, r: number, height = 1, depth = 1) {
@@ -106,20 +108,29 @@ export class Venom {
     this.drops.setMatrixAt(this.drops.count++, p.matrix)
   }
 
-  update(g: Game, run: ChaseSpec, z: number, mouth: T.Vector3, exit: number, reduced: boolean, low: boolean) {
+  update(
+    g: Game,
+    run: ChaseSpec,
+    z: number,
+    mouth: T.Vector3,
+    exit: number,
+    reduced: boolean,
+    low: boolean,
+    jet = 1,
+  ) {
     const t = reduced ? 0 : (z - g.chase.entryZ) / run.speed
     this.drops.count = 0
     // Acid streams from the jaw and fans out across the edge of the break.
     const flow = smoothstep(z - g.chase.entryZ, 0.5, 2.7) * (1 - smoothstep(exit, 0.03, 0.31))
     const front = -Math.min(z - 3.75, g.chase.destroyedZ + exit * run.speed)
     if (flow > 0) {
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; jet > 0 && i < 18; i++) {
         const u = i / 17
         this.glob(
           lerp(mouth.x, run.x, u) + 0.13 * Math.sin(t * 21 + u * 5) * u,
           lerp(mouth.y, run.y + 0.16, u * u),
           lerp(mouth.z, front, u) - 1.2 * u * (1 - u),
-          flow * (0.28 + 0.26 * u + 0.059 * Math.sin(u * 27 - t * 23)),
+          jet * flow * (0.28 + 0.26 * u + 0.059 * Math.sin(u * 27 - t * 23)),
           1,
           1.46,
         )
@@ -164,18 +175,14 @@ export class Venom {
       uniforms.fade.value = fade
       if (d > poison.impact) {
         if (reduced || d > poison.descent) continue
-        // The glob moves forward faster than 07. Its tail clears the
-        // pilot's head before the leading edge descends into the marker.
+        // Lob from the flank, keeping split shots apart as they descend.
         const flight = (poison.descent - d) / (poison.descent - poison.impact)
-        // Bend around the pilot in screen space before cutting back to
-        // the target. The centre glob in a split follows its partner.
-        const bend =
-          Math.sign(q.x - run.x) || (run.shots.some((other) => other !== q && other.z === q.z) ? 0.54 : -1)
+        const bend = Math.sign(q.x - run.x)
         for (let i = 0; i < 9; i++) {
           const u = Math.max(0, flight - i * 0.023)
           this.glob(
-            lerp(mouth.x, q.x, u) + bend * u * (1 - u) * 15.2 + Math.sin(i * 2) * i * 0.034,
-            lerp(mouth.y, q.y + 0.36, u) + u * (1 - u) * 12,
+            lerp(mouth.x, q.x, u) + bend * u * (1 - u) * 4 + Math.sin(i * 2) * i * 0.034,
+            lerp(mouth.y, q.y + 0.36, u) + u * (1 - u) * 7,
             lerp(mouth.z, -q.z, u),
             0.73 / (1 + i * 0.65),
             1,

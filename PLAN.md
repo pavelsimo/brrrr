@@ -92,7 +92,7 @@ Make moving, jumping, gathering, and releasing feel *viscerally intoxicating* in
 - [x] **Thermal Overclock / Warp Pop (replace nagging Coherence drain):**
   - Staying gathered builds **Thermal Pressure** (visible diegetically on 07's chassis/pack glow + audio pitch rise).
   - Releasing Gather in the sweet spot triggers a **Warp Pop**: outward shockwave + short speed burst + knockback against nearby bots.
-  - Holding past redline triggers a safe thermal blow-off (forced spread + brief cooldown) instead of silently deleting threads.
+  - At redline, one thread slips away every second. Spread to fire Warp Pop and recover the group at a rescue ring.
 - [x] **Variable Jump Height + Crisp Fall Gravity:**
   - Short hop on quick tap, full arc on hold; ~1.24x gravity on descent for snappy, non-floaty landings.
 - [x] **Momentum & "BRRRR" Speed Flow:**

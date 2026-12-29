@@ -2,15 +2,16 @@ import { HZ, on, speed, type Point, type Surface } from './course.ts'
 import type { Course } from './levels.ts'
 import type { Game, Input } from './sim.ts'
 
+const diagonal = Math.SQRT1_2
 export const openings = {
   left: { x: -1, y: 0 },
   right: { x: 1, y: 0 },
   up: { x: 0, y: 1 },
   down: { x: 0, y: -1 },
-  '↙': { x: -1, y: -1 },
-  '↗': { x: 1, y: 1 },
-  '↖': { x: -1, y: 1 },
-  '↘': { x: 1, y: -1 },
+  '↙': { x: -diagonal, y: -diagonal },
+  '↗': { x: diagonal, y: diagonal },
+  '↖': { x: -diagonal, y: diagonal },
+  '↘': { x: diagonal, y: -diagonal },
 }
 export type Opening = keyof typeof openings
 type Corner = '↖' | '↗' | '↘' | '↙'
@@ -185,8 +186,9 @@ export function fly(g: Game, input: Input) {
   const z = run.z + ((g.tick - run.start) * pace) / HZ + run.distance
   const wall = walls[run.next]
   // Hold a direction to bank to that side. Release to return to center.
-  // Independent axes allow diagonal gates and a quick return to one axis.
-  const steer = (n = 0) => (wall && Math.abs(n) > 0.28 ? Math.sign(n) * bank : 0)
+  const diagonalInput = Math.abs(input.x ?? 0) > 0.28 && Math.abs(input.z ?? 0) > 0.28
+  const reach = diagonalInput ? bank * diagonal : bank
+  const steer = (n = 0) => (wall && Math.abs(n) > 0.28 ? Math.sign(n) * reach : 0)
   const move = (a: number, b: number) => Math.max(-22, Math.min(22, (b - a) * HZ))
   const previous = center(run.tube, g.p.z)
   const axis = center(run.tube, z)

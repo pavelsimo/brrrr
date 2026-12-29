@@ -38,7 +38,7 @@ function ring(level: Level = 'tesla') {
 
 // Put 07 on a real, flat deck with a single enemy ahead.
 function duel(kind: FoeKind, dx = 0, dz = 8) {
-  const g = started('tesla')
+  const g = started('volta')
   const deck = g.course.syncs[0]
   g.ground = 'k1x0'
   g.p = { x: 0, y: deck.y, z: deck.z - 32 }
@@ -74,8 +74,8 @@ for (const level of levels) {
     assert.equal(g.lanes, lanes)
     // The gold time is always one that a real run has reached.
     assert.ok(ticks <= targets[level][0] * HZ)
-    for (const type of ['ambush', 'sync', 'dome', 'panic', 'overdrive', 'clear'])
-      assert.ok(seen.has(type), type)
+    for (const type of ['ambush', 'sync']) assert.equal(seen.has(type), level !== 'tesla', type)
+    for (const type of ['dome', 'panic', 'overdrive', 'clear']) assert.ok(seen.has(type), type)
     if (g.course.chases.length) assert.ok(seen.has('chase') && seen.has('outrun'))
   })
 }
@@ -86,7 +86,7 @@ test('every course is long, has its own order of set pieces, and shows each enem
   for (const level of levels) {
     const c = courses[level]
     assert.ok(c.finish > 650, level)
-    assert.ok(c.syncs.length >= 1)
+    assert.equal(c.syncs.length > 0, level !== 'tesla')
     for (const f of c.foes) kinds.add(f.kind)
     shapes.add([...c.mechs.values()].map((s) => s.mech!.kind).join())
     for (const id of c.checkpoints) assert.ok(!c.mechs.has(id), level + ' respawns on ' + id)
@@ -132,8 +132,8 @@ test('a predicate deck drops the wrong formation and holds the right one', () =>
 })
 
 test('belts carry 07 along even without input', () => {
-  const belt = [...courses.tesla.mechs.values()].find((s) => s.mech!.kind === 'belt' && s.mech!.z > 0)!
-  const g = started('tesla')
+  const belt = [...courses.ampere.mechs.values()].find((s) => s.mech!.kind === 'belt' && s.mech!.z > 0)!
+  const g = started('ampere')
   g.p = { x: belt.x, y: belt.y, z: belt.z - 4 }
   g.ground = belt.id
   const { z } = g.p
@@ -250,7 +250,7 @@ test('a respawn gets a second of quiet and sends nearby hunters home', () => {
 
 test('a barrier requires player action even after the room-wide Warp Pop becomes available', () => {
   for (const fight of [true, false]) {
-    const g = started('tesla')
+    const g = started('volta')
     const gate = g.course.syncs[0]
     const deck = [...g.course.terrain].find((s) => on(gate, s, 0) && s.y === gate.y)!
     g.p = { x: gate.x, y: gate.y, z: gate.z - 25 }
@@ -282,11 +282,10 @@ test('a barrier requires player action even after the room-wide Warp Pop becomes
 test('the Memory Wall catches a dawdler for a few threads but never traps them', () => {
   const g = started('tesla')
   const chase = g.course.chases[0]
-  const deck = g.course.terrain.find((s) => s.z > chase.z && s.z < chase.z + 30 && s.w === 13)!
-  g.p = { x: 0, y: deck.y, z: deck.z - 8 }
-  g.ground = deck.id
+  g.p = { x: chase.x, y: chase.y, z: chase.z + 0.1 }
+  g.ground = chase.start.id
   g.lanes = g.awake = 32
-  const events = run(g, 260)
+  const events = run(g, 4 * HZ)
   assert.ok(events.includes('chase') && events.includes('crash'))
   assert.ok(g.lanes >= 24)
   assert.ok(g.chase.gap(g) > 0)

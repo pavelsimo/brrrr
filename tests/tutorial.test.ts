@@ -36,6 +36,18 @@ test('real-time tutorial never freezes midair and teaches Gather, Warp Pop, and 
   assert.equal(guide.prompt(false, 'Space', 'Shift', true)[1], 'Tap Shift')
   assert.equal(guide.prompt(false, 'Space', 'Shift', true, true)[1], 'Release Shift')
 
+  for (const stage of ['gather', 'pop'] as const) {
+    guide.stage = stage
+    assert.deepEqual(guide.prompt(false, 'Space', 'Shift', true, false, true).slice(1, 3), [
+      'Tap Shift',
+      'Too hot!',
+    ])
+  }
+  guide.stage = 'stomp'
+  const [, key, action] = guide.prompt(false, 'Space', 'Shift')
+  assert.equal(key, 'WASD')
+  assert.match(action, /gold spring/)
+
   // Entering dome stage warps cleanly to 1-HP Deadlock
   guide.stage = 'dome'
   guide.update(g)

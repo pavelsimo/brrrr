@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { contact } from './arena-joints.ts'
 import type { Boss } from './boss.ts'
 import type { Level } from './levels.ts'
 
@@ -152,6 +153,14 @@ export function followThrough(objects: T.Object3D[]) {
 // arena space, then take that displacement back through the parent's rotation.
 export function stops(core: T.Object3D, head: T.Object3D, wings: T.Object3D[], level: Level) {
   const cat = level === 'ampere'
+  if (level === 'volta') {
+    const tips = wings.map((wing) => contact(wing))
+    return (b: Boss) => {
+      if (b.defeated) return
+      core.updateMatrix()
+      for (const clear of tips) clear(b, core.matrix)
+    }
+  }
   const pipes = level === 'fermi'
   const fingers = level === 'blackwell' || level === 'pascal'
   if (!cat && !pipes && !fingers && level !== 'maxwell') return () => {}

@@ -1,3 +1,4 @@
+import { canRefract } from './pulse.ts'
 import { jumpBufferTicks, type Game } from './sim.ts'
 import { HZ, on, speed, type Surface } from './course.ts'
 import { jumpTime, runningSpeed } from './landing.ts'
@@ -102,7 +103,7 @@ function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
 // instructions ahead of the player.
 export function coach(g: Game, pad: boolean, jump: string, gather: string, touch = false) {
   const { ground, p } = g
-  if (g.ride?.prism) return [g.gathering ? 'Mint' : 'Gold', 'Toggle to change path']
+  if (g.ride && canRefract(g.ride, g.tick)) return [g.gathering ? 'Mint' : 'Gold', 'Toggle to change path']
   if (!g.tick || g.ride || g.boss.active || g.tunnel || g.branch) return
   const gate = g.course.gates.find((q) => q.z > p.z && q.z - p.z <= 16 && Math.abs(q.y - p.y) < 3)
   if (gate && !g.gathering && !g.armored && !g.breakers.hint && g.level !== 'hopper') {
@@ -113,6 +114,15 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     return leap?.[0].includes(jump) ? leap : [gather, 'Gather on amber for a bonus']
   }
   const forward = pad ? '↑' : 'W'
+  const lift = g.updraft
+  if (lift) {
+    if (ground === lift.roof.id) return [forward, 'Run off the roof to ride back down']
+    if (lift.onFan(g) && g.gathering) return [touch ? 'Spread' : gather, 'Spread to rise to the roof']
+  }
+  if (!ground && g.level === 'kepler') {
+    const { fan } = g.updrafts[0]
+    if (p.z > fan.z - 12 && p.z < fan.z - 2) return ['← Fan', 'Spread to rise · Stay low →']
+  }
   if (g.level === 'fermi') {
     if (ground === 'runway')
       return p.z < 8 ? [forward, 'Run toward either dock'] : [jump, 'Jump to the docks']
@@ -169,11 +179,6 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     }
     return [pad ? '← / →' : 'A / D', 'Steer through the bends']
   }
-  if (g.level === 'ampere' && /^(carrier|k0xf)/.test(ground))
-    return [
-      forward + ' + ' + gather,
-      g.streamRewards.has(ground) ? 'Ride the stream' : '← Save 4 threads · Crystal →',
-    ]
   if (g.level === 'rubin' && g.link?.from.id === 'runway') {
     const left = pad ? '←' : 'A'
     if (atSpur(g)) return [left + ' + ' + jump, 'Jump to gold now']

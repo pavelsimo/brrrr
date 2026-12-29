@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { bake, batch, roundedBox } from '../src/batch.ts'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { gantryLights } from '../src/lighting.ts'
+import { bake, batch, roundedBox, Scenery } from '../src/batch.ts'
 
 test('indexed boxes retain every rounded face and normal, including clamped radii', () => {
   for (const [w, h, d, r] of [
@@ -69,4 +71,73 @@ test('face-based effects keep separate vertices in triangle order', () => {
   const result = (group.children[0] as T.Mesh).geometry
   assert.equal(result.index, null)
   assert.deepEqual(result.attributes.position.array, box.toNonIndexed().attributes.position.array)
+})
+
+test('course packing matches individual bakes and preserves live children in order', () => {
+  const g = new Scenery()
+  const mat = new T.MeshStandardMaterial()
+  const geo = roundedBox(1.7, 2.2, 1.5, 0.1)
+  const n = geo.attributes.position.count
+  geo.setAttribute('ink', new T.BufferAttribute(new Int8Array(n).fill(-7), 1))
+  geo.setAttribute('plate', new T.BufferAttribute(new Float32Array(n * 4).fill(0.7), 4))
+  const parts = Array.from({ length: 4 }, (_, i) => {
+    const mesh = new T.Mesh(
+      g.template('rounded', () => geo),
+      mat,
+    )
+    mesh.position.set(i * 0.73, 4.2, -3 - i)
+    return mesh
+  })
+  parts[1].rotation.y = 0.7
+  parts[2].scale.set(2, 1, 0.6)
+  const child = new T.Group()
+  const instances = new T.InstancedMesh(geo, mat, 2)
+  const multi = new T.Mesh(geo, [mat])
+  g.add(parts[0], child, parts[1], instances, parts[2], parts[3], multi)
+  const expected = mergeGeometries(parts.map(bake))
+  batch(g, 'course')
+  assert.equal(g.templates.size, 0)
+  assert.deepEqual(g.children.slice(0, 3), [child, instances, multi])
+  for (const part of parts) assert.equal(part.parent, null)
+  const actual = (g.children[3] as T.Mesh).geometry
+  assert.deepEqual(actual.index!.array, expected.index!.array)
+  for (const key of ['position', 'normal', 'plate', 'ink'])
+    assert.deepEqual(actual.attributes[key].array, expected.attributes[key].array)
+})
+
+test('large scenery batches keep indices above 65535', () => {
+  const g = new T.Group()
+  const geo = new T.BoxGeometry(1, 1, 1, 8, 8, 8)
+  const mat = new T.MeshBasicMaterial()
+  const count = 140
+  for (let i = 0; i < count; i++) g.add(new T.Mesh(geo, mat))
+  batch(g, 'course')
+  const ids = (g.children[0] as T.Mesh).geometry.index!.array
+  assert.ok(ids instanceof Uint32Array)
+  assert.equal(ids.at(-1), geo.index!.array.at(-1)! + (count - 1) * geo.attributes.position.count)
+})
+
+test('gantry lights retain every intersecting range, including wide views and camera reversals', () => {
+  const root = new T.Group()
+  const lamps = [-3, -4, -5, -6, -7, -12, 4, 6, 8, 10].map((z) => {
+    const lamp = new T.PointLight(0xffffff, 1, 2.5)
+    lamp.position.z = z
+    root.add(lamp)
+    return lamp
+  })
+  const select = gantryLights(root)!
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 10)
+  const frustum = new T.Frustum()
+  for (const yaw of [0, Math.PI, 0]) {
+    camera.rotation.y = yaw
+    camera.updateMatrixWorld()
+    select(
+      frustum.setFromProjectionMatrix(
+        new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      ),
+    )
+    const visible = lamps.filter((lamp) => lamp.visible)
+    assert.equal(visible.length, yaw ? 5 : 6)
+    for (const lamp of yaw ? lamps.slice(6) : lamps.slice(0, 6)) assert.ok(lamp.visible)
+  }
 })

@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Box3 } from 'three'
+import { Box3, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { fireRain, poison, shock } from '../src/chase.ts'
 import { HZ, type Point } from '../src/course.ts'
 import { courses } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
+import { Stingwing } from '../src/stingwing.ts'
+import { WallCamera } from '../src/wall-camera.ts'
 
 test('the compressed Firehawk retains its pivots and spans both sides of the runway', async () => {
   const file = readFileSync(new URL('../public/firehawk.glb', import.meta.url))
@@ -26,21 +28,61 @@ test('the compressed Firehawk retains its pivots and spans both sides of the run
   assert.ok(box.min.x < -width && box.max.x > width)
 })
 
-test('Toxhop retains its throat, eyes, legs and suction pad pivots in the runtime export', async () => {
-  const file = readFileSync(new URL('../public/toxhop.glb', import.meta.url))
+test('Stingwing retains its four wing hinges, mandibles and stinger in the runtime export', async () => {
+  const file = readFileSync(new URL('../public/stingwing.glb', import.meta.url))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene } = await loader.parseAsync(new Uint8Array(file).buffer, '')
-  const rig = scene.getObjectByName('Toxhop')!
-  const jaw = rig.getObjectByName('Jaw')!
-  assert.equal(jaw.parent, rig.getObjectByName('Mask'))
-  assert.equal(rig.getObjectByName('GularSac')!.parent, jaw)
+  const rig = scene.getObjectByName('Stingwing')!
+  assert.equal(rig.getObjectByName('Stinger')!.parent, rig)
   for (const side of ['L', 'R']) {
-    assert.equal(rig.getObjectByName('Lens' + side)!.parent, jaw.parent)
-    assert.equal(rig.getObjectByName('Wrist' + side)!.parent, rig.getObjectByName('Arm' + side))
-    assert.equal(rig.getObjectByName('Spring' + side)!.parent, rig)
+    assert.equal(rig.getObjectByName('Mandible' + side)!.parent, rig.getObjectByName('Mask'))
+    for (const part of ['Forewing', 'Hindwing', 'Legs'])
+      assert.equal(rig.getObjectByName(part + side)!.parent, rig)
   }
   const box = new Box3().setFromObject(rig, true)
   assert.ok(box.max.x - box.min.x > courses.rubin.chases[0].runway.w!)
+})
+
+test('Stingwing stays in frame for the reveal and each spit, even when the reverse shot is skipped', async () => {
+  const file = readFileSync(new URL('../public/stingwing.glb', import.meta.url))
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const { scene } = await loader.parseAsync(new Uint8Array(file).buffer, '')
+  const wasp = new Stingwing(new Scene(), scene)
+  const head = wasp.group.getObjectByName('Mask')!
+  for (const aspect of [16 / 9, 390 / 844]) {
+    for (const [late, reduced] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ]) {
+      const g = new Game('rubin')
+      const [run] = g.course.chases
+      g.p = { x: run.x, y: run.y, z: late ? run.turnZ - 1 : run.z }
+      g.land(run.start)
+      g.chase.step(g)
+      const camera = new WallCamera()
+      const base = new PerspectiveCamera(49, aspect, 0.08, 300)
+      for (const z of [g.p.z, ...run.shots.map((q) => q.z - poison.descent), run.end]) {
+        g.p.z = z
+        g.chase.z = z - 9
+        g.chase.step(g)
+        const p = new Vector3(g.p.x, g.p.y, -z)
+        wasp.update(g, p, reduced, reduced)
+        if (reduced && g.chase.escape) {
+          assert.ok(!wasp.group.visible)
+          continue
+        }
+        const lens = camera.frame(g, p, base, reduced, 1 / 60)!
+        lens.updateMatrixWorld()
+        const point = head.localToWorld(new Vector3(0, 0, -2.5)).project(lens)
+        assert.ok(wasp.group.visible && head.parent!.visible)
+        assert.ok(
+          Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1,
+          JSON.stringify({ aspect, late, reduced, z, point }),
+        )
+      }
+    }
+  }
 })
 
 for (const [level, pursuer, shot, launch, land, count] of [
@@ -50,7 +92,7 @@ for (const [level, pursuer, shot, launch, land, count] of [
   ['blackwell', 'Memory Wall', shock, 'wallBolt', 'wallShock', 7],
   ['ada', 'Memory Wall', shock, 'wallBolt', 'wallShock', 8],
   ['ampere', 'Firehawk', fireRain, 'firefall', 'firestrike', 7],
-  ['rubin', 'Toxhop', poison, 'spit', 'splat', 6],
+  ['rubin', 'Stingwing', poison, 'spit', 'splat', 6],
 ] as const) {
   const name = pursuer + ' on ' + level
   test(name + ' destroys the road and restores it after a checkpoint restart', () => {
@@ -83,7 +125,7 @@ for (const [level, pursuer, shot, launch, land, count] of [
     const strikes = new Set(run.shots.map((q) => q.z))
     assert.equal(strikes.size, rings.length - 1)
     assert.equal(run.shots.length, count)
-    assert.ok(run.shots[0].z - shot.warning >= run.z + 13.3)
+    assert.ok(run.shots[0].z - shot.warning >= run.turnZ + 13.3)
     for (const q of run.shots) {
       const next = rings.find((r) => r.z > q.z)!
       assert.ok(Math.abs(q.x - next.x) > shot.radius)

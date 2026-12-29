@@ -6,7 +6,7 @@ import { Knockouts } from '../src/knockout.ts'
 import { Game } from '../src/sim.ts'
 
 function parry() {
-  const g = new Game('tesla')
+  const g = new Game('volta')
   const gate = g.course.syncs[0]
   g.tick = 120
   g.p = { x: 0, y: gate.y, z: gate.z - 7 }

@@ -3,6 +3,7 @@
   display: none;
 }
 #cluster {
+  --edge: min(var(--pad), 3.4vh);
   height: 100%;
   position: relative;
   overflow: hidden;
@@ -24,7 +25,7 @@
 #fabric::after {
   content: '';
   pointer-events: none;
-  background: linear-gradient(transparent 78%, #01052066 94%, #010419bc);
+  background: linear-gradient(transparent 73%, #01052080 91%, #010419dc);
 }
 #mapLoading {
   display: grid;
@@ -49,66 +50,79 @@
       #03091c;
   }
 }
-.clusterTop,
-.destination {
+#mapTools,
+#cluster #closeMap {
   position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  inset: var(--pad) var(--pad) auto;
-  pointer-events: none;
+  top: var(--edge);
+  z-index: 1;
 }
-#cluster button {
-  pointer-events: auto;
+#cluster #closeMap {
+  left: var(--edge);
 }
-#cluster .clusterScore,
-#cluster #fly,
-#cluster #toFree,
-#cluster #closeMap,
-#mapNav button {
-  display: flex;
-  align-items: center;
-  gap: 0.52em;
-  font: italic 900 clamp(16px, 1.45vw, 28px)/1 var(--display);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+#mapTools {
+  right: var(--edge);
+}
+#cluster :is(#closeMap, #mapToggle),
+#mapOptions {
   background: var(--glass);
-  box-shadow:
-    0 3px 0 #09254860,
-    0 5px 13px #064b6c33;
   border: 1px solid var(--rim);
-  border-radius: 7px;
-  color: white;
-  padding: 0 0.87em;
-  height: clamp(42px, 5.7vh, 72px);
-  transform: none;
+  box-shadow:
+    inset 0 2px #ffffff18,
+    0 3px 0 #020e28aa,
+    0 4px 14px #020e2855;
 }
-#cluster .clusterScore {
-  margin-right: auto;
-  color: #adcaed;
+#cluster :is(#closeMap, #mapToggle) {
+  height: clamp(42px, 5.6vh, 60px);
+  border-radius: 50px;
 }
-.clusterScore strong {
-  color: white;
-  font-size: 1.26em;
+#cluster #closeMap {
+  width: auto;
+  aspect-ratio: 1;
 }
-.clusterScore svg,
-#toAdventure svg,
-#toFree svg {
+#cluster :is(#mapToggle, #fly, #toFree) {
+  font: italic 900 clamp(17px, 1.5vw, 26px)/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+#mapToggle svg:first-child,
+#mapOptions > button svg {
+  color: var(--chip);
   width: 1.1em;
   height: 1.1em;
 }
-.clusterScore svg {
-  color: var(--chip);
-  width: 1.35em;
-  height: 1.35em;
+#mapToggle svg:last-child {
+  width: 0.85em;
+  stroke-width: 3;
 }
-#cluster #closeMap,
-#mapNav button {
-  width: clamp(42px, 5.7vh, 72px);
-  padding: 0;
+#mapToggle[aria-expanded='true'] svg:last-child {
+  rotate: 180deg;
 }
-#cluster :is(#closeMap, #fly, #toFree, #mapNav button):enabled:hover {
-  background: #1079be;
+#mapOptions {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(88vw, clamp(266px, 22vw, 380px));
+  max-height: calc(100dvh - 2 * var(--edge) - 70px);
+  overflow: auto;
+  border-radius: 12px;
+  padding: 10px;
+}
+#mapOptions > button {
+  justify-content: flex-start;
+  margin-top: 6px;
+  width: 100%;
+  min-height: 44px;
+  background: #254266;
+}
+#mapOptions kbd {
+  margin-left: auto;
+}
+#cluster :is(#closeMap, #mapToggle, #fly, #toFree):enabled:hover {
+  background: #126497;
+}
+#toAdventure svg {
+  width: 1.1em;
+  height: 1.1em;
 }
 #fabric .gpu {
   position: absolute;
@@ -116,10 +130,6 @@
   width: 11vmin;
   height: 5vmin;
   opacity: 0;
-}
-#deploy:disabled {
-  filter: grayscale(1);
-  cursor: default;
 }
 #fabric .gpu[aria-current='true'] {
   width: 40vmin;
@@ -129,25 +139,40 @@
   opacity: 0;
   pointer-events: none;
 }
-#crossing {
+#crossing,
+#cluster #deploy {
   position: absolute;
-  bottom: var(--pad);
-  left: var(--pad);
-  color: white;
-  font: italic 900 clamp(18px, 2.1vw, 38px) var(--display);
+  left: 50%;
+  top: 82%;
+  translate: -50% -50%;
+  white-space: nowrap;
+}
+#crossing {
+  padding: 0.45em 1em;
+  background: var(--glass);
+  border-radius: 6px;
+  font: italic 900 clamp(16px, 2vw, 32px) var(--display);
   text-transform: uppercase;
-  text-shadow:
-    0 2px 2px #0a4057,
-    0 1px 9px #0a3649;
+  pointer-events: none;
 }
-#fabric.traveling ~ .destination .nodeInfo {
-  visibility: hidden;
+#cluster #deploy {
+  font-size: clamp(20px, min(2vw, 3.6vh), 36px);
+  min-height: clamp(42px, min(6.4vh, 2.4em), 68px);
+  padding: 0.38em 0.8em;
+  gap: 0.45em;
+  border-radius: 6px;
 }
-#deploy:disabled svg {
-  display: none;
+#deploy kbd {
+  font: 600 0.6em 'Space Grotesk';
+  text-transform: none;
+  background: #07162b;
+  box-shadow: none;
+  border: none;
+  transform: skew(10deg);
 }
-#fabric.traveling ~ .destination #deploy {
-  opacity: 0.72;
+#fabric.traveling ~ :is(.destination, .mapMessage, #deploy) {
+  opacity: 0;
+  pointer-events: none;
 }
 #cityTag {
   position: absolute;
@@ -206,68 +231,162 @@
 #nodeTitle {
   font-size: 0.77em;
 }
-.destination {
-  top: auto;
-  bottom: calc(var(--pad) + 6px);
-  right: calc(var(--pad) + 7px);
+.destination,
+.mapMessage {
+  position: absolute;
+  bottom: var(--edge);
+  pointer-events: none;
 }
-.nodeInfo {
-  margin-right: auto;
-  filter: drop-shadow(0 2px 4px #062344ad);
+.destination {
+  min-width: clamp(172px, 18vw, 350px);
+  right: var(--edge);
+  text-align: right;
+  filter: drop-shadow(0 2px 4px #02071d);
 }
 #clusterTitle {
-  font-size: clamp(30px, min(4.5vw, 7.3vh), 100px);
+  font-size: clamp(26px, min(3.7vw, 6.5vh), 78px);
 }
 #sector {
   text-transform: uppercase;
   color: var(--chip);
-  letter-spacing: 0.16em;
-  font-size: clamp(12px, 1.2vw, 24px);
-  text-shadow: 0 2px #092548;
+  font: italic 900 clamp(15px, 1.6vw, 30px)/1.2 var(--display);
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px #07112e;
 }
-#mapHint {
-  display: block;
-  max-width: 32em;
-  line-height: 1.2;
+.clusterScore {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-top: 0.32em;
+  font: italic 900 clamp(16px, 1.5vw, 26px)/1 var(--display);
+}
+.clusterScore svg {
+  width: 0.95em;
+  height: 0.95em;
+  color: var(--chip);
+}
+#mapProgress {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  margin-right: 0.4em;
+  transform: skew(-18deg);
+}
+#mapProgress i {
+  flex: 1;
+  height: 0.43em;
+  border: 1px solid #b1dbff85;
+  background: #1b3050;
+}
+#mapProgress .cleared {
+  background: var(--mint);
+}
+#mapProgress .current {
+  background: var(--chip);
+  border-color: white;
+  box-shadow: 0 0 8px var(--chip);
+}
+.mapMessage {
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  max-width: min(34vw, 24em);
+  padding: 0.6em 1.4em 0.6em 0.9em;
+  gap: 0.8em;
+  border-left: 3px solid var(--chip);
+  border-radius: 0 20px 4px 0;
+  background: linear-gradient(105deg, #061128f5, #0d2243dd);
+  font-size: clamp(13px, 1.25vw, 22px);
   text-shadow: 0 1px 3px #02061a;
-  font-size: clamp(12px, 1.36vw, 24px);
+}
+#cluster:not(.flying) :is(#flightHelp, .mapMessage:has(#mapHint:empty)),
+.flying .clusterScore {
+  display: none;
 }
 #mirage {
-  width: clamp(48px, min(8.5vw, 13vh), 138px);
+  width: 3.45em;
   aspect-ratio: 1;
   border-radius: 50%;
   border: 2px solid #ff7bde;
-  box-shadow:
-    0 0 0 3px #160936,
-    0 0 22px #ef2cbd66;
+  box-shadow: 0 0 14px #ef2cbd66;
   object-fit: cover;
-  flex: none;
 }
-@media (max-width: 580px) {
-  #mirage {
-    position: absolute;
-    bottom: calc(100% + 15px);
-    left: 3px;
+.flying #fabric {
+  cursor: grab;
+}
+.flying #fabric:active {
+  cursor: grabbing;
+}
+.flying .mapMessage {
+  display: grid;
+  gap: 0.25em;
+}
+#flightHelp {
+  font-size: 0.87em;
+  color: #b7d6ff;
+}
+.flying #clusterTitle {
+  font-size: clamp(22px, 3.2vw, 58px);
+}
+@media (aspect-ratio < 1/1) {
+  #cluster #deploy,
+  #crossing {
+    top: clamp(70%, 61% + 14vw, 75%);
   }
 }
-#mapNav {
-  display: flex;
-  gap: 8px;
-  margin-right: 10px;
+@media (max-aspect-ratio: 4/5) {
+  .mapMessage {
+    max-width: calc(100% - 2 * var(--edge));
+    bottom: calc(var(--edge) + max(76px, 10vw));
+  }
+  .destination {
+    min-width: 190px;
+  }
 }
-#mapNav button:disabled {
-  opacity: 0.55;
-  cursor: default;
+@media (max-aspect-ratio: 4/5) and (max-height: 690px) {
+  .mapMessage {
+    top: calc(var(--edge) + 50px);
+    bottom: auto;
+  }
 }
-#previousGPU svg {
-  rotate: 180deg;
+@media (max-width: 720px) and (orientation: landscape) {
+  #clusterTitle {
+    font-size: 3.55vw;
+  }
+  #cluster #deploy {
+    font-size: 18px;
+    padding-inline: 0.6em;
+  }
 }
-#deploy {
-  min-width: 9em;
+@media (max-width: 640px) and (orientation: landscape) {
+  #deploy kbd {
+    display: none;
+  }
+  .destination {
+    min-width: 30vw;
+  }
+  #mapProgress {
+    gap: 2px;
+  }
+}
+@media (max-height: 540px) {
+  #cityTag {
+    font-size: 15px;
+  }
+  .mapMessage {
+    padding: 6px 10px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  #mirage {
+    width: 2.8em;
+  }
+  #mapOptions {
+    max-height: calc(100dvh - 2 * var(--edge) - 54px);
+  }
 }
 @media (max-width: 1020px), (max-height: 560px) {
-  #toAdventure kbd,
-  #toFree kbd {
+  #toAdventure kbd {
     display: none;
   }
   #courseTutorial {
@@ -289,82 +408,6 @@
     padding-inline: 6px;
     font-size: 14px;
   }
-  .clusterTop,
-  .destination {
-    gap: 6px;
-  }
-  #cluster .clusterScore,
-  #cluster #toFree {
-    padding: 0 0.65em;
-    gap: 0.32em;
-    font-size: 15px;
-  }
-  #deploy {
-    font-size: 18px;
-    padding: 8px 13px;
-    min-height: 42px;
-    min-width: 0;
-  }
-  #clusterTitle {
-    font-size: clamp(20px, 4vw, 27px);
-  }
-  #sector {
-    font-size: 10px;
-  }
-}
-@media (max-width: 580px) {
-  #cluster #toFree svg {
-    display: none;
-  }
-  #mapNav {
-    position: absolute;
-    bottom: calc(100% + 15px);
-    right: -5px;
-    margin: 0;
-  }
-  #sector {
-    letter-spacing: 0.07em;
-  }
-  #crossing {
-    max-width: 45%;
-    font-size: 16px;
-  }
-  #deploy {
-    white-space: nowrap;
-    font-size: 16px;
-    padding: 8px;
-    gap: 4px;
-  }
-}
-@media (max-width: 360px) {
-  #cluster .clusterScore,
-  #cluster #toFree {
-    font-size: 14px;
-    white-space: nowrap;
-    padding: 0 0.5em;
-  }
-}
-@media (max-height: 500px) {
-  .clusterTop {
-    top: 10px;
-  }
-  #cityTag {
-    font-size: 13px;
-    top: max(70px, var(--position, 25%));
-  }
-  #cluster #fly,
-  #cluster #toFree,
-  #cluster #closeMap,
-  #cluster .clusterScore {
-    height: 35px;
-  }
-  #cluster #closeMap {
-    width: 35px;
-  }
-  #mapNav button {
-    width: 36px;
-    height: 36px;
-  }
 }
 @media (max-height: 440px) and (orientation: landscape) {
   .pickerTop #courseTutorial {
@@ -373,99 +416,19 @@
   .pickerTop #back {
     margin-left: 8px;
   }
-  .picker #worlds {
-    width: min(100vw - 290px, 510px);
-  }
 }
 @media (max-height: 440px) and (max-width: 580px) {
   .pickerTop #courseTutorial {
     font-size: 12px;
   }
-  .picker #worlds {
-    width: calc(100vw - 265px);
-  }
-  .picker #worlds button {
-    font-size: 12px;
-  }
-}
-#flightHelp {
-  margin-right: auto;
-  background: #04102bc9;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: clamp(12px, 1vw, 18px);
-  pointer-events: none;
-}
-@media (max-width: 860px) {
-  #flightHelp {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-  }
-}
-#cluster:not(.flying) #flightHelp {
-  display: none;
-}
-#cluster #fly {
-  color: var(--chip);
-}
-#cluster.flying #fly {
-  border-color: var(--chip);
-}
-.flying #fabric {
-  cursor: grab;
-}
-.flying #fabric:active {
-  cursor: grabbing;
-}
-.flying .nodeInfo {
-  padding: 8px 16px;
-  background: var(--glass);
-  border-left: 3px solid var(--chip);
-  border-radius: 6px;
-}
-.flying #clusterTitle {
-  font-size: clamp(22px, 3.2vw, 58px);
-}
-@media (max-width: 580px) {
-  #cluster .clusterScore {
-    font-size: 0;
-    padding: 0 6px;
-  }
-  #cluster .clusterScore strong {
-    font-size: 16px;
-  }
-  #cluster #fly {
-    font-size: 14px;
-    padding: 0 8px;
-  }
-  .flying .nodeInfo {
-    padding: 6px 9px;
-  }
-}
-@media (pointer: coarse) {
-  #flightHelp {
-    font-size: 0;
-  }
-  .flying #flightHelp::after {
-    content: 'Drag to fly · Release to hover';
-    font-size: 12px;
-  }
 }
 
 #routeChart {
-  position: absolute;
-  left: var(--pad);
-  top: calc(var(--pad) + clamp(52px, 7.5vh, 90px));
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  width: clamp(154px, 17vw, 285px);
-  aspect-ratio: 1.56;
-  background: #081632eb;
-  border: 1px solid #b1d6ff77;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px #020f3380;
+  height: clamp(144px, 21vh, 222px);
 }
 #routeChart::before {
   content: '';
@@ -482,8 +445,8 @@
   display: flex;
   gap: 0.12em;
   place-self: center;
-  width: 86%;
-  height: 74%;
+  width: 82%;
+  height: 78%;
   border-radius: 6px;
   color: #072337;
   background: #62f5cd;
@@ -526,16 +489,7 @@
   pointer-events: none;
   translate: -50% -50%;
 }
-.flying #fabric .gpu {
+.flying #fabric .gpu,
+#cluster:has(#mapOptions:not([hidden])) #fabric .gpu {
   pointer-events: none;
-}
-@media (max-width: 610px), (max-height: 480px) {
-  #routeChart {
-    left: 10px;
-    top: 66px;
-    width: 140px;
-  }
-  .flying #routeChart {
-    top: 86px;
-  }
 }

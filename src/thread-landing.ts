@@ -1,4 +1,5 @@
 import { MathUtils } from 'three'
+import { liftApronDepth } from './arena.ts'
 import { gravity, HZ, type Point, type Surface } from './course.ts'
 import { solid } from './machinery.ts'
 import type { follower } from './motion.ts'
@@ -65,11 +66,11 @@ export class ThreadLandings {
     this.speed = g.v.y
     this.impact = moving && this.active && !g.ride && age >= 0 && age < 0.94 ? Math.min(impact, 1.2) : 0
     if (!this.active || g.boss.active) return
-    // The car in arena-lift.ts includes a 3.2 m rear apron for the crew.
+    // Include the car's rear apron for the crew.
     // Its course surface stays at the bottom of the shaft.
     if (g.ascending) {
       const car = g.course.elevator
-      this.tops.push({ ...car, y: g.p.y, z: car.z - 1.6, d: car.d! + 3.2 })
+      this.tops.push({ ...car, y: g.p.y, z: car.z - liftApronDepth / 2, d: car.d! + liftApronDepth })
       return
     }
     this.slides = g.course.slides

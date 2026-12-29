@@ -23,7 +23,13 @@ function glacierPatrols(slides: Slide[], terrain: Surface[]): EnemySpec[] {
     ['bank3', -1],
   ] as const) {
     const bank = terrain.find((s) => s.id === id)!
-    enemies.push({ kind: 'collector', x: bank.x + side * 4, y: bank.y, z: bank.z + 1.5, range: 1.35 })
+    enemies.push({
+      kind: 'collector',
+      x: bank.x + side * (bank.w! / 2 - 1.15),
+      y: bank.y,
+      z: bank.z + 2.8,
+      range: 0.55,
+    })
   }
   return enemies
 }
@@ -64,15 +70,15 @@ function descent(pulse: boolean): Course {
       rings.push(ring(p.x, p.z, p.y))
     }
     const last = i === slides.length - 1
-    if (pulse) pads.push(rect('pulse' + i, x, s.end + 9, y, 12, 10))
+    if (pulse) pads.push({ ...rect('pulse' + i, x, s.end + 9, y, 12, 10), full: { w: 12, d: 10 } })
     if (pulse && (i === 1 || i === 4)) {
       // Take the outside edge of the gold strip. The return stays
       // clear of the pulse even when the centre deck is fully open.
       const side = i === 1 ? 1 : -1
       terrain.push(
-        rect('cutIn' + i, x + side * 5, s.end + 2, y, 8, 4),
-        rect('cut' + i, x + side * 7.6, s.end + 9, y, 3.2, 10),
-        rect('cutOut' + i, x + side * 5, s.end + 14.5, y, 8, 1),
+        rect('cutIn' + i, x + side * 5, s.end + 1.8, y, 8, 3.6),
+        rect('cut' + i, x + side * 8, s.end + 9, y, 3.2, 10.8),
+        rect('cutOut' + i, x + side * 5, s.end + 14.7, y, 8, 0.6),
       )
       powers.push(item('cache', x + side * 7.5, s.end + 5.5, y))
       rings.push(ring(x + side * 2.7, s.end, y), ring(x + side * 5.5, s.end + 15, y))
@@ -119,7 +125,7 @@ function descent(pulse: boolean): Course {
       const entry = section(s, s.z + 5)
       const exit = section(s, s.end - distance)
       powers.push(item('mega', entry.x - 2.7, entry.z, entry.y))
-      blockers.push({ x: exit.x - 1.65, y: exit.y, z: exit.z, range: 1.1 })
+      blockers.push({ x: exit.x - 1.15, y: exit.y, z: exit.z, range: 1.1 })
     }
   }
   terrain.push(end(finish, 0))
@@ -141,7 +147,7 @@ function descent(pulse: boolean): Course {
         ]
       : [
           'Dodge red patrols on the slides and jump from the gold stripes.',
-          'Steer through the bends and gather to slip past purple Collectors on the banks.',
+          'Spread on the left fan to rise to the roof. Gather or take the right dock to stay low.',
         ],
     slides,
     blockers,
@@ -219,8 +225,8 @@ function convoy(): Course {
       end(191, 10),
     ],
     lifts: (t) =>
-      layout.map(([x, z, y, range], i) =>
-        rect(
+      layout.map(([x, z, y, range], i) => ({
+        ...rect(
           'ferry' + i,
           x + range * Math.sin((t / HZ) * (1.48 + i * 0.04) + i * 2.4),
           z,
@@ -230,7 +236,8 @@ function convoy(): Course {
           // aligned or jump diagonally as the next car sweeps away.
           i === 4 || i === 5 ? 9.5 : 11,
         ),
-      ),
+        travel: { center: x, range },
+      })),
     checkpoints: ['west', 'east', 'bank', 'sync', 'merge'],
     pads: ['sling'],
     finish: 191,

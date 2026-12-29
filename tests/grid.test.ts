@@ -6,7 +6,7 @@ import { Storage } from '../src/save.ts'
 import { Demonstration, Student } from '../src/student.ts'
 import { HZ } from '../src/course.ts'
 import { runningSpeed } from '../src/landing.ts'
-import { frames, volta, ampere } from './routes.ts'
+import { frames, volta } from './routes.ts'
 import routes from './pilot/routes.json' with { type: 'json' }
 const { rail, pads, blackwell, right, core, tunnel } = routes
 
@@ -96,17 +96,11 @@ test('Blackwell runs 3 independently trained routes and keeps two distinct recor
   assert.equal(storage.grids.blackwell?.lanes, 64)
   assert.equal(storage.trio?.lanes, 96)
 })
-test('Hopper launch and Ampere stream are opt-in assisted jumps with safe landings', () => {
+test('Hopper launch is an opt-in assisted jump with a safe landing', () => {
   const a = new Game()
   assert.ok(run(a, '220 w,90 a,600,115 w').events.has('catapult'))
   assert.equal(a.ground, '04')
   assert.equal(a.lanes, 28)
-  const b = new Game('ampere')
-  assert.ok(
-    run(b, ampere.split(',').slice(0, 6).join(',') + ',45 wdj,27 wdg,135 wg').events.has('slipstream'),
-  )
-  assert.equal(b.ground, 'sync')
-  assert.equal(b.lanes, 20)
 })
 test('a gathered landing charges shared memory once and protects only four lanes', () => {
   const g = new Game('blackwell')

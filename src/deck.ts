@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { roundedBox } from './batch.ts'
 import type { Sky } from './atmosphere.ts'
 import { grating, machineLight } from './grating.ts'
 import { shaftLights } from './turbines.ts'
-import { box, metal, localLights } from './geometry.ts'
+import { add, metal, localLights } from './geometry.ts'
 import type { Threats } from './threats.ts'
 import type { Actors } from './actors.ts'
 
@@ -723,8 +724,8 @@ export function housing(
   r = 0,
   grate = 0,
 ) {
-  const mesh = box(group, cartridge, w, h, d, x, y, z, r)
-  const geo = mesh.geometry
+  const geo = r ? roundedBox(w, h, d, r) : new T.BoxGeometry(w, h, d)
+  add(group, new T.Mesh(geo, cartridge), x, y, z)
   const p = geo.attributes.position
   const local = new T.BufferAttribute(new Float32Array(p.count * 4), 4)
   for (let i = 0; i < p.count; i++) {

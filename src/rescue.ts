@@ -1,5 +1,6 @@
 import { arenaPoint } from './arena.ts'
-import { HZ, dist, on, type Point, type Surface } from './course.ts'
+import { blockerCenter, blockerY } from './hazards.ts'
+import { HZ, dist, on, type Point } from './course.ts'
 import type { Game } from './sim.ts'
 
 // A rough landing drops at most this many threads, after shared memory.
@@ -9,12 +10,30 @@ const life = 6 * HZ
 const reach = 1.8
 // Far enough off the running line that a rescue takes a deliberate turn.
 const detour = 3.4
+// Includes the outer rim and the pulse at its widest.
+export const rescueRadius = 2.12
 
 // Threads knocked loose regroup a short run ahead of 07. Steer through
 // them before they fade and the whole bundle rejoins the warp.
-export type Loose = Point & { origin: Point; count: number; tick: number; until: number }
+type Spot = Point & { radius?: number }
+export type Loose = Spot & { origin: Point; count: number; tick: number; until: number }
 
-function spot(g: Game): Point | undefined {
+// Leave space for the full sweep, even if the shutter is on its way out.
+function clear(g: Game, p: Point) {
+  const { locks, heat, tripped } = g.encounters.hazards
+  const overlaps = (q: Point, width: number, y = q.y, x = q.x) =>
+    Math.abs(p.y - y) < 2 && Math.abs(p.z - q.z) < 3 && Math.abs(p.x - x) < width + 2
+  return (
+    !locks.some((q) => !q.broken && overlaps(q, 3.15 * q.scale)) &&
+    !heat.some((q) => overlaps(q, 5.67 * q.scale)) &&
+    !g.course.blockers?.some(
+      (q) => !tripped.has(q) && overlaps(q, q.range + 1.06, blockerY(q, g), blockerCenter(q, g)),
+    ) &&
+    !g.course.beams?.some((q) => !tripped.has(q) && overlaps(q, q.width / 2))
+  )
+}
+
+function spot(g: Game): Spot | undefined {
   const { p } = g
   if (g.boss.active) {
     // Scatter toward the middle so a rescue never pins 07 to the wall.
@@ -36,52 +55,57 @@ function spot(g: Game): Point | undefined {
   const mouth = tube && p.z < tube.end && g.anchor.z < tube.end ? tube.entry.z - 2 : Infinity
   const foes = g.encounters.foes
   const barrier = g.course.syncs.find((s) => foes.armed.has(s.id) && !foes.opened.has(s.id))
-  let best: Point | undefined
-  let nearest = 45
+  const limit = Math.min(mouth, (barrier?.z ?? Infinity) - 2)
+  let best: Spot | undefined
+  let nearest = Infinity
   for (const s of g.course.terrain) {
-    if (!s.w || !s.d || s.id === 'dome' || s.id === 'elevator' || s === g.halfpipe.entry) continue
-    // Out of sight far below is as good as gone.
-    if (p.y - s.y > 5) continue
-    // Aim well ahead on a long deck, or at the middle of the next one.
-    const from = s.z - s.d / 2 + 1,
-      to = s.z + s.d / 2 - 1
-    const z = Math.max(Math.min(from + 2, s.z), p.z + 9)
-    if (z > to || z > mouth || (barrier && z > barrier.z - 1)) continue
-    const margin = Math.max(0, s.w / 2 - 1.2)
+    if (s.id === 'dome' || s.id === 'elevator' || s === g.halfpipe.entry) continue
+    if ((s.id === 'vent' && p.y >= -1) || s.y - p.y > 3.5 || p.y - s.y > 5) continue
+    const depth = s.d ? s.d / 2 : s.r
+    if (s.z + depth < p.z - 2 || s.z - depth > Math.min(limit, p.z + 16)) continue
+    // The small, isolated gun emplacements aren't part of the register walkways.
+    if (s.w && s.w <= 6 && s.d! <= 6 && g.course.foes.some((f) => f.kind === 'scoreboard' && on(f, s, 0)))
+      continue
+    const here = on(p, s, 0)
+    const half = s.w ? s.w / 2 : s.r
+    const inset = here && half >= 2.5 && depth <= 3 ? 0.75 : 1.2
+    const margin = Math.max(0, half - inset)
     const side = p.x > s.x ? -1 : 1
-    const x = Math.max(s.x - margin, Math.min(s.x + margin, p.x + side * detour))
-    // A narrow deck would hand them straight back.
-    if (Math.abs(x - p.x) < reach + 0.4) continue
-    const d = z - p.z + 1.5 * Math.abs(x - p.x) + 2 * Math.abs(s.y - p.y)
-    if (d >= nearest) continue
-    nearest = d
-    best = { x, y: s.y, z }
-  }
-  if (best) return best
-  // Short checkpoints and banks before slides may have no deck ahead.
-  // Leave room to turn toward the bundle without walking off the edge.
-  for (const s of g.course.terrain) {
-    // 07 may be hit in the middle of a jump.
-    if (p.y < s.y - 0.5 || p.y > s.y + (s.w ? 5 : 0.5) || !on(p, s, 0)) continue
-    if (s.id === 'elevator' || s.id === 'port') continue
-    const side = p.x > s.x ? -1 : 1
-    const offset = Math.min(detour, (s.w ? s.w / 2 : s.r) - 0.75 + Math.abs(p.x - s.x))
-    if (offset < reach + 0.4) continue
-    const q = {
-      x: p.x + side * offset,
-      y: s.y,
-      z: Math.min(p.z + 4, s.z + (s.w ? s.d! / 2 : s.r) - 1, (barrier?.z ?? Infinity) - 1, mouth),
+    const from = s.z - depth + Math.min(depth, 1.2)
+    const to = Math.min(limit, s.z + depth - Math.min(depth, 1.2))
+    if (from > to) continue
+    const ahead = Math.min(to, Math.max(Math.min(from + 1.8, s.z), p.z + 9))
+    const offsets = s.w ? [side * detour, -side * detour, 0] : [0]
+    for (const offset of offsets) {
+      const x = s.w ? Math.max(s.x - margin, Math.min(s.x + margin, p.x + offset)) : s.x
+      const dx = Math.abs(x - p.x)
+      if (dx > 6) continue
+      // Try both sides of a hazard before falling back to a shorter detour.
+      for (const z of s.w ? [ahead, ahead + 3, ahead - 3, p.z + 4, p.z, from, to] : [s.z]) {
+        if (z < from || z > to || z - p.z > 18 || (!here && z < p.z + 2)) continue
+        // Keep the animated outer hoop inside both edges, even on short steps.
+        const radius = Math.min(rescueRadius, half - Math.abs(x - s.x), depth - Math.abs(z - s.z))
+        const q = { x, y: s.y, z, radius }
+        if (!clear(g, q)) continue
+        const short = dist(p, q) < reach + 0.4
+        const direct = dx < reach + 0.4
+        // Prefer a detour about nine metres ahead. Keep closer spots as a
+        // fallback for cramped decks where the full detour would be unsafe.
+        const cost =
+          Math.abs(z - p.z - 9) +
+          1.5 * dx +
+          2 * Math.abs(s.y - p.y) +
+          (short ? 40 : 0) +
+          (direct ? 24 : 0) +
+          (z === ahead ? 0 : 4) +
+          (z < p.z + 9 && s.w ? 9 : 0)
+        if (cost >= nearest) continue
+        best = q
+        nearest = cost
+      }
     }
-    if (on(q, s, 0)) return q
   }
-  // From a small round pad, wait on the next one.
-  let pad: Surface | undefined
-  for (const s of g.course.terrain) {
-    if (s.w || s.z < p.z + 2 || s.z > p.z + 16 || Math.abs(s.y - p.y) > 5 || s.z > mouth) continue
-    if (barrier && s.z > barrier.z - 1) continue
-    if (!pad || dist(s, p) < dist(pad, p)) pad = s
-  }
-  return pad && { x: pad.x, y: pad.y, z: pad.z }
+  return best
 }
 
 export function scatter(g: Game, count: number) {
@@ -90,7 +114,9 @@ export function scatter(g: Game, count: number) {
   // They hold on until a slow halfpipe run is over.
   const until = g.tick + life * (g.overclock ? 2 : 1)
   // Keep a few bundles at most. The oldest fades first.
-  if (q) g.loose = [...g.loose.slice(-5), { ...q, origin: { ...g.p }, count, tick: g.tick, until }]
+  if (!q) return
+  g.loose = [...g.loose.slice(-5), { ...q, origin: { ...g.p }, count, tick: g.tick, until }]
+  return true
 }
 
 export function regroup(g: Game) {

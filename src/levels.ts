@@ -263,8 +263,8 @@ const layouts: Record<Level, Course> = {
       lane(0, 101, 9),
     ],
     enemies: [dropout(0, 27, 1, 3.8), collector(0, 54.75, 6, 3), collector(0, 124, 14, 2)],
-    locks: [{ x: -9.5, z: 83.5, y: 6.75 }],
-    blockers: [{ x: -7.5, z: 71, y: 6.25, range: 1.4 }],
+    locks: [{ x: -9.5, z: 85.3, y: 6.75 }],
+    blockers: [{ x: -8.8, z: 71, y: 6.25, range: 0.55 }],
     heat: [{ x: -6, z: 92, y: 7 }],
     powers: [power('clone', 0, 19, 1), power('mega', -12, 74, 6.5), power('salvo', 0, 116, 14)],
   },
@@ -283,7 +283,7 @@ const layouts: Record<Level, Course> = {
     title: 'Memory channel',
     color: 0x5ad9ff,
     tips: [
-      'Gather and hold forward on a carrier. Steer left for protection or right for a crystal.',
+      'Jump as the orange carriers line up. Gather for a narrow landing.',
       'Cut left at SM 21. Follow the green boosts down the low road and jump back to the bridge.',
     ],
     terrain: [
@@ -311,9 +311,15 @@ const layouts: Record<Level, Course> = {
     finish: 170,
     checkpoints: ['bank', 'cacheIn', 'cacheTurn', 'sync', 'bus', 'merge'],
     lifts: (t) => [
-      block('carrier', 3 + 6 * Math.sin((t / HZ) * 1.6), 46, 3, 8, 9),
-      block('carrier2', -3 + 5 * Math.sin((t / HZ) * 1.9), 112, 6, 9, 9),
-      block('carrier3', -3 - 5 * Math.sin((t / HZ) * 1.9), 123, 7, 9, 9),
+      { ...block('carrier', 3 + 6 * Math.sin((t / HZ) * 1.6), 46, 3, 8, 9), travel: { center: 3, range: 6 } },
+      {
+        ...block('carrier2', -3 + 5 * Math.sin((t / HZ) * 1.9), 112, 6, 9, 9),
+        travel: { center: -3, range: 5 },
+      },
+      {
+        ...block('carrier3', -3 - 5 * Math.sin((t / HZ) * 1.9), 123, 7, 9, 9),
+        travel: { center: -3, range: 5 },
+      },
     ],
     gates: [gate(-2, 103, 5), gate(0, 155, 8, 4)],
     rings: [
@@ -396,9 +402,15 @@ const layouts: Record<Level, Course> = {
       port(191, 29.8),
     ],
     lifts: (t) => [
-      block('shiftA', 3 + 3 * Math.sin((t / HZ) * 2), 94, 15.5, 7, 9),
-      block('shiftB', 3 - 3 * Math.sin((t / HZ) * 2), 105, 16.5, 6, 9),
-      block('shiftC', 3 + 3 * Math.sin((t / HZ) * 2), 116, 17.5, 7, 9),
+      { ...block('shiftA', 3 + 3 * Math.sin((t / HZ) * 2), 94, 15.5, 7, 9), travel: { center: 3, range: 3 } },
+      {
+        ...block('shiftB', 3 - 3 * Math.sin((t / HZ) * 2), 105, 16.5, 6, 9),
+        travel: { center: 3, range: 3 },
+      },
+      {
+        ...block('shiftC', 3 + 3 * Math.sin((t / HZ) * 2), 116, 17.5, 7, 9),
+        travel: { center: 3, range: 3 },
+      },
     ],
     pads: ['coilA', 'coilB', 'coilC', 'coilD'],
     finish: 191,

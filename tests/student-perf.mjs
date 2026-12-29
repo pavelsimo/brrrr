@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 import { Demonstration, Student, validateLesson } from '../src/student.ts'
-import * as routes from './routes.ts'
+import clears from './pilot/clears.json' with { type: 'json' }
+import { decode } from './pilot/tape.ts'
 
 function median(values) {
   return values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
@@ -28,7 +29,7 @@ const results = []
 for (const level of levels) {
   const demo = new Demonstration()
   const player = new Game(level)
-  for (const action of routes.frames(routes[level === 'hopper' ? 'rail' : level])) {
+  for (const action of decode(clears[level].tape)) {
     demo.record(action)
     player.step(action)
     if (player.finished) break

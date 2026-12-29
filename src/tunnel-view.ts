@@ -385,9 +385,28 @@ function gateMaterial(fabric: boolean) {
   })
 }
 
+// The conduit has flat sides at the cardinal axes. Keep field UVs in
+// metres until after clipping so the lightning stays level at the corners.
+const inset = radius - 0.1
+const corner = inset * Math.tan(Math.PI / 8)
+function fieldFace(top: number) {
+  const face = new T.Shape()
+  face.moveTo(-inset, Math.min(top, corner))
+  face.lineTo(-inset, -corner)
+  face.lineTo(-corner, -inset)
+  face.lineTo(corner, -inset)
+  face.lineTo(inset, -corner)
+  face.lineTo(inset, Math.min(top, corner))
+  if (top > corner) {
+    face.lineTo(corner, top)
+    face.lineTo(-corner, top)
+  }
+  face.closePath()
+  return face
+}
 function barrier(field: T.ShaderMaterial, trim: T.Material) {
   const panel = new T.Group()
-  const height = radius + edge
+  const height = inset + edge
   // The sill sits entirely inside the hazardous side of the gate.
   box(panel, black, 11.6, 0.34, 0.45, 0, edge - 0.17, 0.04)
   box(panel, steel, 11.45, 0.25, 0.24, 0, edge - 0.16, 0.23)
@@ -400,7 +419,7 @@ function barrier(field: T.ShaderMaterial, trim: T.Material) {
     box(panel, trim, 0.18, 1.24, 0.32, sign * 4.96, 2.03, 0)
     for (let i = 0; i < 5; i++) {
       const y = edge - (height * (i + 0.5)) / 5
-      const x = sign * Math.min(radius - 0.26, radius * Math.SQRT2 - Math.abs(y) - 0.23)
+      const x = sign * Math.min(inset - 0.45, inset * Math.SQRT2 - Math.abs(y) - 0.9)
       box(panel, black, 0.85, 0.9, 0.85, x, y, 0, 0.12)
       box(panel, copper, 0.62, 0.62, 0.96, x, y, 0, 0.1)
       box(panel, electrode, 0.31, 0.36, 1, x - sign * 0.29, y, 0)
@@ -413,7 +432,11 @@ function barrier(field: T.ShaderMaterial, trim: T.Material) {
   }
   batch(panel)
   // Add after batching to preserve the field's UVs.
-  add(panel, new T.Mesh(new T.PlaneGeometry(radius * 2, height), field), 0, edge - height / 2)
+  const geometry = new T.ShapeGeometry(fieldFace(edge))
+  const uv = geometry.attributes.uv
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, uv.getX(i) / (2 * inset) + 0.5, (uv.getY(i) + inset) / height)
+  add(panel, new T.Mesh(geometry, field))
   return panel
 }
 
@@ -421,9 +444,7 @@ function barrier(field: T.ShaderMaterial, trim: T.Material) {
 // check all use the same local center and radius, even on a diagonal.
 function switchPanel(wall: Gate, field: T.Material, trim: T.Material, gold: T.Material) {
   const panel = new T.Group()
-  const face = new T.Shape()
-  const span = radius / Math.cos(Math.PI / 8)
-  face.absarc(0, 0, span, 0, tau, false)
+  const face = fieldFace(inset)
   function port(x: number, y: number, r: number, lamp: T.Material, arrow: T.Material) {
     const hole = new T.Path()
     hole.absarc(x, y, r, 0, tau, true)
@@ -462,7 +483,7 @@ function switchPanel(wall: Gate, field: T.Material, trim: T.Material, gold: T.Ma
   // the five rows on a half gate, including the last two Turing gates.
   const uv = geometry.attributes.uv
   for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, uv.getX(i) / (2 * span) + 0.5, (uv.getY(i) - span) / (radius + edge))
+    uv.setXY(i, uv.getX(i) / (2 * inset) + 0.5, (uv.getY(i) - inset) / (radius + edge))
   add(panel, new T.Mesh(geometry, field))
   return panel
 }

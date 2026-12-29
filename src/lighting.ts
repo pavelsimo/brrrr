@@ -144,3 +144,30 @@ export function lightSurfaces(group: T.Object3D, cast = false) {
     }
   })
 }
+
+// Three includes the point light count in every shader key. Share the
+// five-lamp setup of the other lit stages across the longer skyways.
+// Reject only lights whose *entire* range misses the current camera.
+// Wide or oblique views can keep extra lamps when necessary.
+export function gantryLights(root: T.Group) {
+  const lamps = root.children.filter((o): o is T.PointLight => o instanceof T.PointLight)
+  const slots = 5
+  while (lamps.length < slots) {
+    const off = new T.PointLight(0, 0, 1)
+    root.add(off)
+    lamps.push(off)
+  }
+  for (const [i, lamp] of lamps.entries()) lamp.visible = i < slots
+  if (lamps.length === slots) return
+  const range = new T.Sphere()
+  return (frustum: T.Frustum) => {
+    let count = lamps.length
+    for (const lamp of lamps) {
+      // The stage root is at the origin. Allow for floating point error
+      // at a grazing angle and keep the original light order.
+      range.set(lamp.position, lamp.distance + 0.01)
+      lamp.visible = count <= slots || !lamp.distance || frustum.intersectsSphere(range)
+      if (!lamp.visible) count--
+    }
+  }
+}

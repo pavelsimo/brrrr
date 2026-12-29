@@ -8,6 +8,10 @@ import { bank, center, openings, passage, radius } from '../src/tunnel.ts'
 import { tunnelCamera } from '../src/motion-camera.ts'
 import { frames, volta } from './routes.ts'
 
+test('diagonal ports and pickups use the same radial bank as cardinal gates', () => {
+  for (const dir of Object.values(openings)) assert.ok(Math.abs(Math.hypot(dir.x, dir.y) - 1) < 1e-9)
+})
+
 // Play from spawn through the wing pads, then steer each gate without boosts.
 const maxwell =
   '120 w,75 wdj,80 w,72 wajg,26 wg,84 wjdg,20 wg,94 wjg,30 wag,112 wdj,63 wag,63 wd,71 w,' +
@@ -222,7 +226,7 @@ test('sweeping blocks ride the pistons, with a safe side and clone protection', 
     g.lifts = g.course.lifts(g.tick)
     const y = blockerY(block, g)
     assert.ok(y > block.y + 4)
-    const x = blockerX(block, g.tick)
+    const x = blockerX(block, g)
     g.p = { x: block.x, y, z: block.z }
     const hazards = g.encounters.hazards
     hazards.touch(g, y)

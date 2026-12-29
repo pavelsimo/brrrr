@@ -15,6 +15,17 @@ test('the crew can reach every city and shop with continuous flight controls', (
     assert.ok(flight.distance < 0.1)
   }
 })
+test('boosting and descending clears rooftops with room for the trailing crew', () => {
+  const flight = new Flight(cities[0])
+  for (const direction of [-1, 1]) {
+    for (let i = 0; i < 190; i++) {
+      flight.step(1 / 60, 0, direction, -1, true, false)
+      assert.ok(flight.y >= 11)
+      if (cities.some((c) => Math.abs(flight.z - (c.z - 8.6)) < 6)) assert.ok(flight.y >= 17)
+    }
+  }
+})
+
 test('flight can hover off the link, change altitude and boost even with reduced motion', () => {
   const flight = new Flight(cities[0])
   for (let i = 0; i < 60; i++) flight.step(1 / 60, 0, 1, 1, false, true)

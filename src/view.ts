@@ -1,4 +1,5 @@
 import { gemstone, pickup } from './collectible.ts'
+import { extraRingSlots } from './dock-routes.ts'
 import { WarpPop } from './warp-pop.ts'
 import { Sparks } from './sparks.ts'
 import { Threats } from './threats.ts'
@@ -11,7 +12,8 @@ import { carve } from './overclock-view.ts'
 import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
 import { BreakerView } from './breaker-view.ts'
-import { Toxhop } from './toxhop.ts'
+import { Stingwing } from './stingwing.ts'
+import { rescueRadius } from './rescue.ts'
 import { Firehawk } from './firehawk.ts'
 import { WallCamera } from './wall-camera.ts'
 import { routeFrame } from './route-camera.ts'
@@ -245,7 +247,7 @@ export class View {
   })
   threats = new Threats(this.scene)
   private firehawk!: Firehawk
-  private frog?: Toxhop
+  private wasp!: Stingwing
   private wallCamera = new WallCamera()
   private room = 0
   private inletZ = -100
@@ -254,6 +256,9 @@ export class View {
   guardians!: T.Group
   relay!: T.Mesh
   hardware = new Map<Level, Hardware>()
+  private cullStage?: ReturnType<typeof stage>['cull']
+  private frustum = new T.Frustum()
+  private projection = new T.Matrix4()
   worlds = new Map<Level, ReturnType<typeof stage>>()
   ghost = new T.Group()
   record = new T.Group()
@@ -262,8 +267,9 @@ export class View {
   freight: T.Group[] = []
   glow = new T.PointLight(amber, 5, 4)
   lamps = [bright(amber), bright(amber)]
-  coins = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.rings.length)) }, () =>
-    ringModel.clone(),
+  coins = Array.from(
+    { length: extraRingSlots + Math.max(...Object.values(courses).map((c) => c.rings.length)) },
+    () => ringModel.clone(),
   )
   wardrobe!: ReturnType<typeof wardrobe>
   jewels: T.Mesh[] = []
@@ -293,7 +299,13 @@ export class View {
   private railStart = -99
   private railOffset = new T.Vector3()
   private wakeOrigin = new T.Vector3()
-  private finishPose?: { game: Game; pilot: T.Vector3; crew: Float32Array; buddy: T.Vector3 }
+  private finishPose?: {
+    game: Game
+    pilot: T.Vector3
+    crew: Float32Array
+    buddy: T.Vector3
+    buddyYaw: number
+  }
   wakeTime = -99
   wakeCount = 4
   hurtTime = -99
@@ -402,7 +414,8 @@ export class View {
   }
   // The study is decorative. The procedural deck and colliders are ready
   // even when a slow connection delays the extra model.
-  async loadHopper() {
+  private hopperRequested = false
+  private async loadHopper() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const study = await loader.loadAsync(import.meta.env.BASE_URL + 'hopper.glb')
     const palette: Record<string, T.Material> = {
@@ -484,17 +497,13 @@ export class View {
   }
 
   private prepare(g: Game) {
+    if (g.hopper && !this.hopperRequested) {
+      this.hopperRequested = true
+      void this.loadHopper().catch((error) => console.warn('Hopper scenery unavailable', error))
+    }
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
       art = stage(g)
-      if (!this.frog && g.course.chases.some((run) => run.pursuer === 'Toxhop')) {
-        const frog = (this.frog = new Toxhop(this.scene))
-        const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-        void loader
-          .loadAsync(import.meta.env.BASE_URL + 'toxhop.glb')
-          .then((asset) => frog.install(asset.scene))
-          .catch((error) => console.warn('Toxhop model unavailable', error))
-      }
       this.power.wire(art.scenery)
       this.worlds.set(g.level, art)
       lightSurfaces(art.root)
@@ -533,29 +542,53 @@ export class View {
     this.compiling.add(level)
     try {
       const { hw, art } = this.prepare(new Game(level))
-      // Compile against the linear scene target. The output canvas uses
-      // different shader variants. Restore the target before yielding.
-      const compile = (root: T.Object3D) => {
-        const previous = this.renderer.getRenderTarget()
-        try {
-          this.renderer.setRenderTarget(this.bloom.sceneTarget)
-          // Upload maps of hidden rigs before their first visible draw.
-          const maps = new Set<T.Texture>()
-          root.traverse((o) => {
-            if (!(o instanceof T.Mesh)) return
-            for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-              if (m.map && !m.map.isRenderTargetTexture) maps.add(m.map)
-            }
-          })
-          for (const map of maps) this.renderer.initTexture(map)
-          return this.renderer.compileAsync(root, this.camera, this.scene)
-        } finally {
-          this.renderer.setRenderTarget(previous)
-        }
+      // Three counts visible lights when choosing shader variants, but
+      // compiles every material, even in hidden subtrees. Give it just the
+      // shared actors and the incoming course. Borrow child references for
+      // traversal only, without reparenting or changing the live preview.
+      const preview = new T.Scene()
+      preview.environment = this.scene.environment
+      preview.fog = this.scene.fog
+      for (const child of this.scene.children) {
+        if (child instanceof T.Light) preview.children.push(child)
       }
-      if (this.prepared.size === 1) await compile(this.threats.root)
-      await compile(hw.root)
-      if (art) await compile(art.root)
+      preview.children.push(
+        this.hero,
+        this.lanes,
+        this.actors.pupil,
+        this.shadow,
+        this.coins[0],
+        this.jewels[0],
+        this.slipstream.mesh,
+        this.threats.root,
+        ...(art?.root ?? this.hopperRoot).children,
+        ...hw.root.children,
+      )
+      // The Wall is part of threats. Warm the other pursuers' effects on their own courses.
+      for (const run of courses[level].chases) {
+        if (run.pursuer === 'Firehawk') preview.children.push(this.firehawk.group)
+        if (run.pursuer === 'Stingwing') preview.children.push(this.wasp.group)
+      }
+
+      const maps = new Set<T.Texture>()
+      preview.traverse((o) => {
+        if (!(o instanceof T.Mesh || o instanceof T.Sprite)) return
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m.map && !m.map.isRenderTargetTexture) maps.add(m.map)
+        }
+      })
+      for (const map of maps) this.renderer.initTexture(map)
+
+      // Restore the output target before yielding to the animation loop.
+      const previous = this.renderer.getRenderTarget()
+      let compiling
+      try {
+        this.renderer.setRenderTarget(this.bloom.sceneTarget)
+        compiling = this.renderer.compileAsync(preview, this.camera)
+      } finally {
+        this.renderer.setRenderTarget(previous)
+      }
+      await compiling
     } catch (error) {
       this.prepared.delete(level)
       throw error
@@ -567,13 +600,25 @@ export class View {
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const assets = ['lane', 'guardians', 'shop', 'enemies', 'relay', 'firehawk'].map((n) =>
+    const assets = ['lane', 'guardians', 'shop', 'enemies', 'relay', 'firehawk', 'stingwing'].map((n) =>
       loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'),
     )
     // Course signs are baked into textures when the first course is built.
     const display = document.fonts.load('italic 900 102px "Barlow Condensed"').catch(() => undefined)
-    const [[lane, bosses, shop, malware, relay, hawk]] = await Promise.all([Promise.all(assets), display])
+    const [[lane, bosses, shop, malware, relay, hawk, wasp]] = await Promise.all([
+      Promise.all(assets),
+      display,
+    ])
+    for (const asset of [hawk, wasp]) {
+      asset.scene.traverse((obj) => {
+        if (obj instanceof T.Mesh) {
+          obj.material.side = T.FrontSide
+          obj.material.onBeforeCompile = localLights
+        }
+      })
+    }
     this.firehawk = new Firehawk(this.scene, hawk.scene)
+    this.wasp = new Stingwing(this.scene, wasp.scene)
     this.guardians = bosses.scene
     this.relay = relay.scene.getObjectByName('Relay') as T.Mesh
     const sapphire = metal(0xffffff, 0.32, 0.18)
@@ -718,6 +763,7 @@ export class View {
       for (let n = 0; n < 3; n++)
         box(this.guide, orange, 0.62, 0.045, 0.13, s * 0.258, 0.196, 5.19 + n * 0.38).rotation.y = -s * 0.48
     }
+    batch(this.guide)
     this.guide.position.x = x
     for (const s of [-1, 1])
       for (let n = 0; n < 3; n++)
@@ -739,16 +785,14 @@ export class View {
       const edge = i === 1 ? bright(mint) : i === 5 ? pink : steel
       box(g, edge, 6.22, 0.09, 0.08, s.x, s.y - 0.02, -s.z + 3.073)
     }
-    for (let n = 0; n < 8; n++) {
-      const tile = add(this.hopperRoot, new T.Group())
-      box(tile, metal(0x09656c), 11.97, 0.78, 3.98, 0, -0.415, 0, 0.1)
-      box(tile, bright(mint), 11.15, 0.09, 0.06, 0, -0.43, 1.99)
-      for (let j = -1; j <= 1; j++) box(tile, black, 3.8, 0.03, 3.7, j * 3.94, -0.014)
-      for (const dir of [-1, 1])
-        box(tile, bright(mint), 0.84, 0.027, 0.12, dir * 0.36, 0.02).rotation.y = -dir * 0.62
-      batch(tile)
-      this.freight.push(tile)
-    }
+    const tile = new T.Group()
+    const stripe = bright(mint)
+    box(tile, metal(0x09656c), 11.97, 0.78, 3.98, 0, -0.415, 0, 0.1)
+    box(tile, stripe, 11.15, 0.09, 0.06, 0, -0.43, 1.99)
+    for (let j = -1; j <= 1; j++) box(tile, black, 3.8, 0.03, 3.7, j * 3.94, -0.014)
+    for (const dir of [-1, 1]) box(tile, stripe, 0.84, 0.027, 0.12, dir * 0.36, 0.02).rotation.y = -dir * 0.62
+    batch(tile)
+    for (let n = 0; n < 8; n++) this.freight.push(add(this.hopperRoot, tile.clone()))
     box(g, steel, 4.5, 0.4, 4, vent.x, vent.y - 0.2, -vent.z)
     for (let i = 0; i < 3; i++)
       hoop(g, orange, 1.6 - 0.42 * i, 0.072).position.set(vent.x, vent.y + 0.05, -vent.z)
@@ -882,7 +926,7 @@ export class View {
       this.landTime = t
       this.impact = T.MathUtils.clamp(value / 16, 0.2, 1.15) + 0.45 * T.MathUtils.smoothstep(value, 19, 50)
     }
-    if (['spring', 'catapult', 'slipstream', 'pulse'].includes(type)) this.boostTime = t
+    if (['spring', 'catapult', 'pulse', 'updraft'].includes(type)) this.boostTime = t
     if (type === 'jump' || this.boostTime === t) this.springTime = t
     if (['warpSplit', 'peerCopy', 'jet', 'glide', 'launchRamp'].includes(type)) this.boostTime = t
     if (type === 'wake' || type === 'regroup') {
@@ -959,7 +1003,7 @@ export class View {
     const lifts = art?.lifts ?? [this.board.shuttle]
     lifts.forEach((m, i) => {
       const s = g.lifts[i]
-      m.position.copy(world(s))
+      m.position.set(s.x, s.y, -s.z)
       if (art && g.level === 'turing') {
         const original = art.initial[i]
         m.scale.set(s.w! / original.w!, 1, s.d! / original.d!)
@@ -1005,7 +1049,7 @@ export class View {
     if (this.resetCamera) p.copy(world(g.p))
     art?.breakawayDeck?.update(g, -p.z, settings.reduced)
     this.firehawk.update(g, p, settings.reduced, settings.low)
-    this.frog?.update(g, p, settings.reduced, settings.low)
+    this.wasp.update(g, p, settings.reduced, settings.low)
     this.threats.update(
       g,
       g.tick / HZ + g.boss.introAge / HZ,
@@ -1293,7 +1337,7 @@ export class View {
     let nearest = -1
     let gap = 22
     this.coins.forEach((coin, n) => {
-      const q = g.course.rings[n]
+      const q = g.rings[n]
       const distance = q ? Math.abs(q.z - g.p.z) : Infinity
       const scale = intro && q ? 1 : pickupScale(distance)
       coin.visible = scale > 0 && g.lanes < 32 && !g.taken.has(n)
@@ -1745,13 +1789,14 @@ export class View {
         }
       }
       beacon.position.set(q.x, base + 0.12, -q.z)
-      beacon.scale.setScalar((1 - drop) * (1 + wave))
+      const scale = (q.radius ?? rescueRadius) / rescueRadius
+      beacon.scale.setScalar((1 - drop) * (1 + wave) * scale)
       beacon.visible = on
       if (!on) return
       this.reactions.bundle(q, index)
       for (let n = 0; n < q.count; n++) {
         const a = n * 2.4 + (moving ? t * 0.75 : 0)
-        const r = 0.35 + 0.24 * Math.sqrt(n)
+        const r = (0.35 + 0.24 * Math.sqrt(n)) * scale
         const hop = moving ? Math.max(0, Math.sin(t * 9.5 - n * 2.67)) ** 2 : 0
         const lean = moving ? Math.sin(t * 5 + n * 3.8) : 0
         const face = T.MathUtils.clamp(Math.atan2(g.p.x - q.x, Math.max(1, q.z - g.p.z)), -0.91, 0.91)
@@ -1823,10 +1868,13 @@ export class View {
     if (shadows.visible) shadows.instanceMatrix.needsUpdate = true
     this.wardrobe.hats.count = index
     this.lanes.count = index
-    this.lanes.instanceMatrix.needsUpdate = true
-    this.lanes.expression.needsUpdate = true
-    this.lanes.drive.needsUpdate = true
-    if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
+    this.lanes.visible &&= index > 0
+    if (this.lanes.visible) {
+      this.lanes.instanceMatrix.needsUpdate = true
+      this.lanes.expression.needsUpdate = true
+      this.lanes.drive.needsUpdate = true
+      if (this.lanes.instanceColor) this.lanes.instanceColor.needsUpdate = true
+    }
     if (moving && !settings.low && !below && this.hero.visible && !g.boss.active && !g.glide) {
       const thrust = Math.min(
         1.3,
@@ -2036,7 +2084,8 @@ export class View {
     let arm = below ? 6.6 : 11.15 - start * 2.69 + rows * 0.48
     let lift = below ? 2.45 : 7.04 - start * 2.37 + rows * 0.59
     if (g.split) {
-      arm += g.split.spread * 3
+      const climb = 1 - T.MathUtils.smoothstep(g.p.z, g.split.route.gates[0].z - 6, g.split.route.gates[0].z)
+      arm += g.split.spread * 3 + climb * 2.5
       lift += g.split.spread * 2.7
     }
     // Pull back over an ambush so the whole room fits in the shot.
@@ -2056,6 +2105,7 @@ export class View {
             : -0.343 - rows * 0.048) *
           (1 - start) -
         0.172 * start
+    if (g.split) offset += 0.1 * (1 - g.split.spread)
     arm -= 0.5 * air + 1.05 * drive
     lift += 3.45 * air - 1.03 * drive
     // Let 07 rise in the frame but keep the projected landing above the
@@ -2218,6 +2268,7 @@ export class View {
     }
     const lens =
       intro?.cameraFor(this.camera) ?? this.wallCamera.frame(g, p, this.camera, settings.reduced, dt)
+    this.cullStage = art?.cull
     this.draw(lens, intro ? 0 : this.wallCamera.blur)
     this.camera.position.copy(steady)
   }
@@ -2229,11 +2280,12 @@ export class View {
         game: g,
         pilot: this.hero.position.clone(),
         buddy: this.actors.pupil.position.clone(),
+        buddyYaw: this.actors.pupil.rotation.y,
         crew: new Float32Array(this.lanes.instanceMatrix.array),
       }
       this.exhaust.clear()
       this.lanes.count = this.wardrobe.hats.count = g.lanes - 1
-      this.ghost.visible = false
+      this.ghost.visible = this.shadow.visible = false
       this.laneShadows.visible = false
     }
     const { pilot, crew, buddy } = this.finishPose
@@ -2250,7 +2302,7 @@ export class View {
     this.actors.pupil.position
       .copy(buddy)
       .lerp(new T.Vector3(s.x - 1.6, s.y + 0.54 + cheer, -g.course.finish), u)
-    this.actors.pupil.rotation.y = Math.PI * u
+    this.actors.pupil.rotation.y = this.finishPose.buddyYaw * (1 - u)
     const mat = new T.Matrix4()
     for (let i = 0; i < g.lanes - 1; i++) {
       const d = slot(i + 1, 0)
@@ -2284,7 +2336,11 @@ export class View {
     // actor. Update visible branches parent-first, including newly shown ones.
     this.threats.frameWall(camera)
     this.firehawk?.frame(camera)
-    this.frog?.frame(camera)
+    if (this.cullStage) {
+      camera.updateMatrixWorld()
+      this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      this.cullStage(this.frustum.setFromProjectionMatrix(this.projection))
+    }
     this.scene.traverseVisible((object) => object.updateWorldMatrix(false, false, true))
     if (!this.low) updateDeckLights(this.hero, this.coins, this.actors, this.threats)
     this.bloom.draw(this.renderer, this.scene, camera)

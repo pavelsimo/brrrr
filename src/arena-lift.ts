@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { liftHeight, liftTicks, liftTravel } from './arena.ts'
+import { liftApronDepth, liftHeight, liftTicks, liftTravel } from './arena.ts'
 import {
   add,
   batch,
@@ -56,9 +56,10 @@ export function arenaLift(arena: T.Group, game: Game) {
       box(base, lamps, 2.32, 0.04, 0.36, s, 0.055, 0.8 - j * 0.94).rotation.y = -s * 0.5
   }
   // A rear apron supports the last ranks as they leave the checkpoint.
-  box(base, black, width, 0.84, 3.2, 0, -0.5, depth / 2 + 1.6)
-  box(base, steel, width - 0.2, 0.12, 3.2, 0, -0.06, depth / 2 + 1.6)
-  box(base, trim, width - 0.4, 0.08, 0.15, 0, 0.03, depth / 2 + 3)
+  const apronZ = (depth + liftApronDepth) / 2
+  box(base, black, width, 0.84, liftApronDepth, 0, -0.5, apronZ)
+  box(base, steel, width - 0.2, 0.12, liftApronDepth, 0, -0.06, apronZ)
+  box(base, trim, width - 0.4, 0.08, 0.15, 0, 0.03, depth / 2 + liftApronDepth - 0.2)
   hoop(base, black, 5.94, 0.18, 0).position.z = 1.4
   hoop(base, trim, 5.91, 0.062, 0.17).position.z = 1.4
   const dial = add(car, new T.Group(), 0, 0.075, 1.4)
