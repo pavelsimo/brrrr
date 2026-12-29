@@ -2,6 +2,8 @@
 
 Use Node 26. The Vite base URL is `/brrrr/`.
 
+The [Pages workflow](.github/workflows/pages.yml) runs unit tests, type checking and the production build. To run Chromium smoke and touch tests separately, open [Browser and touch tests](https://github.com/pavelsimo/brrrr/actions/workflows/smoke.yml), choose **Run workflow** and select a branch. From the command line, use `gh workflow run smoke.yml --ref main`. This workflow does not deploy.
+
 ```sh
 npm ci
 npm test
