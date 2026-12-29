@@ -128,7 +128,8 @@ function pedestal(g: T.Group, level: Level, x: number, y: number, z: number, r: 
   }
 }
 
-export function stage({ level, course, paths: flights, halfpipe }: Game) {
+export function stage(game: Game) {
+  const { level, course, paths: flights, halfpipe } = game
   const root = new T.Group(),
     g = add(root, new Scenery())
   const volta = level === 'volta',
@@ -310,7 +311,7 @@ export function stage({ level, course, paths: flights, halfpipe }: Game) {
   if (extra || level === 'rubin' || course.pulses) {
     if (course.pulses) pulseCity(g, level, length, neon)
     else if (level === 'rubin') skyline(g, length, neon, course.rails)
-    else skyway(level, g, root, neon, gold)
+    else skyway(game, g, root, neon, gold)
     return finish()
   }
   for (const sign of [-1, 1]) {

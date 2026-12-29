@@ -4,7 +4,11 @@
 
 ## Play the tutorial
 
-Choose **Tutorial** on the title screen or at course select with **T** or the controller’s **left bumper**. Follow 07 through the rings, ride the rail and practice Gather and Warp Pop on the narrow decks. The tutorial runs in real time. In the one-hit fight, dodge Deadlock’s slam and run onto a gold spring to bounce onto the eye. Finish through the gold gate.
+Choose **Tutorial** on the title screen or at course select with **T** or the controller’s **left bumper**. Follow 07 through the rings and ride the rail.
+
+On the practice decks, tap **Gather**, then **Jump**. One tap gives you a run-up and carries you across the gap. When the ring turns gold, spread to fire **Warp Pop**. Jump again to reach the second deck. If you jump first, you can still Gather and fire Warp Pop on either landing. Your crew can wait at full charge and land spread out safely during this lesson.
+
+In the one-hit fight, dodge Deadlock’s slam and run onto a gold spring to bounce onto the eye. Finish through the gold gate.
 
 Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You can replay the tutorial at any time. It leaves crystals, medals, records, ghosts and teammate routes untouched. Choose Adventure at the finish to start Tesla.
 
@@ -12,7 +16,7 @@ Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You
 
 A new Adventure opens with [Blackout](../public/blackout.mp4). Tap **Skip**, press **Space**, **Enter** or **Escape**, or use controller **A**, **B** or **Start** to go straight to the map. The game skips the film on return visits, offline and with reduced motion enabled. Choose **Intro** on the title screen to replay it online.
 
-**Adventure** opens the GPU cluster map. Mirage is erasing the cities to make room for copies of himself. Help 08 track the signal to Ada Lovelace and shatter his prisms. Press **Enter** or the controller’s **A** to open the map and again to start the highlighted course. You begin on Tesla. Finish each course to unlock the next GPU, then choose **Next GPU** to watch the threads ride the InfiniBand link. Use the arrows or D-pad to move between neighboring cities in any of the four directions. On touch, swipe the map to move between cities. Open **Routes** to jump to any city, enter **Free flight** or switch to **Free play**. The route winds across three rows. Pink locks mark closed cities on the signs and in the overview. Select one to see which course will open it. The map remembers your progress in this browser.
+**Adventure** opens the GPU cluster map. Mirage is erasing the cities to make room for copies of herself. Help 08 track the signal to Ada Lovelace and shatter her prisms. Press **Enter** or the controller’s **A** to open the map and again to start the highlighted course. You begin on Tesla. Finish each course to unlock the next GPU, then choose **Next GPU** to watch the threads ride the InfiniBand link. Use the arrows or D-pad to move between neighboring cities in any of the four directions. On touch, swipe the map to move between cities. Open **Routes** to jump to any city, enter **Free flight** or switch to **Free play**. The route winds across three rows. Pink locks mark closed cities on the signs and in the overview. Select one to see which course will open it. The map remembers your progress in this browser.
 
 **Free flight** lets you explore above the cables. Use **WASD** or the left stick to fly, **Q/E** or the right stick to descend or climb, and **Shift** or the right trigger to boost. On touch, choose **Routes → Free flight**, drag to steer and release to hover. Follow the arrow and distance to the nearest stop. Within five metres, press **Enter**, controller **A** or the action button to visit a shop or launch an unlocked GPU. Each world has a shop just to the right of its first city. **Routes → City view** returns to the GPU selector.
 
@@ -52,6 +56,7 @@ Open **Shop** on the title screen with **S** or **X** on a controller. During a 
 - **Crystal magnet** adds one meter of pickup range per level. You still need to reach a ring to wake threads.
 - **Crystal boost** adds one crystal to every pickup per level.
 - Pick **You** or **Friends** to preview a look. Try **Wings** for free. Buying a look once unlocks it for both groups. Friends share one look across the pack, 08 and 09.
+- The last two rows contain ten more outfits, from **Sprout** at 1,500 crystals to **Zenith** at 35,000. You can save for any outfit directly. Outfits change your appearance only.
 
 Your balance, upgrades and outfits stay in this browser, even when you restart a course.
 
@@ -305,6 +310,16 @@ Some guardians mark a single red circle during Signature. Step clear, or wait fo
 Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the dotted line stops tracking you, run sideways to dodge. For a counterattack, stay in its path and tap **Gather** when the line turns amber. From a standstill you have about 0.4 seconds. A clean return hits the visor.
 
 Getting hit costs up to two threads. Grab them from the gold ring before they fade. You can still win with just 07. Press **Jump** during the power-up to skip it. When the dome opens, run through the gold gate.
+
+### Face Mirage
+
+On Ada Lovelace, each hit opens more cells in the vault. Free all 28 threads across three phases.
+
+1. **Warden.** Mirage blasts each prism before it opens. When the mark turns amber, jump at gold or press and hold **Gather** on mint. You can also wait outside the blast and move in afterward.
+2. **Reflections.** The copies alternate shots about once a second. Move off each marked spot while you run the power relay, break the core and clear the enemy wave.
+3. **Eclipse.** The moving prisms take one, two and finally three rings to open. Jump or tap **Gather** as each ring turns amber. A shield absorbs one ring. Taking damage restarts the current sequence and keeps your earlier hits. Track the dim floor marker so you can strike as soon as the last ring passes.
+
+Cross the gold gate to join 07, 08 and the rescued threads on the dance floor. Choose **View results** when you’re ready. You can replay the finale in Free Play.
 
 ## Race with 08
 

@@ -755,6 +755,11 @@ try {
     })) {
       await play(script, name)
       assert.ok(await page.locator('#result').isVisible(), name)
+      if (name === 'ada') {
+        assert.ok(await page.locator('#thanks').isVisible())
+        await page.waitForTimeout(450)
+        await click('resultsButton')
+      }
       const model = await lesson(name)
       assert.equal(model.passed, true)
       assert.equal(model.lanes, 32)
@@ -830,22 +835,37 @@ try {
   assert.ok(await intro.isHidden())
   assert.ok(await page.locator('#tracker').isHidden())
   assert.equal(await timer(), '00.00')
-  if (long) {
-    await play('240 w,680 a,315 w', 'tutorial-rail')
-    assert.equal(await page.locator('#guideKey').textContent(), 'W + Space')
-    await play('60 wj', 'tutorial-jump')
-    assert.equal(await page.locator('#guideKey').textContent(), 'W + Shift')
+  if (long || process.env.TUTORIAL === '1') {
+    await play('220 w,90 a,850 w', 'tutorial-rail')
+    const cue = () => page.locator('#guideKey').textContent()
+    assert.equal(await cue(), 'Tap Shift')
+    await page.keyboard.press('Shift')
+    await advance(24)
+    assert.equal(await cue(), 'Space')
+    await page.keyboard.press('Space')
+    await advance(180)
+    assert.equal(await cue(), 'Tap Shift')
     await page.keyboard.press('Escape')
     await advance(10)
     await page.keyboard.press('Escape')
-    await play('60 wg,80 w,60 wj,60 wg,280 w,200 j,300 w', 'tutorial-finish')
+    await page.keyboard.press('Shift')
+    await advance(30)
+    assert.equal(await cue(), 'Space')
+    await page.keyboard.press('Space')
+    await advance(250)
+    assert.equal(await page.locator('#lanes').textContent(), '32')
+    assert.ok(await page.locator('#rush.charging').isVisible())
+    for (let i = 0; i < powerUpTicks && (await page.locator('#rush.charging').isVisible()); i += 4)
+      await advance(4)
+    assert.equal(await cue(), 'WASD')
+    await play('36,110 j,500 w', 'tutorial-finish')
     assert.equal(await page.locator('#verdict').textContent(), 'Tutorial clear!')
     assert.equal(await page.locator('#delivered').textContent(), '32 / 32')
     await click('next')
     await advance(1)
     assert.ok(await intro.isVisible())
     assert.ok(await page.locator('#guide').isHidden())
-    assert.equal(await page.locator('#course').textContent(), 'Hopper')
+    assert.equal(await page.locator('#course').textContent(), 'GPU 1 · Tesla')
   }
   assert.equal(await saved(), beforeTutorial)
   assert.ok(await page.locator('#stick').isHidden())
@@ -911,6 +931,75 @@ try {
     await ticks(8)
     assert.notEqual(await time(), '00.00')
   }
+  if (process.env.MIRAGE === '1') {
+    // Replay the reference clear through the real keyboard handlers. Reduced
+    // motion removes hitstop and Hold Gather maps directly onto the tape.
+    const { default: clears } = await import('./pilot/clears.json', { with: { type: 'json' } })
+    const finale = await browser.newPage({ viewport: { width: 880, height: 550 } })
+    finale.on('pageerror', (e) => errors.push(e.message))
+    await finale.addInitScript(init)
+    await finale.addInitScript(() =>
+      localStorage.setItem(
+        'brrrr.warp.settings',
+        JSON.stringify({ low: true, holdGather: true, reduced: true }),
+      ),
+    )
+    await finale.goto(server.resolvedUrls.local[0])
+    await finale.locator('#load').waitFor({ state: 'hidden' })
+    const { keyboard } = finale
+    await keyboard.press('f')
+    await keyboard.press('=')
+    await keyboard.press('Space')
+    const ticks = (n) => finale.evaluate((n) => window.advance(n), n)
+    await ticks(0)
+    const keys = { w: 'w', a: 'a', s: 's', d: 'd', h: 'Space', g: 'Shift', b: 'b' }
+    let down = ''
+    for (const part of clears.ada.tape.split(' ')) {
+      for (const [key, code] of Object.entries(keys)) {
+        const jump = key === 'h' && part.includes('j')
+        if (down.includes(key) && (!part.includes(key) || jump)) await keyboard.up(code)
+        if (part.includes(key) && (!down.includes(key) || jump)) await keyboard.down(code)
+      }
+      down = part
+      await ticks(parseInt(part))
+      if (await finale.locator('#rush.charging').isVisible()) await ticks(powerUpTicks)
+    }
+    await ticks(180)
+    assert.ok(await finale.locator('#thanks').isVisible())
+    await finale.waitForTimeout(450)
+    await keyboard.press('Enter')
+    assert.ok(await finale.locator('#next:focus').isVisible())
+    assert.match(await finale.locator('#math').innerText(), /32 threads delivered/)
+    await finale.close()
+  }
+  // The smoke browser has an isolated save. Buy once, then equip on the
+  // whole crew after a reload and render the instanced hats in a race.
+  await page.evaluate(() => localStorage.setItem('brrrr.crystals', JSON.stringify({ balance: 35000 })))
+  await page.reload()
+  await loaded()
+  await click('titleShop')
+  await page.locator('#lookCrown').focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  assert.ok(await page.locator('#lookZenith:focus').isVisible())
+  await page.keyboard.press('Enter')
+  assert.equal(await page.locator('#lookName').textContent(), 'Zenith')
+  await click('equip')
+  assert.equal(await page.locator('#shop [data-balance]').textContent(), '0')
+  await page.reload()
+  await loaded()
+  await click('titleShop')
+  assert.equal(await page.locator('#lookName').textContent(), 'Zenith')
+  await click('friends')
+  await click('lookPhoenix')
+  assert.ok(await page.locator('#equip').isDisabled())
+  await click('lookZenith')
+  assert.equal(await page.locator('#equip').textContent(), 'Equip')
+  await click('equip')
+  await click('closeShop')
+  await click('tutorial')
+  await play('120 w', 'shop-crew')
+  assert.equal(await page.locator('#lanes').textContent(), '12')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

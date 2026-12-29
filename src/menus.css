@@ -1372,3 +1372,74 @@ body:has(#reduced:checked) .screen *::after {
 #result.completed #gridNote {
   color: #ffe49e;
 }
+
+/* The final curtain shares the results dialog's focus trap. */
+body:has(#result.encore[open]) > :not(dialog, #game, #failure) {
+  visibility: hidden;
+}
+#result.encore,
+#result.encore::backdrop {
+  background: transparent;
+}
+#result.encore::before,
+#result.encore::after,
+#result.encore .victory {
+  display: none;
+}
+#reunion {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6vh 3vw 7vh;
+  text-align: center;
+  background: linear-gradient(#040622ad, transparent 36% 75%, #060827c9);
+  text-shadow: 0 2px 6px #000b;
+}
+#reunion p {
+  margin: 0 0 0.45em;
+  color: var(--mint);
+  font-size: clamp(11px, 2.1vh, 25px);
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+}
+#reunion p::before,
+#reunion p::after {
+  content: '';
+  display: inline-block;
+  margin: 0 1em;
+  width: 2em;
+  height: 0.8em;
+  transform: skew(-12deg);
+  background: var(--checks) center/.8em 0.8em;
+}
+#thanks {
+  font-size: min(10vw, 11vh);
+  margin-bottom: 0.2em;
+}
+#thanks em {
+  color: var(--gold);
+}
+#reunion strong {
+  font-size: clamp(13px, 2.55vh, 30px);
+  color: #ffedff;
+}
+#resultsButton {
+  min-height: 42px;
+  min-width: 10em;
+}
+@media (orientation: portrait) {
+  #reunion {
+    padding-top: 10vh;
+  }
+  #thanks {
+    font-size: min(16vw, 9vh);
+  }
+  #thanks em {
+    display: block;
+  }
+  #reunion strong {
+    font-size: min(4vw, 2.5vh);
+  }
+}

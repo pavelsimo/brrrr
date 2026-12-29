@@ -207,7 +207,7 @@ export class Hardware {
   private freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
   atmosphere: ReturnType<typeof horizon>
-  constructor(game: Game, model: T.Object3D, relay: T.Mesh) {
+  constructor(game: Game, model: T.Object3D, relay: T.Mesh, mirage?: T.Group) {
     const c = game.course,
       root = this.root
     this.atmosphere = horizon(root, c, game.level)
@@ -241,7 +241,7 @@ export class Hardware {
         update(g)
       })
     }
-    this.combat = dome(root, game, model, relay)
+    this.combat = dome(root, game, model, relay, mirage)
     if (game.hopper) {
       const gate = c.gates[0]
       const rail = plaque(root, hopperRoutes.rail, 4.4, '#73ffcd', -6.3, 5.6, -deck.z)

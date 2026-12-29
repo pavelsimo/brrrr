@@ -1,3 +1,4 @@
+import { forms } from './mirage.ts'
 import { pickups } from './pickups.ts'
 import { crystalShop } from './shop.ts'
 import { gems } from './crystals.ts'
@@ -271,7 +272,8 @@ function refresh() {
   syncMusic()
 }
 function syncMusic() {
-  audio.soundtrack(settings.music && !title.open && !game.finished ? game : undefined)
+  const playing = !game.finished || !el('reunion').hidden
+  audio.soundtrack(settings.music && !title.open && playing ? game : undefined)
 }
 // Browsing the other mode doesn't change the run underneath the dialog.
 function choose(target: Mode = mode) {
@@ -423,6 +425,7 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   clear(!course)
   if (menu.open) menu.close()
   if (result.open) result.close()
+  setReunion(false)
   gatherOn = false
   recenter()
   criticalUntil = hitstop = 0
@@ -506,6 +509,21 @@ function delivery(run: GridRun | undefined, isBest: boolean) {
       : 'Solo run'
   result.classList.toggle('still', settings.reduced)
 }
+function setReunion(open: boolean) {
+  el('reunion').hidden = !open
+  result.classList.toggle('encore', open)
+  result.setAttribute('aria-labelledby', open ? 'thanks' : 'verdict')
+}
+function showResults() {
+  if (!resultReady()) return
+  setReunion(false)
+  result.classList.remove('entering')
+  celebration = 2
+  resultAt = performance.now()
+  el('next').focus()
+  syncMusic()
+}
+el('resultsButton').onclick = showResults
 function finish() {
   el('runGems').textContent = '+' + earnedCrystals
   const team = grid.resolve()
@@ -632,6 +650,7 @@ function finish() {
     next.textContent = 'Adventure · ' + courses.tesla.name
   }
   details(false)
+  setReunion(game.level === 'ada' && !tutorial)
   refresh()
   clear(true)
   celebration = settings.reduced ? 2 : 0
@@ -640,7 +659,7 @@ function finish() {
   finishLook()
   result.showModal()
   resultAt = performance.now()
-  el('next').focus()
+  el(el('reunion').hidden ? 'next' : 'resultsButton').focus()
 }
 function details(open: boolean) {
   el('runDetails').hidden = !open
@@ -661,7 +680,8 @@ for (let i = 0; i < 30; i++) {
 }
 el('restart').onclick = el('again').onclick = () => restart()
 function leaveResult() {
-  if (!el('runDetails').hidden) details(false)
+  if (!el('reunion').hidden) showResults()
+  else if (!el('runDetails').hidden) details(false)
   else choose()
 }
 result.oncancel = (e) => {
@@ -783,6 +803,14 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (shop.dialog.open || lostGraphics) return
+  if (result.open && !selector.open && !el('reunion').hidden) {
+    if (['Enter', 'NumpadEnter', 'Space', 'Escape', keys.jump].includes(code)) {
+      e.preventDefault()
+      if (!e.repeat) showResults()
+    }
+    if (code === keys.mute && !e.repeat) mute()
+    return
+  }
   const shortcut = levels[courseKeys.indexOf(code)]
   if (menu.open && !selector.open && paused.keydown(e, !!shortcut)) return
   if (e.ctrlKey || e.altKey || e.metaKey) return
@@ -842,7 +870,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (code === 'ArrowLeft' || code === 'ArrowRight') {
       e.preventDefault()
-      const choices = Array.from(result.querySelectorAll('button'))
+      const choices = Array.from(result.querySelectorAll('button')).filter((b) => b.getClientRects().length)
       const index = choices.indexOf(document.activeElement as HTMLButtonElement)
       choices[(index + (code === 'ArrowLeft' ? -1 : 1) + choices.length) % choices.length].focus()
     }
@@ -974,6 +1002,11 @@ function poll(dt: number) {
     else if (pressed(3)) choose('free')
     else if (pressed(2)) openShop()
     else navigate(title, pressed)
+    padButtons = b
+    return {}
+  }
+  if (result.open && !el('reunion').hidden) {
+    if (pressed(0) || pressed(1) || pressed(2) || pressed(9)) showResults()
     padButtons = b
     return {}
   }
@@ -1349,6 +1382,8 @@ function hud() {
   if (boss.active) {
     const hp = el('health')
     hudText('bossName', boss.spec.name)
+    el('bossForm').hidden = game.level !== 'ada'
+    if (game.level === 'ada') hudText('bossForm', 'I'.repeat(boss.act) + ' · ' + forms[boss.act - 1])
     if (hp.childElementCount !== boss.pips)
       hp.replaceChildren(...Array.from({ length: boss.pips }, () => document.createElement('i')))
     const damage = boss.damage - Number(boss.contactAge < 0)
@@ -1909,6 +1944,13 @@ function animate(now: number) {
     cluster.advance(dt)
   } else if (menu.open && !selector.open) {
     paused.advance(dt)
+  } else if (result.open && !el('reunion').hidden) {
+    celebration += dt
+    if (celebration < 1) view.finish(game, celebration, dt)
+    else {
+      view.dance(settings.reduced ? 0.24 : (audio.danceTime ?? celebration))
+      result.classList.remove('entering')
+    }
   } else if (result.open && celebration < 1.3) {
     celebration += dt
     view.finish(game, celebration, dt)

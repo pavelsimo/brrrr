@@ -1,22 +1,56 @@
+import { highway } from './course.ts'
 import type { Game, Input } from './sim.ts'
 
-// Real-time safe playground tutorial: zero frozen-time midair QTEs.
-// Players feel real momentum, Gather, Warp Pop release boost, and a live stomp.
+const [bus, link, link2] = highway
+const practiceDecks = [bus, link, link2]
+
+// Ease off over the last few metres so the player can read the next cue at the lip.
+function approachEdge(distance: number) {
+  // Map the last five metres to the active range above the stick dead zone.
+  return Math.min(1, Math.max(0, 0.2 + 0.8 * (distance / 5)))
+}
+
 export class Tutorial {
   stage: 'rings' | 'turn' | 'rail' | 'launch' | 'gather' | 'pop' | 'dome' | 'lift' | 'stomp' | 'finish' =
     'rings'
-  second = false
   popped = false
+  private game?: Game
+  private queuedJump = false
+  private target?: number
 
   input(i: Input): Input {
-    // Always run in real time — never freeze the player in midair!
-    if (this.stage === 'gather' || this.stage === 'pop') return { ...i, jumpHeld: true }
+    const g = this.game
+    if (g && this.stage === 'turn' && (g.ground === 'deck' || g.ground === 'spindle'))
+      return { ...i, z: Math.min(i.z ?? 0, approachEdge(15 - g.p.z)) }
+    if (g && (this.stage === 'gather' || this.stage === 'pop')) {
+      const deck = practiceDecks.find((s) => s.id === g.ground)
+      if (deck) {
+        const edge = deck.z + deck.d! / 2
+        // A single Jump also supplies the run-up. Keep steering and Gather live.
+        if (i.jump && deck !== link2) this.queuedJump = true
+        if ((i.z ?? 0) < 0 || i.brake) this.queuedJump = false
+        if (this.queuedJump) {
+          const jump = g.p.z >= edge - 3.5
+          if (jump) {
+            this.queuedJump = false
+            this.target = deck === bus ? link.z : link2.z
+          }
+          return { ...i, z: 1, jump, jumpHeld: true }
+        }
+        return { ...i, z: Math.min(i.z ?? 0, approachEdge(edge - 0.5 - g.p.z)) }
+      }
+      if (this.target !== undefined && (i.z ?? 0) >= 0)
+        return { ...i, jumpHeld: true, z: approachEdge(this.target - g.p.z) }
+    }
     if (this.stage === 'lift') return { z: 1 }
     if (this.stage === 'rail') return { x: i.x ?? 0, z: i.z ?? 0 }
     return i
   }
 
   update(g: Game) {
+    this.game = g
+    if (g.ground) this.target = undefined
+    else this.queuedJump = false
     // Keep tutorial forgiving: if the player falls, restore full awake warp at the lip.
     if (g.events.some((e) => e.type === 'recover')) {
       g.lanes = Math.max(g.lanes, g.awake)
@@ -31,41 +65,18 @@ export class Tutorial {
       else if (g.ground === 'bus' || (g.p.z > 40 && g.p.y >= 13)) this.stage = 'gather'
       else if (g.p.z >= 9.5 && g.p.y > 1.5 && !g.railExit && g.p.z < 25) this.stage = 'turn'
     }
-    const stop = (z: number) => {
-      if (g.p.z > z) {
-        g.p.z = z
-        g.v.z = Math.min(0, g.v.z)
-      }
-    }
+    g.practicingFormation = this.stage === 'gather' || this.stage === 'pop'
     switch (this.stage) {
-      case 'turn':
-        if (g.ground === 'deck' || g.ground === 'spindle') stop(15)
-        break
       case 'gather':
       case 'pop': {
-        if (this.stage === 'pop' && g.events.some((e) => e.type === 'warpPop')) this.popped = true
-        if (this.stage === 'gather' && g.ground === 'link' && g.gathering && g.tight >= 0.8) {
-          this.second = true
-          this.stage = 'pop'
-        }
-        if (this.stage === 'pop' && this.popped && (g.ground === 'link2' || g.p.z >= 73)) {
-          this.stage = 'dome'
-          break
-        }
-        // Repeat a missed exercise from a safe run-up, even if an alternate
-        // route or a long jump skipped its landing.
-        if (
-          g.events.some((e) => e.type === 'recover') ||
-          (g.p.z >= 69 && !this.popped) ||
-          (g.ground === 'link' && this.stage === 'gather')
-        ) {
-          const deck = g.course.terrain.find((s) => s.id === (this.second ? 'link' : 'bus'))!
-          g.anchor = { ...deck }
-          g.recover()
-          this.popped = false
-        }
-        if (g.ground === 'bus') stop(52.5)
-        if (g.ground === 'link') stop(64)
+        // Accept either order. A player who jumped first can still Gather and
+        // fire the Pop where they landed, without being sent back mid-jump.
+        if (g.events.some((e) => e.type === 'warpPop')) this.popped = true
+        if (!g.ground) break
+        const deck = practiceDecks.find((s) => s.id === g.ground)
+        if (deck && g.anchor.id !== deck.id) g.anchor = { ...deck }
+        if (g.p.z >= link.z - link.d! / 2 && (this.popped || g.gathering)) this.stage = 'pop'
+        if (this.popped && g.p.z >= link2.z - link2.d! / 2) this.stage = 'dome'
         break
       }
       case 'dome': {
@@ -100,6 +111,13 @@ export class Tutorial {
     const left = pad ? 'Stick ←' : 'A / ←'
     const pull = (holdGather ? 'Hold ' : 'Tap ') + gather
     const spread = holdGather ? 'Release ' + gather : 'Tap ' + (gather === 'Gather' ? 'Blast' : gather)
+    if (this.queuedJump || this.target !== undefined)
+      return [
+        this.stage === 'gather' ? 4 : 5,
+        '↑',
+        'Crossing the gap',
+        'Steer left or right to line up your landing.',
+      ]
     if (overheated && (this.stage === 'gather' || this.stage === 'pop'))
       return [
         this.stage === 'gather' ? 4 : 5,
@@ -137,13 +155,20 @@ export class Tutorial {
           'Hold forward off SM 02 to catapult ahead and wake the rest of your warp.',
         ]
       case 'gather':
+        if (this.game?.ground && this.game.p.z >= link.z - link.d! / 2)
+          return [4, pull, 'Gather on this deck', 'Pull everyone in and keep the ring charging.']
+        if (this.popped) return [4, jump, 'Jump onto the narrow deck', 'Your Warp Pop already counts.']
         return [
           4,
           gathered ? jump : pull,
-          gathered ? 'Jump onto the narrow deck!' : 'Pull everyone in before you jump',
-          'Gather to fit on narrow decks. Watch the ring around 07 fill up.',
+          gathered ? 'Jump onto the narrow deck' : 'Gather before you jump',
+          gathered
+            ? 'One jump starts the run-up and clears the gap.'
+            : 'Your crew slows at the edge. Gather to fit on the narrow deck.',
         ]
       case 'pop':
+        if (this.game?.practicingFormation && !this.popped && gathered && !this.game.coherence.popReady)
+          return [5, '…', 'Keep charging', 'Wait for the ring around 07 to turn gold.']
         return [
           5,
           this.popped ? jump : gathered ? spread : pull,
@@ -152,7 +177,9 @@ export class Tutorial {
             : gathered
               ? 'Fire when the ring turns gold'
               : 'Gather to charge the ring',
-          'Warp Pop blasts nearby bots and boosts your speed.',
+          this.popped
+            ? 'One jump clears the gap. Your crew is safe here.'
+            : 'Spread when the ring turns gold for a burst of speed.',
         ]
       case 'dome':
       case 'lift':
@@ -167,7 +194,7 @@ export class Tutorial {
           6,
           pad ? 'Stick' : 'WASD',
           'Dodge the slam, then run onto a gold spring',
-          'The spring launches you onto the cyan eye. Avoid the shell!',
+          'The spring launches you onto the cyan eye. You can also jump straight up as Deadlock dives.',
         ]
       case 'finish':
         return [

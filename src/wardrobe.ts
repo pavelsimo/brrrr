@@ -7,6 +7,7 @@ const accessory = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.
 // Attach to the local head so hats bank and bounce with the robot.
 function dresser(robot: T.Group, kit: T.Group, pilot = false) {
   const hat = new T.Mesh(undefined, accessory)
+  hat.name = 'Accessory'
   hat.scale.setScalar(pilot ? 1 : 0.79)
   hat.position.set(0, pilot ? 0.555 : 1.13, 0.14)
   robot.add(hat)
@@ -47,7 +48,8 @@ export function wardrobe(
   const rim = new T.DirectionalLight(0x74dfff, 4)
   rim.position.set(2, 2, -3)
   scene.add(key, rim, new T.HemisphereLight(0xfafaff, 0x8970ff, 1.11))
-  const camera = new T.OrthographicCamera(-2, 2, 1.4, -1.4, 0.1, 12)
+  // Leave headroom for the tallest crest on either robot while keeping the base in place.
+  const camera = new T.OrthographicCamera(-2.2, 2.2, 1.68, -1.4, 0.1, 12)
   camera.position.set(0, 0.48, 6)
   camera.lookAt(0, 0, 0)
   const hero = pilot.clone(),

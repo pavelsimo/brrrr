@@ -13,6 +13,7 @@
     <link rel="preload" href="/lane.glb" as="fetch" crossorigin />
     <link rel="preload" href="/guardians.glb" as="fetch" crossorigin />
     <link rel="preload" href="/shop.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/headgear.glb" as="fetch" crossorigin />
     <link rel="preload" href="/enemies.glb" as="fetch" crossorigin />
     <meta name="theme-color" content="#051026" />
     <link
@@ -187,7 +188,7 @@
     </div>
     <div id="session" hidden>Session only</div>
     <div id="boss" hidden>
-      <strong id="bossName"></strong>
+      <strong id="bossName"></strong><span id="bossForm" hidden></span>
       <div id="health"></div>
     </div>
     <div id="rush" hidden>
@@ -462,6 +463,14 @@
       </div>
     </dialog>
     <dialog id="result" class="screen" aria-labelledby="verdict" closedby="none">
+      <section id="reunion" hidden>
+        <div>
+          <p>Mirage defeated</p>
+          <h1 id="thanks">Thank you <em>for playing!</em></h1>
+          <strong>Every thread is free. The cities are safe.</strong>
+        </div>
+        <button class="launch" id="resultsButton">View results</button>
+      </section>
       <div class="victory">
         <div class="heroArt" aria-hidden="true">
           <div class="halo"></div>
@@ -544,7 +553,7 @@
               <button id="you">You · 07</button>
               <button id="friends">Friends</button>
             </div>
-            <div id="looks"></div>
+            <div id="looks" role="group" aria-label="Outfits"></div>
             <div class="outfitAction">
               <div><strong id="lookName"></strong><small id="lookNote"></small></div>
               <button id="equip" class="launch"></button>

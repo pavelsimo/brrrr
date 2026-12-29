@@ -4,7 +4,7 @@
 
 [Play BRRRR](https://pavelsimo.github.io/brrrr/) · [Watch the trailer (1:25)](docs/trailer.mp4) · [Watch the opening film (0:32)](public/blackout.mp4)
 
-**Mirage is erasing the GPU cities to make room for copies of himself.** Wake your crew and help 08 trace his signal from Tesla to Ada Lovelace. In **Adventure**, use the arrows or D-pad to explore three rows of cities. Open **Routes** to see which cities are locked or tap a city to select it. Fly between GPU cities and shops with **WASD** or the left stick. On touch, select **Routes → Free flight** and drag to steer. Clear each course to unlock the next. Choose **Free Play** (**F** or controller **Y**) to race any course.
+**Mirage is erasing the GPU cities to make room for copies of herself.** Wake your crew and help 08 trace her signal from Tesla to [the final battle on Ada Lovelace](docs/playing.md#face-mirage). In **Adventure**, use the arrows or D-pad to explore three rows of cities. Open **Routes** to see which cities are locked or tap a city to select it. Fly between GPU cities and shops with **WASD** or the left stick. On touch, select **Routes → Free flight** and drag to steer. Clear each course to unlock the next. Choose **Free Play** (**F** or controller **Y**) to race any course.
 
 **First run?** Tap **Tutorial** on the title screen, press **T** or use the controller’s **left bumper**.
 

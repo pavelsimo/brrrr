@@ -87,6 +87,8 @@ const bosses: Record<Level, [string, string, string]> = {
 
 function tactic(g: Game, direct: boolean) {
   const b = g.boss
+  if (b.sealed)
+    return b.waves === 1 ? 'Jump the ring to open her prism!' : b.waves + ' rings! Jump or parry each one!'
   if (g.hopper && b.hits === 1)
     return direct ? 'Run at the sweep. Gather on impact!' : 'It sweeps in from the side!'
   if (g.hopper && b.hits === 2)

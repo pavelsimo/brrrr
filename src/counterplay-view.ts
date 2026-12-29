@@ -176,7 +176,7 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
         playerZ = g.p.z - b.center.z
       const inside = hazard(b, g, shot, playerX, playerZ)
       const ready = inside && !fired && b.covers(shot)
-      const imminent = inside && !fired && -age <= parryTicks
+      const imminent = (inside || b.prismCharging) && !fired && -age <= parryTicks
       const protectedSpot = level === 'ampere' && g.mega && Math.hypot(playerX - x, playerZ - z) < radius
       const tint = ready || parried || protectedSpot ? mint : imminent ? 0xff9a18 : red
       area.position.set(x, b.lift, -z)

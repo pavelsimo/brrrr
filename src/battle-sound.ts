@@ -1,3 +1,4 @@
+import { wave } from './mirage.ts'
 import { floorState } from './panic.ts'
 import type { Audio } from './audio.ts'
 import { beamStart, blastTick, clamp, lockTick, reveal, shuffled } from './boss.ts'
@@ -184,6 +185,14 @@ export function battleSound(audio: Audio, game: Game) {
 
   // During Panic the normal attack clock can be parked on a cue for many ticks.
   if (b.act === 2 || b.switching || b.resting) return
+  if (b.sealed) {
+    const { age } = wave(b, b.crossed)
+    if (age === -60) play('triangle', 110, 880, 0.54, 0.09, 0, { attack: 0.46 })
+    if (age === 0) {
+      play('sine', 175, 36, 0.72, 0.21, 0)
+      for (const side of [-1, 1]) play('air', 3800, 180, 0.87, 0.21, 0, { endPan: side })
+    }
+  }
   switch (level) {
     case 'tesla':
       if (b.chargeTicks === 1) play('sine', 220, 880, 0.35, 0.08, pan(b.socket.x))

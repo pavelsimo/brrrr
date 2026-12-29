@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Wallet, gems, prices, outfits } from '../src/crystals.ts'
+import { readFileSync } from 'node:fs'
+import { Mesh } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { Wallet, gems, prices, outfits, styles } from '../src/crystals.ts'
 import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 
@@ -87,12 +91,54 @@ test('upgrades respect balance, level caps, and boost every color after loading'
   gems.forEach((g, i) => assert.equal(saved.earn(i), g.value + 3))
 })
 
-test('the first outfit is affordable early and the full shop spans a campaign', () => {
+test('the original outfits and upgrades still fit a campaign budget', () => {
   const cost =
-    Object.values(outfits).reduce((sum, o) => sum + o.price, 0) +
+    styles.slice(0, 5).reduce((sum, key) => sum + outfits[key].price, 0) +
     [...prices.bonus, ...prices.magnet].reduce((a, b) => a + b, 0)
   assert.equal(outfits.Kitty.price, 10)
   assert.ok(cost >= 1200 && cost <= 1800)
+})
+
+test('the extended catalog offers long-term goals and charges once per look', () => {
+  const premium = styles.slice(5)
+  assert.equal(premium.length, 10)
+  let total = 0
+  for (const style of premium) {
+    const { price } = outfits[style]
+    const wallet = new Wallet()
+    wallet.balance = price - 1
+    assert.ok(!wallet.equip('you', style))
+    assert.equal(wallet.balance, price - 1)
+    wallet.balance++
+    assert.ok(wallet.equip('you', style))
+    const saved = Wallet.load(JSON.stringify(wallet))
+    assert.equal(saved.you, style)
+    assert.ok(saved.equip('friends', style))
+    assert.equal(saved.balance, 0)
+    total += price
+  }
+  // Reference clears with both upgrades maxed average about 334 crystals.
+  assert.ok(total / 334 >= 350 && total / 334 <= 450)
+})
+
+test('each accessory has a painted mesh at helmet scale and a shop icon', async () => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const kits = await Promise.all(
+    ['shop', 'headgear'].map(async (name) => {
+      const file = readFileSync(new URL('../public/' + name + '.glb', import.meta.url))
+      return (await loader.parseAsync(new Uint8Array(file).buffer, '')).scene
+    }),
+  )
+  for (const style of styles) {
+    if (style === 'Classic') continue
+    const mesh = kits.map((kit) => kit.getObjectByName(style)).find(Boolean)
+    assert.ok(mesh instanceof Mesh, style)
+    assert.ok(mesh.geometry.hasAttribute('color'), style)
+    mesh.geometry.computeBoundingBox()
+    const { min, max } = mesh.geometry.boundingBox
+    assert.ok(min.y >= -0.1 && max.y > 0.4 && max.y < 1.1, style)
+    assert.ok(readFileSync(new URL('../public/shop/' + style + '.png', import.meta.url)).length > 0)
+  }
 })
 
 test('malformed saves cannot grant locked outfits, invalid balances or levels', () => {

@@ -341,44 +341,6 @@ export function scenery(arena: T.Group, game: Game, relay: T.Mesh) {
         })
         break
       }
-      case 'ada': {
-        // The facets of the two prisms separate as Mirage extrudes a
-        // recording of the player's footsteps out of the tiled surface.
-        const glass = metal(0xbd1966, 0.63, 0.18)
-        const cut = metal(0x672b97, 0.46, 0.24)
-        for (const direction of [-1, 1]) {
-          for (let j = 0; j < 3; j++) {
-            const angle = direction * (j + 0.55) * 0.76
-            const shard = add(
-              motor,
-              new T.Mesh(new T.OctahedronGeometry(1), j === 1 ? glass : cut),
-              Math.sin(angle) * 3.2,
-              Math.cos(angle) * 3.2,
-              0.02,
-            )
-            shard.scale.set(0.97, 2.23, 1.38)
-            shard.rotation.z = -angle
-            const glow = add(
-              motor,
-              new T.Mesh(new T.OctahedronGeometry(1), j === 1 ? lead : secondary),
-              Math.sin(angle) * 2.88,
-              Math.cos(angle) * 2.88,
-              0.97,
-            )
-            glow.scale.set(0.23, 1.01, 0.71)
-            glow.rotation.z = -angle
-          }
-        }
-        const heart = add(base, new T.Mesh(new T.OctahedronGeometry(1.31), glass), 0, 0.28, 0.32)
-        heart.scale.y = 1.56
-        motors.push((t, k, _, b, reduced) => {
-          const rise = reduced ? 0 : b.lift
-          motor.rotation.z = s * (0.25 * rise + 0.16 * Math.sin(0.63 * t))
-          motor.scale.set(1 + 0.12 * rise, 1 + 0.31 * rise - 0.16 * k, 1)
-          motor.position.y = 0.12 + rise * 0.66
-        })
-        break
-      }
       case 'tesla': {
         const n = game.boss.spec.sides
         rim(base, copper, 4.2, 0.22)

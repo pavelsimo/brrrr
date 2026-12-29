@@ -1,3 +1,4 @@
+import { vault } from './mirage-view.ts'
 import { motherboard, socket } from './landmarks.ts'
 import { arenaRange } from './atmosphere.ts'
 import { tagMechanisms } from './arena-expression.ts'
@@ -64,7 +65,7 @@ export function circuit(root: T.Group, game: Game) {
   goal(root, c.arena.x, c.finish, c.arena.y)
 }
 
-export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh) {
+export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh, mirage?: T.Group) {
   const c = game.course,
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
@@ -72,7 +73,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
   const lift = arenaLift(arena, game)
   const debris = aftershock(arena, game)
   const reply = counterstrike(arena, game)
-  const machines = scenery(arena, game, relay)
+  const machines = mirage ? undefined : scenery(arena, game, relay)
   const neon = bright(c.color, 0.8)
   if (game.level === 'rubin' && !model.getObjectByName('rubinHead')) model.add(...helix().children.slice())
   const core = add(arena, model, 0, 4.7, -8.7)
@@ -82,6 +83,19 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
   // separate while batching the visor's independently lit mechanisms.
   const frame = core.getObjectByName(game.level + 'Frame')
   if (frame) arena.add(frame)
+  if (mirage) {
+    // The trailer swaps just the lenses to bloodstone. The wing jewels stay cyan.
+    core.traverse((o) => {
+      if (o instanceof T.Mesh && /Prism[_ ]eye/.test(o.name)) {
+        const eye = o.material.clone() as T.MeshStandardMaterial
+        eye.name = 'Mirage glow'
+        eye.color.setHex(0x5c0010)
+        eye.emissive.setHex(0xff0028)
+        eye.emissiveIntensity = 1.48
+        o.material = eye
+      }
+    })
+  }
   tagMechanisms(core, game.level)
   for (const part of core.children) batch(part as T.Group, 'faces')
   const iris = aperture(arena, game.boss.spec.sides, c.color)
@@ -95,6 +109,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
   }
   halo(back, c.color, 15, 0.41)
   const encounter = encounterArt(arena, game, core, wings, relay)
+  const prison = mirage && vault(arena, mirage, core, wings)
   const visor = game.level === 'pascal' ? core.getObjectByName('pascalHead') : undefined
   const lens = new T.Vector3()
   let contact: Game['boss']['impact'] | undefined
@@ -115,7 +130,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
     const hit = reduced || since < 0 ? 1 : Math.min(1, since / 62)
     lift(g, t, reduced)
     surface(g, t, collapse, reduced, hit)
-    machines(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup, b, reduced)
+    machines?.(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup, b, reduced)
     core.visible = back.visible = b.active
     charge(b, reduced)
     const progress = b.active ? appear(b.introAge + b.age, reduced) : 0
@@ -128,6 +143,10 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
     shield.material = windup ? hot : neon
     back.rotation.z = t * 0.45
     encounter(g, t, back, reduced)
+    if (prison) {
+      back.visible = false
+      prison(g, t, reduced)
+    }
     // Release debris at the lens, in arena space. Once the blow lands
     // the fragments keep their own trajectory through the backswing.
     const direct = visor && b.act !== 2 && since >= 0 && since < 86

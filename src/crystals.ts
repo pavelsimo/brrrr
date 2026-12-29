@@ -14,6 +14,16 @@ export const outfits = {
   Kitty: { price: 10, shell: 0xff5d96, accent: 0xffd0ee },
   Bolts: { price: 140, shell: 0x883bff, accent: 0x22f3ff },
   Crown: { price: 420, shell: 0xffb311, accent: 0xff2464 },
+  Sprout: { price: 1500, shell: 0x9de849, accent: 0x00c38f },
+  Turbo: { price: 3000, shell: 0xf23929, accent: 0x73edff },
+  Orbit: { price: 5000, shell: 0x843dfe, accent: 0xffb62a },
+  Ronin: { price: 7500, shell: 0x301c46, accent: 0xfa2137 },
+  Glacier: { price: 10000, shell: 0x9eefff, accent: 0x376aff },
+  Kraken: { price: 12500, shell: 0xeb3c97, accent: 0x9c46ff },
+  Inferno: { price: 16000, shell: 0x9b1037, accent: 0xff6817 },
+  Eclipse: { price: 20000, shell: 0x201c42, accent: 0xffb312 },
+  Phoenix: { price: 26000, shell: 0xff5622, accent: 0xffde41 },
+  Zenith: { price: 35000, shell: 0xffedac, accent: 0x1af4ce },
 }
 export type Outfit = keyof typeof outfits
 export type Crew = 'you' | 'friends'

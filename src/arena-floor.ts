@@ -193,10 +193,19 @@ const inlay: Record<Level, string> = {
     flow=abs(p.x);
   `,
   ada: `
-    vec2 sampleCell=fract(p*vec2(.72,1.44));
-    float pixel=step(.84,sampleCell.x)*step(.75,sampleCell.y);
-    pattern=line(dist-1.,.035)+pixel;
-    col+=vec3(.06,.018,.079)*inside+vec3(.043,.115,.16)*pixel;
+    // Black mirror runway with segmented rails and the turbine reflected
+    // under the moving armour. Keep the warning contour above the inlay.
+    float x=abs(p.x);
+    float joint=abs(fract(p.y*.25+.5)-.5);
+    float track=line(x-4.8,.048)*smoothstep(.006,.035,joint);
+    float stud=line(x-5.13,.14)*line(fract(p.y*1.35+x*.41)-.5,.12);
+    vec3 ruby=mix(vec3(1.,.014,.042),vec3(.03,1.,.71),victory);
+    vec2 glass=vec2(reflection.x,.62*reflection.y-7.);
+    float streak=abs(length(glass)-6.4+grain*3.);
+    col*=vec3(.76,.49,.59)*(1.-.52*line(joint,.006));
+    col+=ruby*(.09*exp(-streak*1.25)+.12*exp(-abs(x-4.8)*1.6)+.76*track+.19*stud);
+    col+=vec3(.085,.07,.092)*(line(x-4.62,.038)+line(x-5.42,.022));
+    pattern=line(dist-1.,.035)+stud;
     flow=dist;
   `,
 }

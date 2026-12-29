@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
-import { HZ } from '../src/course.ts'
+import { HZ, speed, jump, gravity } from '../src/course.ts'
 import { runout } from '../src/slides.ts'
 import { frames, pascal, turing } from './routes.ts'
 
@@ -71,6 +71,49 @@ test('Maxwell patrols stay on the moving freight platforms throughout the crossi
       const ferry = g.lifts.find((s) => s.id === bot.spec.platform)!
       assert.ok(Math.abs(bot.p.x - ferry.x) <= bot.spec.range + 0.001)
       assert.equal(bot.p.z, ferry.z)
+    }
+  }
+})
+
+test('standing, sideways and backward jumps on Pascal keep the normal jump height', () => {
+  for (const id of ['piston0', 'ledge2']) {
+    for (const dir of [{}, { x: 1 }, { z: -1 }]) {
+      const g = new Game('pascal')
+      g.tick = 300
+      g.lifts = g.course.lifts(g.tick)
+      const s = [...g.lifts, ...g.course.terrain].find((q) => q.id === id)!
+      g.ground = id
+      g.p = { x: s.x, y: s.y, z: s.z }
+      g.step({ ...dir, jump: true, jumpHeld: true })
+      assert.equal(g.v.y, jump - gravity / HZ)
+      const start = g.p.y - g.v.y / HZ
+      while (g.v.y > 0) g.step({ ...dir, jumpHeld: true })
+      assert.ok(g.p.y - start <= jump ** 2 / (2 * gravity))
+    }
+  }
+})
+
+test('Pascal climbs one step at a time across the piston cycle', () => {
+  for (let i = 0; i < 12; i++) {
+    for (let t = 300; t < 600; t += 25) {
+      const g = new Game('pascal')
+      g.tick = t
+      g.lifts = g.course.lifts(t)
+      const s = g.lifts[i]
+      const to = i === 11 ? 'dispatch' : i % 3 === 2 ? 'ledge' + i : 'piston' + (i + 1)
+      const dest = [...g.lifts, ...g.course.terrain].find((q) => q.id === to)!
+      g.ground = s.id
+      g.p = { x: (s.x + dest.x) / 2, y: s.y, z: s.z + s.d! / 2 - 0.35 }
+      g.v.z = speed
+      g.step({ z: 1, jump: true, jumpHeld: true })
+      const vote = g.landingVote
+      assert.ok(vote && !vote.miss)
+      assert.equal(vote.surface.id, to)
+      for (let j = 0; j < HZ && !g.ground; j++) {
+        g.step({ z: 1, jumpHeld: true })
+        assert.ok(g.p.y - s.y < 6, s.id + ' launched too high at ' + t)
+      }
+      assert.equal(g.ground, to)
     }
   }
 })

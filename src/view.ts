@@ -1,3 +1,4 @@
+import { reunion } from './reunion.ts'
 import { gemstone, pickup } from './collectible.ts'
 import { extraRingSlots } from './dock-routes.ts'
 import { WarpPop } from './warp-pop.ts'
@@ -254,6 +255,7 @@ export class View {
   breakers = new BreakerView()
   glide = new GlideView()
   guardians!: T.Group
+  private mirage!: T.Group
   relay!: T.Mesh
   hardware = new Map<Level, Hardware>()
   private cullStage?: ReturnType<typeof stage>['cull']
@@ -518,7 +520,12 @@ export class View {
       sculpted?.traverse((obj) => {
         if (obj instanceof T.Mesh) obj.geometry = obj.geometry.clone()
       })
-      hw = new Hardware(g, sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()), this.relay)
+      hw = new Hardware(
+        g,
+        sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()),
+        this.relay,
+        g.level === 'ada' ? this.mirage : undefined,
+      )
       this.power.install(g, hw.root, hw.tunnelShell)
       this.hardware.set(g.level, hw)
       lightSurfaces(hw.root)
@@ -600,12 +607,20 @@ export class View {
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const assets = ['lane', 'guardians', 'shop', 'enemies', 'relay', 'firehawk', 'stingwing'].map((n) =>
-      loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'),
-    )
+    const assets = [
+      'lane',
+      'guardians',
+      'shop',
+      'enemies',
+      'relay',
+      'firehawk',
+      'stingwing',
+      'mirage',
+      'headgear',
+    ].map((n) => loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'))
     // Course signs are baked into textures when the first course is built.
     const display = document.fonts.load('italic 900 102px "Barlow Condensed"').catch(() => undefined)
-    const [[lane, bosses, shop, malware, relay, hawk, wasp]] = await Promise.all([
+    const [[lane, bosses, shop, malware, relay, hawk, wasp, mirage, headgear]] = await Promise.all([
       Promise.all(assets),
       display,
     ])
@@ -619,6 +634,7 @@ export class View {
     }
     this.firehawk = new Firehawk(this.scene, hawk.scene)
     this.wasp = new Stingwing(this.scene, wasp.scene)
+    this.mirage = mirage.scene
     this.guardians = bosses.scene
     this.relay = relay.scene.getObjectByName('Relay') as T.Mesh
     const sapphire = metal(0xffffff, 0.32, 0.18)
@@ -709,6 +725,7 @@ export class View {
     }
     batch(fixed)
     batch(ghostModel)
+    shop.scene.add(headgear.scene)
     this.wardrobe = wardrobe(
       shop.scene,
       model,
@@ -2271,6 +2288,14 @@ export class View {
     this.cullStage = art?.cull
     this.draw(lens, intro ? 0 : this.wallCamera.blur)
     this.camera.position.copy(steady)
+  }
+  private party?: ReturnType<typeof reunion>
+  dance(seconds: number) {
+    this.actors.pupil.emote(0, 1, 0, 0)
+    this.party ??= reunion(this.hull, this.actors.pupil, this.mirage.getObjectByName('Thread') as T.Mesh)
+    const { scene, camera } = this.party(this.camera.aspect, seconds, this.scene.environment)
+    this.bloom.post.uniforms.wallBlur.value = 0
+    this.bloom.draw(this.renderer, scene, camera)
   }
   finish(g: Game, elapsed: number, dt: number) {
     const s = g.course.terrain.find((q) => q.id === 'port')!

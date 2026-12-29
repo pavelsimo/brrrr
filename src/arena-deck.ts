@@ -178,7 +178,7 @@ export const accents = {
 }
 
 export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
-  const { color } = game.course
+  const color = game.level === 'ada' ? 0xff2444 : game.course.color
   const unlocked = new T.Color(mint)
   const trim = bright(color)
   const detail = bright(color, 0.48)
@@ -283,7 +283,12 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
     if (g.level === 'fermi' || g.level === 'tesla' || g.level === 'ada') {
       const q = b.socket
       const visible = b.active && b.act !== 2 && !b.charging && !b.switching && !b.defeated
-      uniforms.socket.value.set(q.x, q.z, Number(q.gather), visible ? (b.resting ? 0.54 : 1) : 0)
+      uniforms.socket.value.set(
+        q.x,
+        q.z,
+        Number(q.gather),
+        visible ? (b.sealed ? 0.38 : b.resting ? 0.54 : 1) : 0,
+      )
     }
     // The annular deck rises from under the car and meets it at the top.
     const dock = b.entered ? 1 : T.MathUtils.smoothstep(g.liftAge, liftTicks - 96, liftTicks - 18)
@@ -294,7 +299,7 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
     const unlock = reduced ? Number(b.clear) : T.MathUtils.smoothstep(victory, 0.37, 1)
     exit.visible = unlock > 0.72
     doors.forEach((door, i) => {
-      door.visible = !b.clear
+      door.visible = g.level !== 'ada' && !b.clear
       door.position.x = (i ? 1 : -1) * 8.7 * unlock
       door.position.z = 0.3 - deckRadius - 3.8 * unlock
     })

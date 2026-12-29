@@ -214,21 +214,26 @@ body:not(:has(#reduced:checked)) #shop .scanner {
   box-shadow: 0 3px #1786bc;
 }
 #looks {
-  grid-template-columns: repeat(5, 1fr);
-  margin-block: 20px 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-block: 16px 14px;
+  row-gap: 7px;
 }
 #looks button {
   gap: 0;
-  padding: 2px 4px 8px;
+  padding: 0 2px 5px;
   flex-direction: column;
   background: var(--glass);
   transform: skew(-5deg);
   border-bottom-width: 3px;
-  color: #bcd3ec;
-  font-size: 14px;
+  color: #ffd677;
+  font: 700 16px/1 var(--display);
+}
+#looks button.owned {
+  color: var(--mint);
 }
 #looks button img {
   width: 100%;
+  max-width: clamp(46px, 8vh, 80px);
   height: auto;
   aspect-ratio: 1;
   transform: skew(5deg);
@@ -328,6 +333,24 @@ body:not(:has(#reduced:checked)) #shop .scanner {
     gap: 9px;
   }
 }
+@media (min-width: 701px) and (max-height: 820px) {
+  .shopBody {
+    padding-block: 14px;
+  }
+  .shopBar {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+  #shopTitle {
+    font-size: 8vh;
+  }
+  #shop h2 {
+    margin-top: 16px;
+  }
+  #upgrades > div {
+    padding-block: 8px;
+  }
+}
 @media (max-width: 700px) {
   .shopBody {
     max-width: 470px;
@@ -362,7 +385,7 @@ body:not(:has(#reduced:checked)) #shop .scanner {
     margin: 14px 0 8px;
   }
   #looks button img {
-    max-width: 58px;
+    max-width: 48px;
   }
   #shop h2 {
     margin-top: 18px;
@@ -434,7 +457,7 @@ body:not(:has(#reduced:checked)) #shop .scanner {
     margin: 7px 0 5px;
   }
   #looks button img {
-    max-width: min(46px, 11vh);
+    max-width: min(38px, 8vh);
   }
   #shop small {
     margin-top: 1px;

@@ -42,7 +42,15 @@ export default defineConfig({
     chunkSizeWarningLimit: 850,
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] },
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /node_modules[\\/]three[\\/]/ },
+            {
+              name: 'arena',
+              test: /src[\\/](arena-deck|boss-view|mirage-view|reunion)\.ts$/,
+            },
+          ],
+        },
       },
     },
   },

@@ -12,11 +12,12 @@ node tests/touch.mjs
 node tests/offline.mjs
 node tests/course-cache.mjs
 GPU=1 REPLAY=1 npm run smoke
+GPU=1 MIRAGE=1 npm run smoke
 BROWSER=firefox npm run smoke
 npm run preview
 ```
 
-Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chromium uses software rendering. `REPLAY=1` adds sixteen route demonstrations, SM switching, reload checks, two- and three-block records, course bests and a rematch to the production smoke test. `CAPTURE=1` saves canvas samples under `test-results/`. Run `node tests/perf.mjs` for frame timing on an accelerated desktop.
+Set `GPU=1` on an accelerated Linux desktop with OpenGL. Without that flag Chromium uses software rendering. `REPLAY=1` adds sixteen route demonstrations, SM switching, reload checks, two- and three-block records, course bests and a rematch to the production smoke test. `MIRAGE=1` adds a keyboard replay from the start of Ada through the dance and results. `CAPTURE=1` saves canvas samples under `test-results/`. Run `node tests/perf.mjs` for frame timing on an accelerated desktop.
 
 Run `node tests/course-perf.mjs` to replay all twelve clears at 1920 × 1080 on an accelerated desktop. It measures course preparation including shader warm-up, the first draw, then two simulation ticks and one draw per sample. The replay runs without a refresh cap and excludes the HUD and audio. Compare the same course order on the same machine. The timings include CPU work and WebGL submission and can vary with shader caches.
 
@@ -103,7 +104,7 @@ A boss fight has three acts. `boss.act` is 1 for the signature fight, 2 for the 
 
 [Counterplay](src/counterplay.ts) schedules at most one marked shot per opening during Signature. Floor bursts run only while the boss rests. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 48-tick window, including against a flywheel. An amber rally cue extends it to 54 ticks. A miss locks the next press for 32 ticks after the window closes. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
 
-Rubin’s Helix is built in [boss-view.ts](src/boss-view.ts). [pulse-view.ts](src/pulse-view.ts) builds Short Circuit, Discord and Mirage. For the other eight bosses, the Blender scene contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
+[Guardians.blend](art/Guardians.blend) contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
 
 ## Editing a course flythrough
 
@@ -172,7 +173,7 @@ Run `node tests/pilot/hesitation.ts` for the slower companion check. It tries th
 | Pascal | 90.067 s | 32 |
 | Turing | 99.250 s | 32 |
 | Blackwell | 87.333 s | 32 |
-| Ada Lovelace | 87.667 s | 32 |
+| Ada Lovelace | 92.083 s | 32 |
 
 For alternate routes and dock choices, use the [full input logs](tests/pilot/routes.json) with [recording tests](tests/recordings.test.ts).
 
@@ -181,19 +182,23 @@ For alternate routes and dock choices, use the [full input logs](tests/pilot/rou
 | Runtime files | Source and terms |
 | --- | --- |
 | `public/shop.glb`, `public/shop/*.png` | Four crystal cuts and four robot accessories modeled and rendered with Baku and Blender 5.3 in [Shop.blend](art/Shop.blend). The game uses mesh names, local origins and face colors baked into vertex colors. |
-| `public/guardians.glb` | Eight original bosses modeled with Baku and Blender 5.3 in [Guardians.blend](art/Guardians.blend). |
+| `public/headgear.glb`, `public/shop/*.png` | Ten additional accessories and their thumbnails. Run `blender -b art/Shop.blend --python-exit-code 1 -P art/headgear.py` from the repository root. The script reuses the showroom lights and compresses the meshes with gltfpack. |
+| `public/mirage.glb` | [Mirage.blend](art/Mirage.blend) stages the vault and all three forms. [mirage.py](art/mirage.py) builds the scene and exports its reusable parts. |
+| `public/guardians.glb` | Guardian rigs including Mirage, modeled with Baku and Blender 5.3 in [Guardians.blend](art/Guardians.blend). |
 | `public/firehawk.glb` | Articulated raptor for the Ampere chase. Generated with [firehawk.py](art/firehawk.py) and compressed with Meshopt. |
 | `public/enemies.glb` | Six enemies modeled with Baku and Blender 5.3 in [Malware.blend](art/Malware.blend). |
 | `public/lane.glb` | Thread 07 model. The editable scene is [Lane-07.blend](art/Lane-07.blend). The client normalizes orientation and foot height. |
 | `public/hopper.glb` | Selected objects from [Experts.blend](art/Experts.blend), exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
 | `public/previews/*.webp` | Course camera views and transparent portraits rendered from the game’s Three.js scenes and character assets. |
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |
-| `public/music/*.ogg` | Twelve course themes and twelve boss themes, each a 24-bar stereo loop. [score.py](art/score.py) contains the compositions and synthesizer. |
+| `public/music/*.ogg` | Twelve course themes, twelve boss themes and the reunion dance, each a 24-bar stereo loop. [score.py](art/score.py) contains the compositions and synthesizer. |
 | Audio and sunrise | Synthesized effects and procedural pixel art. |
 | Fonts | Space Grotesk and Barlow Condensed from Fontsource, SIL Open Font License 1.1. |
 | Renderer and decoder | Three.js and meshoptimizer under MIT. Dependency and font notices ship in `public/licenses/`. |
 
-With music enabled, the game loads the selected course’s loop and its own `boss-<level>` loop. Entering the dome switches to the boss theme at its native tempo until the dome clears. Music and effects have separate gain controls. The AAC copies in `public/music/*.m4a` provide a fallback on browsers that cannot decode Ogg Vorbis.
+Run `blender -b --python-exit-code 1 -P art/mirage.py` from the repository root with Blender 5.3 and npx available. The script exports the vault parts before appending the Ada rig from Guardians.blend for the staged preview. Scrub to the markers at frames 1, 105 and 205 for Warden, Reflections and Eclipse. [mirage-view.ts](src/mirage-view.ts) animates the parts from live combat state.
+
+With music enabled, the game loads the selected course’s loop and its own `boss-<level>` loop. Entering the dome switches to the boss theme at its native tempo until the dome clears. Ada also loads `reunion` for the ending. [reunion.ts](src/reunion.ts) uses the playback clock to keep the dance at 120 BPM. Music and effects have separate gain controls. The AAC copies in `public/music/*.m4a` provide a fallback on browsers that cannot decode Ogg Vorbis.
 
 To render both formats, run `python art/score.py hopper boss-hopper` with NumPy, SciPy and FFmpeg with libvorbis and AAC installed. Omit the track names to render every score, including the original `boss` cue used in the trailer.
 

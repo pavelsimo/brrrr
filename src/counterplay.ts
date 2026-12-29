@@ -1,3 +1,4 @@
+import { reflectionInterval } from './mirage.ts'
 import { arenaPoint } from './arena.ts'
 import type { Boss } from './boss.ts'
 import type { Game } from './sim.ts'
@@ -58,7 +59,11 @@ export function plan(b: Boss, x: number, z: number) {
     case 'fermi':
       return cast(x, z, 2.6, 90)
     case 'ada':
-      return cast(x, z, 2.4, 102)
+      if (b.act === 2) {
+        const side = Math.floor(b.phase / reflectionInterval) % 2 ? 1 : -1
+        return cast(x, z, 3.5, 84, side * 7, 1.35, 8)
+      }
+      return cast(b.socket.x, b.socket.z, 3.25, 102 - b.hits * 9, 0, 1.2)
     case 'volta':
       return cast(x, z, 2.65, 92, x > 0 ? -3 : 3, 4)
     case 'ampere':

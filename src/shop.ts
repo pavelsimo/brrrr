@@ -7,6 +7,7 @@ const el = (id: string) => document.getElementById(id)!
 const image = (name: string) =>
   import.meta.env.BASE_URL + (name === 'Classic' ? 'previews/runner.webp' : 'shop/' + name + '.png')
 const gemIcon = '<img src="' + image('Azure') + '" alt="crystals">'
+const crystals = (amount: number) => amount.toLocaleString('en-US')
 const upgrades = {
   magnet: {
     title: 'Crystal magnet',
@@ -30,7 +31,8 @@ export function crystalShop(storage: Storage, onClose: () => void) {
   let selected: Outfit = 'Classic'
 
   function balance() {
-    for (const node of document.querySelectorAll('[data-balance]')) node.textContent = String(wallet.balance)
+    for (const node of document.querySelectorAll('[data-balance]'))
+      node.textContent = crystals(wallet.balance)
     el('wallet').setAttribute('aria-label', 'Crystal shop, ' + wallet.balance + ' crystals')
   }
   balance()
@@ -40,8 +42,11 @@ export function crystalShop(storage: Storage, onClose: () => void) {
     for (const look of styles) {
       const btn = el('look' + look)
       btn.setAttribute('aria-pressed', String(selected === look))
-      btn.querySelector('span')!.textContent =
-        wallet[who] === look ? 'Worn' : wallet.owned.includes(look) ? 'Owned' : String(outfits[look].price)
+      const unlocked = wallet.owned.includes(look)
+      btn.classList.toggle('owned', unlocked)
+      const status = wallet[who] === look ? 'Worn' : unlocked ? 'Owned' : crystals(outfits[look].price)
+      btn.querySelector('span')!.textContent = status
+      btn.setAttribute('aria-label', look + ', ' + status + (unlocked ? '' : ' crystals'))
     }
     const owned = wallet.owned.includes(selected)
     const equipped = wallet[who] === selected
@@ -52,10 +57,10 @@ export function crystalShop(storage: Storage, onClose: () => void) {
       : who === 'you'
         ? 'Thread 07'
         : 'Pack, 08 and 09'
-    equip.innerHTML = equipped ? 'Equipped' : owned ? 'Equip' : 'Buy ' + gemIcon + price
+    equip.innerHTML = equipped ? 'Equipped' : owned ? 'Equip' : 'Buy ' + gemIcon + crystals(price)
     equip.disabled = equipped || (!owned && price > wallet.balance)
     if (!owned && price > wallet.balance)
-      el('lookNote').textContent = 'Need ' + (price - wallet.balance) + ' more'
+      el('lookNote').textContent = 'Need ' + crystals(price - wallet.balance) + ' more'
     for (const key of Object.keys(upgrades) as Upgrade[]) {
       const level = wallet[key]
       const cost = prices[key][level]
@@ -147,15 +152,24 @@ export function crystalShop(storage: Storage, onClose: () => void) {
     e.preventDefault()
     close()
   }
-  function move(delta: number) {
+  function move(delta: number, vertical = false) {
     const items = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:enabled'))
     const i = items.indexOf(document.activeElement as HTMLButtonElement)
+    if (vertical && items[i]?.parentElement === el('looks')) {
+      const next = items[i + delta * 5]
+      if (next?.parentElement === el('looks')) return next.focus()
+      const edge = delta < 0 ? el(who) : items.find((item) => item.closest('.outfitAction, #upgrades'))
+      return (edge ?? el('closeShop')).focus()
+    }
     items[(i + items.length + delta) % items.length].focus()
   }
   dialog.onkeydown = (e) => {
     if (e.code.startsWith('Arrow')) {
       e.preventDefault()
-      move(e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? -1 : 1)
+      move(
+        e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? -1 : 1,
+        e.code === 'ArrowUp' || e.code === 'ArrowDown',
+      )
     } else if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault()
   }
   return {
@@ -169,8 +183,10 @@ export function crystalShop(storage: Storage, onClose: () => void) {
     },
     gamepad(pressed: (n: number) => boolean) {
       if (pressed(1) || pressed(9)) close()
-      else if (pressed(12) || pressed(14)) move(-1)
-      else if (pressed(13) || pressed(15)) move(1)
+      else if (pressed(12)) move(-1, true)
+      else if (pressed(13)) move(1, true)
+      else if (pressed(14)) move(-1)
+      else if (pressed(15)) move(1)
       else if (pressed(0) && document.activeElement instanceof HTMLButtonElement)
         document.activeElement.click()
     },

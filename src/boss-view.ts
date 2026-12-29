@@ -114,6 +114,12 @@ export function encounterArt(
           batch(floor)
         }
         const prism = add(parts, relay.clone())
+        const jewel = level === 'ada' ? (relay.material as T.MeshStandardMaterial).clone() : undefined
+        if (jewel) {
+          jewel.vertexColors = false
+          jewel.emissiveIntensity = 0.33
+          prism.material = jewel
+        }
         const glow = halo(parts, gold, 5, 0.46, 0, 0, 0)
         return (g, time, _, reduced) => {
           const b = g.boss
@@ -122,12 +128,12 @@ export function encounterArt(
           // Preview the next lane during the shield, but light the
           // target and fill its meter only while it can take a hit.
           const visible = !b.defeated && !b.switching
-          const ready = visible && !b.resting
+          const ready = visible && !b.resting && !b.sealed && !b.prismCharging
           light.color.setHex(color).multiplyScalar(ready ? 1.5 : 0.25)
           floor.visible = visible && b.lift < 0.13
           floor.position.set(x, 0.17 + b.elevation(x, z), -z)
           floor.rotation.y = piano || reduced ? 0 : time * 0.65
-          const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / 300
+          const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / b.prismDeadline
           mark(!piano && ready && b.lift < 0.13, x, -z, time, fill, false, 0.16 + b.elevation(x, z), color)
           prism.visible = glow.visible = ready && level === 'ada'
           prism.position.set(x, b.elevation(x, z) + (high ? 2.45 : 0.68), -z)
@@ -135,6 +141,10 @@ export function encounterArt(
           prism.rotation.y = reduced ? 0 : time * 1.7
           glow.position.copy(prism.position)
           glow.material.color.setHex(color)
+          if (jewel) {
+            jewel.color.setHex(color)
+            jewel.emissive.copy(jewel.color)
+          }
           if (!reduced)
             wings.forEach((wing, i) => {
               wing.rotation.z += (i ? 1 : -1) * 0.28 * Math.sin(time * 4 + fill * Math.PI)

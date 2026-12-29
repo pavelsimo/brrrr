@@ -1802,3 +1802,13 @@ body.brrrr:not(:has(dialog[open]))::before {
     sans-serif;
   text-transform: none;
 }
+#bossForm {
+  margin-left: 0.55em;
+  color: #ffcd8e;
+  font-size: 0.45em;
+  letter-spacing: 0.06em;
+}
+#boss:has(#bossForm:not([hidden])) {
+  width: clamp(155px, 26vw, 385px);
+  white-space: nowrap;
+}

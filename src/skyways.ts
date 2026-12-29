@@ -5,7 +5,7 @@ import * as T from 'three'
 import { prismPaint } from './city.ts'
 import { add, box, black, steel, copper, metal, bright, halo, drum, hoop, tau } from './geometry.ts'
 import { runout, section, type Slide } from './slides.ts'
-import { type Level, courses } from './levels.ts'
+import type { Game } from './sim.ts'
 
 // Strips share their sampling with collision and have continuous outside edges.
 export function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
@@ -67,9 +67,14 @@ export function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Materia
   }
 }
 
-export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Material, gold: T.Material) {
-  const c = courses[level],
-    length = c.finish + 24
+export function skyway(
+  { level, course: c, updrafts }: Game,
+  g: T.Group,
+  root: T.Group,
+  light: T.Material,
+  gold: T.Material,
+) {
+  const length = c.finish + 24
   const ice = level === 'kepler',
     forge = level === 'maxwell',
     climb = level === 'pascal'
@@ -206,6 +211,8 @@ export function skyway(level: Level, g: T.Group, root: T.Group, light: T.Materia
     if (intakeAt(level, 1, z) || intakeAt(level, -1, z)) continue
     // The Memory Wall is played from straight above.
     if (c.chases.some((q) => z > q.z - 4 && z < q.end + 8)) continue
+    // Turing's diagonal beams dip into the fan roofs. Include the protruding light strips.
+    if (level === 'turing' && updrafts.some(({ roof }) => Math.abs(z - roof.z) <= roof.d! / 2 + 2.5)) continue
     if (ice || level === 'turing') {
       const count = ice ? 6 : 4
       for (let i = 0; i < count; i++) {

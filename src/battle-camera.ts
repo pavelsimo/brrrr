@@ -19,9 +19,10 @@ export function battleCamera(
   // Dolly with the player, keeping the global axes aligned to the controls.
   // Leave room for the formation at the lip and for a launched player above it.
   const rear = Math.max(0, p.z + z - 3)
+  const mirage = g.level === 'ada'
   const wide = g.level === 'turing' || g.level === 'kepler' || g.level === 'blackwell'
   const machines = g.level === 'tesla' || g.level === 'maxwell' || g.level === 'rubin'
-  const giant = machines || g.hopper || g.level === 'kepler' || g.level === 'pascal'
+  const giant = mirage || machines || g.hopper || g.level === 'kepler' || g.level === 'pascal'
   const bull = g.level === 'maxwell'
   const charger = bull && b.act === 2 ? b.panic?.foes[0] : undefined
   // The bull's back can extend six units past the charge point.
@@ -107,10 +108,12 @@ export function battleCamera(
       ? 1
       : (machines ? 1.31 : 0.49) + 0.92 * press + 1.2 * close + 0.67 * highDive + 2.6 * sweep
     : 0
+  // Open the frame for the solar blades without shifting the controls.
+  const eclipse = mirage && b.act === 3 ? (still ? 1 : MathUtils.smoothstep(b.age - b.actAt, 0, 45)) : 0
   const position = new Vector3(
     x + shift + shoulder + 0.29 * pad - 3.75 * wind + press * across,
     y + height - 1.24 * flip - 3.7 * wind + press * 1.45,
-    -z + reach + spread - lock * 3.2 - wind * 2.45 + press * 1.3,
+    -z + 3.45 * eclipse + reach + spread - lock * 3.2 - wind * 2.45 + press * 1.3,
   )
   // Follow the power into the visor, then give the player the full
   // arena back before targeting begins. The moths perch farther forward.
@@ -151,12 +154,14 @@ export function battleCamera(
   const reaction = still
     ? 0
     : MathUtils.smoothstep(hit, -b.replyTicks, 14) * (1 - MathUtils.smoothstep(hit, 48, 105))
-  const room = (machines ? 3.46 : giant ? 2.93 : siege ? 1.24 : 0.55) + reaction * 1.14 + press * 0.56
+  const room =
+    (mirage ? 2.45 : machines ? 3.46 : giant ? 2.93 : siege ? 1.24 : 0.55) + reaction * 1.14 + press * 0.56
   const aim = new Vector3(
     x + shift * (0.6 + 0.28 * flank) + 0.36 * pad,
     y +
       3.32 +
       room +
+      eclipse * 0.74 +
       finish * 0.8 -
       duel * 0.05 +
       vault * 2.28 +
@@ -200,4 +205,12 @@ export function battleCamera(
   }
   camera.rotation.x -= impulse * 0.015
   camera.rotation.z = impulse * 0.017 * (b.impact.x < 0 ? -1 : 1)
+  if (mirage && opening && !portrait) {
+    // The lens starts at runway height. Hand back the entire playfield
+    // before input resumes, even when skipping the shot.
+    const blend = 1 - MathUtils.smoothstep(b.charge, 0.51, 0.94)
+    camera.position.lerp(new Vector3(x, y + 1.9, -z + 13 + 4 * b.charge), blend)
+    camera.rotation.x = MathUtils.lerp(camera.rotation.x, 0.092, blend)
+    camera.rotation.y *= 1 - blend
+  }
 }

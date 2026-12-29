@@ -21,7 +21,7 @@ const story: Record<Level, string> = {
   kepler: 'Follow the signal across the ice.',
   rubin: 'The signal splits here. Which one is real?',
   fermi: '08 hears a pattern under the static.',
-  maxwell: 'Mirage wants every city for his copies.',
+  maxwell: 'Mirage wants every city for her copies.',
   pascal: 'Find the transmitter above the lifts.',
   turing: 'The copies are decoys. 08 traced the original!',
   blackwell: 'One link left. Break the blackout.',

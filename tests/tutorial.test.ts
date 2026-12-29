@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
 import { Tutorial } from '../src/tutorial.ts'
+import { frames } from './routes.ts'
 
 test('real-time tutorial never freezes midair and teaches Gather, Warp Pop, and live stomp', () => {
   const g = new Game('hopper', { bossIntro: true })
@@ -82,3 +83,55 @@ for (const turn of [180, 195, 550]) {
     assert.equal(guide.stage, 'finish')
   })
 }
+
+function practice() {
+  const game = new Game('hopper', { bossIntro: true })
+  const guide = new Tutorial()
+  const run = (script: string) => {
+    for (const action of frames(script)) {
+      game.step(guide.input(action))
+      guide.update(game)
+      assert.equal(game.recoveries, 0)
+      assert.equal(game.lanes, game.awake)
+      assert.equal(game.fallen.length, 0)
+      if (game.practicingFormation) assert.ok(!game.landingVote?.risk)
+    }
+  }
+  run('220 w,90 a,430 w')
+  assert.equal(game.ground, 'bus')
+  return { game, guide, run }
+}
+
+test('one jump tap per gap clears the tutorial through the finish with all 32 threads', () => {
+  const { game, guide, run } = practice()
+  run('420 w')
+  assert.ok(game.p.z > 55)
+  run('24 g,1 gj,179 gt')
+  assert.equal(game.ground, 'link')
+  assert.equal(guide.stage, 'pop')
+  run('30,1 j,155 t')
+  assert.equal(game.warpPops, 1)
+  assert.equal(guide.stage, 'lift')
+  assert.equal(game.practicingFormation, false)
+  run('178 w,35 w,1 j,100 t,500 w')
+  assert.ok(game.finished)
+  assert.equal(game.lanes, 32)
+})
+
+test('jumping before Gather allows a late Pop on the second landing without a reset', () => {
+  const { game, guide, run } = practice()
+  run('1 j,420 wt')
+  assert.equal(game.ground, 'link')
+  assert.ok(game.p.z > 66)
+  run('1 j,180 wt')
+  assert.equal(game.ground, 'link2')
+  assert.equal(guide.prompt(false, 'Space', 'Shift')[1], 'Tap Shift')
+  run('40 g')
+  assert.equal(guide.prompt(false, 'Space', 'Shift', true)[2], 'Keep charging')
+  run('760 g')
+  assert.equal(game.coherence.popReady, true)
+  assert.equal(guide.prompt(false, 'Space', 'Shift', true, true)[1], 'Release Shift')
+  run('2')
+  assert.equal(guide.stage, 'lift')
+  assert.equal(game.warpPops, 1)
+})

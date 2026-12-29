@@ -1,3 +1,12 @@
+import {
+  arrival,
+  echoDelay,
+  reflectionInterval,
+  ringsPerPrism,
+  waveWidth,
+  waveOrigin,
+  wave,
+} from './mirage.ts'
 import { arenaPoint, arenaRadius } from './arena.ts'
 import { bevel, contour, travel, type Trail } from './arena-relief.ts'
 import { Flywheel, wheelParryTicks } from './flywheel.ts'
@@ -24,10 +33,10 @@ const guardians = {
   },
   ada: {
     name: 'Mirage',
-    opening: 'Jump into gold',
+    opening: 'Jump on amber',
     hp: 3,
     sides: 5,
-    tip: 'Jump into the floating gold prism. Gather on the ground for mint, then jump for gold again.',
+    tip: 'Time your jump or Gather with the prism blast. Dodge the copies. Jump or parry every red ring.',
   },
   rubin: {
     name: 'Helix',
@@ -227,7 +236,7 @@ export class Boss {
     this.volley.length = 0
     this.wheel = undefined
     this.phase = this.caught = this.launched = this.chargeTicks = this.crossed = 0
-    if (this.contactAge < 56) return
+    if (this.contactAge < (this.level === 'ada' ? 100 : 56)) return
     this.crewShield = g.lanes >= 8
     this.actAt = this.age
     this.echo.length = 0
@@ -327,11 +336,41 @@ export class Boss {
     this.lastParry = this.age
     g.emit('parry')
   }
+  get prismCharging() {
+    return this.level === 'ada' && this.act === 1 && this.phase < (this.volley[0]?.land ?? 0)
+  }
+  get waves() {
+    return this.level === 'ada' && this.act === 3 && !this.defeated ? (ringsPerPrism[this.hits] ?? 0) : 0
+  }
+  get sealed() {
+    return this.crossed < this.waves
+  }
+  private eclipse(g: Game, x: number, y: number, z: number) {
+    const { radius } = wave(this, this.crossed)
+    if (radius < 0 || Math.hypot(x, z - waveOrigin) > radius + waveWidth) return
+    if (this.deflecting) this.parry(g)
+    else if (y - this.elevation(x, z) >= 0.85) {
+      this.lastEvade = this.age
+      g.emit('evade')
+    } else {
+      this.hurt(g)
+      // A shield buys one crossing. A miss restarts only this prism.
+      if (this.lastDamage === this.age && !g.armored && !g.clone) {
+        this.retry()
+        return
+      }
+    }
+    this.crossed++
+  }
   private barrage(g: Game, x: number, y: number, z: number) {
     this.arm(g)
     if (this.act === 3) return
     // Ampere's ram has no time limit. Other openings reset on a hit or miss.
-    if (this.phase === 1 || (this.level === 'ampere' && this.phase % 216 === 1)) {
+    const reflections = this.level === 'ada' && this.act === 2
+    const cast = reflections
+      ? this.phase % reflectionInterval === 55
+      : this.phase === 1 || (this.level === 'ampere' && this.phase % 216 === 1)
+    if (cast) {
       this.volley.length = 0
       plan(this, x, z)
     }
@@ -563,14 +602,17 @@ export class Boss {
     const arc = Math.sin(u * Math.PI)
     return { x: 6 * (i - 1 + (to - i) * (0.5 - 0.5 * Math.cos(u * Math.PI))), z: 1 + 3 * (i - 1) * arc }
   }
-  // The target stays put after a miss. Only a hit advances the phrase.
+  // Leave time after the last wave to reach a moving prism.
+  get prismDeadline() {
+    return this.waves ? 295 + (this.waves - 1) * echoDelay : 300
+  }
   get socket() {
     if (this.level === 'ada' && this.act === 3) {
       // Keep the full mint/gold sequence for the last guardian, now
       // crossing the room diagonally on moving targets.
       const high = this.hits !== 1
-      const x = ([5, -6, 4][this.hits] ?? 0) + 1.85 * Math.sin(this.phase / 63)
-      const z = ([-6, 2, -4][this.hits] ?? 0) + 1.4 * Math.sin(this.phase / 80)
+      const x = ([5, -6, 4][this.hits] ?? 0) + 2.6 * Math.sin(this.phase / 45)
+      const z = ([-6, 2, -4][this.hits] ?? 0) + 1.8 * Math.sin(this.phase / 57)
       return { x, z, high, gather: !high }
     }
     if (this.level === 'fermi' && this.act === 3) {
@@ -694,7 +736,10 @@ export class Boss {
       g.encounters.activate(g, 'mega')
     if (this.floored) this.ground(g, x, y, z)
     if (this.act === 2) {
-      this.arm(g)
+      if (this.level === 'ada') {
+        this.phase++
+        this.barrage(g, x, y, z)
+      } else this.arm(g)
       this.panic!.step(this, g, x, y, z)
       return
     }
@@ -713,6 +758,13 @@ export class Boss {
       case 'tesla':
       case 'fermi':
       case 'ada': {
+        // Warden detonates the prism before it can score, even if 07
+        // was in position during the shield. A timed counter scores on impact.
+        if (this.prismCharging) break
+        if (this.sealed) {
+          this.eclipse(g, x, y, z)
+          if (this.sealed) break
+        }
         const q = this.socket
         const inside = distance(x, z, q) <= socketRadius
         const folded = g.tight > 0.7 && !!g.ground
@@ -727,7 +779,7 @@ export class Boss {
                 : folded
         if (inside && hit) this.strike(g, q.x, q.z, q.high ? 2.4 : 0.6)
         // Restart the volley between attempts, never midway through a socket charge.
-        else if (t >= 300 && !this.chargeTicks) this.retry()
+        else if (t >= this.prismDeadline && !this.chargeTicks) this.retry()
         break
       }
       case 'rubin': {
@@ -1017,7 +1069,55 @@ export class Boss {
       const action = this.level === 'ampere' && !g.mega ? 'Grab Thread Block' : 'Dodge the floor'
       return hint('Shield up', action, (this.restUntil - this.age) / restTicks)
     }
+    if (this.prismCharging) {
+      const shot = this.volley[0]
+      const now = shot.land - t <= parryTicks
+      const high = this.socket.high
+      return hint(
+        high ? 'Gold blast' : 'Mint blast',
+        !now
+          ? 'Wait for amber'
+          : high
+            ? 'Jump into gold'
+            : this.covers(shot)
+              ? 'Stay gathered'
+              : 'Tap Gather now!',
+        (t - shot.start) / (shot.land - shot.start),
+        now,
+      )
+    }
+    if (this.sealed) {
+      const remaining = arrival(this, g.p.x - this.center.x, g.p.z - this.center.z)
+      const now = remaining < parryTicks
+      const covered = this.age - this.press + Math.ceil(remaining) < this.guardTicks
+      return hint(
+        'Eclipse ring · ' + (this.crossed + 1) + ' / ' + this.waves,
+        now
+          ? covered
+            ? 'Parry ready'
+            : this.deflecting || this.recharging
+              ? 'Jump now!'
+              : 'Jump or tap Gather'
+          : 'Watch the red ring',
+        1 - remaining / 160,
+        now,
+      )
+    }
     if (this.act === 2) {
+      const shot = this.volley[0]
+      if (
+        shot &&
+        shot.land > t &&
+        shot.land - t <= parryTicks &&
+        hazard(this, g, shot, g.p.x - this.center.x, g.p.z - this.center.z)
+      ) {
+        return hint(
+          'Mirror shot',
+          this.covers(shot) ? 'Parry ready' : 'Jump or tap Gather',
+          1 - (shot.land - t) / parryTicks,
+          true,
+        )
+      }
       const [label, action, warning] = this.panic!.hint(this, g)
       return hint(label, action, this.panic!.progress / 3, warning)
     }
@@ -1064,8 +1164,8 @@ export class Boss {
         return hint('Gold key', g.ground ? 'Spread and sprint through' : 'Land running on gold', t / 300)
       case 'ada':
         return this.socket.high
-          ? hint('High prism', 'Jump into gold', t / 300)
-          : hint('Mint prism', 'Gather on the ground', t / 300)
+          ? hint('High prism', 'Jump into gold', t / this.prismDeadline)
+          : hint('Mint prism', 'Gather on the ground', t / this.prismDeadline)
       case 'rubin': {
         const { high, z } = this.hoop
         // Half a second to react and rise, including the stationary windup

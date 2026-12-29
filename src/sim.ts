@@ -25,6 +25,7 @@ import { Encounters } from './encounters.ts'
 import {
   HZ,
   speed,
+  gravity,
   jump,
   boost,
   spin,
@@ -155,6 +156,7 @@ export class Game {
   private braking = false
   private brake = 0
   gathering = false
+  practicingFormation = false
   get autoGather() {
     const ride = this.ride
     const landing = ride?.kind === 'downdraft' && ride.start + ride.duration - this.tick <= 20
@@ -455,12 +457,28 @@ export class Game {
       !!this.course.slides?.some((q) => q.z <= z && z <= q.end && level(section(q, z)))
     )
   }
+  // Pascal's lifts can be almost level or a full storey apart. Estimate
+  // the next lip near the apex and give a forward climb just enough lift.
+  private climbSpeed() {
+    if (this.level !== 'pascal' || this.steering.z < 0.4) return jump
+    const from = /^(piston|ledge)([0-9]+)$/.exec(this.lastGround)
+    if (!from) return jump
+    const i = Number(from[2])
+    const next =
+      from[1] === 'piston' && i % 3 === 2
+        ? this.course.terrain.find((s) => s.id === (i === 11 ? 'dispatch' : 'ledge' + i))
+        : this.liftsAt(this.tick + Math.round(0.55 * HZ))[i + 1]
+    if (!next) return jump
+    // Allow room to clear the rim, but never boost above a single step.
+    const rise = Math.max(0, Math.min(5.8, next.y - this.p.y + 0.7))
+    return Math.max(jump, Math.sqrt(2 * gravity * rise))
+  }
   // The HBM pads are about half a running jump apart. Ease off as we
   // approach the next center, leaving room to steer within the landing.
   private steerAir(p: Point, v: Point, speed: number) {
     if (Number.isFinite(this.takeoff) && this.level === 'pascal' && /^(piston|ledge)/.test(this.lastGround))
       // A ledge sits closer to its piston than the pistons do to each other.
-      speed = Math.min(this.lastGround.startsWith('ledge') ? 6.5 : 9, speed)
+      speed = Math.min(this.lastGround.startsWith('ledge') ? 10.5 : 11.5, speed)
     if (Number.isFinite(this.takeoff) && this.level === 'kepler' && this.lastGround.startsWith('slide'))
       speed = Math.max(speed, this.iceExit)
     const pad = this.stackTarget
@@ -578,6 +596,7 @@ export class Game {
         let exposed = this.shared + landingCap
         if (
           !armored &&
+          !this.practicingFormation &&
           (v.y < -4.5 || hit.id.startsWith('uniform')) &&
           hit.id !== 'dome' &&
           hit.id !== 'elevator' &&
@@ -682,7 +701,7 @@ export class Game {
       !this.boss.active
         ? this.p.z
         : undefined
-    this.v.y = power
+    this.v.y = power === jump ? this.climbSpeed() : power
     this.emit(power === jump ? 'jump' : 'spring')
   }
   // Every hit takes threads the same way and never the last one. They land
@@ -699,7 +718,7 @@ export class Game {
     return n
   }
   checkFormation(supports: (x: number) => boolean) {
-    if (this.armored) return
+    if (this.armored || this.practicingFormation) return
     let lost = 0,
       saved = 0
     for (let i = 1; i < this.lanes; i++) {
@@ -793,10 +812,11 @@ export class Game {
     this.tick++
     if (this.fallen.length) this.fallen = this.fallen.filter((q) => this.tick - q.tick < 90)
     const wasReady = this.coherence.popReady
-    const thermal = this.coherence.step(
-      this.drainingCoherence,
-      gatherReleased && !automatic && !this.ascending,
-    )
+    // Let players read the tutorial prompt at full charge without overheating.
+    const thermal =
+      this.practicingFormation && wasReady && this.drainingCoherence
+        ? false
+        : this.coherence.step(this.drainingCoherence, gatherReleased && !automatic && !this.ascending)
     if (!wasReady && this.coherence.popReady && this.drainingCoherence) this.emit('popReady')
     if (thermal === 'pop') {
       this.warpPopUntil = this.tick + Math.round(1.15 * HZ)
@@ -1041,8 +1061,6 @@ export class Game {
     }
     if (this.buffer && this.coyote) {
       this.launch(jump)
-      // Hydraulic decks add enough lift to climb even near the bottom of a stroke.
-      if (this.level === 'pascal' && /^(piston|ledge)/.test(this.lastGround)) v.y = 25
       const pad = this.hopper && stackJumps.get(this.lastGround)
       if (pad && stackDirection(pad, dir) > 0.45) this.stackTarget = pad
     }

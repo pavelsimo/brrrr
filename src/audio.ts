@@ -2,7 +2,7 @@ import type { Game, Signal } from './sim.ts'
 import type { Level } from './levels.ts'
 import { airBuffer, raceAudio } from './race-audio.ts'
 
-type Track = Level | 'boss'
+type Track = Level | 'boss' | 'reunion'
 // MIDI roots in art/score.py. Dome scores are written six semitones below their courses.
 const tonic: Record<Track, number> = {
   hopper: 60,
@@ -18,6 +18,7 @@ const tonic: Record<Track, number> = {
   fermi: 65,
   ada: 63,
   boss: 55,
+  reunion: 63,
 }
 export function chime(track: Track, degree: number, level?: Level) {
   const root = track === 'boss' && level ? tonic[level] - 6 : tonic[track]
@@ -47,7 +48,12 @@ export class Audio {
   private track?: Track
   private buffers = new Map<Track, AudioBuffer>()
   private request?: AbortController
-  private music?: { source: AudioBufferSourceNode; volume: GainNode; filter: BiquadFilterNode }
+  private music?: {
+    started: number
+    source: AudioBufferSourceNode
+    volume: GainNode
+    filter: BiquadFilterNode
+  }
   private air?: AudioBuffer
   private movement?: ReturnType<typeof raceAudio>
 
@@ -133,7 +139,7 @@ export class Audio {
 
   soundtrack(game?: Game) {
     const level = game?.level
-    const track = game?.boss.active ? 'boss' : level
+    const track = game?.finished && level === 'ada' ? 'reunion' : game?.boss.active ? 'boss' : level
     const changed = level !== undefined && level !== this.level
     if (changed) {
       this.request?.abort()
@@ -149,7 +155,7 @@ export class Audio {
   private loadMusic() {
     const { ctx, level } = this
     if (!ctx || !level) return
-    // Keep just the current course and its battle loop ready for the dome.
+    // Preload the ending alongside Ada so it can start on the cut.
     const { signal } = (this.request = new AbortController())
     const load = async (track: Track) => {
       if (this.buffers.has(track)) return
@@ -174,6 +180,7 @@ export class Audio {
     }
     void load(level)
     void load('boss')
+    if (level === 'ada') void load('reunion')
   }
 
   private switchMusic() {
@@ -199,8 +206,13 @@ export class Audio {
     filter.frequency.value = 18000
     filter.Q.value = -3
     source.connect(filter).connect(volume).connect(master)
-    source.start(ctx.currentTime + (track === 'boss' ? 0.24 : 0))
-    this.music = { source, volume, filter }
+    const started = ctx.currentTime + (track === 'boss' ? 0.24 : 0)
+    source.start(started)
+    this.music = { started, source, volume, filter }
+  }
+  get danceTime() {
+    if (this.track === 'reunion' && this.music && this.ctx?.state === 'running')
+      return this.ctx.currentTime - this.music.started
   }
 
   tone(

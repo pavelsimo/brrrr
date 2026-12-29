@@ -336,8 +336,9 @@ function ascent(): Course {
     locks: [],
     lifts: (t) =>
       towers.map((p, i) => {
-        // Snappier piston rhythm (~1.25s half-stroke) so climbers flow continuously without stalling.
-        const phase = ((t - 260 - i * 225 - Math.floor(i / 3) * 95) * Math.PI) / 150
+        // Within each stack, the next lift follows about one jump behind.
+        // Keep the entry lift on its original rhythm at each checkpoint.
+        const phase = ((t - 260 - (i % 3) * 75 - Math.floor(i / 3) * 170) * Math.PI) / 150
         return { ...p, y: p.y + stroke * 0.5 * (1 - Math.cos(phase)) }
       }),
   }

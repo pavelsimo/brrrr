@@ -105,7 +105,7 @@ const stations: Record<Level, Intake[]> = {
   turing: [
     [53, 24, 9],
     [145, 18, -10],
-    [434, 10, 11],
+    [421, 10, 11], // Keep the angled housing behind the bank3 fan roof.
     [536, 3, -8],
     [643, 1, 9],
     [754, 1, -10],

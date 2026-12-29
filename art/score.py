@@ -219,6 +219,11 @@ def battle(bpm, root, voice, chords, bass, kick, snare, hats, call, reply):
 
 
 SCORES.update({
+    # All Together. 120 BPM keeps each hop on a half-second beat.
+    "reunion": battle(120, 63, "pluck", "0354 3140",
+        "0--. 4.7. .0-4 .70.", "x... x... x..x x...", ".... x... .... x..x", "x.xx ..x. x.x. ..xx",
+        "7--. 4.57 9--7 ..4. / 5-7. a--. 9.75 ..3. / 2.4. 57.9 c--- 9.7. / 8--. 68.6 4--- ..45",
+        "a--9 7..5 3.57 a-.. / 8-.5 3.15 8--a .9.8 / 6-8. b--8 6.4. 2.46 / 7--- 9.4. 7--- ...."),
     # Alternating capacitor discharges
     "boss-tesla": battle(152, 54, "pulse", "5153 2045",
         "00.7 ..40 -..7 .4.7", "x... ..x. x..x ..x.", ".... x... .... x...", "x.x. x.xx ..x. x.xx",

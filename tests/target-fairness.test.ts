@@ -57,8 +57,10 @@ test('one thread can finish each socket sequence using ordinary controls after a
         const q = b.socket
         const dx = b.center.x + q.x - g.p.x
         const dz = b.center.z + q.z - g.p.z
-        const jump = !b.resting && q.high && Math.hypot(dx, dz) < 4 && !!g.ground
-        const move = b.resting ? {} : { x: steer(dx), z: steer(dz), gather: q.gather }
+        // Tap Gather on the amber ring cue, then follow the prism cue.
+        const gather = b.sealed ? b.cue(g).warning : q.gather
+        const jump = !b.resting && !b.sealed && q.high && Math.hypot(dx, dz) < 4 && !!g.ground
+        const move = b.resting ? {} : { x: steer(dx), z: steer(dz), gather }
         for (let j = 0; j < HZ / 5; j++) g.step({ ...move, jump: jump && !j, jumpHeld: jump })
       }
       assert.equal(b.hits, b.spec.hp, `${level} act ${act}`)
