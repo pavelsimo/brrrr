@@ -580,7 +580,9 @@ try {
       down = cmd
       let remaining = parseInt(part)
       while (remaining > 0) {
-        const n = Math.min(remaining, capture ? 16 : Infinity, (checks[0] ?? Infinity) - tick)
+        // Check for a reveal after each frame. A long held input can span
+        // the start and midpoint before the browser reports charging.
+        const n = Math.min(remaining, capture ? 16 : 30, (checks[0] ?? Infinity) - tick)
         tick += n
         remaining -= n
         const { charging, bytes } = await target.evaluate(
