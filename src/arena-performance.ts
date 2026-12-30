@@ -173,7 +173,7 @@ export function performanceRig(
       // ice, then brakes with her feet. A torn fan makes her list and
       // compensate with a much deeper stroke of the surviving wing.
       const far = rise(b.center.z - g.p.z, 4, 13)
-      const cycle = t % 216
+      const cycle = t % b.iceInterval
       const fold = Math.max(load, still ? 0 : pulse(cycle, 0, 14, 17, 40))
       const rake = Math.max(slam, still ? 0 : pulse(cycle, 16, 39, 50, 104))
       const beat = Math.sin(time * (bare ? 8 : 5.7)) * (1 - fold) * (1 - rake)

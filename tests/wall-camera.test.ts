@@ -143,8 +143,8 @@ test('very late entries skip the reveal and the close Wall widens the chase view
   assert.equal(wall.blur, 0)
 })
 
-test('all three exit shots last 1.3 seconds and release the camera on the same safe deck', () => {
-  for (const level of ['tesla', 'ampere', 'rubin', 'ada'] as const) {
+test('all seven exit shots last 1.3 seconds and release the camera on the same safe deck', () => {
+  for (const level of ['tesla', 'ampere', 'rubin', 'maxwell', 'turing', 'blackwell', 'ada'] as const) {
     for (const fps of [10, 30, 60, 120]) {
       const { g, run } = enter(level)
       const base = new PerspectiveCamera()

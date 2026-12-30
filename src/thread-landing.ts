@@ -74,7 +74,7 @@ export class ThreadLandings {
       return
     }
     this.slides = g.course.slides
-    this.collect(g, g.course.terrain)
+    this.collect(g, g.terrain)
     this.collect(g, g.moving)
     this.collect(g, g.lifts)
   }

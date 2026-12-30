@@ -1,4 +1,6 @@
 import { HZ, gravity, jump, on, roofs, speed, tileSpeed, type Point, type Surface } from './course.ts'
+import { orbitStep } from './orbit.ts'
+import { maxSwingStep } from './crane.ts'
 import type { Power } from './levels.ts'
 
 const dt = 1 / HZ
@@ -94,9 +96,9 @@ export function contact(
 ) {
   let hit: Surface | undefined
   // A contact lies between the two positions, plus the rim margin and
-  // at most one tick of conveyor travel. Reject distant decks before
+  // at most one tick of deck travel. Reject distant decks before
   // looking up their previous pose or interpolating a crossing.
-  const span = Math.abs(p.z - before.z) + 0.28 + tileSpeed * dt
+  const span = Math.abs(p.z - before.z) + 0.28 + (pascal ? maxSwingStep : Math.max(orbitStep, tileSpeed * dt))
   for (const s of tops) {
     if (p.y > s.y || (hit && hit.y >= s.y)) continue
     if (Math.abs(s.z - p.z) > span + (s.d ? s.d / 2 : s.r)) continue
@@ -119,7 +121,10 @@ export function contact(
     const t = Math.max(0, startGap / fall)
     const q = { x: before.x + (p.x - before.x) * t, z: before.z + (p.z - before.z) * t, y: s.y }
     if (s.id.startsWith('tile')) q.z += tileSpeed * dt * (1 - t)
-    if (index !== -1 && index !== lift) q.x += (s.x - prev.x) * (1 - t)
+    if (index !== -1 && index !== lift) {
+      q.x += (s.x - prev.x) * (1 - t)
+      q.z += (s.z - prev.z) * (1 - t)
+    }
     if (on(q, s) ? crossed : nearLip && on(p, s)) hit = s
   }
   if (grounded)

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
+import { musicFile } from '../src/audio.ts'
 import { cities, neighbor } from '../src/flight.ts'
 import { Game } from '../src/sim.ts'
-import { levels } from '../src/levels.ts'
+import { courses, levels } from '../src/levels.ts'
 import { spacing } from '../src/warp-split.ts'
 
 test('the city grid has reciprocal directions and one winding progression path', () => {
@@ -30,11 +31,15 @@ test('the city grid has reciprocal directions and one winding progression path',
   assert.equal(neighbor(6, 0, -1), 9)
 })
 
-test('every boss has an independent loop and a fallback', () => {
+test('all seven pursuits share one loop and fallback while bosses keep their own', () => {
+  const chases = levels.filter((level) => courses[level].chases.length)
+  assert.equal(chases.length, 7)
+  for (const level of chases) assert.equal(musicFile('chase', level), 'chase')
+  const tracks = [...levels.map((level) => musicFile('boss', level)), 'chase']
   for (const format of ['ogg', 'm4a']) {
     const sizes = new Set()
-    for (const level of levels) {
-      const file = readFileSync(new URL('../public/music/boss-' + level + '.' + format, import.meta.url))
+    for (const track of tracks) {
+      const file = readFileSync(new URL('../public/music/' + track + '.' + format, import.meta.url))
       assert.ok(file.length > 100000)
       assert.equal(
         format === 'ogg' ? file.toString('ascii', 0, 4) : file.toString('ascii', 4, 8),
@@ -42,7 +47,7 @@ test('every boss has an independent loop and a fallback', () => {
       )
       sizes.add(file.length)
     }
-    assert.equal(sizes.size, levels.length)
+    assert.equal(sizes.size, tracks.length)
   }
 })
 

@@ -77,12 +77,14 @@ export class Sparks {
   }
   fire(event: string, value: number, time: number, position: T.Vector3) {
     if (event === 'recover') this.start = -1
-    const boost = event === 'coalesce' || event === 'warpPop' || event === 'parry'
+    const boost = event === 'coalesce' || event === 'warpPop' || event === 'parry' || event === 'railBoost'
     const hit = event === 'loss' || event === 'hit' || event === 'overheat'
     if (!boost && !hit && event !== 'crystal') return
     this.start = time
     this.mesh.position.copy(position).y += boost ? 0.37 : 0.92
-    this.uniforms.tint.value.setHex(boost ? 0x61ffdc : hit ? 0xff4821 : gems[value].color)
+    this.uniforms.tint.value.setHex(
+      event === 'railBoost' ? 0xffbc28 : boost ? 0x61ffdc : hit ? 0xff4821 : gems[value].color,
+    )
     this.uniforms.spread.value = boost ? 1.65 : hit ? 1.15 : 0.86
     this.uniforms.thrust.value = boost ? 3 : hit ? 0 : 6
     this.uniforms.pickup.value = Number(event === 'crystal')

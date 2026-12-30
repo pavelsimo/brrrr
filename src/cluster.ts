@@ -14,18 +14,18 @@ const number = (i: number) => String(i + 1).padStart(2, '0')
 const last = levels.length - 1
 
 const story: Record<Level, string> = {
-  tesla: 'Mirage is erasing our cities. Wake the threads!',
+  tesla: 'Mirage trapped our crews. Wake the threads!',
   hopper: 'Mirage locked the switchyard. Break through!',
   volta: 'The coils still have power. Light the next city.',
-  ampere: '08 found the erase signal in the memory channel.',
+  ampere: '08 traced the beam to the memory channel.',
   kepler: 'Follow the signal across the ice.',
   rubin: 'The signal splits here. Which one is real?',
   fermi: '08 hears a pattern under the static.',
-  maxwell: 'Mirage wants every city for her copies.',
+  maxwell: 'Mirage wants every city for his copies.',
   pascal: 'Find the transmitter above the lifts.',
   turing: 'The copies are decoys. 08 traced the original!',
   blackwell: 'One link left. Break the blackout.',
-  ada: 'Shatter Mirage’s prisms to stop the wipe.',
+  ada: 'Shatter Mirage’s prisms to free the captives.',
 }
 
 export function clusterMap(

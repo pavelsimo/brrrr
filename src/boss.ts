@@ -14,7 +14,7 @@ import { counterNames, hazard, parryTicks, plan, whiffTicks, type Volley } from 
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
-import { Panic, floorState, hot } from './panic.ts'
+import { Panic, clearSummons, floorState, hot, summon } from './panic.ts'
 
 const guardians = {
   tesla: {
@@ -50,7 +50,7 @@ const guardians = {
     opening: 'Stomp the open eye',
     hp: 3,
     sides: 6,
-    tip: 'Dodge the slam. Run onto a gold spring to stomp the cyan eye. Avoid the claws and shell.',
+    tip: 'Jump straight up as Deadlock dives. Aim for cyan. Missed? Run onto a gold spring for an automatic stomp.',
   },
   volta: {
     name: 'Arc Flash',
@@ -78,7 +78,7 @@ const guardians = {
     opening: 'Gather for blue ice',
     hp: 3,
     sides: 5,
-    tip: 'Gather and skate through the blue crystals. Jump red shards or tap Gather at contact to shatter them.',
+    tip: 'Gather and skate through blue crystals to clear guards. Dodge Icefall or tap Gather when the circle turns amber.',
   },
   maxwell: {
     name: 'Overheat',
@@ -120,6 +120,9 @@ export const fists = [
 ]
 export const socketRadius = 2.45
 export const socketCharge = 30
+export const eyeRadius = 1.85
+export const eyeHeight = 1.75
+export const eyeClose = 324
 const hoopDepth = 0.65
 const hoopZ = (t: number) => 7 - Math.max(0, t - 90) * 0.1
 export const beamStart = 54
@@ -352,10 +355,11 @@ export class Boss {
     else if (y - this.elevation(x, z) >= 0.85) {
       this.lastEvade = this.age
       g.emit('evade')
-    } else {
+    } else if (!this.block(g)) {
+      // A fast approach or a retry at the rim can beat the damage cooldown.
+      // Keep that protection, but require a real defense for each crossing.
       this.hurt(g)
-      // A shield buys one crossing. A miss restarts only this prism.
-      if (this.lastDamage === this.age && !g.armored && !g.clone) {
+      if (!g.armored && !g.clone) {
         this.retry()
         return
       }
@@ -364,15 +368,18 @@ export class Boss {
   }
   private barrage(g: Game, x: number, y: number, z: number) {
     this.arm(g)
-    if (this.act === 3) return
-    // Ampere's ram has no time limit. Other openings reset on a hit or miss.
+    const ice = this.level === 'kepler'
+    if (this.act === 3 && this.level !== 'volta' && this.level !== 'ampere' && !ice) return
+    // Rams and crystal chases have no timeout. Keep firing until the hit.
     const reflections = this.level === 'ada' && this.act === 2
     const cast = reflections
       ? this.phase % reflectionInterval === 55
-      : this.phase === 1 || (this.level === 'ampere' && this.phase % 216 === 1)
+      : this.phase === 1 ||
+        (this.level === 'ampere' && this.phase % 216 === 1) ||
+        (ice && this.phase % this.iceInterval === 1)
     if (cast) {
       this.volley.length = 0
-      plan(this, x, z)
+      plan(this, x, z, g.v)
     }
     for (const shot of this.volley) {
       const left = shot.land - this.phase
@@ -470,6 +477,27 @@ export class Boss {
   get slam() {
     return this.aim
   }
+  // Use the same contact test for the live hit and the held-input sight.
+  // Deadlock needs descending feet. Stack Overflow takes a forward hit.
+  eyeContact(x: number, y: number, z: number, vy: number, ahead = 0) {
+    if (this.level === 'pascal')
+      return (
+        !!this.launched &&
+        this.launchAge + ahead < 130 &&
+        Math.abs(x - this.piston.x) < 2.1 &&
+        z >= 2.6 &&
+        y > 3.8
+      )
+    const t = this.phase + ahead
+    return (
+      t >= this.slamTick &&
+      t <= eyeClose &&
+      vy < 0 &&
+      y <= eyeHeight &&
+      y > 1.55 &&
+      distance(x, z, this.slam) < eyeRadius
+    )
+  }
   // Place springs clear of the claws, including when a dive hugs the rim.
   // Start retracting in time for the last bounce to reach the open eye.
   private touchingShell = false
@@ -560,6 +588,9 @@ export class Boss {
   }
   get launchAge() {
     return this.age - this.launched
+  }
+  get iceInterval() {
+    return this.act === 3 ? 138 : 180
   }
   crystal(i: number, age = this.age) {
     const a = age * 0.0045 + (i * Math.PI) / 3
@@ -856,10 +887,10 @@ export class Boss {
           break
         }
         // The face lies flat after a slam. Only descending feet can hit the lens.
-        if (t >= impact && t <= 324 && d < 1.85 && g.v.y < 0 && y <= 1.75 && y > 1.55) {
+        if (this.eyeContact(x, y, z, g.v.y)) {
           this.strike(g, this.slam.x, this.slam.z, y)
           g.launch(9)
-        } else if (t >= impact && t <= 324 && y < 1.53 && !(y >= 0.85 && g.v.y > 0 && d < 1.85)) {
+        } else if (t >= impact && t <= eyeClose && y < 1.53 && !(y >= 0.85 && g.v.y > 0 && d < eyeRadius)) {
           // A grounded shell and two lower claws leave a clear path over the lens.
           for (const side of [0, -1, 1]) {
             if (side && y > 1) continue
@@ -934,6 +965,10 @@ export class Boss {
         }
         break
       case 'kepler':
+        // Teach Icefall alone, then guard each new opening once. A quick
+        // skater can break the crystal before the guard finishes winding up.
+        if (t === 1 && this.hits)
+          summon(this, g, [this.act === 3 || this.hits === 1 ? 'interrupt' : 'scoreboard'])
         for (let i = 0; i < 6; i++) {
           const q = this.crystal(i)
           if (this.broken.has(i) || distance(x, z, q) > 1.55 || y > 1.2) continue
@@ -945,7 +980,9 @@ export class Boss {
           } else if (t >= iceTicks && g.tight > 0.55 && speed > 7) {
             this.broken.add(i)
             g.emit('crystal', 0)
+            clearSummons(this, g)
             this.strike(g, q.x, q.z)
+            break
           }
         }
         break
@@ -962,7 +999,7 @@ export class Boss {
             g.flight = 33
             g.launch(21)
           }
-          if (this.launched && Math.abs(x - this.piston.x) < 2.1 && z >= 2.6 && y > 3.8) {
+          if (this.eyeContact(x, y, z, g.v.y)) {
             this.strike(g, x, z, y)
             g.v.z = -8
             g.flight = 20
@@ -1040,7 +1077,10 @@ export class Boss {
         progress: floor.warn,
         warning: true,
       }
-    if (this.recharging && /tap Gather/i.test(cue.action)) cue.action = 'Too early · Dodge!'
+    // A guard that covers the strike already has a ready cue. An earlier
+    // press can't be replaced while its window is open or recharging.
+    if ((this.deflecting || this.recharging) && /tap Gather/i.test(cue.action))
+      cue.action = 'Too early · Dodge!'
     return cue
   }
   private advice(g: Game) {
@@ -1063,7 +1103,7 @@ export class Boss {
         this.level === 'volta' ? 'Charge away!' : 'Counterattack!',
         1 + this.contactAge / this.replyTicks,
       )
-    if (this.defeated) return hint(this.spec.name + ' defeated!', 'Run to the gold gate', this.collapse)
+    if (this.defeated) return hint(this.spec.name + ' defeated!', 'Cross the finish line', this.collapse)
     if (this.switching) return hint(this.act === 1 ? 'Kernel panic' : 'Overdrive', 'Brace yourself!', 1, true)
     if (this.resting) {
       const action = this.level === 'ampere' && !g.mega ? 'Grab Thread Block' : 'Dodge the floor'
@@ -1182,7 +1222,7 @@ export class Boss {
           near,
         )
       }
-      case 'hopper':
+      case 'hopper': {
         if (this.staggered) return hint('Direct hit', 'Watch the flank', 1)
         if (this.wheel) {
           const w = this.wheel
@@ -1195,6 +1235,17 @@ export class Boss {
             (w.age - 74) / 118,
             true,
           )
+        }
+        const sight = g.eyeLanding
+        if (sight) {
+          const progress = 1 - sight.ticks / (g.flight ? 100 : 72)
+          if (sight.hit)
+            return hint(
+              g.flight ? 'Gold spring' : 'On target',
+              g.flight ? 'Auto stomp!' : 'Hold steady',
+              progress,
+            )
+          return hint('Eye stomp', 'Steer to cyan', progress)
         }
         if (this.hits === 1 && t < 36) return hint('Side sweep', 'Watch the flank', t / this.slamTick)
         if (this.hits === 1 && t < this.slamTick)
@@ -1211,26 +1262,22 @@ export class Boss {
         if (this.age - this.reversal < 54) return hint('Sweep reversed', 'Counterattack!', 1)
         if (this.hits === 2 && t < this.aimTicks)
           return hint('High dive', 'Chase the circle', t / (this.slamTick - 40))
-        if (this.shockwave && t >= 45 && t <= 324) {
+        if (this.shockwave && t >= 45 && t <= eyeClose) {
           const gap = distance(g.p.x - this.center.x, g.p.z - this.center.z, this.slam) - this.shock
           if (t <= this.slamTick || gap >= -0.5)
             return hint('Shockwave', 'Jump the ring', t / this.slamTick, gap < 6)
-          return hint(
-            'Eye exposed',
-            this.trampolines.length && g.ground ? 'Run onto a gold spring' : 'Stomp the eye',
-            (360 - t) / 248,
-          )
         }
         // Even a minimum-height tap should descend onto the open eye.
-        return t < 24 || t > 324
+        return t < 24 || t > eyeClose
           ? hint('Eye stomp', 'Watch the dive', t / this.slamTick)
           : t < this.slamTick
             ? hint('Incoming dive', 'Jump the slam', t / this.slamTick, true)
             : hint(
                 'Eye exposed',
-                this.trampolines.length && g.ground ? 'Run onto a gold spring' : 'Stomp the eye',
-                (360 - t) / (360 - this.slamTick),
+                this.trampolines.length && g.ground ? 'Run onto a gold spring' : 'Jump onto cyan',
+                (eyeClose - t) / (eyeClose - this.slamTick),
               )
+      }
       case 'volta':
         return hint('Intercept the orb', 'Gather to catch', t / (72 + (8 + arenaRadius) / 0.09))
       case 'ampere':
@@ -1276,6 +1323,7 @@ export class Boss {
             this.act !== 3 &&
             left < parryTicks &&
             !g.gathering &&
+            !this.deflecting &&
             !this.recharging
           return hint(label, parry ? 'Jump or tap Gather' : 'Jump now!', 1 - left / jumpWarning, true)
         }
@@ -1285,10 +1333,15 @@ export class Boss {
             this.crossed ? 'Clear the next' : 'Jump both at center',
             t / (beamStart + this.beamDuration),
           )
-        if (this.level === 'pascal')
+        if (this.level === 'pascal') {
+          const sight = g.eyeLanding
+          // Give the steering cue through the piston's forced vertical
+          // stroke. Confirm the lock once air steering actually takes over.
+          if (!g.flight && sight?.hit) return hint('On target', 'Hold steady', 1 - sight.ticks / 130)
           return this.launched && !g.ground
             ? hint('Eye exposed', 'Steer forward', this.launchAge / 130, true)
             : hint('High eye', 'Ride the piston', 1)
+        }
         return hint(
           this.beamAxis === 'z'
             ? 'From the front'

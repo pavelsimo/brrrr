@@ -8,7 +8,8 @@ export function splitRoute(g: Game) {
   const to = g.course.terrain.find((s) => s.id === 'join0')!
   const center = from.x + 1.65
   return {
-    pad: { x: from.x - 4.7, y: from.y, z: from.z + 2 },
+    // Land on the right from sprint, clear of the straight run into Overclock.
+    pad: { x: from.x + 4.7, y: from.y, z: from.z - 1.5, w: 3.8, d: 4.4 },
     to,
     center,
     gates: [-1.6, 1.6, 0].map((offset, i) => ({
@@ -29,8 +30,8 @@ export function onSplitPad(g: Game) {
     !g.splitUsed &&
     g.lanes > 1 &&
     g.ground === 'dispatch' &&
-    Math.abs(g.p.x - pad.x) < 1.9 &&
-    Math.abs(g.p.z - pad.z) < 2.2
+    Math.abs(g.p.x - pad.x) < pad.w / 2 &&
+    Math.abs(g.p.z - pad.z) < pad.d / 2
   )
 }
 const ramp = (u: number) => {

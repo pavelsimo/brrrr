@@ -4,7 +4,7 @@ import test from 'node:test'
 import { Box3, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { fireRain, poison, shock } from '../src/chase.ts'
+import { fireRain, poison, shock, mine, pulse, gravity, prism } from '../src/chase.ts'
 import { HZ, type Point } from '../src/course.ts'
 import { courses } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
@@ -87,35 +87,104 @@ test('Stingwing stays in frame for the reveal and each spit, even when the rever
 
 for (const [level, pursuer, shot, launch, land, count] of [
   ['tesla', 'Memory Wall', shock, 'wallBolt', 'wallShock', 4],
-  ['maxwell', 'Memory Wall', shock, 'wallBolt', 'wallShock', 8],
-  ['turing', 'Memory Wall', shock, 'wallBolt', 'wallShock', 7],
-  ['blackwell', 'Memory Wall', shock, 'wallBolt', 'wallShock', 7],
-  ['ada', 'Memory Wall', shock, 'wallBolt', 'wallShock', 8],
+  ['maxwell', 'Railjaw', mine, 'mineDrop', 'mineBurst', 8],
+  ['turing', 'Pulseclaw', pulse, 'sonar', 'sonicBoom', 7],
+  ['blackwell', 'Nullkraken', gravity, 'vortex', 'collapse', 7],
+  ['ada', 'Prismfang', prism, 'refract', 'laserStrike', 8],
   ['ampere', 'Firehawk', fireRain, 'firefall', 'firestrike', 7],
   ['rubin', 'Stingwing', poison, 'spit', 'splat', 6],
 ] as const) {
   const name = pursuer + ' on ' + level
-  test(name + ' destroys the road and restores it after a checkpoint restart', () => {
+  test(name + ' restarts the full chase on every capture and rearms the road', () => {
     const g = new Game(level)
     const [run] = g.course.chases
     assert.equal(run.pursuer, pursuer)
-    g.p = { x: run.x, y: run.y, z: run.z + 0.05 }
+    g.p = { x: run.x + 2, y: run.y, z: run.turnZ - 1 }
     g.land(run.start)
     g.tick = 1
-    g.lanes = g.awake = 24
+    g.awake = 32
     g.chase.step(g)
-    for (let i = 0; i < 80; i++) g.step({ z: 1 })
-    assert.ok(g.chase.destroyedZ > run.z - 11 && g.chase.destroyedZ < g.p.z)
-    g.chase.z = g.p.z - 1
+    const anchor = { ...g.anchor }
+    const block = g.course.blockers!.find((q) => q.z > run.z && q.z < run.end)!
+    for (const [lanes, effect] of [
+      [32, null],
+      [1, null],
+      [1, 'mega'],
+      [16, 'clone'],
+    ] as const) {
+      for (let i = 0; i < 80; i++) g.step()
+      assert.ok(g.chase.destroyedZ > run.z - 11 && g.chase.destroyedZ < g.p.z)
+      g.encounters.hazards.tripped.add(block).add(run.shots[0])
+      g.encounters.effect = effect
+      g.encounters.until = g.tick + HZ
+      g.lanes = lanes
+      g.chase.z = g.p.z - 1
+      g.step({ x: -1 })
+      assert.deepEqual(
+        g.events.map((e) => e.type),
+        ['crash', 'recover', 'chase'],
+      )
+      assert.equal(g.chase.active, run)
+      assert.equal(g.lanes, lanes)
+      assert.equal(g.chase.entryZ, run.z)
+      assert.equal(g.chase.destroyedZ, -Infinity)
+      assert.equal(g.chase.gap(g), 11)
+      assert.equal(g.ground, run.start.id)
+      assert.deepEqual(g.p, { x: run.x, y: run.y, z: run.z })
+      assert.deepEqual(g.v, { x: 0, y: 0, z: run.speed })
+      assert.deepEqual(g.anchor, anchor)
+      assert.equal(g.encounters.hazards.tripped.size, 0)
+    }
+    assert.equal(g.recoveries, 4)
+  })
+
+  test(name + ' saves the exit even if 07 immediately jumps off the side', () => {
+    const g = new Game(level)
+    const [run] = g.course.chases
+    g.tick = 1
+    g.p = { x: run.x, y: run.y, z: run.end - 4 }
+    g.land(run.runway)
     g.chase.step(g)
-    assert.ok(g.events.some((e) => e.type === 'crash'))
-    const front = g.chase.destroyedZ
-    assert.ok(g.chase.z < front)
-    for (let i = 0; i < 30; i++) g.step({ z: 1 })
-    assert.equal(g.chase.destroyedZ, front)
-    g.recover()
-    assert.equal(g.chase.destroyedZ, -Infinity)
-    assert.equal(g.chase.active, undefined)
+    while (g.chase.active && g.tick < HZ) g.step({ x: 1 })
+    assert.ok(g.chase.escape)
+    g.step({ x: 1, jump: true, jumpHeld: true })
+    assert.ok(!g.ground)
+    for (let i = 0; i < 2 * HZ && !g.recoveries; i++) g.step({ x: 1, jumpHeld: true })
+    assert.equal(g.recoveries, 1)
+    assert.ok(g.p.z > run.end)
+    assert.ok(g.course.checkpoints.includes(g.ground))
+  })
+
+  test(name + ' leaves a gap behind the exit even after a jump or recovery', () => {
+    const g = new Game(level)
+    const [run] = g.course.chases
+    g.tick = 1
+    g.p = { x: run.x, y: run.y, z: run.end - 4 }
+    g.land(run.runway)
+    g.chase.step(g)
+    while (g.chase.active && g.tick < HZ) g.step()
+    assert.ok(g.chase.escape)
+    const exit = g.anchor.id
+    assert.ok(!g.tops.includes(run.approach))
+    for (const jump of [false, true]) {
+      if (jump) {
+        for (let t = 0; t < HZ; t++) g.step()
+        for (let t = 0; t < 24; t++) g.step({ z: -1 })
+        g.step({ z: -1, jump, jumpHeld: true })
+        assert.ok(g.landingVote?.miss)
+      }
+      const before = g.recoveries
+      for (let t = 0; t < 2 * HZ && g.recoveries === before; t++) {
+        g.step({ z: -1, jumpHeld: jump })
+        assert.notEqual(g.ground, run.runway.id)
+        assert.ok(!g.chase.active)
+      }
+      assert.equal(g.recoveries, before + 1)
+      assert.equal(g.ground, exit)
+      assert.ok(g.p.z > run.end)
+      assert.ok(!g.tops.includes(run.start) && !g.tops.includes(run.runway))
+    }
+    assert.ok(new Game(level).tops.includes(run.runway))
   })
 
   test(name + ' gives warning and leaves a route to each next ring', () => {
@@ -129,7 +198,7 @@ for (const [level, pursuer, shot, launch, land, count] of [
     for (const q of run.shots) {
       const next = rings.find((r) => r.z > q.z)!
       assert.ok(Math.abs(q.x - next.x) > shot.radius)
-      assert.ok(rings.every((r) => Math.abs(q.z - r.z) > (pursuer === 'Memory Wall' ? 5 : 8)))
+      assert.ok(rings.every((r) => Math.abs(q.z - r.z) > (rings.length > 6 ? 5 : 8)))
     }
     g.p = { x: run.x, y: run.y, z: run.z + 0.05 }
     g.land(run.start)

@@ -175,7 +175,9 @@ export class WarpPop {
       u.heat.value = Math.min(1, heat * 1.6)
       u.charge.value = charge
       u.clock.value = reduced ? 0 : g.tick / HZ
-      u.opacity.value = opacity
+      // The charge dial and eye sight overlap in a stomp. Let the sight
+      // lead while aiming, but keep the overheat warning at full strength.
+      u.opacity.value = opacity * (!heat && g.eyeLanding ? 0.18 : 1)
     }
     const marks = this.marks
     marks.count = 0

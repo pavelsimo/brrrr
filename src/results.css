@@ -394,13 +394,6 @@
     padding: 0.17em 0.36em;
     border-radius: 0.15em;
   }
-  .halo::after {
-    inset: -2%;
-    border: 0;
-    opacity: 1;
-    background: repeating-conic-gradient(#ffdd74 0deg 9deg, transparent 9deg 11.25deg);
-    mask: radial-gradient(closest-side, transparent 92%, black 93% 98%, transparent 99%);
-  }
   .pupil {
     width: 47%;
     left: 60%;
@@ -435,9 +428,6 @@
       justify-self: center;
       width: min(91%, 47vh, 95vh - 260px);
       margin-bottom: 3vh;
-    }
-    .heroArt::before {
-      inset-inline: -10%;
     }
     &.breakdown .victory .podium .heroArt {
       max-width: calc(95vh - 300px);

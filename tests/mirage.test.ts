@@ -146,3 +146,46 @@ test('a crew shield covers only the first ring and two jumps finish the fight', 
   assert.ok(b.defeated)
   assert.equal(g.lanes, 16)
 })
+
+test('waiting at the front rim cannot open an Eclipse prism during damage immunity', () => {
+  const g = arena(3)
+  const b = g.boss
+  g.p.z = b.center.z + 5
+  // The next wave reaches this spot just before the damage cooldown expires.
+  for (let i = 0; i < 150; i++) g.step()
+  assert.equal(g.lanes, 14)
+  assert.equal(b.attempts, 2)
+  assert.ok(b.sealed)
+})
+
+test('a Warp Pop into consecutive Eclipse rings still needs a second defense', () => {
+  const g = arena(3, 2)
+  const b = g.boss
+  g.p.z = b.center.z - 8
+  b.crewShield = true
+  for (let i = 0; i < 215; i++) g.step(i < 125 ? { gather: true } : { z: 1 })
+  assert.equal(g.warpPops, 1)
+  assert.equal(b.crewShield, false)
+  assert.equal(b.attempts, 1)
+  assert.equal(b.crossed, 0)
+  assert.equal(g.lanes, 16)
+})
+
+test('the three high prism exits punish a straight run but leave room to jump the tether', () => {
+  for (const id of ['jade', 'k3x0', 'k3x4']) {
+    for (const jump of [false, true]) {
+      const g = new Game('ada')
+      const deck = g.course.terrain.find((s) => s.id === id)!
+      g.p = { ...deck }
+      g.ground = id
+      g.lanes = g.awake = 32
+      const events = new Set<string>()
+      for (let i = 0; i < 80; i++) {
+        g.step({ z: 1, jump: jump && i === 5 })
+        for (const event of g.events) events.add(event.type)
+      }
+      assert.equal(events.has('crash'), !jump, id)
+      assert.equal(events.has('sidestep'), jump, id)
+    }
+  }
+})

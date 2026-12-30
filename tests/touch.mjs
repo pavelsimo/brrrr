@@ -82,13 +82,17 @@ try {
   await tap('#deploy')
   await tap('#skip')
   await tick()
-  await tap('#choose')
+  // Clean HUD puts course selection inside the pause menu.
+  assert.ok(await page.locator('#choose').isHidden())
+  await tap('#menu')
+  await tap('#switch')
   assert.ok(await page.locator('#cluster').isVisible())
   await tap('#mapToggle')
   await tap('#toFree')
   assert.ok(await page.locator('#freePlay').isVisible())
   await tap('#back')
-  await tap('#choose')
+  assert.ok(await page.locator('#resume').isVisible())
+  await tap('#switch')
   assert.ok(await page.locator('#cluster').isVisible())
   await tap('#mapToggle')
   await tap('#toFree')
@@ -153,6 +157,10 @@ try {
   assert.ok(await page.locator('#stick').isHidden())
   await tap('#settings')
   assert.ok(await page.locator('#touchHelp').isVisible())
+  // Exercise the Original HUD's direct course button for the next two races.
+  await tap('#hudMode')
+  await tap('#hudMode')
+  assert.equal(await page.locator('#hudMode b').textContent(), 'Original')
   await tap('#settingsBack')
   await tap('#restart')
   await tick()
@@ -233,6 +241,23 @@ try {
   await tap('#gather')
   await tick()
   assert.match(await page.locator('#toast').textContent(), /Refracted/)
+
+  // A tap on the stick rim nearest Gather must still steer at maximum size.
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const left of [false, true]) {
+    await tap('#menu')
+    await tap('#settings')
+    await page.locator('#controlSize').evaluate((slider) => {
+      slider.value = slider.max
+      slider.dispatchEvent(new Event('input'))
+    })
+    if (left) await tap('#leftHanded')
+    await tap('#settingsBack')
+    await tap('#resume')
+    await send('touchStart', await point('#stick', 1, left ? 0.08 : 0.92, 0.29))
+    assert.ok((await pressed()).includes('stick'))
+    await send('touchEnd')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

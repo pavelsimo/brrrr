@@ -46,6 +46,38 @@ test('Rubin rides all four switchbacks without steering and saves each new floor
   assert.deepEqual(landings, [18, 2, 25, 7])
 })
 
+test('Maxwell rewards right then left on the freight rail and exits onto the foundry checkpoint', () => {
+  function ride(lean: boolean) {
+    const g = new Game('maxwell')
+    const [rail] = g.course.rails
+    assert.equal(rail.from.id, 'hub1')
+    g.p = { ...rail.from }
+    g.ground = rail.from.id
+    g.anchor = { ...rail.from }
+    g.lanes = g.awake = 32
+    while (!g.link && g.tick < 120) g.step({ z: 1 })
+    assert.equal(g.link, rail)
+    const start = g.tick
+    const turns = []
+    while (g.link && g.tick - start < 360) {
+      const x = lean ? (g.rail < rail.path.at(-1)!.s / 2 ? 1 : -1) : 0
+      g.step({ x })
+      if (g.events.some((e) => e.type === 'dodge')) turns.push(x)
+    }
+    assert.deepEqual(turns, lean ? [1, -1] : [])
+    assert.equal(g.anchor.id, 'spillway')
+    assert.equal(g.ground, 'spillway')
+    assert.equal(g.recoveries, 0)
+    assert.equal(g.lanes, 32)
+    assert.equal(g.crystals.size, 6)
+    const duration = g.tick - start
+    for (let i = 0; i < 70 && !g.clone; i++) g.step({ x: -1, z: 1 })
+    assert.ok(g.clone)
+    return duration
+  }
+  assert.ok(ride(true) + 60 < ride(false))
+})
+
 test('jumping off late in a drop can reach the lower deck before recovery', () => {
   const g = new Game('rubin')
   for (const action of frames(rubin)) {

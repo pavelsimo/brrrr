@@ -66,7 +66,8 @@ export class Bloom {
         lens: { value: new T.Vector2() },
         horizon: { value: new T.Vector2() },
         hazeStrength: { value: 1 },
-        wallBlur: { value: 0 },
+        speedBlur: { value: 0 },
+        practiceFocus: { value: 0 },
         eye: { value: new T.Vector3() },
         ray: { value: new T.Matrix4() },
         solar: { value: new T.Vector3() },
@@ -133,7 +134,7 @@ export class Bloom {
     uniform mat4 ray;
     uniform vec3 eye;
     uniform sampler2D glow;
-    uniform float hazeStrength, wallBlur;
+    uniform float hazeStrength, speedBlur, practiceFocus;
     ${transmission}
     ${skyShader}
     float distanceAt(vec2 uv){
@@ -150,27 +151,46 @@ export class Bloom {
       vec3 c = texture2D(source,v).rgb;
       float depthHere = texture2D(depth,v).r;
       float z = lens.x/(lens.y-depthHere);
+      float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       #ifdef LOW
       vec3 light = vec3(0.);
       #else
-      // Streak the passing city only at the margins of the chase shot.
-      // Leave 07, the lane markers and the incoming shutters sharp.
-      if(wallBlur>0. && abs(v.x-.5)>.28){
-        vec2 rayOut = v-vec2(.5,.72);
-        float speed = smoothstep(.28,.5,abs(rayOut.x))*wallBlur;
-        vec2 stepUV = rayOut*(speed*.017);
-        c = .4*c + .2*(texture2D(source,v-stepUV).rgb
-            +texture2D(source,v-2.*stepUV).rgb+texture2D(source,v-3.*stepUV).rgb);
+      // Protect the whole width of the near deck and the next landing
+      // toward the centre. Check along the streak too, so background
+      // pixels don't pull a glowing pickup across its silhouette.
+      float margin = abs(v.x-.5);
+      float focus = 26.-12.*smoothstep(.29,.42,margin);
+      // Separate the crew and next landing from the tiny windows and
+      // luminous signs beyond them. Keep the low-power path unchanged.
+      if(practiceFocus > 0. && z > practiceFocus) {
+        float farField = smoothstep(practiceFocus, practiceFocus + 17., z);
+        vec2 r = pixel * vec2(.13,.37);
+        vec2 d = pixel * vec2(.37,-.13);
+        vec3 soft = texture2D(source,v+r).rgb + texture2D(source,v-r).rgb
+                  + texture2D(source,v+d).rgb + texture2D(source,v-d).rgb;
+        c = mix(c,soft*.25,.8*farField);
+        c = mix(c,vec3(.024,.043,.115),.34*farField);
       }
-      vec2 d = pixel * clamp(16./z,.7,2.5);
-      float ao = crease(z,d*vec2(1.,0.))+crease(z,d*vec2(0.,1.))
-                +crease(z,d*vec2(1.7,-1.7))+crease(z,d*vec2(1.7,1.7));
-      c *= 1.-.087*ao;
+      if(speedBlur>0. && margin>.26 && z>focus){
+        vec2 rayOut = v-vec2(.5,.72);
+        vec2 trail = rayOut*(.048*speedBlur*smoothstep(.26,.5,margin));
+        float front = min(z,min(distanceAt(v-trail*.5),distanceAt(v-trail)));
+        vec2 stepUV = trail*(smoothstep(focus,focus+6.,front)/6.);
+        // Stagger the taps so window lights form continuous streaks.
+        c *= .28;
+        for(int i=0;i<6;i++) c += .12*texture2D(source,v-stepUV*(float(i)+noise)).rgb;
+      }
+      // Contact shadows disappear into the air column well before the skyline.
+      if(z<48.){
+        vec2 d = pixel * clamp(16./z,.7,2.5);
+        float ao = crease(z,d*vec2(1.,0.))+crease(z,d*vec2(0.,1.))
+                  +crease(z,d*vec2(1.7,-1.7))+crease(z,d*vec2(1.7,1.7));
+        c *= 1.-.087*ao*(1.-smoothstep(27.,48.,z));
+      }
       vec4 scattered = texture2D(glow,v);
       vec3 light = scattered.rgb;
       #endif
       vec3 dir = normalize((ray*vec4(v*2.-1.,1.,1.)).xyz);
-      float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float dusk = smoothstep(21.,87.,z);
       float valley = smoothstep(9.,36.,-dir.y*z);
       float sun = max(dot(dir,daylight),0.);

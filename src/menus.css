@@ -676,8 +676,8 @@
 
 /* Finish celebration */
 #result::before {
-  opacity: 0.46;
-  filter: blur(6px);
+  opacity: 0.32;
+  filter: blur(6px) saturate(1.45);
 }
 #result::after {
   background:
@@ -700,68 +700,22 @@
   aspect-ratio: 1;
   isolation: isolate;
 }
-.heroArt:before {
+.heroArt::before,
+.heroArt::after {
   content: '';
   position: absolute;
   inset: -25%;
+  z-index: -1;
+  pointer-events: none;
+}
+.heroArt::before {
   background:
-    radial-gradient(closest-side, color-mix(in srgb, var(--chip) 42%, transparent), transparent),
-    repeating-conic-gradient(
-      #dbfbff19 0deg 1.5deg,
-      transparent 1.5deg 8deg,
-      #fcf8ff0f 8deg 12deg,
-      transparent 12deg 20deg
-    );
-  mask: radial-gradient(closest-side, black 44%, transparent);
+    radial-gradient(ellipse 29% 27% at 39% 48%, #ff8b296e, transparent),
+    radial-gradient(ellipse 29% 31% at 68% 48%, #009aff85, transparent),
+    radial-gradient(closest-side, #283792bd, #151d5b70 61%, transparent);
 }
-.halo,
-.halo:after,
-.halo:before {
-  content: '';
-  position: absolute;
-  inset: 10%;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--chip) 36%, transparent);
-  box-shadow: 0 0 42px color-mix(in srgb, var(--chip) 17%, transparent);
-}
-.halo:before {
-  inset: -4%;
-  border: 5px dashed var(--chip);
-  opacity: 0.28;
-  mask-image: linear-gradient(120deg, black, transparent 53%, black);
-}
-.halo:after {
-  inset: 4%;
-  border-width: 8px;
-  opacity: 0.5;
-  mask-image: conic-gradient(
-    transparent 8%,
-    black 8% 23%,
-    transparent 23% 60%,
-    black 60% 83%,
-    transparent 83%
-  );
-}
-.pedestal {
-  position: absolute;
-  bottom: 4%;
-  left: 15%;
-  width: 70%;
-  height: 14%;
-  background: radial-gradient(
-    closest-side,
-    var(--chip),
-    #071527 64%,
-    #18304a 74%,
-    var(--chip) 77%,
-    #0b182c 83%
-  );
-  box-shadow:
-    0 2px 4px var(--chip),
-    0 8px 0 #071425,
-    0 13px 0 #24415f,
-    0 23px 0 #071425;
-  border-radius: 50%;
+.heroArt::after {
+  background: url('./finish-trails.svg') center / contain no-repeat;
 }
 #finishLook {
   position: absolute;
@@ -793,30 +747,41 @@
 #result:not(.still) .pupil {
   animation: hoverBot 2.7s ease-in-out infinite alternate-reverse;
 }
-#result:not(.still) .halo {
-  animation: rotateRing 40s linear infinite;
+#sparks {
+  position: absolute;
+  inset: -6%;
+  z-index: -1;
 }
 #sparks i {
   position: absolute;
-  width: 1.5%;
-  height: 3%;
-  border-radius: 15%;
-  color: var(--chip);
+  width: 0.8%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fff3ae;
   background: currentColor;
-  box-shadow: 0 0 9px currentColor;
+  box-shadow: 0 0 8px 1px #ffae29;
 }
 #sparks i:nth-child(3n) {
-  color: var(--gold);
-  width: 1%;
-  height: 2%;
+  color: #9cffff;
+  box-shadow: 0 0 9px 1px #20c9ff;
 }
-#sparks i:nth-child(3n + 1) {
-  color: white;
-  width: 1%;
-  height: 1%;
+#sparks i:nth-child(4n) {
+  width: 1.1%;
 }
-#result:not(.still) #sparks i {
-  animation: sparkle 3s ease-in-out infinite alternate;
+#sparks i:nth-child(4n)::before {
+  content: '';
+  position: absolute;
+  inset: -160% -115%;
+  background: white;
+  clip-path: polygon(50% 0, 60% 41%, 100% 50%, 60% 59%, 50% 100%, 40% 59%, 0 50%, 40% 41%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #result:not(.still) #sparks i {
+    animation: sparkle 2.4s ease-in-out infinite alternate;
+  }
+  #result:not(.still) .heroArt::after {
+    animation: trailGlow 3s ease-in-out infinite alternate;
+  }
 }
 @keyframes hoverBot {
   50% {
@@ -824,21 +789,19 @@
     rotate: 3deg;
   }
 }
-@keyframes rotateRing {
-  to {
-    transform: rotate(360deg);
+@keyframes trailGlow {
+  from {
+    opacity: 0.74;
   }
 }
 @keyframes sparkle {
   from {
-    translate: 0 -12px;
-    opacity: 0.2;
-    scale: 0.52;
+    translate: 0 120%;
+    opacity: 0.15;
+    scale: 0.46;
   }
   to {
-    translate: 0 12px;
-    opacity: 1;
-    scale: 1;
+    translate: 0 -180%;
   }
 }
 .recap {
@@ -1007,13 +970,7 @@ body:has(#reduced:checked) .screen *::after {
     text-align: center;
   }
   #result::after {
-    background: linear-gradient(0deg, #040a18 12%, #061023ac 64%, transparent);
-  }
-  .pedestal {
-    box-shadow:
-      0 2px 4px var(--chip),
-      0 4px 0 #071425,
-      0 7px 0 #24415f;
+    background: linear-gradient(0deg, #040a18 12%, #061023ac 55%, #0c174477 80%, #080f2bca);
   }
 }
 @media (max-height: 570px) and (orientation: landscape) {

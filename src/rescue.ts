@@ -1,4 +1,5 @@
 import { arenaPoint } from './arena.ts'
+import { attacks } from './chase.ts'
 import { blockerCenter, blockerY } from './hazards.ts'
 import { HZ, dist, on, type Point } from './course.ts'
 import type { Game } from './sim.ts'
@@ -19,8 +20,14 @@ type Spot = Point & { radius?: number }
 export type Loose = Spot & { origin: Point; count: number; tick: number; until: number }
 
 // Leave space for the full sweep, even if the shutter is on its way out.
-function clear(g: Game, p: Point) {
+function clear(g: Game, p: Spot) {
   const { locks, heat, tripped } = g.encounters.hazards
+  const run = g.chase.active
+  // The next strike can land while the crew is steering toward the rescue.
+  if (run) {
+    const gap = attacks[run.pursuer].radius + (p.radius ?? rescueRadius)
+    if (run.shots.some((q) => !tripped.has(q) && dist(p, q) < gap)) return false
+  }
   const overlaps = (q: Point, width: number, y = q.y, x = q.x) =>
     Math.abs(p.y - y) < 2 && Math.abs(p.z - q.z) < 3 && Math.abs(p.x - x) < width + 2
   return (
@@ -58,7 +65,7 @@ function spot(g: Game): Spot | undefined {
   const limit = Math.min(mouth, (barrier?.z ?? Infinity) - 2)
   let best: Spot | undefined
   let nearest = Infinity
-  for (const s of g.course.terrain) {
+  for (const s of g.terrain) {
     if (s.id === 'dome' || s.id === 'elevator' || s === g.halfpipe.entry) continue
     if ((s.id === 'vent' && p.y >= -1) || s.y - p.y > 3.5 || p.y - s.y > 5) continue
     const depth = s.d ? s.d / 2 : s.r

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { restTicks } from '../src/boss.ts'
 import { arenaPoint } from '../src/arena.ts'
+import { swingTicks } from '../src/crane.ts'
+import { aligned, period, secondStar } from '../src/orbit.ts'
 import { Chain } from '../src/chain.ts'
 import { HZ, on } from '../src/course.ts'
 import { spawn, type FoeKind } from '../src/foes.ts'
@@ -279,16 +281,26 @@ test('a barrier requires player action even after the room-wide Warp Pop becomes
   }
 })
 
-test('the Memory Wall catches a dawdler for a few threads but never traps them', () => {
+test('the Memory Wall catches a straight run, then a clean retry can escape', () => {
   const g = started('tesla')
   const chase = g.course.chases[0]
   g.p = { x: chase.x, y: chase.y, z: chase.z + 0.1 }
   g.ground = chase.start.id
   g.lanes = g.awake = 32
-  const events = run(g, 4 * HZ)
-  assert.ok(events.includes('chase') && events.includes('crash'))
-  assert.ok(g.lanes >= 24)
-  assert.ok(g.chase.gap(g) > 0)
+  for (let i = 0; i < 12 * HZ && !g.recoveries; i++) g.step()
+  assert.equal(g.recoveries, 1)
+  assert.equal(g.p.z, chase.z)
+  assert.ok(g.lanes > 1)
+  const retry = g.tick
+  const rings = g.rings.filter((q) => q.z >= chase.z && q.z < chase.end)
+  while (g.chase.active && g.tick < retry + 12 * HZ) {
+    const next = rings.find((q) => q.z > g.p.z - 1)
+    const dx = (next?.x ?? chase.x) - g.p.x - (g.v.x * Math.abs(g.v.x)) / 210
+    g.step({ x: Math.abs(dx) > 0.3 ? Math.sign(dx) : 0 })
+  }
+  assert.ok(g.events.some((e) => e.type === 'outrun'))
+  assert.equal(g.recoveries, 1)
+  assert.ok(g.tick > retry + 11 * HZ)
 })
 
 test('neighbouring guardians never share a second act', () => {
@@ -410,7 +422,7 @@ test('a power relay scores on contact and cannot be farmed by standing still', (
   assert.match(b.cue(g).action, /Jump/)
 })
 
-test('the Memory Wall runs every runway with steering alone and ignores jumps and braking', () => {
+test('every pursuit runs with steering alone and ignores jumps and braking', () => {
   for (const level of levels)
     for (const chase of courses[level].chases) {
       const g = started(level)
@@ -456,25 +468,248 @@ test('eight threads form a single-use shield and extend Warp Pop during a boss w
   }
 })
 
-test('both sides of every fork carry the warp to the same checkpoint with different rewards', () => {
-  for (const level of ['ampere', 'rubin', 'fermi', 'maxwell', 'pascal', 'ada'] as const) {
-    const paths = new Set()
-    for (const side of [-1, 1]) {
-      const g = started(level)
-      const hub = g.course.terrain.find((s) => s.id === 'hub1')!
-      g.p = { ...hub, x: hub.x + side * 4 }
-      g.land(hub)
-      g.lanes = g.awake = 32
-      while (g.anchor.id !== 'spillway') {
-        g.step({ z: 1 })
-        if (g.ground.endsWith('Chute')) paths.add(g.ground)
-        assert.ok(g.tick < 5 * HZ, level)
+function atCrossing(level: 'ampere' | 'rubin' | 'fermi' | 'pascal' | 'ada', x: number, flow: number) {
+  const g = started(level)
+  const hub = g.course.terrain.find((s) => s.id === 'hub1')!
+  g.p = { x: hub.x + x, y: hub.y, z: hub.z }
+  g.land(hub)
+  g.lanes = g.awake = 32
+  g.flow = flow
+  return g
+}
+
+test('Ampere needs a turn after launch and catches misses at the approach checkpoint', () => {
+  for (const x of [-4.5, 0, 4.5]) {
+    const g = atCrossing('ampere', x, 1)
+    while (!g.recoveries && g.tick < 4 * HZ) g.step({ z: 1 })
+    assert.equal(g.recoveries, 1)
+    assert.equal(g.ground, 'hub1')
+  }
+})
+
+test('Ampere can bank through all seven crystals or take the shield at either speed', () => {
+  for (const flow of [0, 1]) {
+    for (const shield of [true, false]) {
+      const g = atCrossing('ampere', -4.5, flow)
+      let launches = 0
+      let age = 0
+      while (g.anchor.id !== 'spillway' && g.tick < 4 * HZ) {
+        const right = launches === 1 && age >= 12 && age < 113
+        const left = launches === 2 && !shield && age < 86
+        g.step({ x: right ? 1 : left ? -1 : 0, z: 1, gather: launches === 2 && age > 120 })
+        age++
+        if (g.events.some((e) => e.type === 'spring')) {
+          launches++
+          age = 0
+        }
+        if (launches === 1 && age === 110) {
+          const vote = g.landingVote
+          assert.ok(vote && !vote.miss && vote.surface.id === 'ampCatch')
+        }
       }
-      assert.equal(g.crystals.size, g.clone ? 2 : 5, level)
+      assert.equal(launches, 2)
+      assert.equal(g.anchor.id, 'spillway')
+      assert.equal(g.recoveries, 0)
+      assert.equal(g.crystals.size, shield ? 3 : 7)
+      assert.equal(g.clone, shield)
       assert.equal(g.lanes, 32)
     }
-    assert.deepEqual(paths, new Set(['goldChute', 'mintChute']), level)
   }
+})
+
+test('running straight down the center or across the first Rubin train drops back to the hub', () => {
+  for (const x of [0, 5]) {
+    const g = atCrossing('rubin', x, 1)
+    while (!g.recoveries && g.tick < 4 * HZ) g.step({ z: 1 })
+    assert.equal(g.recoveries, 1)
+    assert.equal(g.ground, 'hub1')
+  }
+})
+
+test('two diagonal jumps can collect all seven Rubin crystals across the train cycle', () => {
+  for (const flow of [0, 1]) {
+    for (let start = 1; start < Math.PI * HZ; start += HZ / 2) {
+      const g = atCrossing('rubin', 5, flow)
+      const hub = g.p.z
+      g.tick = start
+      g.lifts = g.course.lifts(start)
+      const roofs = new Set<string>()
+      const jumps = [18.5, 35.5]
+      while (g.anchor.id !== 'spillway' && g.tick - start < 6 * HZ) {
+        const dz = g.p.z - hub
+        const dx = (dz < 17 || dz >= 34 ? 5 : -5) - g.p.x
+        const jump = dz >= jumps[0]
+        if (jump) jumps.shift()
+        g.step({ z: 1, x: Math.abs(dx) < 0.6 ? 0 : Math.sign(dx), jump, gather: dz > 10 })
+        if (g.ground.startsWith('metro')) roofs.add(g.ground)
+      }
+      assert.deepEqual([...roofs], ['metroA', 'metroB', 'metroC'])
+      assert.equal(g.anchor.id, 'spillway')
+      assert.equal(g.recoveries, 0)
+      assert.equal(g.crystals.size, 7)
+      assert.equal(g.lanes, 32)
+    }
+  }
+})
+
+test('Fermi lets either tom lead to the crystal or shield snare at both speeds', () => {
+  for (const flow of [0, 1]) {
+    for (const first of [-1, 1]) {
+      for (const last of [-1, 1]) {
+        const g = atCrossing('fermi', 0, flow)
+        const hub = g.p.z
+        let jumps = 0
+        const hits = []
+        while (g.anchor.id !== 'spillway' && g.tick < 6 * HZ) {
+          const dz = g.p.z - hub
+          const jump = !!g.ground && dz >= [5.7, 18.3, 32.4, 44.5][jumps]
+          const target = dz < 18.5 ? first * 6 : dz < 32.3 ? 0 : dz < 44 ? last * 6 : last * 5
+          const dx = target - g.p.x
+          g.step({ z: 1, x: Math.abs(dx) < 0.6 ? 0 : Math.sign(dx), jump, gather: dz > 4 })
+          if (jump) jumps++
+          if (g.events.some((e) => e.type === 'drum')) hits.push(g.ground)
+        }
+        assert.deepEqual(hits, [first < 0 ? 'tomL' : 'tomR', 'kick', last < 0 ? 'snareL' : 'snareR'])
+        assert.equal(g.anchor.id, 'spillway')
+        assert.equal(g.clone, last > 0)
+        // Both totals include the approach checkpoint's crystal.
+        assert.equal(g.crystals.size, last < 0 ? 7 : 4)
+        assert.equal(g.recoveries, 0)
+        assert.equal(g.lanes, 32)
+      }
+    }
+  }
+})
+
+test('Fermi drops a struck drum independently and restores it on recovery', () => {
+  const g = atCrossing('fermi', 0, 0)
+  const left = g.course.mechs.get('tomL')!
+  const right = g.course.mechs.get('tomR')!
+  g.p = { ...left, y: left.y + 0.02 }
+  g.ground = ''
+  g.v.y = -4
+  g.step()
+  assert.equal(g.ground, left.id)
+  assert.ok(g.events.some((e) => e.type === 'drum'))
+  assert.ok(!run(g, fuse - 1).includes('drum'))
+  assert.equal(g.ground, left.id)
+  g.step()
+  assert.equal(g.ground, '')
+  assert.ok(!g.tops.includes(left) && g.tops.includes(right))
+  while (!g.recoveries && g.tick < 3 * HZ) g.step()
+  assert.equal(g.ground, 'hub1')
+  assert.ok(g.tops.includes(left))
+})
+
+function boardCrane(flow: number) {
+  const g = atCrossing('pascal', 0, flow)
+  const hub = g.p.z
+  while (g.p.z < hub + 5 && g.tick < HZ) g.step({ z: 1, gather: true })
+  g.step({ z: 1, jump: true, gather: true })
+  const vote = g.landingVote
+  assert.ok(vote && !vote.miss)
+  assert.equal(vote.surface.id, 'skyCrane')
+  while (!g.ground && g.tick < 2 * HZ) g.step({ z: 1, gather: true })
+  assert.equal(g.ground, 'skyCrane')
+  return g
+}
+
+test('Pascal carries riders through the low point and offers both docks on the upswing', () => {
+  for (const flow of [0, 1]) {
+    for (const side of [-1, 1]) {
+      const g = boardCrane(flow)
+      const start = { ...g.p }
+      for (let t = 0; t < swingTicks - 32; t++) {
+        g.step({ x: t < 85 ? side : 0, z: 1, gather: true })
+        if (t === swingTicks / 2) {
+          assert.ok(g.p.y < start.y - 3)
+          assert.ok(g.p.z > start.z + 6)
+        }
+      }
+      assert.equal(g.ground, 'skyCrane')
+      assert.ok(g.p.y > start.y - 1.6)
+      g.step({ z: 1, gather: true, jump: true })
+      const dock = side < 0 ? 'dockL' : 'dockR'
+      const vote = g.landingVote
+      assert.ok(vote && !vote.miss)
+      assert.equal(vote.surface.id, dock)
+      while (!g.ground && g.tick < 4 * HZ) g.step({ z: 1, gather: true })
+      assert.equal(g.ground, dock)
+      while (g.anchor.id !== 'spillway' && g.tick < 5 * HZ) g.step({ z: 1, gather: true })
+      assert.equal(g.anchor.id, 'spillway')
+      assert.equal(g.clone, side < 0)
+      assert.equal(g.crystals.size, side < 0 ? 3 : 7)
+      assert.equal(g.recoveries, 0)
+      assert.equal(g.lanes, 32)
+    }
+  }
+})
+
+test('Pascal repeats the swing, leaves the middle open and parks the load after a fall', () => {
+  const g = boardCrane(1)
+  const load = () => g.lifts.find((s) => s.id === 'skyCrane')!
+  const rest = load()
+  for (let t = 0; t < swingTicks * 3; t++) g.step({ z: 1 })
+  assert.equal(g.ground, 'skyCrane')
+  assert.ok(load().z > rest.z + 15)
+  g.step({ z: 1, jump: true })
+  assert.ok(g.landingVote?.miss)
+  while (!g.recoveries && g.tick < 7 * HZ) g.step({ z: 1 })
+  assert.equal(g.ground, 'hub1')
+  assert.deepEqual(load(), rest)
+})
+
+test('Ada leads the orbit and predicts both transfers throughout the mint window', () => {
+  for (const phase of [1, 47, 86, 125]) {
+    for (const delay of [0, 40, 78]) {
+      for (const shield of [true, false]) {
+        const g = atCrossing('ada', 0, 1)
+        g.tick = phase
+        g.lifts = g.course.lifts(g.tick)
+        const hub = g.anchor
+        g.step({ jump: true })
+        const target = g.ride!.to
+        assert.ok(target.id.startsWith('orbitA'))
+        while (g.ride && g.tick < phase + HZ) g.step()
+        assert.equal(g.ground, target.id)
+        assert.deepEqual(
+          g.lifts.find((s) => s.id === g.ground),
+          target,
+        )
+        for (const next of ['orbitB', 'spillway']) {
+          const start = g.tick
+          let ready = 0
+          while (g.tick < start + period) {
+            const disc = g.lifts.find((s) => s.id === g.ground)!
+            if (aligned(disc, hub) && ready++ === delay) break
+            const lean = shield && secondStar(disc.id) && disc.z < hub.z + 48
+            g.step({ x: lean ? 1 : 0 })
+          }
+          assert.equal(ready, delay + 1)
+          const held = { jumpHeld: delay === 40, gather: true }
+          g.step({ ...held, jump: true })
+          const vote = g.landingVote
+          assert.ok(vote && !vote.miss && vote.surface.id.startsWith(next))
+          for (let t = 0; t < vote.ticks; t++) g.step(held)
+          assert.equal(g.ground, vote.surface.id)
+        }
+        assert.equal(g.anchor.id, 'spillway')
+        assert.equal(g.clone, shield)
+        assert.equal(g.lanes, 32)
+        assert.equal(g.recoveries, 0)
+      }
+    }
+  }
+})
+
+test('Ada keeps circling when the player holds forward and skips a launch window', () => {
+  const g = atCrossing('ada', 0, 0)
+  g.step({ jump: true })
+  const { duration, to } = g.ride!
+  for (let i = 0; i < duration + period; i++) g.step({ z: 1 })
+  assert.equal(g.ground, to.id)
+  assert.ok(Math.hypot(g.p.x - to.x, g.p.z - to.z) < 0.001)
+  assert.equal(g.anchor.id, 'hub1')
 })
 
 test('timed barriers announce entry, hold the sides and release on a clear or timeout', () => {

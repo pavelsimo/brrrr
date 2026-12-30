@@ -1,6 +1,13 @@
 import type { Game } from './sim.ts'
 import { openings } from './tunnel.ts'
 
+const pursuitNoise = {
+  Railjaw: [615, 38, 172],
+  Pulseclaw: [474, 31.4, 144],
+  Nullkraken: [128, 3.58, 56],
+  Prismfang: [325, 4.73, 145],
+} as const
+
 // A single, repeatable bed of air. All the movement sounds below share it,
 // with separate resonances for wind, the drive motor and passing carriages.
 export function airBuffer(ctx: BaseAudioContext) {
@@ -94,6 +101,10 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
       const t = (g.p.z - g.chase.entryZ) / g.chase.active.speed
       const beat = 0.5 + 0.5 * Math.cos(t * 27)
       intake(420 + beat * 160 + 55 * Math.sin(t * 4), danger * (0.29 + 0.24 * beat))
+    } else if (g.chase.active && g.chase.active.pursuer !== 'Memory Wall') {
+      const t = (g.p.z - g.chase.entryZ) / g.chase.active.speed
+      const [hz, rate, depth] = pursuitNoise[g.chase.active.pursuer]
+      intake(hz + depth * Math.sin(t * rate), danger * 0.37)
     } else intake(160 + danger * 590, danger * 0.33)
     air(
       250 + 400 * speed + 280 * lift + 590 * fold * tight,

@@ -37,7 +37,7 @@ export const counterNames = {
 
 // Each guardian controls a different part of the floor. Aim once per volley
 // and cache those positions for the telegraph, contact test and bank shot.
-export function plan(b: Boss, x: number, z: number) {
+export function plan(b: Boss, x: number, z: number, velocity: Game['v']) {
   const cast = (cx: number, cz: number, r: number, delay: number, fromX = 0, height = 1.25, fromZ = 7) => {
     b.volley.push({
       ...arenaPoint(cx, cz, 0.4),
@@ -66,8 +66,18 @@ export function plan(b: Boss, x: number, z: number) {
       return cast(b.socket.x, b.socket.z, 3.25, 102 - b.hits * 9, 0, 1.2)
     case 'volta':
       return cast(x, z, 2.65, 92, x > 0 ? -3 : 3, 4)
-    case 'ampere':
-      return cast(x, z, 2.64, 88, x < 0 ? -5 : 5, 1.4, 0)
+    case 'ampere': {
+      // The surviving gauntlet keeps firing while the visor is exposed.
+      const arm = x < 0 ? 0 : 1
+      const cannon = b.broken.has(arm) && !b.broken.has(1 - arm) ? 1 - arm : arm
+      return cast(x, z, 2.64, 88, cannon ? 5 : -5, 1.4, 0)
+    }
+    case 'kepler': {
+      // Lead a skater slightly, but always leave the current position
+      // inside the warning. Never track a turn once the circle is down.
+      const lead = Math.min(0.2, 2.4 / Math.max(1, Math.hypot(velocity.x, velocity.z)))
+      return cast(x + velocity.x * lead, z + velocity.z * lead, 3.2, b.act === 3 ? 76 : 90, 0, 1.25, 10)
+    }
     case 'maxwell': {
       const along = b.beamAxis === 'x'
       const flank = along ? z + 1 : x

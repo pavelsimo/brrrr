@@ -1,0 +1,21 @@
+Part	Start (s)	Length (s)	Frames	File
+01	0.000	25.000	1500	parts/01-rush-hour.mp4
+02	25.000	20.500	1230	parts/02-capture.mp4
+03	45.500	13.000	780	parts/03-first-reply.mp4
+04	58.500	9.500	570	parts/04-gpu-cities.mp4
+05	68.000	3.000	180	parts/05-wake-the-crew.mp4
+06	71.000	2.050	123	parts/06-gather.mp4
+07	73.050	3.150	189	parts/07-ada-rail.mp4
+08	76.200	3.917	235	parts/08-thread-the-needle.mp4
+09	80.117	1.800	108	parts/09-sync-barrier.mp4
+10	81.917	3.033	182	parts/10-warp-pop.mp4
+11	84.950	3.883	233	parts/11-warp-split.mp4
+12	88.833	2.500	150	parts/12-overclock.mp4
+13	91.333	2.400	144	parts/13-backflip.mp4
+14	93.733	1.600	96	parts/14-rail-jump.mp4
+15	95.333	2.567	154	parts/15-glider.mp4
+16	97.900	5.033	302	parts/16-firehawk.mp4
+17	102.933	2.117	127	parts/17-surge.mp4
+18	105.050	3.467	208	parts/18-deadlock.mp4
+19	108.517	6.500	390	parts/19-mirage.mp4
+20	115.017	3.667	220	parts/20-play.mp4

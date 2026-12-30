@@ -484,7 +484,11 @@ export class Actors {
       else if (escort) {
         // Keep 08 cleanly outside 07's forward landing sightline at all times.
         const yaw = game.link ? Math.atan2(-game.v.x, game.v.z) : 0
-        const reach = (game.link ? 2.8 : 2.95) + 0.85 * merged
+        // On a cross-deck dive the landing circle can be directly under
+        // 08. Let the observing pilot fly wide of the exposed eye.
+        const dive = watching && game.hopper && game.boss.active && game.boss.act !== 2 && !game.boss.wheel
+        const clear = dive ? smooth(game.p.y - game.boss.center.y, 0, 1.65) : 0
+        const reach = (game.link ? 2.8 : 2.95) + 0.85 * merged + 2.8 * clear
         this.pupil.position.copy(world(game.p))
         this.pupil.position.x -= Math.cos(yaw) * reach
         this.pupil.position.z += Math.sin(yaw) * reach + 1.35

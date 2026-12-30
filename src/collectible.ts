@@ -1,10 +1,9 @@
 import * as T from 'three'
-import { add, localLights, metal } from './geometry.ts'
+import { localLights, metal } from './geometry.ts'
 
 // Turning the section on a lathe leaves a broad polished shoulder on each
 // side. Two recessed channels carry light all the way around the bearing.
-export function pickup() {
-  const ring = new T.Group()
+export function pickupRings(coins: T.Group[]) {
   const profile = [
     [0.438, -0.074],
     [0.446, -0.096],
@@ -48,7 +47,6 @@ export function pickup() {
       `,
       )
   }
-  add(ring, new T.Mesh(rim, brass))
   // Fade the glints at distance, leaving the gold silhouette for navigation.
   const gleam = new T.ShaderMaterial({
     transparent: true,
@@ -59,8 +57,9 @@ export function pickup() {
       varying float flash;
       void main(){
         p = position.xy;
-        vec4 eye = modelViewMatrix*vec4(position,1.);
-        float bank = dot(normalize(modelViewMatrix[0].xyz),vec3(0.,0.,1.));
+        mat4 pose = modelViewMatrix*instanceMatrix;
+        vec4 eye = pose*vec4(position+vec3(.4,.414,.135),1.);
+        float bank = dot(normalize(pose[0].xyz),vec3(0.,0.,1.));
         flash = (.36+.64*pow(max(0.,1.-abs(bank-.14)),6.))*(1.-smoothstep(8.,20.,-eye.z));
         gl_Position = projectionMatrix*eye;
       }
@@ -77,8 +76,30 @@ export function pickup() {
       }
     `,
   })
-  add(ring, new T.Mesh(new T.PlaneGeometry(0.86, 0.86), gleam), 0.4, 0.414, 0.135)
-  return ring
+  // Share one stream of visible transforms between the brass and the
+  // glints. The original poses also drive the reflections on the deck.
+  const rings = new T.InstancedMesh(rim, brass, coins.length)
+  const glints = new T.InstancedMesh(new T.PlaneGeometry(0.86, 0.86), gleam, coins.length)
+  glints.instanceMatrix = rings.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  rings.frustumCulled = glints.frustumCulled = false
+  const root = new T.Group()
+  root.add(rings, glints)
+  const bounds = new T.Sphere()
+  function update(frustum: T.Frustum) {
+    let count = 0
+    for (const coin of coins) {
+      if (!coin.visible) continue
+      // Include the outer corner of the glint as it enters the shot.
+      bounds.set(coin.position, 1.21 * coin.scale.x)
+      if (!frustum.intersectsSphere(bounds)) continue
+      coin.updateMatrix()
+      rings.setMatrixAt(count++, coin.matrix)
+    }
+    root.visible = count > 0
+    glints.count = rings.count = count
+    if (count) rings.instanceMatrix.needsUpdate = true
+  }
+  return { root, update }
 }
 
 // Preserve the cut and hue baked into the GLB and catch the studio strips

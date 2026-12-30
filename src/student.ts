@@ -22,7 +22,7 @@ export type Lesson = {
 }
 // Bump when course geometry, physics or the policy changes. The lesson's
 // version counts training generations and survives a layout migration.
-const lessonLayout = 33
+const lessonLayout = 48
 export function currentLesson(lesson: Lesson) {
   return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
@@ -146,6 +146,7 @@ function observe(g: Game) {
   for (const q of g.lifts) {
     const near = Math.abs(p.z - q.z) < 20
     features.push(near ? q.x * 0.5 : 0)
+    if (g.level === 'ada') features.push(near ? q.z - p.z : 0)
     if (g.level === 'pascal' || g.level === 'turing' || g.level === 'fermi') {
       features.push(near ? q.y - p.y : 0, near ? q.w! : 0)
     }
@@ -278,6 +279,12 @@ export class Student {
     const g = this.game
     if (this.out || g.finished) return
     g.step(this.policy.act(g))
+    // At spawn, idle input leaves both the clock and the policy's observation
+    // unchanged. A damaged lesson would repeat it forever during Grid.resolve.
+    if (!g.tick) {
+      this.out = true
+      return
+    }
     // A long fight isn't a stall. Start over once the dome opens.
     if (g.events.some((e) => e.type === 'clear')) this.stalled = 0
     if (g.p.z > this.farthest + 0.01) {

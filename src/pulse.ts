@@ -18,6 +18,15 @@ export type Ride = {
 
 // The forecast and the actual jump read the same deck and formation.
 export function planPulse(g: Game): Ride | undefined {
+  if (g.level === 'ada' && g.ground === 'hub1') {
+    // Lead the orbit by the flight time, including in the dotted preview.
+    const duration = 96
+    const to = g.course
+      .lifts(g.tick + duration)
+      .filter((s) => s.id.startsWith('orbitA'))
+      .reduce((a, b) => (a.z < b.z ? a : b))
+    return { from: { ...g.p }, to, duration, start: g.tick, kind: 'pulse', gathered: g.gathering }
+  }
   const pad = g.course.pulses?.[g.ground]
   const id = g.gathering ? pad?.gather : pad?.spread
   // The blue wings on Ada's second prism take priority over the mint arc.

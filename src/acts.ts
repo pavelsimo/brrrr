@@ -242,8 +242,10 @@ export function stageAct(
           const y = rise + (high ? 6 : 2.5)
           road(side * 6, z + 20, z + 37, high ? 7 : 10, y)
           ring(side * 6, z + 27, y)
-          if (high) ring(side * 6, z + 33, y)
-          else item('clone', side * 6, z + 30, y)
+          if (high) {
+            ring(side * 6, z + 33, y)
+            foe('divergence', side * 6, z + 35, y, { span: 1 })
+          } else item('clone', side * 6, z + 30, y)
         }
         if (!i) save(road(0, 40, 56, 16, 4))
       }
@@ -268,6 +270,8 @@ export function stageAct(
     // Bank conflict. Two accesses to one bank can't share a cycle.
     case 'banks': {
       let z = 9.5
+      // Leave a 1.8-unit gap on Volta so neither bank can catch a straight run.
+      const lane = level === 'volta' ? 3.8 : 3.1
       // Each side of the crossing is one bank. Its whole column lights
       // together, so a slightly long or short jump still finds the glow.
       for (let i = 0; i < 8; i++) {
@@ -275,11 +279,12 @@ export function stageAct(
         // quickly or run out to the tips for an extra pickup.
         const flare = level === 'fermi' ? [0, 2, 4, 2][i % 4] : 0
         const w = (tier > 2 ? 5 : 5.8) + flare
-        const offset = 3.1 + flare / 2
+        const offset = lane + flare / 2
         road(-offset, z, z + 7.4, w, 0, { kind: 'bank', phase: 0 })
         road(offset, z, z + 7.4, w, 0, { kind: 'bank', phase: 1 })
         if (flare === 4) ring(i < 4 ? -8 : 8, z + 3.3)
-        if (i % 3 === 1) ring(i % 2 ? 3.1 : -3.1, z + 3.3)
+        // Fermi also places a center ring on every left bank.
+        if (i % 3 === 1) ring(level === 'fermi' || i % 2 ? lane : -lane, z + 3.3)
         z += 8
         if (i === 3) {
           save(road(0, z, z + 16, 11))
@@ -341,24 +346,20 @@ export function stageAct(
     case 'chase': {
       // Consecutive rows have a clear three-metre lane. Rings mark
       // the line, even when the shutters on later courses are moving.
-      const lanes: Partial<Record<Level, number[]>> = {
-        tesla: [-1, 1, 0, -1, 1],
-        ampere: [1, 0, -1, 0, 1, 0],
-        rubin: [0, -1, 1, 1, -1, 0],
-        maxwell: [1, 1, 0, -1, 1, 0, -1],
-        turing: [-1, 1, 0, 1, 0, -1, 1],
-        blackwell: [0, -1, 0, 1, -1, 1, 0],
-        ada: [-1, 0, 1, -1, 1, 0, -1, 1],
+      const routes: Partial<Record<Level, [ChaseSpec['pursuer'], number[]]>> = {
+        tesla: ['Memory Wall', [-1, 1, 0, -1, 1]],
+        ampere: ['Firehawk', [1, 0, -1, 0, 1, 0]],
+        rubin: ['Stingwing', [0, -1, 1, 1, -1, 0]],
+        maxwell: ['Railjaw', [1, 1, 0, -1, 1, 0, -1]],
+        turing: ['Pulseclaw', [-1, 1, 0, 1, 0, -1, 1]],
+        blackwell: ['Nullkraken', [0, -1, 0, 1, -1, 1, 0]],
+        ada: ['Prismfang', [-1, 0, 1, -1, 1, 0, -1, 1]],
       }
-      const pattern = lanes[level]!
-      const pursuer = level === 'ampere' ? 'Firehawk' : level === 'rubin' ? 'Stingwing' : 'Memory Wall'
-      // The Wall's later courses have as little as 14 m between shutters.
+      const [pursuer, pattern] = routes[level]!
       const spacing = 98 / (pattern.length - 1)
-      const offset = {
-        Firehawk: 10.8,
-        Stingwing: 11.4,
-        'Memory Wall': Math.min(11.5, spacing * 0.6),
-      }[pursuer]
+      // Keep every strike between shutters, including Ada's 14 m gaps.
+      const offset =
+        pursuer === 'Firehawk' ? 10.8 : pursuer === 'Stingwing' ? 11.4 : Math.min(11.5, spacing * 0.6)
       const shots: Point[] = []
       // Run at full speed facing the pursuer, then allow 26 m for the turn and first dodge.
       const speed = 13 + tier
@@ -384,6 +385,7 @@ export function stageAct(
         ...at(0, 8),
         pursuer,
         shots,
+        approach: c.terrain.find((s) => s.id === c.checkpoints.at(-1))!,
         start,
         runway,
         turnZ: o.z + turn,
@@ -397,6 +399,8 @@ export function stageAct(
       road(0, 8, 39, 22)
       const wave = tag
       foes.forEach((kind, i) => foe(kind, i ? 5 : -5, i ? 32 : 27, 0, { wave, span: 2 }))
+      // Mirage covers the middle between the two roaming guards.
+      if (level === 'ada') foe('scoreboard', 0, 31, 0, { wave })
       ring(0, 13)
       c.syncs.push({ id: tag, ...at(0, 37), width: 22, duration: (4 + tier) * HZ })
       return { length: 47, rise: 0 }
@@ -466,9 +470,8 @@ export function stageAct(
         const z = 16.5 + i * 8.2
         road(5.4 + (i % 2 ? 1.6 : -0.6), z, z + 6, 5, 0.05 * i, { kind: 'cache' })
       }
-      for (const i of [1, 3, 5, 7]) ring(7, 19.5 + i * 8.2)
-      ring(7, 27.5)
-      ring(7, 52)
+      // Keep the outside trail's tiers, then fill two inside landings.
+      for (const i of [1, 3, 5, 7, 2, 4]) ring(i % 2 ? 7 : 4.8, 19.5 + i * 8.2, 0.05 * i)
       item('cache', 4.8, 19)
       return { length: 92, rise: 0 }
     }

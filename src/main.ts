@@ -259,7 +259,7 @@ function refresh() {
   const plan = el('plan') as HTMLButtonElement
   plan.hidden = !route
   plan.disabled = storage.paths[game.level].size < 2
-  plan.textContent = '08  →  SM ' + student.plan + ' · ' + route?.name + (plan.disabled ? '' : '  ⇄')
+  plan.textContent = route ? '08  →  SM ' + route.id + ' · ' + route.name + (plan.disabled ? '' : '  ⇄') : ''
   plan.title = plan.disabled ? 'One route available' : 'Switch 08’s route'
   el('session').hidden = !storage.sessionOnly
   el('best').textContent = storage.highScore ? storage.highScore.toLocaleString() : '—'
@@ -280,9 +280,9 @@ function refresh() {
   film.syncVolume()
   syncMusic()
 }
-function syncMusic() {
+function syncMusic(restart = false) {
   const playing = !game.finished || !el('reunion').hidden
-  audio.soundtrack(settings.music && !title.open && playing ? game : undefined)
+  audio.soundtrack(settings.music && !title.open && playing ? game : undefined, restart)
 }
 // Browsing the other mode doesn't change the run underneath the dialog.
 function choose(target: Mode = mode) {
@@ -429,8 +429,8 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   if (selector.open) selector.close()
   if (title.open) title.close()
   if (!tutorial && !game.finished) teach(game.level, demo)
-  view.tutorialTurn = false
   tutorial = target === 'tutorial' ? new Tutorial() : undefined
+  view.tutorial = tutorial
   document.body.classList.toggle('guided', !!tutorial)
   storage.level = level
   demo = new Demonstration()
@@ -453,6 +453,7 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   lastSmash = -Infinity
   forwardHeld = false
   game = new Game(level, { bossIntro: true })
+  tutorial?.prepare(game)
   clearTimeout(warmTimer)
   paintLoading = !view.cached(level)
   courseLoad.hidden = !paintLoading
@@ -1095,7 +1096,7 @@ function updateCoherence() {
   const meter = el('coherence')
   const gathered = settings.holdGather ? game.gathering : gatherOn
   const active = gathered || remaining < capacity || overheat > 0
-  meter.hidden = !active
+  hudVisible(meter, active)
   const fraction = remaining / capacity
   const color =
     stage === 'overheat'
@@ -1108,7 +1109,8 @@ function updateCoherence() {
             ? '#ffe45e'
             : 'var(--mint)'
   if (active) {
-    meter.setAttribute('aria-valuenow', String(Math.ceil((1 - fraction) * 100)))
+    const percent = String(Math.ceil((1 - fraction) * 100))
+    if (meter.ariaValueNow !== percent) meter.ariaValueNow = percent
     meter.style.setProperty('--charge', String(1 - fraction))
     meter.parentElement!.style.setProperty('--signal', color)
     meter.parentElement!.classList.toggle('pop-ready', popReady && gathered)
@@ -1116,7 +1118,7 @@ function updateCoherence() {
   }
   if (device === 'touch') {
     const button = el('gather')
-    button.setAttribute('aria-pressed', String(gathered))
+    if (button.ariaPressed !== String(gathered)) button.ariaPressed = String(gathered)
     button.classList.toggle('pressed', gathered)
     button.classList.toggle('charging', active)
     button.style.setProperty('--charge', (1 - fraction) * 100 + '%')
@@ -1133,11 +1135,18 @@ function formationStatus() {
     return release ? 'Release now!' : device === 'touch' ? 'Tap Blast!' : 'Tap ' + gatherKey + '!'
   if (game.glide) return 'Drones ' + game.glide.kills + '/' + game.glide.drones.length
   if (game.drainingCoherence && popReady) {
+    if (tutorial) return 'Warp Pop ready'
     if (device === 'touch') return game.hammer ? 'Hammer Ready' : 'Warp Pop Ready'
     return (release ? 'Release ' : 'Tap ') + gatherKey + (game.hammer ? ' · Hammer' : ' · Blast')
   }
   if (game.drainingCoherence && game.coherence.charge > 0) return 'Charging…'
   if (tutorial?.stage === 'rings') return '32 = 1 warp'
+  if (tutorial) {
+    if (game.rail >= 0 && game.boostUntil > game.tick) return 'Rail boost!'
+    if (game.warpPopBoost > 0) return 'Warp Pop!'
+    if (game.gathering || game.tight > 0.55) return 'Gathered'
+    return game.lanes === 32 ? 'Full warp' : 'Threads'
+  }
   if (game.overclock) return 'Overclock · ' + game.overclock.hits.size + '/' + game.overclock.strips.length
   if (game.split) return 'Warp Split'
   if (game.boss.active && game.boss.crewShield) return 'Thread shield'
@@ -1149,16 +1158,16 @@ function formationStatus() {
 }
 function updatePowerTimer() {
   const { effect, until } = game.encounters
-  el('effect').hidden = !effect || !!game.glide || !!game.split
+  hudVisible(el('effect'), !!effect && !game.glide && !game.split)
   if (!effect) return
   const timer = el('powerTimer')
   const { name, ticks, hint } = pickups[effect]
   const left = until - game.tick
-  timer.dataset.power = effect
+  if (timer.dataset.power !== effect) timer.dataset.power = effect
   timer.style.setProperty('--remaining', (100 * left) / ticks + '%')
   hudText('powerName', name)
   hudText('powerTime', (Math.ceil((10 * left) / HZ) / 10).toFixed(1) + 's')
-  el('powerHint').hidden = !settings.hints || game.boss.active || !!game.tunnel
+  hudVisible(el('powerHint'), settings.hints && !game.boss.active && !game.tunnel)
   hudText('powerHint', hint)
 }
 function hud() {
@@ -1173,21 +1182,68 @@ function hud() {
       settings.holdGather || gatherHeld,
       game.coherence.overheat > 0,
     )
-    el('guide').classList.toggle('battle', tutorial.stage === 'stomp')
-    if (el('guideAction').textContent !== action || el('guideKey').textContent !== key) {
-      el('guideProgress').textContent = '08 · Tutorial · ' + n + ' / 7'
-      el('guideKey').textContent = key
-      el('guideAction').textContent = action
-      el('guideTip').textContent = tip
+    const guide = el('guide')
+    if (guide.dataset.step !== String(n)) {
+      guide.dataset.step = String(n)
+      hudText('guideProgress', 'Tutorial ' + n + ' / 7')
+      el('guideTrack')
+        .querySelectorAll('i')
+        .forEach((tick, i) => {
+          tick.className = i + 1 < n ? 'done' : i + 1 === n ? 'current' : ''
+        })
     }
+    const cue = el('guideKey')
+    if (cue.textContent !== key) {
+      // Separate the alternate keys and the press verb without changing the spoken instruction.
+      const parts = key.split(/( \/ |^Stick |^Tap |^Hold |^Release )/).filter(Boolean)
+      cue.replaceChildren(
+        ...parts.map((part) => {
+          const label = document.createElement(part.endsWith(' ') ? 'span' : 'b')
+          label.textContent = part
+          const turn = '→↓←↑'.indexOf(part)
+          if (turn >= 0) {
+            label.className = 'arrow'
+            label.style.setProperty('--turn', turn * 90 + 'deg')
+          }
+          return label
+        }),
+      )
+    }
+    const control = key.startsWith('Stick')
+      ? 'stick'
+      : key === jumpKey
+        ? 'jump'
+        : key.endsWith(gatherKey) || key.endsWith('Blast')
+          ? 'gather'
+          : ''
+    if (guide.dataset.control !== control) guide.dataset.control = control
+    // Read analogue deflection, including gentle turns below the menu's D-pad threshold.
+    const axes = device === 'gamepad' && control === 'stick' ? controller()?.axes : undefined
+    const x = axes?.[0] ?? touch.input.x
+    const z = axes ? -axes[1] : touch.input.z
+    const steering =
+      (key.endsWith('↑') && forwardHeld) ||
+      (key.endsWith('←') && (held.has('KeyA') || held.has('ArrowLeft') || x < -0.25)) ||
+      (key.endsWith('→') && (held.has('KeyD') || held.has('ArrowRight') || x > 0.25)) ||
+      (key.endsWith('↓') && (held.has('KeyS') || held.has('ArrowDown') || z < -0.25))
+    const pressed =
+      steering ||
+      (control === 'jump' && (held.has(keys.jump) || padButtons[0] || touch.input.jumpHeld)) ||
+      (control === 'gather' && gatherHeld)
+    guide.classList.toggle('pressed', pressed)
+    guide.classList.toggle('compact', (steering && tutorial.stage !== 'rail') || key === '✓')
+    guide.classList.toggle('ready', game.coherence.popReady && control === 'gather')
+    guide.classList.toggle('reward', key === '✓' || tutorial.stage === 'finish')
+    hudText('guideAction', action)
+    hudText('guideTip', tip)
   }
-  el('tracker').hidden = !!tutorial || (!student.racing && !grid.reserve)
+  hudVisible(el('tracker'), !tutorial && (student.racing || !!grid.reserve))
   const e = game.encounters,
     other = student.game
   const powered = !!e.effect
   hudVisible(el('gain'), game.tick < gainUntil)
-  el('chain').hidden = !chain.count
-  el('split').hidden = game.tick >= splitUntil || !settings.ghost || powered || game.boss.active
+  hudVisible(el('chain'), !!chain.count)
+  hudVisible(el('split'), game.tick < splitUntil && settings.ghost && !powered && !game.boss.active)
   hudText('time', (game.tick / HZ).toFixed(2).padStart(5, '0'))
   el('timeTarget').classList.toggle('missed', game.tick >= targets[game.level][0] * HZ)
   updatePowerTimer()
@@ -1197,13 +1253,13 @@ function hud() {
   hudText('lead', '07' + (game.dock ? ' · SM ' + game.dock : ' · You'))
   hudText('playerStatus', game.delay ? '+' + seconds(game.delay) : threads(game.lanes))
   hudText('partner', student.racing && other.dock ? '08 · SM ' + other.dock : '08')
-  el('plan').hidden = !!game.tick || !student.plan || !student.racing
+  hudVisible(el('plan'), !game.tick && !!student.plan && student.racing)
   let status = student.racing ? 'Race ready' : 'Ready'
   if (student.watching) status = 'Following'
   else if (other.finished) status = '✓ ' + (other.tick / HZ).toFixed(2) + 's'
   else if (game.tick) status = other.delay ? '+' + seconds(other.delay) : threads(other.lanes)
   hudText('status', status)
-  el('reserve').hidden = !grid.reserve
+  hudVisible(el('reserve'), !!grid.reserve)
   if (grid.reserve) {
     const third = grid.reserve
     hudText('third', '09 · SM ' + third.plan)
@@ -1240,9 +1296,11 @@ function hud() {
   }
   const boss = game.boss
   const fork = !!pipe || !!game.split
-  el('guide').hidden = !tutorial || boss.charging
-  el('rush').hidden =
-    !!pipe || (!!tutorial && !boss.charging) || (!wall && !boss.active && !game.ascending && !fork)
+  hudVisible(el('guide'), !!tutorial && !boss.charging)
+  hudVisible(
+    el('rush'),
+    !pipe && (!tutorial || boss.charging) && (!!wall || boss.active || game.ascending || !!game.split),
+  )
   el('rush').classList.toggle('charging', boss.charging)
   // Live speed / flow meter hooks (gracefully optional for redesigned HUD)
   const speedNode = document.getElementById('speed')
@@ -1259,16 +1317,26 @@ function hud() {
         ? game.glideHint
         : undefined
     const pad = game.splitRoute?.pad
-    const launch = (game.gathering ? '' : gatherKey + ' + ') + jumpKey
+    const launch = (game.gatheredForLaunch ? '' : gatherKey + ' + ') + jumpKey
     if (
       pad &&
       !game.splitUsed &&
       game.lanes > 1 &&
-      pad.z - game.p.z < 12 &&
-      pad.z - game.p.z > -2.2 &&
-      game.p.x < pad.x + 6
+      game.ground !== 'sprint' &&
+      pad.z - game.p.z < 14 &&
+      pad.z - game.p.z > -pad.d / 2 &&
+      game.p.x > pad.x - 6
     ) {
-      tip = onSplitPad(game) ? [launch, 'Warp Split'] : ['← Warp Split', launch + ' on twin arrows']
+      tip = onSplitPad(game)
+        ? [launch, 'Warp Split']
+        : [
+            Math.abs(game.p.x - pad.x) < pad.w / 2
+              ? 'Warp Split'
+              : game.p.x < pad.x
+                ? 'Warp Split →'
+                : '← Warp Split',
+            launch + ' on twin arrows',
+          ]
       caption = tip[0] !== launch
     } else if (flight) {
       caption = true
@@ -1306,7 +1374,7 @@ function hud() {
   const guards = game.encounters.foes
   const room = game.course.syncs.find((s) => guards.armed.has(s.id) && !guards.opened.has(s.id))
   const barrier = el('syncStatus')
-  barrier.hidden = !room || !!intro
+  hudVisible(barrier, !!room && !intro)
   if (room) {
     const age = game.tick - guards.armed.get(room.id)!
     const count = guards.list.filter((f) => !f.dead && f.spec.wave === room.id).length
@@ -1321,7 +1389,7 @@ function hud() {
   }
   const chased = !!game.chase.active
   const alarm = el('wall')
-  alarm.hidden = !chased
+  hudVisible(alarm, chased)
   if (chased) {
     const gap = Math.max(0, game.chase.gap(game))
     hudText('pursuer', game.chase.active!.pursuer)
@@ -1350,22 +1418,24 @@ function hud() {
       if (arrow >= 0) key.style.setProperty('--turn', arrow * 90 + 'deg')
     }
   }
-  el('controls').hidden =
-    !!tutorial ||
-    !settings.hints ||
-    !!tip ||
-    !!run ||
-    boss.active ||
-    fork ||
-    game.tick > HZ * 2 ||
-    (settings.dialogue && !!game.tick)
+  hudVisible(
+    el('controls'),
+    !tutorial &&
+      settings.hints &&
+      !tip &&
+      !run &&
+      !boss.active &&
+      !fork &&
+      game.tick <= HZ * 2 &&
+      (!settings.dialogue || !game.tick),
+  )
   el('rush').classList.toggle('twin', !!game.split)
   el('rush').classList.toggle('battle', boss.active || game.ascending)
-  el('boss').hidden = !boss.active
+  hudVisible(el('boss'), boss.active)
   if (boss.active) {
     const hp = el('health')
     hudText('bossName', boss.spec.name)
-    el('bossForm').hidden = game.level !== 'ada'
+    hudVisible(el('bossForm'), game.level === 'ada')
     if (game.level === 'ada') hudText('bossForm', 'I'.repeat(boss.act) + ' · ' + forms[boss.act - 1])
     if (hp.childElementCount !== boss.pips)
       hp.replaceChildren(...Array.from({ length: boss.pips }, () => document.createElement('i')))
@@ -1389,11 +1459,18 @@ function hud() {
         ? 'Release, then gather'
         : 'Spread, then gather'
       : cue.action.replace(/(tap) Gather/i, '$1 ' + gatherKey)
-    hudText('rushCue', /tap Gather/i.test(cue.action) ? parry : cue.action)
+    hudText(
+      'rushCue',
+      tutorial && boss.charging
+        ? jumpKey + ' when he dives'
+        : /tap Gather/i.test(cue.action)
+          ? parry
+          : cue.action,
+    )
     el('rushMeter').style.width = cue.progress * 100 + '%'
     el('rush').classList.toggle('warning', cue.warning)
   } else {
-    el('rush').classList.remove('warning')
+    el('rush').classList.toggle('warning', false)
     if (game.ascending) {
       hudText('rushCount', 'Arena lift')
       hudText('rushCue', boss.spec.name)
@@ -1418,7 +1495,7 @@ function hud() {
         Math.max(0, (100 * (game.p.z - start)) / ((gate?.z ?? route.to.z) - start)) + '%'
     }
   }
-  el('rushNext').hidden = !wall && !game.split?.route.gates[game.split.next + 1]
+  hudVisible(el('rushNext'), !!wall || !!game.split?.route.gates[game.split.next + 1])
   const port = run && wall && passage(game.p, center(run.tube, game.p.z), wall)
   el('rush').classList.toggle('aligned', !!port || !!game.split?.aligned(game))
   el('rush').classList.toggle('express', port === 'gold')
@@ -1476,16 +1553,24 @@ function message(type: string, value: number) {
       return 'Overheated · −1 thread'
     case 'parry':
       return game.boss.reversal === game.boss.age ? 'Sweep reversed!' : 'Parry! · Guard ready'
-    case 'chase':
-      if (game.chase.active?.pursuer === 'Stingwing') return 'Stingwing · Dodge the poison'
-      return game.chase.active?.pursuer === 'Firehawk'
-        ? 'Firehawk · Dodge blocks and fire'
-        : 'Memory Wall · Steer clear of bolts'
-    case 'outrun':
-      if (game.chase.escape?.run.pursuer === 'Stingwing') return 'Escaped Stingwing! · Shared Memory ×4'
-      return game.chase.escape?.run.pursuer === 'Firehawk'
-        ? 'Escaped Firehawk! · Shared Memory ×4'
-        : 'Outran the Memory Wall! · Shared Memory ×4'
+    case 'chase': {
+      if (game.chase.caught === game.tick) return 'Caught! · Chase restarted'
+      const name = game.chase.active!.pursuer
+      const cue = {
+        'Memory Wall': 'Steer clear of bolts',
+        Firehawk: 'Dodge blocks and fire',
+        Stingwing: 'Dodge the poison',
+        Railjaw: 'Dodge the mines',
+        Pulseclaw: 'Avoid the shockwaves',
+        Nullkraken: 'Steer away from gravity wells',
+        Prismfang: 'Dodge the split beams',
+      }[name]
+      return name + ' · ' + cue
+    }
+    case 'outrun': {
+      const name = game.chase.escape!.run.pursuer
+      return (name === 'Memory Wall' ? 'Outran the Memory Wall' : 'Escaped ' + name) + '! · Shared Memory ×4'
+    }
     case 'ambush':
       return 'Sync barrier · Fight to open'
     case 'sync':
@@ -1507,7 +1592,7 @@ function message(type: string, value: number) {
     case 'miss':
       return 'Missed the tower'
     case 'clear':
-      return 'Dome open · Run to the gate!'
+      return 'Dome open · Cross the line!'
     case 'launchRamp':
       return value === game.halfpipe.strips.length ? 'Full throttle! · Shared Memory ×4' : undefined
     case 'charged':
@@ -1544,8 +1629,6 @@ function message(type: string, value: number) {
     case 'dodge':
       return game.rail >= 0 ? 'Rail boost!' : undefined
     case 'slide':
-      if (game.ground === 'goldChute') return 'Gold slide · Follow the crystals'
-      if (game.ground === 'mintChute') return 'Mint slide · Warp Shield'
       return 'Shader Pipeline · ' + game.ground.slice(5) + ' / ' + game.course.slides!.length
     case 'busy':
       return 'SM busy · +' + seconds(value) + ' transfer'
@@ -1626,6 +1709,7 @@ function step(input: Input) {
   pending = {}
   // Keep the reveal on the fixed clock but out of splits, demos and grid races.
   if (game.boss.charging) {
+    tutorial?.input(raw)
     if (raw.jump && !tutorial) game.boss.skipIntro()
     game.step()
     battleSound(audio, game)
@@ -1650,7 +1734,6 @@ function step(input: Input) {
   if (tutorial) {
     if (tutorial.stage === 'dome') view.signal('recover', game.tick / HZ, game.p.z)
     tutorial.update(game)
-    view.tutorialTurn = tutorial.stage === 'turn'
   }
   if (game.lanes !== priorLanes) showThreadChange(game.lanes - priorLanes)
   if (game.boss.active) battleSound(audio, game)
@@ -1725,7 +1808,8 @@ function step(input: Input) {
     }
     if (type === 'regroup' && notice.classList.contains('loss')) toastUntil = 0
     if (type === 'elevator' || type === 'dome') toastUntil = criticalUntil = 0
-    if (type === 'dome' || type === 'clear') syncMusic()
+    if (type === 'chase' || type === 'outrun' || type === 'dome' || type === 'clear')
+      syncMusic(type === 'chase')
     if (!settings.reduced) {
       if (type === 'strike') hitstop = Math.max(hitstop, 0.055)
       else if (type === 'warpPop' || type === 'coalesce' || type === 'unlock')
@@ -1818,7 +1902,7 @@ function dialogue() {
   }
   // Only anchor the greeting to the robot while the camera is steady.
   if (game.tick || !chatting) {
-    speech.classList.remove('nearby')
+    speech.classList.toggle('nearby', false)
     if (speech.dataset.face !== view.actors.portrait) speech.dataset.face = view.actors.portrait
     return
   }
@@ -1917,12 +2001,13 @@ function animate(now: number) {
           () => wallTickLength(game, settings.reduced),
         )
     hud()
+    // Resizing clears the WebGL buffer. Paint the new size in this frame.
+    if (!intro && game.tick > HZ) view.adapt(dt)
     view.render(game, settings, dt, alpha, tutorial ? undefined : storage.ghost, student, grid.reserve, intro)
     canvas.style.visibility = ''
     if (!courseLoad.hidden) courseLoad.hidden = true
     dialogue()
     audio.drive(game, settings.reduced)
-    if (!intro && game.tick > HZ) view.adapt(dt)
   } else if (onMap()) {
     cluster.advance(dt)
   } else if (menu.open && !selector.open) {

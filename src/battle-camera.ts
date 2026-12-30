@@ -115,6 +115,29 @@ export function battleCamera(
     y + height - 1.24 * flip - 3.7 * wind + press * 1.45,
     -z + 3.45 * eclipse + reach + spread - lock * 3.2 - wind * 2.45 + press * 1.3,
   )
+  // Look down on the landing plane so that a short jump reads differently
+  // from an overshoot. Keep both the pilot and a distant eye in the shot.
+  // Ease out from the last impact, even on a hit that ends the fight.
+  const stomp = g.hopper && b.act !== 2 && !b.wheel
+  const planted =
+    stomp && b.lastHit >= b.actAt && b.lastHit !== b.wheelHit && b.lastHit !== b.reversal
+      ? 1 - MathUtils.smoothstep(hit, 0, 55)
+      : 0
+  const approach = stomp
+    ? MathUtils.smoothstep(slam, -60, 12) * (1 - MathUtils.smoothstep(b.phase, 296, 324))
+    : 0
+  const overhead = still ? 0 : Math.max(approach, planted)
+  const target = planted ? b.impact : b.slam
+  const gap = Math.hypot(p.x - x - target.x, p.z + z + target.z)
+  const midX = (p.x + x + target.x) / 2
+  const midZ = (p.z - z - target.z) / 2
+  if (overhead) {
+    position.lerp(new Vector3(midX, y + 15.6 + gap * 0.53, midZ + 12.8 + gap * 0.42), overhead)
+  } else if (still && g.hopper && b.act !== 2) {
+    // Keep a single higher vantage point throughout reduced-motion play.
+    position.y += 4.4
+    position.z -= 1.6
+  }
   // Follow the power into the visor, then give the player the full
   // arena back before targeting begins. The moths perch farther forward.
   const opening = b.charging && !still ? 1 - MathUtils.smoothstep(b.charge, 0.6, 0.94) : 0
@@ -171,6 +194,7 @@ export function battleCamera(
       close * (g.level === 'pascal' || g.level === 'ampere' ? -0.5 : 0.4),
     -z + (siege ? 3.2 : 1.4) + rear * 0.35,
   )
+  if (overhead) aim.lerp(new Vector3(midX, y + 2.45, midZ), overhead)
   if (opening) aim.lerp(new Vector3(x, y + 1.65, -z - 1), opening)
   if (overview) {
     // Follow the shoulder down as the bull drops into the ring. At

@@ -88,6 +88,15 @@ const value = (g: Game, falls: number) => {
       else if (p.live >= 0) v += (g.gathering ? 14 : 0) - 10 * distance(cores[p.live])
       else if (p.style === 'stampede')
         v -= 7 * Math.min(...cores.filter((_, i) => !p.broken.has(i)).map(distance))
+      else if (p.style === 'wave') {
+        // A distant summon can stay outside the search horizon indefinitely.
+        // Include split Leaks as well as the original wave.
+        let nearest = Infinity
+        for (const foe of g.encounters.foes.list)
+          if (!foe.dead && foe.spec.y >= b.center.y)
+            nearest = Math.min(nearest, Math.hypot(g.p.x - foe.p.x, g.p.z - foe.p.z))
+        if (Number.isFinite(nearest)) v -= 5 * nearest
+      }
     } else if (!b.switching && !b.defeated) {
       if (b.level === 'kepler') {
         const ice = [0, 2, 4].filter((i) => !b.broken.has(i)).map((i) => distance(b.crystal(i)))

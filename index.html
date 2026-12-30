@@ -238,12 +238,17 @@
       </div>
       <div class="panel controls" id="controls"></div>
       <section id="guide" hidden role="status" aria-atomic="true">
-        <kbd id="guideKey"></kbd>
-        <div>
-          <small id="guideProgress"></small>
-          <strong id="guideAction"></strong>
-          <span id="guideTip"></span>
+        <div class="portrait">
+          <img src="./previews/pupil.webp" alt="" />
+          <b>08</b>
         </div>
+        <div class="guideSteps">
+          <small id="guideProgress"></small>
+          <span id="guideTrack" aria-hidden="true"> <i></i><i></i><i></i><i></i><i></i><i></i><i></i> </span>
+        </div>
+        <kbd id="guideKey"></kbd>
+        <strong id="guideAction"></strong>
+        <span id="guideTip"></span>
       </section>
       <div id="radio" role="status" aria-atomic="true" hidden>
         <div id="speech" hidden>
@@ -385,7 +390,7 @@
       <video
         playsinline
         preload="none"
-        aria-label="Mirage erases a city and escapes into the GPU. Thread 07 leads the pursuit."
+        aria-label="Mirage traps millions of threads across twelve GPU cities. Thread 07 reaches 08 and leads the rescue."
       ></video>
       <button class="panel" autofocus>Skip</button>
     </dialog>
@@ -496,8 +501,6 @@
       <div class="victory">
         <div class="podium">
           <div class="heroArt" aria-hidden="true">
-            <div class="halo"></div>
-            <div class="pedestal"></div>
             <canvas id="finishLook" width="600" height="420" hidden></canvas>
             <img class="runner" src="./previews/runner.webp" alt="" />
             <img class="pupil" src="./previews/pupil.webp" alt="" />

@@ -4,7 +4,8 @@ import { Game } from '../src/sim.ts'
 import { courses, levels, type Level } from '../src/levels.ts'
 import { coach } from '../src/coaching.ts'
 import { grade } from '../src/medals.ts'
-import { HZ, on } from '../src/course.ts'
+import { dist, HZ, on } from '../src/course.ts'
+import { attacks } from '../src/chase.ts'
 import { fallCost, landingCap } from '../src/rescue.ts'
 
 function full(level: Level = 'hopper') {
@@ -96,6 +97,39 @@ test('every course puts scattered threads on solid ground', () => {
           if (Math.abs(q.y - h.y) >= 2 || Math.abs(q.z - h.z) >= 3) continue
           assert.ok(Math.abs(q.x - h.x) >= 2 + h.scale * ('broken' in h ? 3.15 : 5.67), name)
         }
+      }
+    }
+  }
+})
+
+test('hitting a chase shutter leaves a reachable rescue clear of incoming attacks', () => {
+  for (const level of levels) {
+    for (const run of courses[level].chases) {
+      const shutters = courses[level].blockers!.filter((q) => q.z > run.z && q.z < run.end)
+      for (const obstacle of shutters) {
+        const g = full(level)
+        const label = level + ' at ' + obstacle.z
+        g.p = { x: obstacle.x, y: obstacle.y, z: obstacle.z - 2 }
+        g.land(g.p.z < run.runway.z - run.runway.d! / 2 ? run.start : run.runway)
+        g.chase.step(g)
+        for (let t = 0; t < HZ && !g.loose.length; t++) g.step()
+        const [ring] = g.loose
+        assert.ok(ring && ring.z > g.p.z, label)
+        for (const shot of run.shots) {
+          if (!g.encounters.hazards.tripped.has(shot))
+            assert.ok(dist(ring, shot) >= ring.radius! + attacks[run.pursuer].radius, label)
+        }
+        // Clear the shutter row before steering toward the rescue.
+        for (let t = 0; t < HZ / 5; t++) g.step()
+        while (g.p.z < ring.z && g.loose.includes(ring) && g.tick < 2 * HZ) {
+          const dx = ring.x - g.p.x - (g.v.x * Math.abs(g.v.x)) / 210
+          g.step({ x: Math.abs(dx) > 0.15 ? Math.sign(dx) : 0 })
+          assert.ok(!g.events.some((e) => e.type === 'crash'), label)
+        }
+        assert.ok(
+          g.events.some((e) => e.type === 'regroup'),
+          label,
+        )
       }
     }
   }

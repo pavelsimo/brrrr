@@ -8,7 +8,7 @@ import { runout, section, type Slide } from './slides.ts'
 import type { Game } from './sim.ts'
 
 // Strips share their sampling with collision and have continuous outside edges.
-export function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
+function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
   const n = (s.end - s.z) * 2,
     lip = n - runout * 2,
     w = s.width / 2
@@ -114,7 +114,7 @@ export function skyway(
   const end = c.terrain.find((s) => s.id === 'dispatch')!
   const base = (z: number) =>
     z > end.z ? end.y : climb ? z * 0.303 : forge ? z * 0.056 : c.terrain[0].y * (1 - z / end.z)
-  for (const s of c.slides ?? []) if (!s.id.endsWith('Chute')) ribbon(g, s, iceGlass, light, gold)
+  for (const s of c.slides ?? []) ribbon(g, s, iceGlass, light, gold)
   for (const [i, lift] of c.lifts(0).entries()) {
     const { x, y, z } = lift
     if (climb) {

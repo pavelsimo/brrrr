@@ -42,6 +42,40 @@ const waves: Partial<Record<Level, FoeKind[][]>> = {
     ['conflict', 'interrupt'],
   ],
 }
+// One group per objective. A change of challenge clears survivors.
+const guards: Partial<Record<Level, (FoeKind[] | undefined)[]>> = {
+  volta: [['scoreboard'], ['interrupt'], ['miss']],
+  ampere: [['interrupt'], ['scoreboard'], ['miss']],
+  kepler: [undefined, ['scoreboard']],
+  fermi: [['interrupt'], ['scoreboard', 'interrupt'], ['miss']],
+}
+export function summon(b: Boss, g: Game, kinds: FoeKind[], size?: number) {
+  const c = b.center
+  // Arrive on the far side of the floor so nothing lands on 07.
+  const away = g.p.x > c.x ? -1 : 1
+  const next = g.encounters.foes.add(
+    ...kinds.map((kind, i) => {
+      // Leave both ice orbits clear. A solo turret takes the flank. In
+      // Discord's pair the charger needs that lane, clear of the crystal.
+      const skating = b.level === 'kepler' && b.act !== 2
+      const q = skating
+        ? { x: away * 11, z: kind === 'interrupt' ? -5 : 1 }
+        : guards[b.level] && kind === 'scoreboard' && kinds.length === 1
+          ? { x: away * 8.5, z: 2 }
+          : arenaPoint(away * (4 + 4.5 * (i % 2)), i < 2 ? 2 - 9 * (i % 2) : -11, 2)
+      return { kind, x: c.x + q.x, y: c.y, z: c.z + q.z, span: 2.4, size }
+    }),
+  )
+  g.emit('summon')
+  return next
+}
+
+export function clearSummons(b: Boss, g: Game) {
+  const foes = g.encounters.foes
+  for (const f of foes.list) if (f.spec.y >= b.center.y && !f.dead) foes.kill(g, f, false)
+  foes.packets = []
+}
+
 export const cores = [
   { x: -8, z: -3 },
   { x: 0, z: -10 },
@@ -114,25 +148,13 @@ export class Panic {
       if (rescued) g.emit('regroup', rescued)
     }
     if (this.done || this.style !== previous) {
-      for (const f of g.encounters.foes.list)
-        if (f.spec.y >= b.center.y && !f.dead) g.encounters.foes.kill(g, f, false)
-      g.encounters.foes.packets = []
+      clearSummons(b, g)
       this.foes.length = 0
       b.plates.stroke = 0
     }
   }
   private summon(b: Boss, g: Game, kinds: FoeKind[], size?: number) {
-    const c = b.center
-    // Arrive on the far side of the floor so nothing lands on 07.
-    const away = g.p.x > c.x ? -1 : 1
-    const next = g.encounters.foes.add(
-      ...kinds.map((kind, i) => {
-        const q = arenaPoint(away * (4 + 4.5 * (i % 2)), i < 2 ? 2 - 9 * (i % 2) : -11, 2)
-        return { kind, x: c.x + q.x, y: c.y, z: c.z + q.z, span: 2.4, size }
-      }),
-    )
-    this.foes.push(...next)
-    g.emit('summon')
+    this.foes.push(...summon(b, g, kinds, size))
   }
   // Only the initial entry raises the casings. scored drives subsequent rounds.
   coreRise(b: Boss) {
@@ -155,6 +177,11 @@ export class Panic {
   step(b: Boss, g: Game, x: number, y: number, z: number) {
     if (this.done) return
     const t = b.age - Math.max(this.scored, b.actAt)
+    const guard = guards[b.level]?.[this.progress]
+    if (guard && this.spawned < this.progress && t >= 24) {
+      this.spawned = this.progress
+      this.summon(b, g, guard)
+    }
     switch (this.style) {
       case 'wave': {
         if (this.spawned < this.progress) {
@@ -224,9 +251,9 @@ export class Panic {
         break
       }
       case 'relay': {
+        if (t < 24) break
         const q = this.beacon
-        if (t >= 24 && Math.hypot(x - q.x, z - q.z) < 2.1 && (q.high ? y >= 1.25 : y <= 1.8))
-          this.score(b, g, q.x, q.z)
+        if (Math.hypot(x - q.x, z - q.z) < 2.1 && (q.high ? y >= 1.25 : y <= 1.8)) this.score(b, g, q.x, q.z)
         break
       }
     }

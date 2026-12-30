@@ -1,28 +1,19 @@
 import * as T from 'three'
-import { add, batch, black, box, bright, copper, halo, hoop, steel } from './geometry.ts'
+import { add, batch, black, box, bright, copper, halo, hoop } from './geometry.ts'
 import type { Game } from './sim.ts'
-import { spacing } from './warp-split.ts'
+import { onSplitPad, spacing } from './warp-split.ts'
 
 const cyan = bright(0x53fff1, 1.8),
   sun = bright(0xffad33, 1.8),
   white = bright(0xfff9da, 1.55)
-export function splitArt(root: T.Group, route: NonNullable<Game['splitRoute']>) {
+export function splitArt(root: T.Group, route: NonNullable<Game['splitRoute']>, deck: T.Group) {
   const { pad, gates } = route
-  const launch = add(root, new T.Group(), pad.x, pad.y, -pad.z)
-  box(launch, black, 3.8, 0.17, 4.4, 0, 0.08, 0, 0.08)
-  for (const s of [-1, 1]) {
-    const light = s < 0 ? sun : cyan
-    box(launch, light, 0.12, 0.04, 4.3, 1.79 * s, 0.19)
-    box(launch, light, 0.25, 0.04, 2.4, s * 0.68, 0.19, 0.1).rotation.y = -s * 0.5
-    for (const dir of [-1, 1])
-      box(launch, light, 0.27, 0.05, 1.11, 1.06 * s + dir * 0.32, 0.2, -1.15).rotation.y =
-        dir * 0.77 - s * 0.35
-    for (const z of [-1.9, 1.9]) {
-      box(launch, steel, 0.4, 0.5, 0.6, s * 1.94, 0.24, z, 0.08)
-      box(launch, light, 0.31, 0.08, 0.38, s * 1.94, 0.5, z)
-    }
-  }
-  batch(launch)
+  const launch = add(root, deck.clone(), pad.x, pad.y, -pad.z)
+  const lights: T.MeshStandardMaterial[] = []
+  launch.traverse((part) => {
+    if (!(part instanceof T.Mesh)) return
+    if (part.material.name === 'WarpGold' || part.material.name === 'WarpMint') lights.push(part.material)
+  })
   const pairs = gates.map((q) => {
     const pair = add(root, new T.Group(), q.x, q.y + 0.86, -q.z)
     const lamp = q.gather ? cyan : sun
@@ -44,8 +35,12 @@ export function splitArt(root: T.Group, route: NonNullable<Game['splitRoute']>) 
     }
     return pair
   })
-  return (g: Game) => {
+  return (g: Game, t: number) => {
     launch.visible = !g.splitUsed && g.lanes > 1 && Math.abs(g.p.z - pad.z) < 55
+    if (launch.visible) {
+      const glow = onSplitPad(g) ? (g.gatheredForLaunch ? 3 : 1.8) : 1 + 0.18 * Math.sin(t * 5)
+      for (const light of lights) light.emissiveIntensity = glow
+    }
     pairs.forEach((pair, j) => (pair.visible = !!g.split && j >= g.split.next))
   }
 }

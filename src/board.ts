@@ -338,15 +338,14 @@ export function goal(scene: T.Group, x: number, z: number, y: number) {
   const root = add(scene, new T.Group(), x, y, -z)
   const g = add(root, new T.Group())
 
-  for (let j = 0; j < 4; j++) {
-    const z = -j * 0.78,
-      w = 6 + j * 0.31
-    for (const side of [-1, 1]) {
-      box(g, copper, 0.52, 10, 0.64, 0 + side * w, 4.8, z, 0.1)
-      box(g, j % 2 ? orange : white, 0.19, 10, 0.17, 0 + side * w, 4.8, z + 0.32)
-    }
-    box(g, j % 2 ? orange : white, w * 2, 0.24, 0.31, 0, 9.8, z)
-    box(g, j % 2 ? orange : white, w * 2, 0.08, 0.23, 0, 0.05, z)
+  for (const side of [-1, 1]) {
+    // Low beacons leave the full rack visible past the finish line.
+    const x = side * 6.24
+    box(g, black, 0.68, 2.31, 0.75, x, 1.06, 0.9, 0.14)
+    box(g, steel, 0.85, 0.56, 1.2, x, 0.28, 0.9, 0.12)
+    box(g, orange, 0.31, 1.14, 0.17, x, 1.23, 1.25, 0.06)
+    box(g, white, 0.72, 0.22, 0.77, x, 2.02, 0.9, 0.068)
+    halo(g, amber, 2.21, 0.24, x, 2.06, 1.32)
   }
   for (let i = 0; i < 16; i++)
     for (let j = 0; j < 2; j++)
@@ -356,9 +355,17 @@ export function goal(scene: T.Group, x: number, z: number, y: number) {
     finishImage.magFilter = T.NearestFilter
     finishImage.colorSpace = T.SRGBColorSpace
   }
-  add(root, new T.Mesh(new T.PlaneGeometry(27, 10), new T.MeshBasicMaterial({ map: finishImage })), 0, 5, -7)
-  box(g, black, 27.7, 10.7, 0.6, 0, 5, -7.35)
-  halo(g, amber, 20, 0.36, 0, 4.5, 0)
+  // A small sunset display sits between the two teammate banks.
+  add(
+    root,
+    new T.Mesh(
+      new T.PlaneGeometry(7.6, 2.52),
+      new T.MeshBasicMaterial({ map: finishImage, color: 0x9ca8d7 }),
+    ),
+    0,
+    1.48,
+    -4.58,
+  )
 
   batch(g)
 }

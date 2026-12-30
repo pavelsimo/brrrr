@@ -62,7 +62,7 @@ function gameTips(game: Game) {
     tips.splice(
       game.split ? 0 : 3,
       0,
-      'Jump with Gather on the twin arrows before the fork. Steer both packs left, right, then center. Gather for mint and spread for gold.',
+      'Jump with Gather on the twin arrows on the right before the fork. Steer both packs left, right, then center. Gather for mint and spread for gold.',
     )
   tips.push(
     'For a Perfect Gather, jump wide with all 32, then gather in the air. Fit a narrow landing without spending shared memory.',

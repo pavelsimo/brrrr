@@ -45,8 +45,8 @@ const bosses: Record<Level, [string, string, string]> = {
   ],
   kepler: [
     'Gather and skate through blue ice!',
-    'Stay gathered and keep moving!',
-    'Gather and skate through blue!',
+    'Skate clear of the red circle!',
+    'Gather through blue to clear the guard!',
   ],
   maxwell: [
     'Jump the red firewall as it reaches us!',
@@ -88,7 +88,7 @@ const bosses: Record<Level, [string, string, string]> = {
 function tactic(g: Game, direct: boolean) {
   const b = g.boss
   if (b.sealed)
-    return b.waves === 1 ? 'Jump the ring to open her prism!' : b.waves + ' rings! Jump or parry each one!'
+    return b.waves === 1 ? 'Jump the ring to open his prism!' : b.waves + ' rings! Jump or parry each one!'
   if (g.hopper && b.hits === 1)
     return direct ? 'Run at the sweep. Gather on impact!' : 'It sweeps in from the side!'
   if (g.hopper && b.hits === 2)
@@ -210,14 +210,15 @@ export class Companion {
           this.style = panic.style
           const key = 'panic-' + this.style
           this.until = 0
-          if (!this.seen.has(key))
-            this.say(
-              g,
-              key,
-              g.hammer && this.style === 'wave'
-                ? 'Gather till gold. Spread for a hammer!'
-                : panics[this.style],
-            )
+          if (!this.seen.has(key)) {
+            let line = panics[this.style]
+            if (g.hammer && this.style === 'wave') line = 'Gather till gold. Spread for a hammer!'
+            if (g.level === 'volta') line = 'Dodge the guards! Grab the crystals!'
+            if (g.level === 'ampere') line = 'Warp Pop the guards and the mint core!'
+            if (g.level === 'fermi' && this.style === 'relay')
+              line = 'Dodge the charge! Jump through the crystal!'
+            this.say(g, key, line)
+          }
         } else if (panic.style === 'wave' && g.tick >= this.until) this.enemy(g)
         return
       }
@@ -278,8 +279,8 @@ export class Companion {
       this.say(
         g,
         'fork',
-        g.splitRoute && !g.splitUsed && g.lanes > 1
-          ? 'Twin arrows on the left! Let’s split!'
+        g.splitRoute && !g.splitUsed && g.lanes > 1 && g.p.z < g.splitRoute.pad.z + g.splitRoute.pad.d / 2
+          ? 'Twin arrows on the right! Let’s split!'
           : {
               wide: 'Left bank, then right! Follow the gold.',
               carve: 'Purple halfpipe! Ride the gold strips!',

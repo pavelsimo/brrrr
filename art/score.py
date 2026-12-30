@@ -9,9 +9,10 @@ from scipy import signal
 
 RATE = 32000
 MAJOR = [0, 2, 4, 5, 7, 9, 11]
+PHRYGIAN = [0, 1, 3, 5, 7, 8, 10]
 OUT = Path(__file__).resolve().parents[1] / "public" / "music"
 
-# Pitch digits are zero-based major scale degrees, continuing into the next
+# Pitch digits are zero-based scale degrees, continuing into the next
 # octave with 7, 8, 9, a, b... Each grid cell is a sixteenth, '-' sustains.
 # Each theme has two four-bar phrases, its own kit pattern and bass line.
 # Bass digits are chord offsets. The chord root is given per bar.
@@ -170,20 +171,6 @@ SCORES = {
         ["2--.4.6..9.6..4.", "3--.5.7..a.7..5.", "1--.3.5..8.5..3.", "5--.7.9..c.9..7."],
         ["a.7.5..3..7-5-..", "9.7.4..2..4-7-..", "8.5.3..1..5-8-..", "6.8.b..8..6-4-.."],
     ),
-    # Ada / mirrored glass phrases
-    "ada": (
-        132,
-        63,
-        "glass",
-        "1530",
-        "5314",
-        "0..4..7...2.4...",
-        "x...x...x...x.x.",
-        "....x.......x...",
-        "..x...xx..x...xx",
-        ["1-3-5-8---5-3-1-", "5-7-9-c---9-7-5-", "a-7-5-3---5-7-a-", "9-7-4-2---4-7-9-"],
-        ["c---9...7-5---9-", "a---7...5-3---7-", "8---5...3-1---5-", "6---8...b-8---4-"],
-    ),
     # Boss / E minor, octave gallop and a descending brass call
     "boss": (
         160,
@@ -201,7 +188,7 @@ SCORES = {
 }
 
 
-# Dome cues. Each pair of lines is a four-bar call and a four-bar response.
+# Each pair of lines is a four-bar call and a four-bar response.
 # Spaces separate beats, slashes separate bars. Keep the pickup chimes in key.
 def battle(bpm, root, voice, chords, bass, kick, snare, hats, call, reply):
     def grid(row):
@@ -219,6 +206,39 @@ def battle(bpm, root, voice, chords, bass, kick, snare, hats, call, reply):
 
 
 SCORES.update({
+    # Eight bars at a sprint, roughly the length of one clean chase.
+    # Stay in the course key for pickups, leaning on its minor chords.
+    # Memory Wall: short electrical pulses climb over a galloping low A.
+    "chase-tesla": battle(168, 60, "reed", "5522 1352",
+        "0.00 7.00 4.00 7.40", "x... ..x. x.x. ..x.", ".... x... .... x..x", "x.xx x.x. x.xx x.xx",
+        "5..9 .5.c .5.9 5.79 / c..9 .5.c .5.b 9.7. / 2..6 .2.9 .2.6 2.46 / 9..6 .2.9 b-9- 6.46",
+        "8.5. 8.a. 8.53 1.35 / a.7. a.c. a.75 3.57 / c.9. c.e. c.97 5.79 / b-9. b-9. b9b9 642."),
+    # Firehawk: broad, high wingbeats answered by a dive.
+    "chase-ampere": battle(176, 62, "pulse", "5312 5352",
+        "00.7 .04. 00.7 .470", "x..x ..x. x... .xx.", ".... x... .... x...", "x.xx x.xx x.x. xxxx",
+        "5.9c ---9 7.59 c-.. / 3.7a ---7 5.37 a-.. / 1.58 ---5 3.58 a.c. / b--- 9.64 2-46 9-..",
+        "c--9 c--9 e-dc 9.75 / a--7 a--7 c-ba 7.53 / 5.79 c.9c e--c 9.75 / 9bdb 9.64 2-46 9.46"),
+    # Stingwing: flickering upper neighbours move between the backbeats.
+    "chase-rubin": battle(178, 62, "ice", "2112 3252",
+        "0.07 0.4. 0.07 0.74", "x... ..x. x..x ..x.", ".... x..x .... x...", "x.x. x.xx x.xx xxx.",
+        ".69a 9.6. .69a 9.42 / .58a 8.5. .58a 8.31 / .358 5.3. .358 a.85 / 6964 2.46 9-.. 69b.",
+        ".7ac a.7. acac a.75 / .69b 9.6. 9b9b 9.64 / .9ce c.9. cece c.97 / b.9b 9.69 642. 469."),
+    # Railjaw: metallic double kicks and a low, syncopated brass riff.
+    "chase-maxwell": battle(184, 61, "brass", "1152 1154",
+        "00.0 4.70 00.0 7.40", "xx.. x... xx.. x..x", ".... x... .... x...", "x.x. ..xx x.x. ..xx",
+        "1--. 15.1 .8-5 3.1. / 1--. 15.1 .a-8 5.3. / 5--. 59.5 .c-9 7.5. / 2--. 26.2 .9-6 4.2.",
+        "8.85 1.3. 8585 1.35 / a.a8 5.3. a8a8 5.38 / c.c9 5.7. c9c9 5.79 / b.86 4.68 b--8 64.."),
+    # Pulseclaw: three-note sonar bursts crowd closer together.
+    "chase-turing": battle(186, 64, "bell", "5152 1352",
+        "0.70 .40. 70.4 0.74", "x..x ..x. x..x ..x.", ".... x... .x.. x...", "xx.x x.xx .xx. x.xx",
+        "59c. ..59 c... 59c. / 158. ..15 8... 158. / 59c. .59c ..59 c.97 / 269. .269 ..26 9.64",
+        "8.51 8.51 8.51 358. / a.73 a.73 a.73 57a. / c.95 c.95 c.95 79c. / b96. b96. b969 b.64"),
+    # Nullkraken: a descending pull against a fast broken drum pattern.
+    "chase-blackwell": battle(182, 59, "reed", "5212 3212",
+        "0--7 00.4 0--7 00.7", "x... .xx. x.x. ...x", ".... x... ...x x...", "xxx. x.xx xxx. x.xx",
+        "c-9. 5--- 9.7. 5.45 / 9-6. 2--- 6.4. 2.12 / 8-5. 1--- 5.3. 1.35 / 9-b. 9.64 2--. 469.",
+        "a-7. 3.7a c-a. 753. / 9-6. 2.69 b-9. 642. / 8-5. 1.58 a-8. 531. / 2.46 9.69 b.d. b.96"),
+    # Prismfang: interlocking sixteenth-note runs split around the octave.
     # All Together. 120 BPM keeps each hop on a half-second beat.
     "reunion": battle(120, 63, "pluck", "0354 3140",
         "0--. 4.7. .0-4 .70.", "x... x... x..x x...", ".... x... .... x..x", "x.xx ..x. x.x. ..xx",
@@ -279,11 +299,20 @@ SCORES.update({
         "0--- --.. .0.. 7.4.", "x... ...x ..x. ....", ".... .... x... ....", ".... xxxx ..x. ..xx",
         "5--- ---- ---- .2.5 / 7--- 9--- 5--- .... / 1--- ---- ---- .3.5 / 8--- a--- 5--- 3---",
         "6--- .4.. 2--- 46.9 / b--- .9.. 6--- 42.4 / 5--- .9.. c--- 97.5 / 3--- ---- .7.a c---"),
-    # Mirage, high prism fanfare and its inverted answer
-    "boss-ada": battle(162, 57, "glass", "5431 0245",
-        "0.47 0.47 0.47 4.2.", "x..x x... x..x x.x.", ".... x... .... x.xx", "x.xx xx.x x.xx xx.x",
-        "e--- c.97 9--. 57.9 / d--- b.86 8--. 46.8 / c--- a.75 7--. 35.7 / a--- 8.53 5--- 3-1-",
-        "0--- 2.47 9--. b9.7 / 2--- 4.69 b--. db.9 / 4--- 6.8b d--. db.8 / 9--c --e- ---- 9.7."),
+    # Mirage / the flat second closes on the tonic. The warning on the
+    # towers comes back in double time, then drops a tritone in the vault.
+    "ada": battle(144, 63, "warden", "0010 5301",
+        "0--0 .07. 0--0 .4.0", "x..x ..x. x... .x..", ".... .... x... ...x", "..x. ..xx ..x. x.x.",
+        "4--. 8-7- ---- ..4. / 5--- 4... .2-- .1-- / 1--. 5-4- .3-- ..1. / 0--- ---- .... .10.",
+        "9--- --8- 7--- 54.. / 5--- 32.. 1--- ..3. / 4--. 8-7- ---4 .2.. / 1--- ---- .54. 1---"),
+    "chase-ada": battle(188, 63, "warden", "0010 5010",
+        "0.07 00.4 0.07 0.4.", "x..x x..x x... x.x.", ".... x... ..x. x...", "x.xx xxx. x.xx xxxx",
+        "4.87 -4.7 4.87 -2.1 / 0-40 7.40 5.42 1--. / 1.54 -1.5 1.54 -3.1 / 0-70 4.70 87.4 2.1.",
+        "9-87 5.45 9-87 54.2 / 4.87 4.27 4.87 4.21 / 8-54 1.35 8-54 31.3 / 4-87 4.20 1-87 4.21"),
+    "boss-ada": battle(162, 57, "warden", "0105 3100",
+        "0.07 .04. 0.07 .4.0", "x..x ..x. x..x x.x.", ".... x... .... x.xx", "x.xx xx.x x.xx xx.x",
+        "4--- 8-7- --4. .2.0 / 1--- 5-4- --3. .1.. / 0-4. 7--. 8-7- 4.2. / 5--- ---- .4.2 1---",
+        "a--- 9.87 5--. 3.5. / 8--- 7.54 3--. 1.3. / 4-78 7-42 4-78 7-42 / 1--- 0--- --.. 4.87"),
 })
 
 
@@ -304,6 +333,12 @@ def synth(voice, freq, duration):
             1.35 * np.sin(p) + 0.55 * np.sin(2 * p) + 0.24 * np.sin(3 * p) * np.exp(-12 * t)
         )
         decay = 0.95
+    elif voice == "warden":
+        # A low brass swell with a hard, inharmonic glass strike.
+        swell = (1 - np.exp(-18 * t)) * np.exp(-2.2 * t)
+        horn = np.sin(p * 0.995) + np.sin(p * 1.005) + 0.52 * np.sin(2 * p)
+        wave = np.tanh(horn * (0.54 + swell)) + 0.38 * np.sin(p * 3.83) * np.exp(-15 * t)
+        attack, decay = 0.009, 1.4
     elif voice == "pad":
         wave = 0.48 * (np.sin(p * 0.996) + np.sin(p * 1.004)) + 0.24 * np.sin(2 * p)
         attack, decay = 0.09, 0.3
@@ -342,7 +377,7 @@ def kit(rng, style):
     def high(hz):
         return signal.sosfilt(signal.butter(2, hz, "high", fs=RATE, output="sos"), noise)
 
-    sub = 46 if style in ("reed", "brass") else 54
+    sub = 46 if style in ("reed", "brass", "warden") else 54
     kick = np.sin(2 * np.pi * (sub * t + 3.4 * (1 - np.exp(-58 * t)))) * np.exp(-12 * t)
     kick += 0.21 * noise * np.exp(-290 * t)
     snare = 0.48 * np.sin(2 * np.pi * (180 * t + 0.52 * (1 - np.exp(-100 * t)))) * np.exp(-26 * t)
@@ -360,13 +395,23 @@ def render(level):
     bpm, tonic, voice, a, b, bass, kicks, snares, hats, hook, answer = SCORES[level]
     rng = np.random.default_rng(42 + bpm)
     step = 15 / bpm
-    size = round(24 * 16 * step * RATE)
+    chase = level.startswith("chase-")
+    progression = a + b if chase else a + a + b + b + a + b
+    size = round(len(progression) * 16 * step * RATE)
     drums, backing, lead = [np.zeros((size, 2)) for _ in range(3)]
     duck = np.zeros(size)
     kick, snare, hat, open_hat = kit(rng, voice)
 
+    vault = voice == "warden"
+    scale = PHRYGIAN if vault else MAJOR
+    if vault:
+        # A second, pitched drum answers the kick from the walls.
+        t = np.arange(RATE // 2) / RATE
+        skin = 2 * np.pi * (79 * t + 1.5 * (1 - np.exp(-36 * t)))
+        tom = (np.sin(skin) + 0.42 * np.sin(1.59 * skin)) * np.exp(-10 * t)
+
     def freq(n):
-        return 440 * 2 ** ((tonic + MAJOR[n % 7] + 12 * (n // 7) - 69) / 12)
+        return 440 * 2 ** ((tonic + scale[n % 7] + 12 * (n // 7) - 69) / 12)
 
     def add(bus, start, sound, gain, pan=0):
         # Wrap every release, delay and room tail across the loop boundary.
@@ -376,7 +421,7 @@ def render(level):
         bus[idx : idx + end] += stereo[:end]
         bus[: len(sound) - end] += stereo[end:]
 
-    for bar, root in enumerate(map(int, a + a + b + b + a + b)):
+    for bar, root in enumerate(map(int, progression)):
         pos = bar * 16
         light = bar in (8, 9, 15, 23)
         fill = bar % 4 == 3
@@ -412,7 +457,22 @@ def render(level):
                 synth("bass", freq(low + n), step * (length - 0.12)),
                 0.27,
             )
-        chord = [root, root + 2, root + 4, root + 6]
+        if vault:
+            # Leave space for the descending call. Keep an octave pedal
+            # underneath even as the upper voices slide up a semitone.
+            for j, n in enumerate([-7, root, root + 4]):
+                add(backing, pos, synth("pad", freq(n), 16 * step), 0.082, (j - 1) * 0.51)
+            for i in ([0, 6, 10, 12, 14] if fill else [0, 6, 11]):
+                add(drums, pos + i, tom, 0.23 if i == 0 else 0.14, (-1) ** (i + bar) * 0.38)
+            if not light:
+                for i in range(1, 16, 2):
+                    n = root + (4 if i in (5, 13) else 0)
+                    add(backing, pos + i, synth("warden", freq(n - 7), 0.66 * step),
+                        0.099 if i % 4 == 1 else 0.067, (i % 4 - 2) * 0.42)
+            # Single high chime with room for its echo on the downbeat.
+            if bar % 2 == 0:
+                add(lead, pos, synth("bell", freq(root + 11), step * 6), 0.095, -0.26)
+        chord = [] if vault else [root, root + 2, root + 4, root + 6]
         for j, n in enumerate(chord):
             key = n - 7 if n >= 4 else n
             if voice in ("pluck", "mallet", "brass") and not light:
@@ -426,7 +486,7 @@ def render(level):
                     )
             else:
                 add(backing, pos, synth("pad", freq(key), 15 * step), 0.068, (j - 1.5) * 0.46)
-        if bar % 8 >= 4 or voice in ("glass", "bell", "pulse"):
+        if chord and (bar % 8 >= 4 or voice in ("glass", "bell", "pulse")):
             for i, j in enumerate([0, 1, 2, 1, 3, 2, 1, 2]):
                 add(
                     backing,
@@ -435,7 +495,7 @@ def render(level):
                     0.065,
                     0.56 * (-1) ** i,
                 )
-        phrase = hook if bar < 8 or 16 <= bar < 20 else answer
+        phrase = hook if bar < (4 if chase else 8) or 16 <= bar < 20 else answer
         for i, degree, length in notes(phrase[bar % 4]):
             if fill and bar % 8 == 7 and i >= 12:
                 continue
@@ -444,7 +504,7 @@ def render(level):
             add(lead, at, sound, 0.19 if i % 4 == 0 else 0.157, 0.08 * np.sin(bar))
             if 16 <= bar < 23 and i % 4 == 0:
                 add(lead, at, synth("glass", freq(degree + 7), step * length), 0.047, 0.23)
-            if bar % 8 >= 4 and i % 4 == 2:
+            if not vault and bar % 8 >= 4 and i % 4 == 2:
                 add(lead, at + 1, synth("mallet", freq(degree + 2), step), 0.087, -0.37)
 
     # Pump the harmony under the kick, then add a stereo dotted-eighth echo.

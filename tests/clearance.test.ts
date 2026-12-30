@@ -2,8 +2,75 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { liftHeight, liftTicks, liftTravel } from '../src/arena.ts'
-import { courses } from '../src/levels.ts'
+import { dist, on } from '../src/course.ts'
+import { dockLights } from '../src/dock-routes.ts'
+import { docks } from '../src/grid.ts'
+import { courses, levels } from '../src/levels.ts'
 import { liftShot, railApproach, railShot } from '../src/motion-camera.ts'
+import { Game } from '../src/sim.ts'
+import { frames } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
+
+test('rings, wings and other pickups have separate positions on every course', () => {
+  for (const level of levels) {
+    const g = new Game(level)
+    const { rings, powers, shields } = g.course
+    for (const [i, p] of rings.entries()) {
+      for (const q of rings.slice(i + 1))
+        assert.ok(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) >= 2, level + ' ring ' + i)
+    }
+    for (const { from, pad } of g.paths) {
+      const location = level + '/' + from.id
+      for (const q of [...rings, ...powers, ...shields.values()]) {
+        if (Math.abs(q.y - pad.y) < 3) assert.ok(dist(pad, q) > 3.7, location)
+      }
+      assert.ok(!g.updrafts.some((fan) => fan.deck === from), location)
+    }
+  }
+})
+
+test('docks with launches or pickups carry their race lights at the edges', () => {
+  for (const level of levels) {
+    const g = new Game(level)
+    for (const { surface } of docks[level]) {
+      const s = g.course.terrain.find((q) => q.id === surface)!
+      const wing = g.paths.find((path) => path.from === s)
+      const pickup = [...g.rings, ...g.course.powers].some((p) => Math.abs(p.y - s.y) < 2 && dist(p, s) < 3)
+      if (!wing && !g.course.pulses?.[surface] && !pickup) continue
+      const lights = dockLights(g, s)
+      assert.ok(lights, level + '/' + surface)
+      const { x, z, scale } = lights
+      const corner = { x: s.x + x + 1.125 * scale, y: s.y, z: s.z - z - 0.28 * scale }
+      assert.ok(on(corner, s, 0), level + '/' + surface)
+      if (wing) assert.ok(wing.pad.z - (s.z - z + 0.28 * scale) > 2.4)
+    }
+  }
+})
+
+test('Pascal can collect the west crystal on foot or while banking into the first flight', () => {
+  for (const fly of [true, false]) {
+    const g = new Game('pascal')
+    for (const i of frames('120 w,72 waj,20 w')) g.step(i)
+    assert.equal(g.ground, 'west')
+    const ring = g.rings[1]
+    assert.ok(ring.x < g.paths[0].pad.x - 2 && ring.z > g.paths[0].pad.z + 4)
+    assert.ok(!g.crystals.has(1))
+    for (let i = 0; i < 60; i++) g.step({ z: 1, x: fly ? -1 : 0, jump: fly && !i, gather: fly && !i })
+    assert.equal(!!g.glide, fly)
+    assert.ok(g.crystals.has(1))
+  }
+})
+
+test('the HBM route earns all six landings and three airborne rings on separate ticks', () => {
+  const g = new Game('hopper')
+  for (const i of frames(routes.pads)) {
+    g.step(i)
+    if (g.dock) break
+  }
+  assert.equal(g.dock, '06')
+  const stack = [...g.crystals].filter(([i]) => g.rings[i].x > 7 && g.rings[i].z < 32)
+  assert.equal(new Set(stack.map(([, tick]) => tick)).size, 9)
+})
 
 test('a dive turns into the switchback before the catch and ignores a clear miss', () => {
   const { rails } = courses.rubin

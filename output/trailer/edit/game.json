@@ -1,0 +1,17 @@
+{
+  "deadlock": ["hopper", 7390, 7597, 1, 1, 0.5, 0, 1],
+  "surge": ["ampere", 6342, 6908, 1, 1, 0.5, 0, 1],
+  "getsting": ["rubin", 5849, 6457],
+  "venom": ["rubin", 6128, 6452],
+  "teeth": ["tesla", 4078, 4262],
+  "sting": ["rubin", 6050, 6650, 1.015, 1.04],
+  "wall": ["tesla", 2893, 3281, 1.01, 1.05],
+  "gather": ["volta", 4194, 4438],
+  "bank": ["ada", 837, 1213],
+  "spring": ["volta", 6706, 7082],
+  "volt": ["volta", 496, 1296],
+  "recruits": ["rubin", 204, 562],
+  "launch": ["tesla", 0, 456, 1, 1.03],
+  "guards": ["blackwell", 6265, 6569],
+  "clash": ["blackwell", 6571, 6865, 1, 1, 0.5, 0, 1]
+}

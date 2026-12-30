@@ -1,10 +1,15 @@
 import type { Game, Signal } from './sim.ts'
-import type { Level } from './levels.ts'
+import { courses, type Level } from './levels.ts'
 import { airBuffer, raceAudio } from './race-audio.ts'
 
-type Track = Level | 'boss' | 'reunion'
+type Track = Level | 'boss' | 'chase' | 'reunion'
+
+export function musicFile(track: Track, level: Level) {
+  return track === 'boss' ? `boss-${level}` : track
+}
+
 // MIDI roots in art/score.py. Dome scores are written six semitones below their courses.
-const tonic: Record<Track, number> = {
+const tonic: Record<Exclude<Track, 'chase'>, number> = {
   hopper: 60,
   volta: 63,
   ampere: 62,
@@ -21,8 +26,12 @@ const tonic: Record<Track, number> = {
   reunion: 63,
 }
 export function chime(track: Track, degree: number, level?: Level) {
-  const root = track === 'boss' && level ? tonic[level] - 6 : tonic[track]
-  const midi = root + [0, 2, 4, 5, 7, 9, 11][degree % 7] + 12 * Math.floor(degree / 7)
+  // Crush Zone uses A natural minor, the same notes as Tesla's C major pickups.
+  const key = track === 'chase' ? 'tesla' : track
+  const root = key === 'boss' && level ? tonic[level] - 6 : tonic[key]
+  const mirage = key === 'ada' || (track === 'boss' && level === 'ada')
+  const scale = mirage ? [0, 1, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]
+  const midi = root + scale[degree % 7] + 12 * Math.floor(degree / 7)
   return 440 * 2 ** ((midi - 69) / 12)
 }
 
@@ -137,17 +146,27 @@ export class Audio {
     this.movement.update(game, reduced)
   }
 
-  soundtrack(game?: Game) {
+  soundtrack(game?: Game, restart = false) {
     const level = game?.level
-    const track = game?.finished && level === 'ada' ? 'reunion' : game?.boss.active ? 'boss' : level
+    const track =
+      game?.finished && level === 'ada'
+        ? 'reunion'
+        : game?.boss.active
+          ? 'boss'
+          : game?.chase.active
+            ? 'chase'
+            : level
     const changed = level !== undefined && level !== this.level
     if (changed) {
       this.request?.abort()
-      this.buffers.clear()
+      // Reuse the shared recording between pursuits, but release it on other courses.
+      for (const key of this.buffers.keys()) {
+        if (key !== 'chase' || !courses[level].chases.length) this.buffers.delete(key)
+      }
       this.level = level
       this.loadMusic()
     }
-    if (!changed && track === this.track) return
+    if (!changed && !restart && track === this.track) return
     this.track = track
     this.switchMusic()
   }
@@ -160,7 +179,7 @@ export class Audio {
     const load = async (track: Track) => {
       if (this.buffers.has(track)) return
       try {
-        const file = track === 'boss' ? `boss-${level}` : track
+        const file = musicFile(track, level)
         const decode = async (extension: string) => {
           const res = await fetch(`${import.meta.env.BASE_URL}music/${file}.${extension}`, { signal })
           if (!res.ok) throw new Error(res.statusText)
@@ -179,11 +198,14 @@ export class Audio {
       }
     }
     void load(level)
+    if (courses[level].chases.length) void load('chase')
     void load('boss')
     if (level === 'ada') void load('reunion')
   }
 
   private switchMusic() {
+    // Keep the course audible if the chase loop is still loading or unavailable offline.
+    if (this.track === 'chase' && !this.buffers.has('chase')) return
     if (this.music) {
       const { source, volume } = this.music
       const now = source.context.currentTime
@@ -404,6 +426,15 @@ export class Audio {
       this.tone(988, 0.15, 0.08, 'sine', t + 0.055, 494)
       this.tone(165, 0.15, 0.14, 'sine', t + 0.09, 61)
     }
+    if (type === 'drum') {
+      // The stick attack falls into the head's resonance. Higher snares
+      // have a short metallic rattle over the body of the hit.
+      this.tone(value * 3.2, 0.075, 0.22, 'triangle', t, value)
+      this.tone(value * 1.16, 0.55, 0.32, 'sine', t + 0.015, value)
+      if (value > 180)
+        for (const ratio of [6.7, 9.4, 12.2])
+          this.tone(value * ratio, 0.16, 0.035, 'sawtooth', t, value * ratio * 0.64)
+    }
     if (type === 'note') {
       const hz = pitch([0, 2, 4, 1, 3, 5, 6, 7][value] ?? 0)
       this.tone(hz, 0.6, 0.16, 'sine', t)
@@ -494,6 +525,20 @@ export class Audio {
       this.tone(1990, 0.43, 0.045, 'sine', t + 0.022, 822)
       this.tone(1240, 0.52, 0.045, 'triangle', t + 0.23, 392)
       this.tone(138, 0.62, 0.24, 'sawtooth', t + 0.36, 34)
+    } else if (type === 'chase' && this.level === 'maxwell') {
+      // Twin saws spinning up, then the jaws slap shut.
+      this.tone(88, 1.24, 0.073, 'sawtooth', t, 540)
+      this.tone(91, 1.24, 0.053, 'sawtooth', t, 555)
+      this.tone(246, 0.2, 0.18, 'triangle', t + 0.65, 36)
+    } else if (type === 'chase' && this.level === 'turing') {
+      for (let i = 0; i < 8; i++) this.tone(570, 0.12, 0.055, 'square', t + 0.092 * i, 73)
+      this.tone(145, 1.1, 0.18, 'sine', t, 875)
+    } else if (type === 'chase' && this.level === 'blackwell') {
+      this.tone(340, 1.48, 0.13, 'triangle', t, 34)
+      this.tone(81, 1.25, 0.25, 'sine', t + 0.15, 29)
+    } else if (type === 'chase' && this.level === 'ada') {
+      for (let i = 0; i < 3; i++)
+        this.tone(1550 + i * 85, 0.84, 0.068, 'sawtooth', t + 0.16 * i, 119 + i * 20)
     } else if (type === 'chase') {
       this.tone(41, 1.5, 0.24, 'sawtooth', t, 82)
       this.tone(62, 1.3, 0.14, 'square', t + 0.1, 44)
@@ -511,6 +556,13 @@ export class Audio {
         this.tone(399, 0.56, 0.086, 'sawtooth', t + 0.29 * tickLength, 74)
         return
       }
+      if (this.level !== 'tesla') {
+        const end = t + 0.22 * tickLength
+        if (this.level === 'blackwell') this.tone(990, 0.7, 0.095, 'sine', end, 28)
+        else if (this.level === 'ada') this.tone(250, 0.91, 0.085, 'triangle', end, 2400)
+        else this.tone(this.level === 'turing' ? 740 : 285, 0.57, 0.093, 'sawtooth', end, 37)
+        return
+      }
       // The intake hits the runway a beat after 07 clears it.
       const impact = t + 0.34 * tickLength
       this.tone(152, 0.31, 0.24, 'sine', impact, 31)
@@ -522,6 +574,25 @@ export class Audio {
       for (const beat of [0, 0.18, 0.36]) this.tone(low * 8, 0.14, 0.11, 'square', t + beat, low * 6)
       this.tone(1760, 0.6, 0.06, 'sawtooth', t + 0.5, 220)
     }
+    if (type === 'mineDrop') {
+      this.tone(370, 0.29, 0.12, 'square', t, 98)
+      this.tone(860, 0.14, 0.08, 'sine', t + 0.51, 1240)
+    }
+    if (type === 'mineBurst') {
+      this.tone(120, 0.44, 0.25, 'sine', t, 29)
+      this.tone(465, 0.19, 0.09, 'sawtooth', t, 44)
+    }
+    if (type === 'sonar') {
+      for (let i = 0; i < 3; i++) this.tone(860, 0.27, 0.12 / (1 + i), 'sine', t + i * 0.13, 647)
+    }
+    if (type === 'sonicBoom') this.tone(301, 0.39, 0.19, 'triangle', t, 48)
+    if (type === 'vortex') this.tone(82, 0.84, 0.14, 'triangle', t, 439)
+    if (type === 'collapse') this.tone(198, 0.48, 0.21, 'sine', t, 29)
+    if (type === 'refract') {
+      this.tone(447, 0.38, 0.064, 'sawtooth', t, 1740)
+      this.tone(462, 0.38, 0.067, 'triangle', t, 1820)
+    }
+    if (type === 'laserStrike') this.tone(1620, 0.28, 0.092, 'triangle', t, 125)
     if (type === 'wallBolt') {
       this.tone(245, 0.23, 0.065, 'sawtooth', t, 1220)
       this.tone(810, 0.39, 0.07, 'triangle', t + 0.08, 190)

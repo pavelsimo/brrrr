@@ -361,12 +361,35 @@ export class Slipstream {
     transparent: true,
     depthTest: false,
     depthWrite: false,
-    uniforms: { time: { value: 0 }, strength: { value: 0 }, lean: { value: 0 } },
+    uniforms: {
+      time: { value: 0 },
+      strength: { value: 0 },
+      lean: { value: 0 },
+      travel: { value: 0 },
+      boost: { value: 0 },
+    },
     vertexShader: `
-      uniform float time, strength, lean;
+      uniform float time, strength, lean, travel, boost;
       varying float glow;
+      varying vec3 tint;
       void main() {
         float i = position.z;
+        tint = vec3(.71,.91,1.);
+        // Two banks of close lights. Project their trails from consecutive
+        // depths so they widen and accelerate as they pass the lens.
+        if(i>=64.){
+          float side = mod(i,2.)*2.-1.;
+          float h = fract(i*.618034);
+          float z = 12.-9.*fract(i*.427 + travel/9.);
+          float scale = 5.6/(z+(1.-position.x)*2.1);
+          vec2 dir = vec2(side, h*1.56-1.11);
+          vec2 point = vec2(lean*.16,.26)+scale*dir;
+          point += vec2(-dir.y,side)*position.y*scale*(.003+.009*fract(i*.312));
+          gl_Position = vec4(point,0.,1.);
+          tint = mix(vec3(.23,.94,1.),vec3(1.,.64,.21),step(.71,fract(i*.293)));
+          glow = boost*smoothstep(.57,.94,abs(point.x))*(.12+.48*position.x);
+          return;
+        }
         float phase = fract(i * .857 + time * (1.34 + fract(i * .431)));
         float angle = i * 2.39996;
         vec2 axis = vec2(cos(angle),sin(angle));
@@ -381,8 +404,9 @@ export class Slipstream {
     `,
     fragmentShader: `
       varying float glow;
+      varying vec3 tint;
       void main(){
-        gl_FragColor=vec4(.71,.91,1.,glow);
+        gl_FragColor=vec4(tint,glow);
         #include <colorspace_fragment>
       }
     `,
@@ -390,7 +414,7 @@ export class Slipstream {
   mesh: T.Mesh
   constructor() {
     const vertices = []
-    for (let i = 0; i < 64; i++) vertices.push(0, 0, i, 1, -1, i, 1, 1, i)
+    for (let i = 0; i < 104; i++) vertices.push(0, 0, i, 1, -1, i, 1, 1, i)
     const geometry = new T.BufferGeometry().setAttribute(
       'position',
       new T.Float32BufferAttribute(vertices, 3),
@@ -399,11 +423,13 @@ export class Slipstream {
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 20
   }
-  update(time: number, strength: number, lean: number) {
+  update(time: number, strength: number, lean: number, travel: number, boost: number) {
     this.mesh.visible = strength > 0.02
     this.material.uniforms.time.value = time
     this.material.uniforms.strength.value = strength
     this.material.uniforms.lean.value = lean
+    this.material.uniforms.travel.value = travel
+    this.material.uniforms.boost.value = boost
   }
 }
 

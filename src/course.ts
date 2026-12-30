@@ -251,7 +251,13 @@ export const rings: Point[] = [
   { x: -1.12, z: 1.65, y: 6.99 },
   { x: 1.04, z: 9.35, y: 4.65 },
   ...[6, 17, 28].map((s) => ({ ...railAt(s), y: railAt(s).y + 1 })),
-  ...[cones[0], cones[2], cones[5]].map(({ x, y, z }) => ({ x, y: y + 1, z })),
+  // The side route already rewards each cone. Mark alternate jumps just
+  // before the apex, leaving the landing rings clear.
+  ...[0, 2, 4].map((i) => {
+    const from = cones[i],
+      to = cones[i + 1]
+    return { x: from.x + 0.4 * (to.x - from.x), y: from.y + 3.4, z: from.z + 0.4 * (to.z - from.z) }
+  }),
   { x: -3.38, z: 25, y: -0.5 },
   { x: 1.75, z: 9, y: -2.55 },
   { x: -2.2, z: 20, y: -2.55 },

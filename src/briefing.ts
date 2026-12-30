@@ -1,3 +1,5 @@
+import { aligned, secondStar, starZ } from './orbit.ts'
+import { boarding, canRelease } from './crane.ts'
 import { HZ, gravity, on, speed, type Surface } from './course.ts'
 import { popOffer, type FoeKind } from './foes.ts'
 import { jumpTime } from './landing.ts'
@@ -141,14 +143,64 @@ export function briefing(
         ? ['Warp Pop', (gather === 'Gather' ? 'Blast' : 'Spread') + ' when the bot lights up']
         : [gather, 'Gather to charge Warp Pop']
   }
-  const fork = g.course.slides?.find((s) => s.id === 'goldChute')
-  if (fork && fork.z - p.z < 17 && fork.z > p.z)
-    return ['Choose a slide', fork.bend < 0 ? '← Crystals · Shield →' : '← Shield · Crystals →']
+  if (g.level === 'ampere') {
+    const pad = g.course.terrain.find((s) => s.id === 'ampLaunch')!
+    const lip = pad.z - pad.d! / 2
+    if (g.bounce === 1) {
+      const target = g.course.terrain.find((s) => s.id === 'ampCatch')!
+      return ['Double bounce', p.x < target.x - 1 ? 'Steer right onto the next coil' : 'Ease off the turn']
+    }
+    if (p.z > lip - 17 && p.z <= lip && p.y >= pad.y - 0.3) return ['Double bounce', 'Run onto the left coil']
+    if (g.bounce === 2 && g.v.y > -6) return ['Double bounce', '← Crystals · Shield →']
+  }
+  if (g.level === 'rubin') {
+    if (g.ground === 'hub1') return ['Maglev crossing', 'Board the train on the right']
+    if (g.ground === 'metroA') return ['Maglev crossing', 'Jump left from the far edge']
+    if (g.ground === 'metroB') return ['Maglev crossing', 'Jump right from the far edge']
+    if (g.ground === 'metroC') return ['Maglev crossing', 'Keep left on this roof']
+  }
+  if (g.level === 'fermi') {
+    if (g.ground === 'hub1') return ['Drum break', 'Jump to either drum']
+    if (g.ground === 'tomL' || g.ground === 'tomR')
+      return ['Drum break', 'Jump to the center before it drops']
+    if (g.ground === 'kick') return ['Drum break', '← Crystals · Shield →']
+    if (g.ground === 'snareL' || g.ground === 'snareR') return ['Drum break', 'Jump to the gold deck']
+  }
+  if (g.level === 'maxwell') {
+    if (g.ground === 'hub1') return ['Freight express', 'Run between the mint stripes']
+    if (g.link && g.nextBank)
+      return ['Freight express', g.nextBank.side > 0 ? 'Lean right to boost' : 'Lean left to boost']
+    if (g.link) return ['Freight express', 'Shield on the left after landing']
+  }
+  if (g.level === 'pascal') {
+    if (g.ground === 'hub1') return ['Sky crane', 'Jump from the edge onto the cargo']
+    if (g.ground === 'skyCrane') {
+      const start = g.course.terrain.find((s) => s.id === 'hub1')!
+      const load = g.lifts.find((s) => s.id === 'skyCrane')!
+      return [
+        'Sky crane',
+        canRelease(load.z - start.z - boarding) ? 'Jump forward to either dock' : '← Shield · Crystals →',
+      ]
+    }
+  }
+  if (g.level === 'ada') {
+    if (g.ground === 'hub1') return ['Binary stars', 'Jump onto the first orbit']
+    if (g.ground.startsWith('orbit')) {
+      const hub = g.course.terrain.find((s) => s.id === 'hub1')!
+      const disc = g.lifts.find((s) => s.id === g.ground)!
+      if (aligned(disc, hub))
+        return ['Binary stars', secondStar(disc.id) ? 'Jump to the exit!' : 'Jump to the next orbit!']
+      if (secondStar(disc.id) && !g.clone && disc.z < hub.z + starZ(true))
+        return ['Binary stars', 'Lean right for a shield']
+      return ['Binary stars', 'Jump when the rim turns mint']
+    }
+  }
   // Masks first: the wrong formation drops straight through the deck.
   for (const s of g.course.mechs.values()) {
     const m = s.mech!
+    if (m.kind !== 'mask') continue
     const front = s.z - s.d! / 2 - p.z
-    if (m.kind !== 'mask' || front > 9 || front < -s.d! + 2) continue
+    if (front > 9 || front < -s.d! + 2) continue
     if (masked(m.when, g.gathering ? 1 : 0)) {
       const action = m.when === 'gather' ? 'Gather' : 'Spread'
       const deck = m.when === 'gather' ? 'mint decks' : 'pink decks'
@@ -267,6 +319,7 @@ export function briefing(
   }
   calls.delete(g)
   for (const s of g.course.mechs.values()) {
+    if (s.r) continue
     const front = s.z - s.d! / 2 - p.z
     if (front > (s.mech!.kind === 'bank' ? 18 : 11) || front < 0) continue
     if (s.mech!.kind === 'bank') {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levels } from '../src/levels.ts'
+import { courses, levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 import { Panic } from '../src/panic.ts'
 import { chime } from '../src/audio.ts'
@@ -39,4 +39,22 @@ test('pickup pitches follow each score and stay finite through the last key', ()
   }
   assert.ok(Math.abs(chime('maxwell', 0) - 277.18) < 0.01)
   assert.ok(Math.abs(chime('blackwell', 0) - 246.94) < 0.01)
+})
+
+test('Ada’s course and vault use Phrygian pickup chimes, and the reunion uses major', () => {
+  for (const track of ['ada', 'boss', 'reunion'] as const) {
+    const tonic = chime(track, 0, 'ada')
+    const second = chime(track, 1, 'ada')
+    const semitones = 12 * Math.log2(second / tonic)
+    assert.ok(Math.abs(semitones - (track === 'reunion' ? 2 : 1)) < 1e-8)
+  }
+})
+
+test('every pursuit uses the Memory Wall pickup pitches', () => {
+  for (const level of levels) {
+    if (!courses[level].chases.length) continue
+    for (let degree = 0; degree < 24; degree++) {
+      assert.equal(chime('chase', degree, level), chime('tesla', degree))
+    }
+  }
 })

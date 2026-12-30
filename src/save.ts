@@ -84,6 +84,15 @@ function refitTunnel(level: Level, trace: number[]) {
   }
 }
 
+// The replacements share the old slides' finish and height range.
+const crossings: Partial<Record<Level, string>> = {
+  rubin: 'maglev',
+  fermi: 'drums',
+  maxwell: 'express',
+  pascal: 'crane',
+  ada: 'orbit',
+}
+const retiredSlides = new WeakSet<Run>()
 export function decode(raw: string | null, level?: Level): Run | undefined {
   if (!raw) return
   let r
@@ -103,9 +112,11 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
     r.trace.length === Math.ceil(r.ticks / sampleInterval) * 3 &&
     r.trace.every(Number.isFinite)
   ) {
-    const { ticks, lanes, trace } = r
-    if (level && !r.nvlink) refitTunnel(level, trace)
-    return { ticks, lanes, trace }
+    const run = { ticks: r.ticks, lanes: r.lanes, trace: r.trace }
+    if (level && !r.nvlink) refitTunnel(level, run.trace)
+    const crossing = level && crossings[level]
+    if (crossing && !r[crossing]) retiredSlides.add(run)
+    return run
   }
 }
 // Longer routes need independent records and demonstrations. Keep the
@@ -114,8 +125,23 @@ const layout = (level: Level) => level + '.acts1'
 const recordKey = (level: Level) => key + '.' + layout(level)
 // Split slides, timed arenas and chase runways moved the finish. Keep earlier records for medals and
 // progression, but race a trace that actually reaches the new gate.
-const forkKey = (level: Level) => recordKey(level) + '.spillway'
+const forkKey = (level: Level) => recordKey(level) + '.' + (crossings[level] ?? 'spillway')
+// Ampere's finish stayed put. Even a jumping slider never reached the
+// height of the second bounce. Check each immutable ghost only once.
+const crossedCoils = new WeakMap<Run, boolean>()
 function previousRoute(level: Level, run: Run) {
+  if (retiredSlides.has(run)) return true
+  if (level === 'ampere') {
+    if (!crossedCoils.has(run)) {
+      const coil = courses.ampere.terrain.find((s) => s.id === 'ampCatch')!
+      const high = run.trace.some(
+        (z, i, trace) =>
+          i % 3 === 1 && z > coil.z * 100 && z < (coil.z + 20) * 100 && trace[i + 1] > (coil.y + 4) * 100,
+      )
+      crossedCoils.set(run, high)
+    }
+    if (!crossedCoils.get(run)) return true
+  }
   return (
     Math.abs(run.trace.at(-2)! - courses[level].finish * 100) > 1000 &&
     (courses[level].chases.length > 0 ||
@@ -442,7 +468,12 @@ export class Storage {
     this.records[this.level] = r
     this.clearAdventure(level)
     try {
-      const record = courses[this.level].tunnel?.name === 'NVLink' ? { ...r, nvlink: 2 } : r
+      const crossing = crossings[level]
+      const record = {
+        ...r,
+        ...(crossing && { [crossing]: true }),
+        ...(courses[level].tunnel?.name === 'NVLink' && { nvlink: 2 }),
+      }
       window.localStorage.setItem(recordKey(this.level), JSON.stringify(record))
     } catch {
       this.sessionOnly = true

@@ -14,6 +14,26 @@ try {
   await page.context().setOffline(true)
   await page.reload()
   await page.locator('#start').waitFor({ timeout: 45000 })
+  // The optional 3D map hasn't been visited online. The fallback still lets
+  // players select a city and read the map status in either orientation.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('#adventure').click()
+  await page.locator('#cityTag').waitFor()
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 720, height: 480 },
+  ]) {
+    await page.setViewportSize(viewport)
+    const statusBottom = await page.locator('#mapLoading').evaluate((node) => {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      return range.getBoundingClientRect().bottom
+    })
+    const city = await page.locator('#cityTag').boundingBox()
+    const play = await page.locator('#deploy').boundingBox()
+    assert.ok(city.y > statusBottom && city.y + city.height < play.y)
+  }
+  await page.locator('#closeMap').click()
   await page.locator('#start').click()
   assert.ok(await page.locator('#play').isVisible())
   await page.locator('#play').click()

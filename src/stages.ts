@@ -1,3 +1,5 @@
+import { binaryStars } from './orbit-view.ts'
+import { craneArt } from './crane-view.ts'
 import { gantryLights } from './lighting.ts'
 import { docks } from './grid.ts'
 import { checkpointSlab } from './arena.ts'
@@ -6,8 +8,8 @@ import { BreakawayDeck } from './breakaway-deck.ts'
 import { deckFace, housing, inlay } from './deck.ts'
 import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
 import { pulseCity } from './pulse-view.ts'
-import { railArt, skyline } from './rail-view.ts'
-import { ribbon, skyway } from './skyways.ts'
+import { accelerators, maglev, railArt, skyline } from './rail-view.ts'
+import { skyway } from './skyways.ts'
 import * as T from 'three'
 import { barrierArt, guide, slab } from './board.ts'
 import type { Level } from './levels.ts'
@@ -164,9 +166,56 @@ export function stage(game: Game) {
     const s = checkpointSlab(surface, course)
     if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
+    if (s.id === 'ampLaunch' || s.id === 'ampCatch') {
+      // Both coils carry the same target. Inset the first into the approach
+      // and leave the copper windings exposed on the free-standing one.
+      if (s.w) slab(g, s, gold)
+      else {
+        deckFace(g, gold, 2 * s.r, 2 * s.r, x, y, -z, s.id, true)
+        pedestal(g, level, x, y, z, s.r, gold.color)
+        for (let i = 0; i < 4; i++) {
+          const h = y - 1.4 - i * 0.6
+          const radius = s.r - 0.5 - i * 0.34
+          drum(g, copper, radius, 0.42, 0, 40).position.set(x, h, -z)
+          drum(g, gold, radius - 0.28, 0.21, 0, 40).position.set(x, h - 0.31, -z)
+        }
+      }
+      const radius = (s.r || s.d! / 2) - 0.48
+      inlay(g, x, y, z, 0, gold.color, 'spring', radius * 1.46, radius * 1.46)
+      hoop(g, copper, radius, 0.14).position.set(x, y, -z)
+      hoop(g, gold, radius, 0.065).position.set(x, y + 0.13, -z)
+      for (let i = 0; i < 16; i++) {
+        const a = (i * tau) / 16
+        const r = radius - 0.32
+        box(
+          g,
+          gold,
+          i % 4 ? 0.14 : 0.6,
+          0.06,
+          0.24,
+          x + Math.sin(a) * r,
+          y + 0.04,
+          -z + Math.cos(a) * r,
+        ).rotation.y = a
+      }
+      continue
+    }
     if (s.w) {
       const supported = slab(g, s, s.id === 'port' ? gold : neon, level)
-      if (
+      if ((level === 'pascal' || level === 'ada') && s.id === 'hub1') {
+        inlay(g, x, y, z + 4.5, 0, gold.color)
+      } else if (s.id === 'dockL' || s.id === 'dockR') {
+        inlay(g, x, y, z + 2, s.id === 'dockL' ? -0.32 : 0.32, s.id === 'dockL' ? neon.color : gold.color)
+      } else if (ampere && s.id === 'hub1') {
+        const pad = course.terrain.find((q) => q.id === 'ampLaunch')!
+        inlay(g, pad.x, y, z + 5.5, 0, gold.color)
+        inlay(g, x, y, z + 1.5, 0.62, gold.color)
+      } else if (level === 'fermi' && s.id === 'hub1') {
+        for (const side of [-1, 1]) inlay(g, x + side * 3, y, z + 3, -side * 0.53, gold.color)
+      } else if (level === 'rubin' && s.id === 'hub1') {
+        inlay(g, x + 1.5, y, z + 1, -0.68, gold.color)
+        inlay(g, x + 5, y, z + 5.5, 0, gold.color)
+      } else if (
         !docks[level].some((dock) => dock.surface === surface.id) &&
         !course.pulses?.[s.id] &&
         s.d! >= 11 &&
@@ -205,8 +254,29 @@ export function stage(game: Game) {
     }
   }
   const initial = course.lifts(0).map((s) => (s.full ? { ...s, ...s.full } : s))
+  const stars =
+    level === 'ada'
+      ? binaryStars(
+          root,
+          course.terrain.find((s) => s.id === 'hub1')!,
+        )
+      : undefined
+  let crane: ReturnType<typeof craneArt> | undefined
   const lifts = initial.map((s) => {
     const mesh = add(root, new T.Group())
+    if (stars && s.id.startsWith('orbit')) {
+      stars.mount(mesh, s)
+      return mesh
+    }
+    if (s.id === 'skyCrane') {
+      crane = craneArt(g, mesh, s)
+      return mesh
+    }
+    if (s.id.startsWith('metro')) {
+      maglev(g, mesh, s)
+      batch(mesh)
+      return mesh
+    }
     slab(mesh, { ...s, x: 0, z: 0, y: 0 }, gold)
     if (level === 'pascal' || level === 'fermi') {
       drum(mesh, steel, 1.25, 8, 0, 24).position.y = -5
@@ -282,11 +352,6 @@ export function stage(game: Game) {
       }
     }
   }
-  for (const slide of course.slides ?? []) {
-    if (!slide.id.endsWith('Chute')) continue
-    const rich = slide.id === 'goldChute'
-    ribbon(g, slide, metal(rich ? 0x934115 : 0x106758), rich ? gold : bright(0x44ffcc, 1.5), gold)
-  }
   for (const rail of course.rails) railArt(g, rail)
   function finish() {
     batch(g, 'course')
@@ -300,7 +365,10 @@ export function stage(game: Game) {
     }
     return {
       root,
+      motors: level === 'rubin' || level === 'maxwell' ? accelerators(root, course.rails) : undefined,
       barriers,
+      crane,
+      stars,
       lifts,
       initial,
       scenery: g,

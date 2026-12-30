@@ -122,7 +122,7 @@ export class Venom {
     this.drops.count = 0
     // Acid streams from the jaw and fans out across the edge of the break.
     const flow = smoothstep(z - g.chase.entryZ, 0.5, 2.7) * (1 - smoothstep(exit, 0.03, 0.31))
-    const front = -Math.min(z - 3.75, g.chase.destroyedZ + exit * run.speed)
+    const front = -(g.chase.collapseFront(run, g.tick) ?? Math.min(z - 3.75, g.chase.destroyedZ))
     if (flow > 0) {
       for (let i = 0; jet > 0 && i < 18; i++) {
         const u = i / 17

@@ -349,7 +349,14 @@ export class GlideView {
     const flight = g.glide
     const path = g.paths.find(({ pad }) => g.p.z > pad.z - 32 && g.p.z < pad.z + 6)
     this.pad.visible = !!path
-    if (path) this.pad.position.set(path.pad.x, path.pad.y, -path.pad.z)
+    if (path) {
+      const { from, pad } = path
+      this.pad.position.set(pad.x, pad.y, -pad.z)
+      // The outer fins extend 3.75 m either side. Keep them on the deck
+      // even on Blackwell's narrow approach and Tesla's right lane.
+      const room = from.w! / 2 - Math.abs(pad.x - from.x)
+      this.pad.scale.setScalar(Math.min(1, (room - 0.15) / 3.75))
+    }
     for (const gate of this.gates) gate.root.visible = false
     for (const drone of this.drones) drone.root.visible = false
     if (!flight) {

@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { battleCamera } from '../src/battle-camera.ts'
 import { cores, Panic, styles } from '../src/panic.ts'
 import { arenaRadius, liftHeight, liftTicks } from '../src/arena.ts'
-import { fists, powerUpTicks, reactor } from '../src/boss.ts'
+import { eyeClose, eyeHeight, eyeRadius, fists, powerUpTicks, reactor } from '../src/boss.ts'
 import { HZ } from '../src/course.ts'
 import { levels, type Level } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
@@ -159,6 +159,98 @@ test('Deadlock gives enough warning to jump the slam and stomp with a short tap'
     }
     assert.equal(b.hits, 1)
     assert.equal(g.lanes, 32)
+  }
+})
+
+test('Deadlock previews a miss and recomputes the landing after a steering correction', () => {
+  for (const correct of [false, true]) {
+    const g = duel('hopper', 0, -3)
+    const b = g.boss
+    b.age = b.phase = 42
+    g.step({ x: 1, jump: true })
+    const wide = g.eyeLanding!
+    assert.ok(wide.x > b.slam.x + eyeRadius && !wide.hit)
+    assert.equal(b.cue(g).action, 'Steer to cyan')
+    const input = { x: correct ? 0 : 1 }
+    g.step(input)
+    const mark = g.eyeLanding!
+    assert.equal(mark.hit, correct)
+    assert.equal(mark.ticks, wide.ticks - 1)
+    assert.equal(b.cue(g).action, correct ? 'Hold steady' : 'Steer to cyan')
+    for (let i = 1; i < mark.ticks; i++) g.step(input)
+    assert.equal(b.hits, 0)
+    g.step(input)
+    assert.equal(b.hits, Number(correct))
+    assert.ok(Math.abs(g.p.x - b.center.x - mark.x) < 1e-8)
+    assert.ok(Math.abs(g.p.z - b.center.z - mark.z) < 1e-8)
+    assert.ok(g.p.y - b.center.y <= eyeHeight)
+    if (correct) assert.equal(g.eyeLanding, undefined)
+  }
+})
+
+test('the last gold spring still lands on the closing eye despite held steering', () => {
+  const g = duel('hopper', 0, -3)
+  const b = g.boss
+  b.age = b.phase = 223
+  const pad = b.trampolines[0]
+  g.p.x += pad.x
+  g.p.z = b.center.z + pad.z
+  g.step({ x: 1 })
+  const mark = g.eyeLanding!
+  assert.ok(mark.hit)
+  assert.equal(mark.ticks + b.phase, eyeClose)
+  assert.equal(b.cue(g).action, 'Auto stomp!')
+  for (let i = 0; i < mark.ticks; i++) g.step({ x: -1 })
+  assert.equal(b.hits, 1)
+  assert.equal(g.eyeLanding, undefined)
+})
+
+test('Deadlock keeps the full stomp target in view with enough depth to judge a landing', () => {
+  for (const [x, z] of [
+    [-9, -12],
+    [0, 0],
+    [9, 5],
+  ]) {
+    const g = duel('hopper', x, z)
+    const b = g.boss
+    for (let t = 0; t < 100; t++) g.step({ jump: t === 44 })
+    assert.ok(g.eyeLanding?.hit)
+    const pilot = new Vector3(g.p.x, g.p.y, -g.p.z)
+    for (const still of [false, true]) {
+      const camera = new PerspectiveCamera(49, 16 / 9, 0.08, 160)
+      battleCamera(camera, pilot, g, true, still, 1 / 60)
+      camera.updateMatrixWorld()
+      const rim = (side: number) =>
+        new Vector3(
+          b.center.x + b.slam.x,
+          b.center.y + eyeHeight,
+          -b.center.z - b.slam.z + side * eyeRadius,
+        ).project(camera)
+      const front = rim(1),
+        back = rim(-1)
+      assert.ok(front.y > -0.7 && back.y < 0.7)
+      assert.ok(Math.max(Math.abs(front.x), Math.abs(back.x)) < 0.8)
+      // The disc spans at least 14% of the screen vertically in motion
+      // and 7.5% at the far wall with a fixed camera.
+      assert.ok(back.y - front.y >= (still ? 0.15 : 0.28))
+    }
+  }
+})
+
+test('Stack Overflow confirms the forward flight and drops the lock on a missed approach', () => {
+  for (const z of [0, 1]) {
+    const g = duel('pascal', -4, -3)
+    const b = g.boss
+    b.age = b.phase = 51
+    g.step({ z: 1 })
+    const mark = g.eyeLanding!
+    assert.ok(mark.hit)
+    assert.equal(b.cue(g).action, 'Steer forward')
+    for (let i = 0; i < 34; i++) g.step({ z })
+    assert.equal(b.cue(g).action, z ? 'Hold steady' : 'Steer forward')
+    for (let i = 34; i < mark.ticks; i++) g.step({ z })
+    assert.equal(b.hits, z)
+    assert.equal(g.eyeLanding, undefined)
   }
 })
 

@@ -3,6 +3,92 @@ import * as T from 'three'
 import { beamStart, clamp, type Boss } from './boss.ts'
 import { add, batch, box, bright } from './geometry.ts'
 
+// Opaque ink separates the sight from emissive armor, dust and the guard
+// ring. Draw after the crew, before the pilot, without changing depth.
+function sight(parent: T.Group, color: number, shape: string) {
+  const mesh = add(
+    parent,
+    new T.Mesh(
+      new T.PlaneGeometry(3.2, 3.2),
+      new T.ShaderMaterial({
+        uniforms: {
+          ink: { value: new T.Color(color) },
+          locked: { value: false },
+          charge: { value: 1 },
+        },
+        depthFunc: T.AlwaysDepth,
+        depthWrite: false,
+        alphaToCoverage: true,
+        vertexShader: `
+          varying vec2 p;
+          void main(){
+            p=position.xy;
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }`,
+        fragmentShader: `
+          varying vec2 p;
+          uniform vec3 ink;
+          uniform bool locked;
+          uniform float charge;
+          void main(){
+            vec3 tint=ink;
+            ${shape}
+            float aa=clamp(.65*fwidth(d),.005,.046);
+            float alpha=1.-smoothstep(.05-aa,.05+aa,d);
+            if(alpha<.01) discard;
+            gl_FragColor=vec4(mix(tint,vec3(.003,.012,.04),smoothstep(-aa,aa,d)),alpha);
+            #include <colorspace_fragment>
+          }`,
+      }),
+    ),
+  )
+  mesh.renderOrder = 12
+  return mesh
+}
+
+// Keep the iris open. Four arrowheads close into a solid ring when the
+// current flight will connect. The colored arc drains as the eye closes.
+export function eyeSight(parent: T.Group, color: number) {
+  return sight(
+    parent,
+    color,
+    `
+    float r=length(p);
+    vec2 a=abs(p);
+    float side=min(a.x,a.y);
+    float end=max(a.x,a.y);
+    float tip=locked ? .94 : 1.09;
+    float arrow=max(abs(end-tip-.66*side)-.085,side-.26);
+    float rim=abs(r-.95)-.052;
+    float d=min(arrow,locked ? rim : max(rim,.15-side));
+    float clock=fract(.5+atan(p.x,p.y+.00001)/6.283185);
+    if(locked) tint=vec3(.022,1.35,.49);
+    else if(clock>charge) tint*=.24;
+    if(arrow<rim) tint=mix(tint,vec3(1.),.86);
+  `,
+  )
+}
+
+// An amber arrow points from the projected touchdown to the eye. Its
+// center dot stays on the exact crossing, even near the edge of the disc.
+export function eyeCorrection(parent: T.Group) {
+  const mark = sight(
+    parent,
+    0xffae24,
+    `
+    float r=length(p);
+    float side=abs(p.x);
+    float arrow=max(abs(p.y-1.11+.68*side)-.14,side-.66);
+    float d=min(arrow,min(r-.22,max(abs(r-.66)-.1,.17-side)));
+    if(r<.34) tint=vec3(1.);
+  `,
+  )
+  mark.rotation.order = 'YXZ'
+  mark.rotation.x = -Math.PI / 2
+  mark.scale.setScalar(1.05)
+  return mark
+}
+
 // Radius is always the tested footprint. The inner sweep counts down to
 // contact without expanding the apparent danger zone beyond the hitbox.
 export function target(parent: T.Group, radius: number, color: number) {

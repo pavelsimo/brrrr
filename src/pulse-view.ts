@@ -1,3 +1,4 @@
+import { screenAt } from './mirage-screens.ts'
 import * as T from 'three'
 import { intakeAt } from './turbines.ts'
 import { inlay } from './deck.ts'
@@ -73,6 +74,7 @@ export function pulseCity(root: T.Group, level: Level, length: number, neon: T.M
       const x = s * (24 + 2 * Math.cos(i * 3)),
         z = 5 - i * 9
       if (intakeAt(level, s, -z, 4.5)) continue
+      if (level === 'ada' && screenAt(s, -z)) continue
       const valley = s < 0 && i > 5 && i < 17 ? 0.48 : 1
       const y = valley * (6 + Math.min(i * 0.74, 16) + 5 * Math.sin(i * 1.38 + s * 0.72))
       const h = y + 16
@@ -192,19 +194,12 @@ export function pulseArt(
       if (!target) continue
       const color = gather ? mint : gold
       const side = gather ? -1 : 1
-      const x = s.x + (dual ? side * s.w! * 0.24 : 0)
+      // Keep the middle clear for its ring. On Ada's prism the wings
+      // occupy the departure edge, so both stripes sit on the approach.
+      const x = s.x + (dual ? side * s.w! * 0.27 : 0)
+      const z = s.z + (dual ? (id === 'prism' ? -1.25 : 0) : 3.7)
       const w = Math.min(dual ? 5 : 7, s.w! - 1.25)
-      const mat = inlay(
-        root,
-        x,
-        s.y,
-        s.z + (dock ? 3.7 : id === 'prism' ? -0.6 : 0),
-        0,
-        new T.Color(),
-        'pulse',
-        w,
-        5,
-      )
+      const mat = inlay(root, x, s.y, z, 0, new T.Color(), 'pulse', w, 5)
       const text = dual ? (gather ? '← GATHER' : 'SPREAD →') : gather ? 'GATHER + JUMP' : 'SPREAD + JUMP'
       // Frame the two launch arcs from the low starting camera. Keep
       // both rooftop edges visible beneath the signs.

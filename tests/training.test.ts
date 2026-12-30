@@ -126,6 +126,23 @@ test('untrained 08 returns to watch after missing the first jump', () => {
   assert.equal(game.ground, 'bus')
   assert.ok(student.watching)
 })
+test('a damaged lesson cannot stall the grid at spawn, but leading idle inputs still work', () => {
+  const { demo } = teach('fermi', '30,118 w,71 wdj,40 w')
+  demo.checkpoint = demo.ticks
+  const lesson = train('fermi', undefined, demo)
+  assert.ok(lesson)
+  const valid = new Student('fermi', lesson)
+  valid.step()
+  assert.equal(valid.game.tick, 1)
+  assert.equal(valid.out, false)
+
+  const damaged = readLesson(JSON.stringify({ ...lesson, passed: true, chunks: [[30, 0, 0, 0, 0]] }))
+  const stuck = new Student('fermi', damaged)
+  assert.ok(stuck.racing)
+  stuck.step()
+  assert.equal(stuck.game.tick, 0)
+  assert.ok(stuck.out)
+})
 test('only checkpointed demonstrations train 08 and a weaker model cannot displace a clear', () => {
   const storage = new Storage()
   storage.level = 'volta'

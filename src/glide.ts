@@ -30,7 +30,7 @@ export function flightPaths(g: Game) {
       add('sync', 'merge', 0, -2.5, -1.5, 'LrL')
       break
     case 'volta':
-      add('join0', 'join2', 0, 1.5, -1, 'RlrLR')
+      add('join0', 'join2', 0, 4, -1, 'RlrLR')
       break
     case 'ampere':
       add('sync', 'bus', -1, 3, -1.5, 'lRr')
@@ -39,33 +39,33 @@ export function flightPaths(g: Game) {
       add('bus', 'merge', 3.2, 3, -4, 'RlL')
       break
     case 'kepler':
-      add('join1', 'join2', 1, 1, -1, 'lRr')
+      add('join1', 'join2', 1, 4, -1, 'lRr')
       break
     case 'maxwell':
       add('bank', 'sync', -2, 2, -3, 'RlR')
-      add('join0', 'join3', 0, 1.5, -1, 'rLLrRlR')
+      add('join0', 'join3', 0, 4, -1, 'rLLrRlR')
       break
     case 'pascal':
-      add('west', 'ledge5', 0.8, -1, 0, 'LrLlR')
-      add('ledge5', 'ledge8', -2.8, 1, 0, 'rLl')
+      add('west', 'ledge5', 0.8, -1.5, 0, 'LrLlR')
+      add('ledge5', 'ledge8', -2.8, 1.5, 0, 'rLl')
       break
     case 'turing':
       add('bank1', 'bank2', 1, 1, -4, 'RlRl')
-      add('join0', 'join3', 0, 1, -1, 'lRrlLrlR')
+      add('join0', 'join3', -2.25, 4, -1, 'lRrlLrlR')
       break
     case 'tesla':
       add('bus', 'dispatch', 4.5, 0, -3, 'rLlRrL')
-      add('join0', 'join1', -3, 1, -1, 'LrR')
+      add('join0', 'join1', -3, 3, -1, 'LrR')
       break
     case 'fermi':
-      add('join0', 'join1', 3, 1, -1, 'rLR')
+      add('join0', 'join1', 3, 3, -1, 'rLR')
       break
     case 'ada':
-      add('prism', 'dispatch', -2.9, 4.6, -3, 'lRrlLR')
-      add('join0', 'join1', -3, 1, -1, 'RlL')
+      add('prism', 'dispatch', -2.9, 4.25, -3, 'lRrlLR')
+      add('join0', 'join1', -3, 3, -1, 'RlL')
       break
     case 'rubin':
-      add('join1', 'join2', 3.3, 1, -1, 'RlR')
+      add('join1', 'join2', 3.8, 2, -1, 'RlR')
       break
   }
   return paths

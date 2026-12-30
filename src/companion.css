@@ -324,7 +324,7 @@ body:has(dialog[open]) :is(#comms, #radio) {
 
 /* Split the spare footer width with the chain or speed panel's auto margin.
    The tunnel and split already have a navigation prompt in this spot. */
-@media (min-width: 800px) {
+@media (min-width: 640px) {
   .running:not(.touch) #radio:not(.routing) {
     position: relative;
     inset: auto;
@@ -351,7 +351,17 @@ body:has(dialog[open]) :is(#comms, #radio) {
     font-size: 15px;
   }
 }
-@media (max-width: 799px) {
+@media (min-width: 640px) and (max-width: 799px) {
+  .running:not(.touch) #radio {
+    font-size: clamp(13px, 1.8vw, 14px);
+  }
+  .running:not(.touch) footer:has(#radio:not([hidden], .routing)) #chain {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    right: 0;
+  }
+}
+@media (max-width: 639px) {
   body:not(.touch) #radio {
     bottom: 86px;
     max-width: 74vw;
@@ -415,8 +425,17 @@ body:has(dialog[open]) :is(#comms, #radio) {
   .touch #radio {
     left: 50%;
     max-width: min(490px, 100vw - 44px);
-    bottom: calc(var(--edge) + var(--stick) * 1.16 + 21px);
+    bottom: calc(var(--controls-top) + 21px);
     --badge-size: 3.42em;
+  }
+}
+/* The thumb controls leave too little road below 07 on short phones.
+   Keep the radio in the sky unless another readout needs that space. */
+@media (orientation: portrait) and (max-height: 760px) {
+  .touch.running:not(.chased):not(:has(:is(#boss, #tracker, #effect, #split, #rush):not([hidden])))
+    #radio:not(.routing) {
+    top: calc(var(--pad) + 118px);
+    bottom: auto;
   }
 }
 @media (max-width: 360px) {

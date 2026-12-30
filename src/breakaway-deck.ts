@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { ChaseSpec } from './chase.ts'
+import { breakaway, type ChaseSpec } from './chase.ts'
 import { HZ, type Surface } from './course.ts'
 import type { Game } from './sim.ts'
 import { deckFace, housing } from './deck.ts'
@@ -15,7 +15,7 @@ export class BreakawayDeck {
   private run: ChaseSpec
   private root: T.Group
   private rim: T.MeshBasicMaterial
-  private whole = false
+  private lastFront = -Infinity
 
   constructor(root: T.Group, run: ChaseSpec, rim: T.MeshBasicMaterial) {
     this.root = root
@@ -24,12 +24,7 @@ export class BreakawayDeck {
   }
 
   replace(s: Surface) {
-    if (
-      s !== this.run.start &&
-      s !== this.run.runway &&
-      !(s.w && s.z + s.d! / 2 === this.run.z && s.x === this.run.x)
-    )
-      return false
+    if (!breakaway(this.run, s)) return false
     const model = new T.Group()
     const rows = Math.round(s.d! / 5)
     const w = s.w! / 3,
@@ -54,15 +49,17 @@ export class BreakawayDeck {
   }
 
   update(g: Game, z: number, reduced: boolean) {
-    const { active, escape, destroyedZ, entryZ } = g.chase
-    const chasing = active === this.run || escape?.run === this.run
-    const reach = T.MathUtils.smoothstep(z - entryZ, 0.82, 2.1)
-    // Keep the last fragments moving during the escape. Leave a full
-    // half-panel plus clearance under 07 even at the instant of contact.
-    const travel = escape ? ((g.tick - escape.tick) * this.run.speed) / HZ : z - g.p.z
-    const front = chasing && reach > 0 ? Math.min(z - 3.75, destroyedZ + travel - 7 * (1 - reach)) : -Infinity
-    if (front === -Infinity && this.whole) return
-    this.whole = front === -Infinity
+    const { active, destroyedZ, entryZ } = g.chase
+    // The final rows keep falling even if 07 stops, turns or jumps.
+    let front = g.chase.collapseFront(this.run, g.tick) ?? -Infinity
+    if (front > this.run.end + this.run.speed) front = Infinity
+    if (active === this.run) {
+      const reach = T.MathUtils.smoothstep(z - entryZ, 0.82, 2.1)
+      // Leave half a panel plus clearance under 07 until capture.
+      if (reach > 0) front = Math.min(z - 3.75, destroyedZ + z - g.p.z - 7 * (1 - reach))
+    }
+    if (!Number.isFinite(front) && front === this.lastFront) return
+    this.lastFront = front
     this.place(front, reduced)
   }
 

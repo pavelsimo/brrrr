@@ -76,6 +76,34 @@ test('the turn cue excludes both unsafe extremes', () => {
   }
 })
 
+test('Fermi cues the first moving key from either dock, allowing time to turn', () => {
+  for (const side of [-1, 1]) {
+    for (const delay of [0, 24, 40]) {
+      const g = new Game('fermi')
+      const waitForJump = () => {
+        while (g.tick < 360 && !coach(g, false, 'Space', 'Shift')?.[0].includes('Space')) g.step({ z: 1 })
+        assert.ok(g.tick < 360)
+      }
+      const jump = (x: number) => {
+        for (let i = 0; i < delay; i++) g.step({ z: 1 })
+        for (let i = 0; i < 72; i++) g.step({ x, z: 1, jump: !i })
+      }
+      waitForJump()
+      jump(side)
+      waitForJump()
+      const east = side > 0
+      assert.equal(g.ground, east ? 'east' : 'west')
+      assert.equal(coach(g, false, 'Space', 'Shift')?.[0], east ? 'A + Space' : 'Space')
+      assert.equal(coach(g, true, 'A', 'X')?.[0], east ? '← + A' : 'A')
+      assert.equal(coach(g, true, 'Jump', 'Gather', true)?.[0], east ? '← + Jump' : 'Jump')
+      jump(east ? -1 : 0)
+      while (!g.ground && g.tick < 450) g.step({ z: 1 })
+      assert.equal(g.ground, 'bank0')
+      assert.equal(g.recoveries, 0)
+    }
+  }
+})
+
 for (const [level, id, from, next] of [
   ['pascal', 'winch', 'join0', 'winch2'],
   ['pascal', 'hoist', 'spillway', 'hoist2'],

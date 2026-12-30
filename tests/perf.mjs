@@ -1,16 +1,16 @@
 import { writeFile, mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { rail, pads, tunnel } from './routes.ts'
+import routes from './pilot/routes.json' with { type: 'json' }
 const server = await preview({ preview: { host: '127.0.0.1', port: 4318 } })
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--use-angle=gl'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   const film = process.env.FILM === '1'
-  const script = film ? '120,' + tunnel + ',200' : [rail, '1 r', pads, '1 r', tunnel].join(',')
+  const script = film ? '120,' + routes.tunnel + ',200' : routes.rail
   await page.addInitScript(
     ({ script, low, film }) => {
-      localStorage.setItem('brrrr.warp.settings', JSON.stringify({ low }))
+      localStorage.setItem('brrrr.warp.settings', JSON.stringify({ low, holdGather: true }))
       const queue = script.split(',').map((b) => b.split(' '))
       const native = window.requestAnimationFrame.bind(window)
       const codes = {
@@ -20,7 +20,7 @@ try {
         w: 'KeyW',
         j: 'Space',
         g: 'ShiftLeft',
-        r: 'KeyR',
+        b: 'KeyB',
       }
       let held = '',
         ticks = 0,
@@ -30,7 +30,9 @@ try {
       window.times = []
       const start = () => {
         document.getElementById('start').click()
+        document.getElementById('nextCourse').click()
         document.getElementById('play').click()
+        document.getElementById('skip').click()
       }
       window.requestAnimationFrame = (cb) =>
         native((now) => {
@@ -64,19 +66,37 @@ try {
           } else if (!last) start()
           if (last) window.times.push(now - last)
           last = now
+          if (document.querySelector('#rush.charging')) {
+            cb((fake += 1000 / 60))
+            return
+          }
           if (ticks === 0) {
             const [length, keys = ''] = queue.shift() || [120, '']
             ticks = Number(length)
+            // j starts a fresh jump, t releases it. Otherwise keep Space down.
+            const next = keys.replace('t', '') + (held.includes('j') && !/[jt]/.test(keys) ? 'j' : '')
             for (const c of held)
-              if (!keys.includes(c)) window.dispatchEvent(new KeyboardEvent('keyup', { code: codes[c] }))
-            for (const c of keys)
-              if (!held.includes(c)) window.dispatchEvent(new KeyboardEvent('keydown', { code: codes[c] }))
-            held = keys
+              if (!next.includes(c) || (c === 'j' && keys.includes(c)))
+                window.dispatchEvent(new KeyboardEvent('keyup', { code: codes[c] }))
+            for (const c of next)
+              if (!held.includes(c) || (c === 'j' && keys.includes(c)))
+                window.dispatchEvent(new KeyboardEvent('keydown', { code: codes[c] }))
+            held = next
           }
           const step = Math.min(2, ticks)
+          const timer = document.getElementById('time')
+          const before = timer.textContent
+          cb((fake += (step * 1000) / 120))
+          // A hit freezes the race for a few frames. Keep timing those draws.
+          if (
+            step === 2 &&
+            before !== '00.00' &&
+            timer.textContent === before &&
+            !document.getElementById('result').open
+          )
+            return
           ticks -= step
           steps += step
-          cb((fake += (step * 1000) / 120))
           if (film && !window.done && !queue.length && ticks <= 0) {
             window.recorder.stop()
             window.done = true
@@ -88,6 +108,7 @@ try {
   page.on('pageerror', console.error)
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForFunction(() => window.done, null, { timeout: 180000, polling: 500 })
+  if ((await page.locator('#course').textContent()) !== 'Hopper') throw Error('Expected Hopper replay')
   if (film) {
     await page.waitForFunction(() => window.movie, null, { polling: 100 })
     await mkdir('test-results', { recursive: true })

@@ -7,7 +7,7 @@ import { HZ, type Surface } from './course.ts'
 // belt   A pipeline carries everything standing on it.
 export type Mech =
   | { kind: 'bank'; phase: 0 | 1 }
-  | { kind: 'cache'; ice?: boolean }
+  | { kind: 'cache'; ice?: boolean; drum?: number }
   | { kind: 'mask'; when: 'gather' | 'spread' }
   | { kind: 'belt'; x: number; z: number }
 

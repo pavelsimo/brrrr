@@ -4,7 +4,7 @@ import { parryTicks } from './counterplay.ts'
 import { flywheelView } from './flywheel-view.ts'
 import { gesture } from './guardian-motion.ts'
 import { counterplayArt } from './counterplay-view.ts'
-import { arc, firewall, lane, shockwave, target } from './boss-signals.ts'
+import { arc, eyeCorrection, eyeSight, firewall, lane, shockwave, target } from './boss-signals.ts'
 import { contactShadow, guardianRig, impact } from './boss-effects.ts'
 import { arrows } from './board.ts'
 import * as T from 'three'
@@ -29,6 +29,9 @@ import {
   socketCharge,
   blastTick,
   clamp,
+  eyeClose,
+  eyeHeight,
+  eyeRadius,
   fists,
   lockTick,
   reactor,
@@ -46,6 +49,13 @@ const glow = bright(mint, 1.5),
   blue = bright(0x43caff, 1.7)
 const smooth = (t: number) => T.MathUtils.smoothstep(t, 0, 1)
 type Update = (g: Game, time: number, back: T.Group, reduced?: boolean) => void
+
+// Follow the rising guard for the duration of its entrance. In a swarm,
+// the captain arrives first and marks the dive.
+function summoningGuard(g: Game) {
+  const b = g.boss
+  if (b.act === 2) return b.panic?.foes.find((f) => !f.dead && f.seen >= 0 && g.tick - f.seen < 26)
+}
 
 // A gyroscope with two counter-rotating rotors and a suspended lens.
 export function helix() {
@@ -217,7 +227,10 @@ export function encounterArt(
         const diveArt = add(parts, new T.Group())
         const wheel = flywheelView(parts, core, wings)
         const danger = target(diveArt, 3.2, 0xff2647)
-        const eye = target(diveArt, 1.85, mint)
+        const eye = eyeSight(diveArt, 0x22f8ff)
+        eye.rotation.x = -Math.PI / 2
+        eye.scale.setScalar(eyeRadius)
+        const correction = eyeCorrection(diveArt)
         const springs = [0, 1].map(() => {
           const base = add(diveArt, new T.Group())
           drum(base, black, 1.56, 0.22, 0.12, 16)
@@ -451,21 +464,23 @@ export function encounterArt(
           // Mark the destination before the dive lands. The cyan inner
           // disc is the stomp radius, while the outer red ring still
           // warns players on the floor to jump.
-          const exposed = settle >= 0 && t <= 324
+          const exposed = settle >= 0 && t <= eyeClose
           const preview = settle >= (sweep ? -parryTicks : -67) && settle < 0
           const signal = smooth((settle + 68) / 10) * (1 - smooth((t - 324) / 15))
           iris.emissive.copy(baseLight).lerp(cyan, signal)
           iris.color.copy(baseTint).lerp(cyan, signal)
-          eye(
-            preview || exposed,
-            x,
-            -z,
-            -time * 2.6,
-            clamp((324 - t) / (324 - b.slamTick)),
-            false,
-            preview ? 0.23 + b.lift : 1.86,
-            0x22f8ff,
-          )
+          const sight = game.eyeLanding
+          const rise = reduced ? Number(exposed) : smooth((settle + 16) / 16)
+          const plane = T.MathUtils.lerp(0.23 + b.lift, eyeHeight, rise)
+          eye.visible = preview || exposed || !!sight
+          eye.position.set(x, plane, -z)
+          eye.material.uniforms.locked.value = !!sight?.hit
+          eye.material.uniforms.charge.value = clamp((eyeClose - t) / (eyeClose - b.slamTick))
+          correction.visible = !!sight && !sight.hit
+          if (sight && !sight.hit) {
+            correction.position.set(sight.x, plane, -sight.z)
+            correction.rotation.y = Math.atan2(sight.x - x, z - sight.z)
+          }
           lens.visible = exposed
           lens.position.set(x, 1.9, -z)
           lens.material.opacity = 0.41 + 0.13 * Math.sin(time * 11)
@@ -575,6 +590,8 @@ export function encounterArt(
             }
             trail.instanceMatrix.needsUpdate = true
           }
+          const guard = !reduced && summoningGuard(g)
+          if (guard) pos.set(guard.p.x - b.center.x, guard.p.y - b.center.y + 0.8, b.center.z - guard.p.z)
           bolts.forEach((bolt, i) => {
             const side = i ? 1 : -1
             wings[i].updateMatrix()
@@ -585,9 +602,9 @@ export function encounterArt(
               .applyMatrix4(core.matrix)
             if (held) source.set(orb.position.x + side * 0.54, orb.position.y - 1.42, orb.position.z)
             bolt(
-              !reduced && (held || (incoming && b.phase < 72 && charge > 0.2)),
+              !reduced && (!!guard || held || (incoming && b.phase < 72 && charge > 0.2)),
               source,
-              orb.position,
+              guard ? pos : orb.position,
               time + i * 0.27,
               0.062,
               held ? 0.24 : 0.48,
@@ -1124,7 +1141,7 @@ export function encounterArt(
           ).rotation.y = a
         }
         batch(crown)
-        const eye = marker(parts, yellow, 1.32)
+        const eye = eyeSight(parts, gold)
         const jet = impact(parts, mint)
         const focus = halo(parts, gold, 6, 0.45)
         if (level === 'pascal') {
@@ -1173,9 +1190,10 @@ export function encounterArt(
               0.435 + lift * 1.52 + piston.position.y,
             )
             jet(pad.x, 0.54, -pad.z, b.launched && !reduced ? b.launchAge / 44 : 1, 3.8)
-            eye.rotation.set(Math.PI / 2 - 0.21, time * 1.65, 0)
+            eye.rotation.x = -0.21
             eye.visible = focus.visible = ready && (reduced || b.contactAge >= 34)
-            eye.scale.setScalar((exposed ? 1.06 : 1) * (reduced ? 1 : smooth((b.contactAge - 34) / 18)))
+            eye.scale.setScalar((exposed ? 1.52 : 1.44) * (reduced ? 1 : smooth((b.contactAge - 34) / 18)))
+            eye.material.uniforms.locked.value = !!g.eyeLanding?.hit
             focus.material.opacity = exposed ? 0.63 : 0.25
           }
         }
@@ -1329,6 +1347,8 @@ export function encounterArt(
   }
   const update = build()
   const conduit = level === 'ampere' ? arc(arena, mint) : undefined
+  const summon = level === 'ampere' ? arc(arena, 0xff882c) : undefined
+  const pipes = level === 'fermi' ? wings.map(() => arc(arena, 0xb5ff45)) : undefined
   const source = new T.Vector3(),
     destination = new T.Vector3()
   const counterplay = counterplayArt(arena, level, wings)
@@ -1338,8 +1358,8 @@ export function encounterArt(
     // silhouettes and the gold towers visible while the weapons are idle.
     parts.visible =
       b.active &&
-      // The signature attack sits out the kernel panic.
-      (b.act !== 2 || level === 'turing') &&
+      // Keep Turing's moths and Volta's summoning arcs during Kernel Panic.
+      (b.act !== 2 || level === 'turing' || level === 'volta') &&
       (!b.charging || level === 'turing' || level === 'blackwell') &&
       (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
     perform(g, time, back, reduced, () => {
@@ -1347,7 +1367,7 @@ export function encounterArt(
         gesture(g, core, wings, time)
       update(g, time, back, reduced)
     })
-    if (conduit) {
+    if (conduit && summon) {
       const live = cores[b.panic?.live ?? -1]
       const powered = b.active && b.act === 2 && !b.switching && !!live
       if (powered) {
@@ -1357,7 +1377,28 @@ export function encounterArt(
         destination.set(live.x, b.elevation(live.x, live.z) + 1, -live.z)
       }
       conduit(powered, source, destination, reduced ? 0 : time, 0.096, 0.24)
+      // Keep the mint link on the core while the visor powers up a guard.
+      const guard = powered && !reduced && summoningGuard(g)
+      if (guard) destination.set(guard.p.x - b.center.x, guard.p.y - b.center.y + 0.8, b.center.z - guard.p.z)
+      summon(!!guard, source, destination, time, 0.085, 0.34)
     }
+    // Each side of the organ calls a guard during the relay. The final
+    // swarm has one captain, so only light the first pipe for that call.
+    pipes?.forEach((bolt, i) => {
+      const guard = b.act === 2 && b.panic?.foes[i]
+      const live =
+        !!guard &&
+        !guard.dead &&
+        guard.seen >= 0 &&
+        g.tick - guard.seen < 26 &&
+        !reduced &&
+        (i === 0 || b.panic?.style === 'relay')
+      if (live) {
+        arena.worldToLocal(wings[i].localToWorld(source.set(0, 0, 1)))
+        destination.set(guard.p.x - b.center.x, guard.p.y - b.center.y + 0.8, b.center.z - guard.p.z)
+      }
+      bolt(live, source, destination, time + i, 0.075, 0.26)
+    })
     alignSight?.()
     counterplay(g, time, reduced)
   }

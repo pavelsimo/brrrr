@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Game } from './sim.ts'
-import { type Rail, railAt, railEdge, HZ } from './course.ts'
+import { type Rail, type Surface, railAt, railEdge, HZ } from './course.ts'
+import { deckFace, inlay } from './deck.ts'
 import { intakeAt } from './turbines.ts'
 import { arrows } from './board.ts'
 import {
@@ -27,6 +28,49 @@ const ceramic = metal(0xd95723, 0.47, 0.34)
 const signal = bright(0xff6d31, 1.24)
 const glass = metal(0x19547d, 0.35, 0.23)
 const stripe = metal(0xc8dced, 0.2, 0.45)
+
+// Each train slides across a fixed pair of beams. Only the roof is solid.
+export function maglev(g: T.Group, car: T.Group, s: Surface) {
+  const w = s.w!,
+    d = s.d!
+  const side = s.id === 'metroB' ? -1 : 1
+  const rim = side < 0 ? glow : signal
+  const paint = side < 0 ? glass : enamel
+  deckFace(car, rim, w, d, 0, 0, 0, s.id)
+  const turn = s.id === 'metroC' ? 0 : side * 0.78
+  inlay(car, -side * 3.6, 0, 2.7, turn, rim.color, 'forward', 4.1, 3.9)
+  box(car, stripe, w, 3.45, d, 0, -1.84, 0, 0.65)
+  box(car, paint, w + 0.04, 0.54, d + 0.04, 0, -0.5, 0, 0.21)
+  box(car, black, w + 0.06, 1.68, d + 0.06, 0, -1.62, 0, 0.32)
+  box(car, paint, w, 0.67, d, 0, -3.08, 0, 0.32)
+  box(car, rim, w, 0.1, d, 0, -2.63, 0)
+  for (const sign of [-1, 1]) {
+    const z = (sign * d) / 2
+    // Paired passenger doors and illuminated window bays.
+    for (const x of [-5.62, -1.31, 1.31, 5.62]) {
+      box(car, glass, 2.3, 1.28, 0.17, x, -1.64, z, 0.08)
+      box(car, glow, 1.96, 0.09, 0.19, x, -1.14, z)
+    }
+    for (const x of [-3.48, 3.48]) {
+      box(car, paint, 1.72, 2.64, 0.23, x, -1.83, z, 0.11)
+      for (const dx of [-0.39, 0.39]) box(car, black, 0.66, 1.32, 0.25, x + dx, -1.64, z, 0.12)
+      box(car, steel, 0.06, 2.42, 0.25, x, -1.87, z)
+    }
+    const end = (sign * w) / 2
+    box(car, glass, 0.2, 1.32, d - 2.2, end, -1.63, 0, 0.1)
+    for (const dx of [-1, 1]) {
+      box(car, glow, 0.22, 0.26, 1.5, end, -2.93, dx * (d / 2 - 1.7), 0.1)
+      box(car, black, 3.4, 0.75, 1.7, dx * 4.5, -3.73, sign * 3.8, 0.23)
+      box(car, rim, 3.13, 0.12, 1.73, dx * 4.5, -3.79, sign * 3.8)
+    }
+    for (let i = -4; i <= 4; i++)
+      box(car, rim, 0.52, 0.04, 0.19, end - sign * 1.05, 0.02, i * 0.98).rotation.y = -sign * 0.44
+    const rail = -s.z + sign * 3.8
+    box(g, steel, 44, 0.71, 0.95, 0, s.y - 4.66, rail)
+    box(g, rim, 44, 0.09, 0.11, 0, s.y - 4.35, rail + 0.48)
+    for (let i = -9; i <= 9; i++) box(g, black, 0.45, 0.88, 1.15, i * 2.25, s.y - 4.74, rail)
+  }
+}
 
 // Braced electromagnets flank the outside of each bend. The lights on their
 // guard rails provide a close reference for speed as the horizon swings by.

@@ -266,8 +266,9 @@ export const stroke = 4.4
 
 function ascent(): Course {
   const terrain = [rect('runway', 0, 4, 0, 12, 18), ...fork(21, 1)]
-  const checkpoints = ['west', 'east'],
-    rings = [ring(0, 6, 0), ring(-5, 24, 1), ring(5, 21, 1)]
+  const checkpoints = ['west', 'east']
+  // Lead into the glider's first left bank. Walkers can still collect it.
+  const rings = [ring(0, 6, 0), ring(-6.25, 24, 2.4), ring(5, 21, 1)]
   const towers: Surface[] = [],
     pads: string[] = [],
     powers: Power[] = []

@@ -125,9 +125,19 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
   }
   if (g.level === 'fermi') {
     if (ground === 'runway')
-      return p.z < 8 ? [forward, 'Run toward either dock'] : [jump, 'Jump to the docks']
+      return p.z < 9.2 ? [forward, 'Run toward either dock'] : [jump, 'Jump to the docks']
     if (ground === 'west' || ground === 'east') {
       const dock = g.course.terrain.find((s) => s.id === ground)!
+      const key = g.lifts.find((s) => s.id === 'bank0')!
+      // The first key sits under the west approach. A diagonal jump covers
+      // less forward distance, so wait until the last five metres of dock.
+      if (Math.abs(p.x - key.x) > key.w! / 2 - 0.3) {
+        const left = p.x > key.x
+        if (dock.z + dock.d! / 2 - p.z > 5)
+          return [forward, left ? 'Get ready to jump left' : 'Get ready to jump right']
+        const turn = pad ? (left ? '←' : '→') : left ? 'A' : 'D'
+        return [turn + ' + ' + jump, left ? 'Jump left to the first key' : 'Jump right to the first key']
+      }
       if (inReach(dock, p.z)) return [jump, 'Play all three moving keys']
       return [forward, 'Run to the edge of the dock']
     }

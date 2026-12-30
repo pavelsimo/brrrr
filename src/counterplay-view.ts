@@ -215,22 +215,26 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
         shape.position.set(origin + (x - origin) * flight, height, -fromZ + (fromZ - z) * flight)
         // Hold each round on the moving weapon until release. Freeze
         // the launch point so follow-through can't drag the shot back.
-        if (level === 'tesla' && !parried && age < 0) {
-          const side = b.damage > 0 && b.damage < b.pips - 1 ? 1 : -1
-          if (!flight || loaded !== shot) {
+        if ((level === 'tesla' || level === 'kepler') && !parried && age < 0) {
+          const frost = level === 'kepler'
+          // Frostbite releases the cluster as the fans scissor forwards.
+          const travel = frost ? clamp(1 + age / (land - start - 28)) : flight
+          const side = frost ? (b.damage ? 1 : -1) : b.damage > 0 && b.damage < b.pips - 1 ? 1 : -1
+          if (!travel || loaded !== shot) {
             const wing = wings[side < 0 ? 0 : 1]
             const body = wing.parent!
             wing.updateMatrix()
             body.updateMatrix()
-            muzzle.set(side * 1.61, -2.62, 1.66)
+            if (frost) muzzle.set(side * 2.53, 0, 0.9)
+            else muzzle.set(side * 1.61, -2.62, 1.66)
             muzzle.applyMatrix4(wing.matrix).applyMatrix4(body.matrix)
             loaded = shot
           }
-          const arc = 4 * flight * (1 - flight)
+          const arc = 4 * travel * (1 - travel)
           shape.position.set(
-            T.MathUtils.lerp(muzzle.x, x, flight) + side * arc * 0.61,
-            T.MathUtils.lerp(muzzle.y, 0.86, flight) + arc * 2.51,
-            T.MathUtils.lerp(muzzle.z, -z, flight),
+            T.MathUtils.lerp(muzzle.x, x, travel) + side * arc * 0.61,
+            T.MathUtils.lerp(muzzle.y, 0.86, travel) + arc * 2.51,
+            T.MathUtils.lerp(muzzle.z, -z, travel),
           )
         }
         if (level === 'ampere' && fromX && !parried && age < 0) {
@@ -274,8 +278,11 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
     const pulse = still ? 0 : 1 - T.MathUtils.smoothstep(parry, 0, 29)
     shieldRim.rotation.set(open ? 1.22 : Math.PI / 2, 0, 0)
     shieldRim.position.y = open ? 0 : -0.75
-    shieldRim.scale.setScalar((open ? 1 : 0.74) + pulse * 0.57)
-    pane.opacity = open ? 0.19 : 0.045 + pulse * 0.13
+    // Keep the guard readable as a thin edge around the pilot without
+    // washing out either eye or looking like a second landing target.
+    const aiming = !!g.eyeLanding
+    shieldRim.scale.setScalar((open ? 1 : 0.74) * (aiming ? 0.68 : 1) + pulse * 0.57)
+    pane.opacity = (open ? 0.19 : 0.045 + pulse * 0.13) * (aiming ? 0.23 : 1)
     flash.material.opacity = 0.6 * pulse
     burst(x, y, z, still ? 1 : parry / 43, 3.8)
     drawVolley(g, time, still)

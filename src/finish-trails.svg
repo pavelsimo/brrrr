@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 900 900" fill="none">
+  <defs>
+    <linearGradient id="amber" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#ff7021"/>
+      <stop offset=".23" stop-color="#ffbf35"/>
+      <stop offset=".48" stop-color="#fff5a2"/>
+      <stop offset=".75" stop-color="#ff9724"/>
+      <stop offset="1" stop-color="#ff4c12" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ice">
+      <stop stop-color="#254aff" stop-opacity="0"/>
+      <stop offset=".28" stop-color="#189dff"/>
+      <stop offset=".62" stop-color="#9dffff"/>
+      <stop offset="1" stop-color="#1affff"/>
+    </linearGradient>
+    <radialGradient id="hot">
+      <stop stop-color="white"/>
+      <stop offset=".16" stop-color="#ffed96"/>
+      <stop offset=".42" stop-color="#ff9216" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#ff7200" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cold">
+      <stop stop-color="#edffff"/>
+      <stop offset=".24" stop-color="#15faff" stop-opacity=".74"/>
+      <stop offset="1" stop-color="#0080ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="bloom" x="-35%" y="-50%" width="170%" height="200%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <path id="goldRun" d="M238 359C229 414 35 445 74 494C136 571 589 346 687 68"/>
+    <path id="blueRun" d="M486 349C490 364 499 364 503 406C514 521 88 418 -81 109"/>
+    <g id="trails">
+      <use href="#blueRun" stroke="url(#ice)"/>
+      <use href="#goldRun" stroke="url(#amber)"/>
+    </g>
+    <path id="flash" d="M-51 0Q-2 -1 0 -12Q2 -1 51 0Q2 1 0 12Q-2 1 -51 0" fill="#ffffec"/>
+  </defs>
+
+  <use href="#trails" stroke-width="42" filter="url(#bloom)" opacity=".55"/>
+  <use href="#trails" stroke-width="12" filter="url(#glow)" opacity=".95"/>
+  <g stroke="url(#ice)">
+    <path d="M475 349Q481 365 485 395C515 485 126 415 -65 69" opacity=".8" stroke-width="2"/>
+    <path d="M501 349Q514 363 520 401C540 553 37 393 -62 132" opacity=".54"/>
+    <path d="M504 349Q514 362 520 404C534 545 73 410 -72 120" opacity=".4" stroke-width="4"/>
+  </g>
+  <g stroke="url(#amber)">
+    <path d="M225 370C175 418 17 450 61 502C136 592 609 319 670 122" opacity=".8" stroke-width="2"/>
+    <path d="M211 380C82 435 3 478 53 513C152 582 555 388 669 126" opacity=".55"/>
+    <path d="M246 378C213 417 55 454 91 487C142 534 562 344 675 49" stroke-width="3" opacity=".5"/>
+    <path d="M98 468C122 557 572 320 652 54" opacity=".75"/>
+  </g>
+  <use href="#trails" stroke-width="5"/>
+  <path d="M235 364C215 414 42 446 76 493C127 557 453 414 617 201C463 418 129 570 71 496C29 443 203 416 222 360Z" fill="#fff9cd"/>
+  <path d="M499 418C477 502 193 429 14 248C189 432 484 513 506 418Z" fill="#e1ffff"/>
+
+  <g transform="translate(222 382) rotate(-23)">
+    <ellipse rx="101" ry="55" fill="url(#hot)"/>
+    <use href="#flash"/>
+  </g>
+  <g transform="translate(496 432) rotate(-24)">
+    <ellipse rx="69" ry="41" fill="url(#cold)"/>
+    <use href="#flash" transform="scale(.6)"/>
+  </g>
+  <g transform="translate(563 262) rotate(-45)">
+    <circle r="48" fill="url(#hot)"/>
+    <use href="#flash"/>
+  </g>
+  <g transform="translate(62 294) rotate(39)">
+    <circle r="41" fill="url(#cold)"/>
+    <use href="#flash" transform="scale(.8)"/>
+  </g>
+</svg>

@@ -1,8 +1,9 @@
 import { deckRadius, liftHeight } from './arena.ts'
+import { boarding, swing } from './crane.ts'
 import { memoryShields } from './memory-shield.ts'
-import { cones, disc, rect, railAt, railLink } from './course.ts'
+import { cones, disc, HZ, rect, railAt, railLink } from './course.ts'
 import { Overclock } from './overclock.ts'
-import { chute, section, slideDrop } from './slides.ts'
+import { satellite, starZ, drop, orbitRadius } from './orbit.ts'
 import { finale, build } from './finale.ts'
 import type { Course, Level } from './levels.ts'
 import { acts, stageAct, type Act } from './acts.ts'
@@ -106,41 +107,114 @@ export function extend(level: Level, course: Course) {
       hub('hub' + act++)
     }
   }
-  // One common lip, two independent runs. The gold chute sweeps
-  // farther out for crystals. The mint chute carries a shield.
-  const forks: Partial<Record<Level, [number, number]>> = {
-    ampere: [40, -3],
-    rubin: [48, 5],
-    fermi: [44, -4],
-    maxwell: [50, 5.5],
-    pascal: [42, 4],
-    ada: [52, -6],
-  }
-  function slideFork([length, bend]: [number, number]) {
-    for (const side of [-1, 1]) {
-      const gold = Math.sign(bend) === side
-      const slide = chute(
-        gold ? 'goldChute' : 'mintChute',
-        x + side * 4,
-        x + side * 4,
-        z + 8,
-        z + length + 8,
-        y,
-        8,
-        gold ? bend : side * 1.65,
-      )
-      extra.slides.push(slide)
-      for (const fraction of gold ? [0.14, 0.32, 0.5, 0.68, 0.86] : [0.24, 0.76]) {
-        const q = section(slide, slide.z + length * fraction)
-        rings.push({ x: q.x, y: q.y + 1, z: q.z })
+  function binaryStars() {
+    const origin = { x, y, z }
+    for (const second of [false, true]) {
+      for (let i = 0; i < 3; i++) extra.moving.push((tick) => satellite(origin, second, i, tick))
+      const sign = second ? 1 : -1
+      const center = z + starZ(second)
+      const h = y - drop(second) + 1
+      for (const angle of [-0.62, 0, 0.62]) {
+        rings.push({
+          x: x + sign * orbitRadius * Math.cos(angle),
+          z: center + orbitRadius * Math.sin(angle),
+          y: h,
+        })
       }
-      if (!gold) {
-        const q = section(slide, slide.z + length * 0.5)
-        powers.push({ kind: 'clone', x: q.x, y: q.y + 1, z: q.z })
-      }
+      if (second) powers.push({ kind: 'clone', x: x + 10.7, z: center, y: h })
     }
-    z += length + 16
-    y -= slideDrop
+    rings.push({ x, z: z + 34, y: y + 1.6 })
+    z += 68
+    y -= 5
+    hub('spillway')
+  }
+  function doubleBounce() {
+    // The first coil is flush with the lip. The second catches the descending
+    // arc on the opposite side, with open air between their inside edges.
+    const launch = rect('ampLaunch', x - 4.5, z + 11, y, 7, 6)
+    const catchPad = disc('ampCatch', x + 4.8, z + 26, y + 1, 4)
+    terrain.push(launch, catchPad)
+    extra.pads.push(launch.id, catchPad.id)
+    // Follow the first arc right, then bank left or stay high on the right.
+    for (const [dx, dz, dy] of [
+      [-3.5, 12, 5],
+      [0, 17, 7],
+      [3.8, 23, 5],
+      [2, 32, 7],
+      [-1, 36, 8],
+      [-3.2, 40, 7],
+      [-3.2, 46, 0],
+    ])
+      rings.push({ x: x + dx, z: z + dz, y: y + dy })
+    powers.push({ kind: 'clone', x: x + 5.5, z: z + 37, y: y + 8 })
+    z += 56
+    y -= 5
+    hub('spillway')
+  }
+  function maglevCrossing() {
+    // The inside edges stay on opposite sides even at full travel. Board
+    // and leave at deck height, with two diagonal jumps between cars.
+    const car = (id: string, side: number, from: number, to: number, drop: number, phase: number) => {
+      const roof = rect(id, x + side * 9.35, z + (from + to) / 2, y - drop, 14.4, to - from)
+      const range = 1.55
+      roof.travel = { center: roof.x, range }
+      extra.moving.push((tick) => ({ ...roof, x: roof.x + range * Math.sin((2 * tick) / HZ + phase) }))
+    }
+    car('metroA', 1, 8, 21, 0, 0)
+    car('metroB', -1, 25, 38, 2, -1.7)
+    car('metroC', 1, 42, 56, 5, -3.4)
+    for (const [dx, dz, dy] of [
+      [5, 12, 1],
+      [5, 17, 1],
+      [0, 23, 3],
+      [-5, 30, -1],
+      [0, 40, 1],
+      [5, 47, -4],
+      [5, 52, -4],
+    ])
+      rings.push({ x: x + dx, z: z + dz, y: y + dy })
+    powers.push({ kind: 'clone', x: x - 10, z: z + 32, y: y - 1 })
+    z += 64
+    y -= 5
+    hub('spillway')
+  }
+  function drumBreak() {
+    // The rim counts down from first contact, independently on each drum.
+    const pad = (id: string, dx: number, dz: number, drop: number, hz: number) => {
+      const s = disc(id, x + dx, z + dz, y - drop, dx ? 5.2 : 5)
+      s.mech = { kind: 'cache', drum: hz }
+      terrain.push(s)
+      return s
+    }
+    for (const side of [-1, 1]) {
+      const first = pad(side < 0 ? 'tomL' : 'tomR', side * 6.6, 16, 1.5, side < 0 ? 116 : 144)
+      rings.push({ x: first.x, z: first.z, y: first.y + 1 })
+      rings.push({ x: x + side * 3, z: z + 24, y: y + 2 })
+    }
+    const kick = pad('kick', 0, 30, 3, 54)
+    rings.push({ x, z: kick.z, y: kick.y + 1 })
+    const left = pad('snareL', -6.6, 44, 5, 195)
+    const right = pad('snareR', 6.6, 44, 5, 235)
+    rings.push({ x: x - 3, z: z + 38, y }, { x: left.x, z: left.z, y: left.y + 1 })
+    rings.push({ x: x - 5, z: z + 51, y: y - 2 })
+    powers.push({ kind: 'clone', x: right.x, z: right.z, y: right.y + 1 })
+    z += 60
+    y -= 5
+    hub('spillway')
+  }
+  function craneCrossing() {
+    const load = rect('skyCrane', x, z + boarding, y - 0.75, 14, 9.5)
+    extra.moving.push((tick, start) => (start === undefined ? load : swing(load, tick - start)))
+    rings.push({ x, z: load.z, y: load.y + 1 })
+    for (const side of [-1, 1]) {
+      terrain.push(rect(side < 0 ? 'dockL' : 'dockR', x + side * 6.5, z + 44, y - 5, 9, 12))
+      rings.push({ x: x + side * 5, z: z + 32, y })
+    }
+    powers.push({ kind: 'clone', x: x - 5, z: z + 46, y: y - 4 })
+    rings.push({ x: x + 5, z: z + 38, y: y + 1.5 })
+    for (const dz of [44, 47, 50]) rings.push({ x: x + 5, z: z + dz, y: y - 4 })
+    z += 58
+    y -= 5
     hub('spillway')
   }
   const last = programs[level].length - 1
@@ -148,8 +222,17 @@ export function extend(level: Level, course: Course) {
     // The Overclock ramp lands on the second hub, so acts start after it.
     if (i === last) {
       perform(acts[level][0])
-      const fork = forks[level]
-      if (fork) slideFork(fork)
+      if (level === 'ampere') doubleBounce()
+      else if (level === 'rubin') maglevCrossing()
+      else if (level === 'fermi') drumBreak()
+      else if (level === 'maxwell') {
+        links.push([checkpoints.at(-1)!, 'spillway', 10])
+        z += 66
+        y -= 5
+        hub('spillway')
+        powers.push({ kind: 'clone', x: x - 5, z: z - 2, y: y + 1 })
+      } else if (level === 'pascal') craneCrossing()
+      else if (level === 'ada') binaryStars()
     }
     const id = String(i)
     if (section === 'forkL' || section === 'forkR') {
@@ -192,7 +275,9 @@ export function extend(level: Level, course: Course) {
     if (!start || !end)
       throw new Error('Unknown rail endpoint on ' + course.name + ' (' + from + ' to ' + to + ')')
     const rail = railLink(start, end, bend, terrain)
-    for (const fraction of [0.23, 0.5, 0.77]) {
+    const express = level === 'maxwell' && to === 'spillway'
+    if (express) rail.speed = 26
+    for (const fraction of express ? [0.12, 0.31, 0.5, 0.69, 0.88] : [0.23, 0.5, 0.77]) {
       const p = railAt(rail.path.at(-1)!.s * fraction, rail.path)
       rings.push({ ...p, y: p.y + 1 })
     }

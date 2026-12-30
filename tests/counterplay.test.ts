@@ -65,7 +65,7 @@ test('a signature uses at most one marked volley and never overlays a precision 
   for (const level of levels) {
     const g = arena(level, 0, -10, 2)
     for (let i = 0; i < (g.hopper ? g.boss.aimTicks : 1); i++) g.step()
-    const precision = ['hopper', 'rubin', 'pascal', 'turing', 'blackwell', 'kepler'].includes(level)
+    const precision = ['hopper', 'rubin', 'pascal', 'turing', 'blackwell'].includes(level)
     assert.equal(g.boss.volley.length, precision ? 0 : 1, level)
     for (const shot of g.boss.volley) {
       assert.ok(Math.hypot(shot.x, shot.z) <= arenaRadius)
@@ -162,6 +162,50 @@ test('a single tap inside the window still parries', () => {
   assert.equal(g.boss.recharging, false)
 })
 
+test('an early guard that expires before a flare cannot be refreshed on amber', () => {
+  for (const held of [false, true]) {
+    const g = arena('maxwell', 6, -1)
+    const b = g.boss
+    g.step()
+    const shot = b.volley[0]
+    while (shot.land - b.phase > parryTicks) {
+      g.step({ gather: b.phase === 44 || (held && b.phase > 44) })
+    }
+    assert.ok(b.deflecting && !b.covers(shot))
+    assert.equal(b.cue(g).action, 'Too early · Dodge!')
+    while (b.phase < shot.land) g.step({ x: -1, gather: held })
+    assert.equal(g.lanes, 32)
+  }
+})
+
+test('Arc Flash marks a lightning strike in Overdrive that a timed Gather can parry', () => {
+  for (const parry of [false, true]) {
+    const g = arena('volta', 0, -6, 2)
+    const b = g.boss
+    b.act = 3
+    g.step()
+    const [shot] = b.volley
+    assert.ok(shot && shot.land - shot.start > parryTicks)
+    while (b.phase < shot.land) g.step({ gather: parry && b.phase === shot.land - 10 })
+    assert.equal(shot.parried, parry)
+    assert.equal(g.lanes, parry ? 32 : 30)
+  }
+})
+
+test('Surge fires from the surviving fist in Overdrive while the visor is exposed', () => {
+  for (const broken of [0, 1]) {
+    const g = arena('ampere', broken ? 5 : -5, -6, 2)
+    g.boss.act = 3
+    g.boss.broken.add(broken)
+    g.step()
+    const [shot] = g.boss.volley
+    assert.equal(shot.fromX, broken ? -5 : 5)
+    assert.ok(g.boss.ramTarget(2))
+    for (let t = shot.start; t < shot.land; t++) g.step()
+    assert.equal(g.lanes, 30)
+  }
+})
+
 test('in front of Arc Flash the catch hint survives the lightning warning', () => {
   const g = arena('volta', 0, 3)
   for (let i = 0; i < 100; i++) {
@@ -178,4 +222,71 @@ test('Blackout gives one order while baiting a shot at a gold tower', () => {
   }
   g.step()
   assert.equal(g.boss.cue(g).action, 'Dodge!')
+})
+
+test('Icefall locks once, leaves time to jump or parry, and punishes waiting', () => {
+  for (const move of ['wait', 'jump', 'parry', 'skate']) {
+    const g = arena('kepler', 0, -2)
+    const b = g.boss
+    g.step()
+    const [shot] = b.volley
+    assert.deepEqual([shot.x, shot.z], [0, -2])
+    while (b.phase < shot.land) {
+      const react = shot.land - b.phase === 36
+      if (react) assert.equal(b.cue(g).label, 'Icefall')
+      g.step({
+        x: move === 'skate' && b.phase >= 20 ? -1 : 0,
+        jump: move === 'jump' && react,
+        jumpHeld: move === 'jump',
+        gather: move === 'parry' && react,
+      })
+    }
+    assert.deepEqual([shot.x, shot.z], [0, -2])
+    assert.equal(shot.parried, move === 'parry')
+    assert.equal(b.guard, move === 'parry')
+    assert.equal(g.lanes, move === 'wait' ? 30 : 32, move)
+    assert.equal(b.hits, 0)
+  }
+})
+
+test('Frostbite repeats Icefall faster in Overdrive without stacking chargers', () => {
+  const intervals = []
+  for (const act of [1, 3] as const) {
+    const g = arena('kepler', 0, -2, act === 1 ? 1 : 2)
+    const b = g.boss
+    b.act = act
+    const casts = []
+    const events = []
+    for (let i = 0; i < 300; i++) {
+      g.step()
+      if (b.volley[0]?.start === b.phase) casts.push(b.phase)
+      events.push(...g.events.map((e) => e.type))
+    }
+    assert.ok(casts.length >= 2)
+    intervals.push(casts[1] - casts[0])
+    assert.equal(events.filter((e) => e === 'summon').length, 1)
+    assert.ok(events.includes('warning') && events.includes('hit'))
+    assert.equal(b.broken.size, 0)
+  }
+  assert.ok(intervals[1] < intervals[0])
+})
+
+test('skating through the final blue crystal cancels the turret, its packet and the next Icefall', () => {
+  const g = arena('kepler', 0, -2, 2)
+  const b = g.boss
+  b.broken = new Set([0, 2])
+  for (let i = 0; i < 185; i++) g.step()
+  const foes = g.encounters.foes
+  assert.equal(foes.packets.length, 1)
+  assert.equal(foes.packets[0].owner?.kind, 'scoreboard')
+  assert.ok(b.volley[0].land > b.phase)
+  const q = b.crystal(4)
+  g.p = { x: b.center.x + q.x, z: b.center.z + q.z, y: b.center.y }
+  g.v.x = 10
+  g.tight = 1
+  g.step({ x: 1, gather: true })
+  assert.ok(b.switching)
+  assert.equal(b.volley.length, 0)
+  assert.equal(foes.packets.length, 0)
+  assert.ok(foes.list.every((f) => f.spec.y < b.center.y || f.dead))
 })

@@ -12,14 +12,17 @@ export function finale(course: Course) {
   const enemies = [...course.enemies]
   const blockers = [...(course.blockers ?? [])]
   const heat = [...course.heat]
-  const moving: ((tick: number) => Surface)[] = []
-  const lifts = (tick: number) => [...course.lifts(tick), ...moving.map((f) => f(tick))]
+  const moving: ((tick: number, craneAt?: number) => Surface)[] = []
+  const lifts = (tick: number, craneAt?: number) => [
+    ...course.lifts(tick),
+    ...moving.map((f) => f(tick, craneAt)),
+  ]
   return { slides, pads, locks, enemies, blockers, heat, lifts, moving }
 }
 
 type Layout = ReturnType<typeof finale> &
   Pick<Course, 'terrain' | 'powers' | 'rings'> &
-  Required<Pick<Course, 'beams' | 'railLinks'>>
+  Required<Pick<Course, 'beams' | 'railLinks' | 'foes'>>
 
 export function build(name: FinaleSection | (string & {}), c: Layout, origin: Point) {
   const point = (x: number, z: number, y = 0) => ({ x: origin.x + x, z: origin.z + z, y: origin.y + y })
@@ -104,12 +107,14 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       road('blue', 0, 32, 40, 7, 2)
       block(-4, 12, 2)
       block(4, 12, 2)
+      c.foes.push({ kind: 'divergence', ...point(0, 28, 1), span: 2.4 })
       item('clone', 0, 24, 1)
       lock(0, 35, 2)
       return 2
     case 'refraction':
       road('jade', -5, 22, 36, 7, 4)
       road('honey', 5, 22, 36, 10, 1)
+      c.foes.push({ kind: 'divergence', ...point(-5, 34.5, 4), span: 1 })
       item('mega', 5, 30, 1)
       bot(5, 34, 3, 1, 'collector')
       return 2

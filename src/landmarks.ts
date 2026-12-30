@@ -1,3 +1,4 @@
+import { screenAt } from './mirage-screens.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, copper, cream, drum, hoop, metal, steel, tau } from './geometry.ts'
 import type { Level } from './levels.ts'
@@ -118,6 +119,7 @@ export function motherboard(g: T.Group, game: Game) {
     const side = i % 2 ? -1 : 1
     const s = game.course.terrain.reduce((a, b) => (Math.abs(b.z - at) < Math.abs(a.z - at) ? b : a))
     if (intakeAt(level, side, at, 7)) continue
+    if (level === 'ada' && screenAt(side, at)) continue
     // Allow room for the entire crossing including its alternate paths.
     const edge = game.course.terrain.reduce(
       (max, q) => (Math.abs(q.z - at) < 20 ? Math.max(max, side * q.x + (q.w ? q.w / 2 : q.r)) : max),

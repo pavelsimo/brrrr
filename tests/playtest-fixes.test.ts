@@ -11,7 +11,7 @@ import { Game, type Input } from '../src/sim.ts'
 import { fists } from '../src/boss.ts'
 import { blockerCenter, blockerX } from '../src/hazards.ts'
 import { Panic, coreRadius, cores } from '../src/panic.ts'
-import { section } from '../src/slides.ts'
+import { chute, section } from '../src/slides.ts'
 import { Tutorial } from '../src/tutorial.ts'
 import { frames } from './routes.ts'
 import type { Level } from '../src/levels.ts'
@@ -74,7 +74,13 @@ test('threads landing where two decks or slides meet keep their footing', () => 
   for (const input of frames('95 w,1 wj,125 w')) docks.step(input)
   assert.equal(docks.ground, 'west')
   assert.equal(docks.lanes, 12)
-  const slides = put('fermi', 'hub1', 0, -4)
+  // Exercise an exact seam independently of the campaign layouts.
+  const slides = put('kepler', 'runway', 0, -4)
+  const { z, y } = slides.anchor
+  slides.course = {
+    ...slides.course,
+    slides: [-4, 4].map((x) => chute('test' + x, x, x, z + 8, z + 40, y, 8)),
+  }
   for (const input of frames('70 w,1 wj,100 w')) slides.step(input)
   assert.ok(slides.slide)
   assert.equal(slides.lanes, 32)
@@ -498,6 +504,17 @@ test('every core is solid until it breaks, and one stomp scores one round', () =
   assert.equal(panic.coreRise(b), 1)
   for (let i = 0; i < 2 * HZ; i++) g.step()
   assert.equal(panic.progress, 1)
+})
+
+test('running straight down the middle drops 07 on both Volta bank crossings', () => {
+  for (const id of ['join2', 'k0x8']) {
+    const g = put('volta', id)
+    for (let i = 0; i < 2 * HZ && !has(g, 'fall'); i++) {
+      g.step({ z: 1 })
+      assert.notEqual(g.course.mechs.get(g.ground)?.mech?.kind, 'bank', id)
+    }
+    assert.ok(has(g, 'fall'), id)
+  }
 })
 
 test('the memory bank call leads onto a lit bank at full speed', () => {

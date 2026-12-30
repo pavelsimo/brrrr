@@ -71,6 +71,14 @@ try {
         maxMs: +times.at(-1).toFixed(2),
       })
     }
+    // Keep Ada visible and cycle three previews through the two remaining slots.
+    // Shared programs can stay cached, but evicted materials must release their references.
+    const previewCycle = async () => {
+      for (const id of ['tesla', 'volta', 'ampere']) await view.warm(id)
+      return view.renderer.info.programs.reduce((sum, program) => sum + program.usedTimes, 0)
+    }
+    const refs = await previewCycle()
+    if ((await previewCycle()) > refs) throw Error('Shader references grew after preview eviction')
     return { device, rows }
   }, clears)
   if (errors.length) throw Error(errors.join('\n'))

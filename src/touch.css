@@ -10,6 +10,10 @@
   --stick: calc(clamp(112px, 34vmin, 164px) * var(--controlSize, 1));
   --edge: calc(max(clamp(20px, 6vmin, 40px), env(safe-area-inset-bottom)) + var(--controlHeight, 0px));
   --side: max(var(--pad), 5vmin);
+  /* When the enlarged buttons run out of room, move Gather up and toward Jump. */
+  --shift: clamp(0px, 2.5 * var(--stick) + 2 * var(--side) - 100vw, 0.3 * var(--stick));
+  --gather-inset: calc(var(--stick) * 0.7 - var(--shift));
+  --controls-top: calc(var(--edge) + var(--stick) * 1.16 + var(--shift) * 0.75);
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -116,8 +120,8 @@
 }
 #touchControls #gather {
   width: calc(var(--stick) * 0.62);
-  bottom: calc(var(--edge) + var(--stick) * 0.54);
-  margin-right: calc(var(--stick) * 0.7);
+  bottom: calc(var(--controls-top) - var(--stick) * 0.62);
+  margin-right: var(--gather-inset);
   background: radial-gradient(ellipse at top, #137e91cc, transparent 72%), var(--glass);
   color: var(--mint);
   border-color: #8dffe6cc;
@@ -244,7 +248,7 @@
 @media (max-width: 520px), (max-width: 680px) and (min-height: 481px) {
   .touch footer,
   .touch #rush {
-    bottom: calc(var(--edge) + var(--stick) * 1.16 + 12px);
+    bottom: calc(var(--controls-top) + 12px);
   }
   .touch #guide,
   .touch #rush {
@@ -261,7 +265,7 @@
   .touch:has(#boss:not([hidden])) #chain,
   .touch:has(#tracker:not([hidden])) #chain {
     top: auto;
-    bottom: calc(var(--edge) + var(--stick) * 1.16 + 88px);
+    bottom: calc(var(--controls-top) + 88px);
   }
 }
 @media (max-width: 390px) {
@@ -518,6 +522,9 @@
     gap: 4px;
     padding-inline: 5px;
   }
+  .touch.leftHanded .velocity {
+    left: 45%;
+  }
   .touch #grid {
     grid-template-columns: repeat(8, 4px);
   }
@@ -543,9 +550,6 @@
 @media (max-width: 360px) {
   .touch {
     --pad: 12px;
-  }
-  .touch .brand {
-    max-width: 20vw;
   }
   .touch .location {
     font-size: 14px;
@@ -584,7 +588,7 @@
 }
 .touch.leftHanded #touchControls #gather {
   margin-right: 0;
-  margin-left: calc(var(--stick) * 0.7);
+  margin-left: var(--gather-inset);
 }
 .touch button {
   min-height: 44px;

@@ -4,8 +4,8 @@ import { Game } from '../src/sim.ts'
 import { onSplitPad } from '../src/warp-split.ts'
 import { Demonstration, Student, train } from '../src/student.ts'
 import { frames, rail } from './routes.ts'
-import { speed } from '../src/course.ts'
-import routes from './pilot/routes.json' with { type: 'json' }
+import { on, speed } from '../src/course.ts'
+import { splitRun } from './split-route.ts'
 
 test('Perfect Gather needs a wide takeoff, all 32 threads and an unassisted landing', () => {
   for (const mode of ['clean', 'early', 'late', 'shield', 'partial', 'rescue']) {
@@ -56,6 +56,25 @@ function pad() {
   g.p = { ...g.splitRoute!.pad }
   return g
 }
+test('the entire Warp Split pad sits on the right of dispatch well before Overclock', () => {
+  const g = pad()
+  const dispatch = g.course.terrain.find((s) => s.id === 'dispatch')!
+  const { pad: launch } = g.splitRoute!
+  for (const dx of [-launch.w / 2, launch.w / 2]) {
+    for (const dz of [-launch.d / 2, launch.d / 2]) {
+      const corner = { x: launch.x + dx, y: launch.y, z: launch.z + dz }
+      assert.ok(on(corner, dispatch, 0))
+      assert.ok(corner.x > dispatch.x)
+      assert.ok(corner.z <= g.halfpipe.start - 7)
+      assert.ok(Math.hypot(corner.z - g.halfpipe.start, corner.x - g.halfpipe.entry.x) > 8)
+    }
+  }
+  // The old left-hand launch is now an ordinary approach to the halfpipe.
+  g.p = { x: dispatch.x - 4.7, y: dispatch.y, z: dispatch.z + 2 }
+  g.step({ z: 1, gather: true, jump: true })
+  assert.ok(g.events.some((e) => e.type === 'jump'))
+  assert.equal(g.splitUsed, false)
+})
 test('Warp Split requires two threads, the pad and both buttons', () => {
   for (const mode of ['solo', 'jump', 'gather', 'outside']) {
     const g = pad()
@@ -99,19 +118,27 @@ test('twin gates check both packs, reward clean pairs and rejoin at the checkpoi
 test('07 and 08 can finish a full Warp Split run from spawn', () => {
   const g = new Game(),
     demo = new Demonstration()
-  for (const input of frames(routes.splitRun)) {
+  let hits = 0
+  for (const input of frames(splitRun)) {
     demo.record(input)
     g.step(input)
+    if (g.split) hits = g.split.hits
     if (g.finished) break
   }
   assert.ok(g.finished && g.splitUsed)
+  assert.equal(hits, 3)
   assert.equal(g.lanes, 32)
   demo.checkpoint = demo.ticks
   const lesson = train('hopper', undefined, demo)
   assert.ok(lesson?.passed)
   const student = new Student('hopper', lesson)
-  for (let i = 0; i < g.tick; i++) student.step()
+  let studentHits = 0
+  for (let i = 0; i < g.tick; i++) {
+    student.step()
+    if (student.game.split) studentHits = student.game.split.hits
+  }
   assert.ok(student.game.finished && student.game.splitUsed)
+  assert.equal(studentHits, 3)
   assert.equal(student.game.lanes, 32)
   assert.equal(student.game.tick, g.tick)
 })

@@ -19,94 +19,352 @@
     margin-left: 1em;
   }
 }
-.guided :is(.clock, #chain) {
-  display: none;
-}
-.guided footer {
-  justify-content: flex-start;
-}
-#guide {
-  display: flex;
-  gap: clamp(10px, 1.3vw, 24px);
-  align-items: center;
-  background: var(--glass);
-  border: 1px solid #78bdf775;
-  box-shadow:
-    inset 4px 0 var(--mint),
-    0 6px 24px #040b1e55;
-  padding: 12px 20px;
-  border-radius: 4px;
-  line-height: 1.3;
-  font-size: clamp(13px, 1.1vw, 21px);
-  color: #d3e6ff;
-}
-#guide.battle {
-  position: fixed;
-  top: var(--pad);
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 48vw;
-}
-@media (max-width: 740px) {
-  #guide.battle {
-    top: calc(var(--pad) + 92px);
-    max-width: calc(100vw - 2 * var(--pad));
-  }
-  #guide.battle #guideTip {
-    display: none;
-  }
-}
-#guide small {
-  color: var(--gold);
-  font-size: 0.85em;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-#guide strong {
-  display: block;
-  font: italic 900 1.8em/1.05 var(--display);
-  text-transform: uppercase;
-  margin: 0.1em 0;
-  color: white;
-}
-#guideKey {
-  font-size: 1.2em;
-  padding: 0.42em 0.75em;
-  min-width: 2.5em;
-  color: #041732;
-  background: var(--mint);
-  box-shadow: 0 3px #30a996;
-  white-space: nowrap;
-}
 @media (max-width: 900px), (max-height: 540px) {
   #courseTutorial {
     margin-left: 0;
     font-size: 15px;
     padding: 6px 10px;
   }
-  #guide {
-    padding: 7px 12px;
-    font-size: 12px;
-  }
-  #guide strong {
-    font-size: 1.55em;
-  }
-  #guideKey {
-    font-size: 1em;
-    padding: 5px;
-  }
-  .guided footer {
-    bottom: 8px;
+}
+.guided :is(.clock, #chain, #wallet),
+.guided #choose::before,
+.guided:has(#guide:is([data-step='6'], [data-step='7'])) .warp {
+  display: none;
+}
+.guided #choose {
+  font: 700 clamp(15px, 1.35vw, 21px)/1 var(--display);
+  color: #e3efff;
+  letter-spacing: 0.045em;
+}
+.guided #choose:hover {
+  color: var(--mint);
+}
+.guided .actions {
+  gap: 6px;
+}
+.guided .actions .round {
+  width: 44px;
+  height: 44px;
+}
+.guided .actions svg {
+  width: 21px;
+  height: 21px;
+}
+.guided footer {
+  justify-content: center;
+  align-items: flex-end;
+}
+.guided:not(.touch) .warp {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+#guide {
+  /* The guide resumes mid-dive. Animate the key, never fade the instruction. */
+  animation: none !important;
+  --ink: #040c22;
+  --accent: #73f5ff;
+  --badge-size: 4.65em;
+  --key: var(--mint);
+  --key-edge: #168d8e;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.32em 0.74em;
+  margin: 0 auto;
+  width: min(38em, 54%);
+  padding: 0.62em 1.65em 0.87em 0.78em;
+  color: #fff;
+  text-shadow: 0 2px var(--ink);
+  font-size: clamp(14px, 1.22vw, 19px);
+  line-height: 1.22;
+}
+#guide::before,
+#guide::after {
+  content: '';
+  position: absolute;
+  transform: skew(-8deg);
+}
+#guide::before {
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(119deg, #0d526a 0%, #15476a 11%, #143258 11.3%, transparent 35%),
+    linear-gradient(165deg, #1a385c, #091531 55%, #050c21 95%);
+  border: 2px solid var(--ink);
+  border-radius: 0.32em;
+  box-shadow:
+    inset 0 1px #acdfff80,
+    inset 0 -3px var(--accent),
+    0 3px var(--ink),
+    0 5px 14px #02061b80;
+}
+#guide::after {
+  width: 0.42em;
+  right: -0.08em;
+  top: 26%;
+  bottom: 26%;
+  background: var(--accent);
+  box-shadow: -0.63em 0 0 -0.07em var(--accent);
+}
+#guide .portrait {
+  grid-row: 1 / 4;
+  margin: 0 0.25em 0 -1.65em;
+}
+.guideSteps {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+#guideProgress {
+  font: 700 0.96em/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--accent);
+}
+#guideTrack {
+  display: flex;
+  transform: skew(-14deg);
+  gap: 0.2em;
+}
+#guideTrack i {
+  width: 1.08em;
+  height: 0.39em;
+  background: #394d70;
+  box-shadow: 0 1px var(--ink);
+}
+#guideTrack .done {
+  background: var(--mint);
+}
+#guideTrack .current {
+  background: #ffda59;
+  box-shadow:
+    inset 0 1px #fff5a1,
+    0 0 6px #ffae366e;
+}
+#guideKey {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font: 700 1.38em/1 var(--display);
+  text-transform: uppercase;
+  color: var(--key);
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  background: none;
+  white-space: nowrap;
+}
+#guideKey b {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.12em 0.34em;
+  min-width: 1.45em;
+  text-shadow: none;
+  border-radius: 0.18em;
+  border: 1px solid #f4ffff;
+  background: linear-gradient(155deg, #efffff, var(--key) 73%);
+  box-shadow:
+    0 0.13em var(--key-edge),
+    0 0.21em var(--ink);
+  transform: skew(-6deg) translateY(-0.06em);
+}
+#guideKey span {
+  font-size: 0.78em;
+  letter-spacing: 0.05em;
+}
+#guideKey .arrow {
+  position: relative;
+  color: transparent;
+}
+#guideKey .arrow::after {
+  content: '';
+  position: absolute;
+  inset: 12% 9%;
+  background: var(--ink);
+  rotate: var(--turn);
+  clip-path: polygon(3% 35%, 49% 35%, 49% 0, 100% 50%, 49% 100%, 49% 65%, 3% 65%);
+}
+#guide.pressed #guideKey b {
+  transform: skew(-6deg) translateY(0.06em);
+  background: var(--key);
+  box-shadow:
+    0 0.07em var(--ink),
+    0 0 0.58em var(--key-edge);
+}
+#guide:is(.ready, .reward, [data-control='jump']) {
+  --key: #ffcf52;
+  --key-edge: #c26b21;
+}
+#guide:is(.ready, .reward) {
+  --accent: #ffdc65;
+}
+#guideAction {
+  font: italic 900 1.86em/1 var(--display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+#guideTip {
+  grid-column: 2 / -1;
+  color: #d6e7ff;
+  text-wrap: pretty;
+}
+#guideTip:empty,
+#guide.compact:not([data-step='6']) #guideTip {
+  display: none;
+}
+#guide.compact:not([data-step='6']) {
+  --badge-size: 3.8em;
+  row-gap: 0.2em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(:has(#reduced:checked, #low:checked)) {
+    #guideKey b,
+    #guideTrack .current {
+      animation: guide-pop 0.24s ease-out;
+    }
   }
 }
-@media (max-width: 640px) {
-  .guided .warp {
+@keyframes guide-pop {
+  0% {
+    scale: 0.9;
+  }
+  45% {
+    scale: 1.1;
+  }
+}
+@media (max-width: 1100px), (max-height: 620px) {
+  #guide {
+    width: min(36em, 68%);
+    margin-inline: auto;
+    font-size: 13px;
+  }
+  .guided:not(.touch) .warp {
+    position: relative;
+  }
+  .guided footer {
+    gap: 26px;
+  }
+}
+@media (max-width: 900px), (max-height: 540px) {
+  .guided footer {
+    bottom: 12px;
+    gap: 26px;
+  }
+  #guide {
+    --badge-size: 4.1em;
+    width: min(36em, 75%);
+    padding-block: 0.48em 0.75em;
+    font-size: 12px;
+    gap: 0.28em 0.64em;
+  }
+  #guideAction {
+    font-size: 1.7em;
+  }
+}
+@media (max-width: 680px) {
+  .guided .warp,
+  .guided:not(.touch) .warp {
     position: fixed;
-    top: calc(var(--pad) + 32px);
-    left: var(--pad);
+    top: calc(var(--pad) + 56px);
+    right: var(--pad);
   }
   .guided:has(#boss:not([hidden])) .warp {
     display: none;
   }
+  #guide {
+    width: calc(100% - 1.5em);
+    margin-left: 1.25em;
+  }
+}
+.touch.guided #guide {
+  position: fixed;
+  left: 50%;
+  translate: -50% 0;
+  bottom: max(14px, var(--pad));
+  width: min(41em, 100vw - 3.1 * var(--stick) - 2 * var(--side));
+  max-width: none;
+  margin: 0;
+}
+@media (orientation: portrait) {
+  .touch.guided #guide {
+    top: calc(var(--pad) + 116px);
+    bottom: auto;
+    width: min(41em, 100vw - 2 * var(--pad) - 1.5em);
+    translate: calc(-50% + 0.5em) 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .touch.guided #guide {
+    top: var(--pad);
+    bottom: auto;
+    width: min(30em, 100vw - 340px);
+  }
+  .touch.guided .warp {
+    right: var(--pad);
+  }
+}
+@media (orientation: landscape) and (max-width: 820px) {
+  /* Keep the count and charge bar. The full grid would overlap the action. */
+  .touch.guided #grid {
+    display: none;
+  }
+}
+@media (max-width: 560px), (orientation: landscape) and (max-width: 850px) {
+  #guide,
+  .touch.guided #guide {
+    --badge-size: 3.45em;
+    padding: 0.54em 1.25em 0.78em 0.6em;
+    gap: 0.36em 0.5em;
+  }
+  #guide .portrait {
+    grid-row: 1 / 3;
+    margin-left: -1.25em;
+  }
+  #guideTip {
+    grid-column: 1 / -1;
+    margin-top: 0.12em;
+  }
+  #guideTrack i {
+    width: 0.86em;
+  }
+  #guideKey {
+    font-size: 1.22em;
+  }
+  #guideAction {
+    font-size: 1.55em;
+  }
+}
+@media (orientation: landscape) and (max-width: 640px) {
+  .touch.guided #guide {
+    top: var(--pad);
+    bottom: auto;
+    width: min(30em, 100vw - 278px);
+  }
+  .touch.guided #boss {
+    width: 102px;
+  }
+  .touch.guided #guideTip {
+    display: none;
+  }
+  .touch.guided #guide .portrait {
+    display: none;
+  }
+  .touch.guided #guide {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .touch.guided .guideSteps {
+    grid-column: 1 / -1;
+  }
+}
+/* Echo the cue at the thumb, including left-handed layouts. */
+.guided:has(#guide[data-control='stick']:not([hidden])) #stick,
+.guided:has(#guide[data-control='jump']:not([hidden])) #jump,
+.guided:has(#guide[data-control='gather']:not([hidden])) #gather {
+  outline: 3px solid #fff293;
+  outline-offset: 3px;
 }

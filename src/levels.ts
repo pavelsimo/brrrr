@@ -70,7 +70,7 @@ export type Course = {
   terrain: Surface[]
   rings: Point[]
   gates: typeof gates
-  lifts: (tick: number) => Surface[]
+  lifts: (tick: number, craneAt?: number) => Surface[]
   pads: string[]
   pulses?: Record<string, Pulse>
   checkpoints: string[]

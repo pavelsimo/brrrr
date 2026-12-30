@@ -60,7 +60,7 @@ export class Hazards {
         this.strike(g, q)
     }
     for (const q of g.course.blockers ?? []) {
-      if (Math.abs(q.z - p.z) >= 0.85) continue
+      if (Math.abs(q.z - p.z) >= 0.85 || g.chase.destroyed(q.z)) continue
       const y = blockerY(q, g)
       if (Math.abs(blockerX(q, g) - p.x) < 1.3 && p.y >= y - 0.5 && p.y < y + 3.25) this.strike(g, q)
     }

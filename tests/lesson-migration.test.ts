@@ -99,6 +99,23 @@ test('a legacy demonstration and its SM copy validate once and retain their gene
   assert.equal(new Storage().paths.hopper.get('02')?.passed, true)
 })
 
+test('moving the split pad rechecks the old approach and keeps a working Hopper lesson', (t) => {
+  const values = saves(t)
+  // The gates and finish keep their timing. Only the approach from sprint changed.
+  const left = routes.splitRun.replace('49 wdg,35 wg,1 gj,161 a', '61 wag,53 wg,1 gj,131 a')
+  const split = { ...legacy(left, '02'), layout: 33 }
+  const other = { ...legacy(rail, '02'), layout: 33 }
+  values.set(hopper, JSON.stringify(split))
+  values.set(hopper + '.02', JSON.stringify(other))
+  const storage = new Storage()
+  assert.ok(storage.plan?.passed)
+  assert.deepEqual(storage.plan.chunks, other.chunks)
+  assert.equal(storage.plan.ticks, frames(rail).length)
+  const saved = readLesson(values.get(hopper)!)
+  assert.equal(saved?.passed, false)
+  assert.deepEqual(saved?.chunks, split.chunks)
+})
+
 test('old success flags cannot start a race or alter the saved ghost, medals or settings', (t) => {
   const values = saves(t)
   const prior = new Storage()
@@ -266,6 +283,48 @@ test('the winning demonstration also serves as its dock recording without a seco
   assert.equal(values.has(hopper + '.02'), false)
   assert.equal(new Storage().paths.hopper.get('02')?.passed, true)
 })
+
+test('Ampere keeps a faster slide record but only races a ghost that crossed the coils', (t) => {
+  const values = saves(t)
+  const coil = courses.ampere.terrain.find((s) => s.id === 'ampCatch')!
+  const z = (coil.z + 10) * 100
+  const finish = courses.ampere.finish * 100
+  const old = { ticks: 16, lanes: 32, trace: [400, z, 450, 0, finish, 0] }
+  values.set('brrrr.warp.best.ampere.acts1', JSON.stringify(old))
+  const storage = new Storage()
+  storage.level = 'ampere'
+  assert.equal(storage.ghost, undefined)
+  const fresh = { ticks: 24, lanes: 32, trace: [0, 0, 0, 400, z, (coil.y + 6) * 100, 0, finish, 0] }
+  storage.submit(fresh)
+  const reload = new Storage()
+  reload.level = 'ampere'
+  assert.deepEqual(reload.best, old)
+  assert.deepEqual(reload.ghost, fresh)
+})
+
+for (const level of ['rubin', 'fermi', 'maxwell', 'pascal', 'ada'] as const)
+  test(level + ' keeps the slide record but only races the new crossing', (t) => {
+    const values = saves(t)
+    const finish = courses[level].finish * 100
+    const old = { ticks: 16, lanes: 32, trace: [400, 54000, 1500, 0, finish, 0] }
+    const key = 'brrrr.warp.best.' + level + '.acts1'
+    values.set(key, JSON.stringify(old))
+    values.set(key + '.spillway', JSON.stringify(old))
+    const load = () => {
+      const storage = new Storage()
+      storage.level = level
+      return storage
+    }
+    const storage = load()
+    assert.equal(storage.ghost, undefined)
+    const fresh = { ticks: 24, lanes: 32, trace: [500, 53400, 1700, -500, 55200, 1500, 0, finish, 0] }
+    storage.submit(fresh)
+    assert.deepEqual(load().best, old)
+    assert.deepEqual(load().ghost, fresh)
+    const faster = { ...old, ticks: 15 }
+    storage.submit(faster)
+    assert.deepEqual(load().ghost, faster)
+  })
 
 for (const [level, offset] of [
   ['ada', -6000],

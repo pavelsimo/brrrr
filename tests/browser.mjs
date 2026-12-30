@@ -105,6 +105,7 @@ try {
     false,
   )
   assert.ok(all.includes('blackout.mp4'))
+  assert.ok(all.includes('warp-split.glb'))
   assert.equal(await page.locator('#prologue video').getAttribute('src'), null)
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.warp.best.hopper.acts1')))
   const advance = (n) => page.evaluate((n) => window.advance(n), n)
@@ -521,7 +522,22 @@ try {
   // A tap keeps the crew folded through redline until a second tap fires the Pop.
   await page.keyboard.press('Shift')
   await page.keyboard.press('Space')
-  await advance(530)
+  // The slow test clock triggers adaptive resolution. Sample the very frame
+  // that changed size, before a later render can cover up a cleared canvas.
+  const resizeColors = await page.evaluate(() => {
+    const canvas = document.getElementById('game')
+    const samples = []
+    for (let left = 530; left > 0; left -= 8) {
+      const width = canvas.width
+      window.advance(Math.min(left, 8))
+      if (canvas.width === width) continue
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(canvas, 0, 0, 32, 18)
+      samples.push(new Set(ctx.getImageData(0, 0, 32, 18).data).size)
+    }
+    return samples
+  })
+  assert.ok(resizeColors.length > 0 && resizeColors.every((n) => n > 16), String(resizeColors))
   assert.equal(await page.locator('#state').textContent(), 'Tap Shift!')
   assert.equal(await page.locator('#lanes').textContent(), '4')
   await advance(80)
@@ -533,6 +549,8 @@ try {
   await page.keyboard.press('r')
   await advance(1)
   console.log('Production smoke passed at', server.resolvedUrls.local[0], size, 'resource bytes')
+  // Drive the same keys as a player. Hold Gather follows the tape directly,
+  // and reduced motion removes hitstop and the chase exit's slow motion.
   async function toggleReplaySettings() {
     await page.keyboard.press('Escape')
     await click('settings')
@@ -813,9 +831,20 @@ try {
     })
     assert.ok(await page.locator('#rush').isHidden())
     await click('next')
+    let ampereTheme
     await clear('ampere', {
-      4900: async () => assert.ok(await page.locator('#wall').isVisible()),
-      6100: async () => assert.ok(await page.locator('#wall').isHidden()),
+      4500: async () => {
+        ampereTheme = await fingerprint()
+        assert.ok(ampereTheme)
+      },
+      4900: async () => {
+        assert.ok(await page.locator('#wall').isVisible())
+        assert.notEqual(await fingerprint(), ampereTheme)
+      },
+      6100: async () => {
+        assert.ok(await page.locator('#wall').isHidden())
+        assert.equal(await fingerprint(), ampereTheme)
+      },
     })
     await page.keyboard.press('-')
     await clear('blackwell', {
@@ -973,9 +1002,16 @@ try {
     await advance(250)
     assert.equal(await page.locator('#lanes').textContent(), '32')
     assert.ok(await page.locator('#rush.charging').isVisible())
-    for (let i = 0; i < powerUpTicks && (await page.locator('#rush.charging').isVisible()); i += 4)
+    assert.match(await page.locator('#rushCount').textContent(), /GPU power-up/)
+    assert.match(await page.locator('#rushCue').textContent(), /Space/)
+    const dock = await timer()
+    for (let i = 0; i < powerUpTicks && (await page.locator('#rush.charging').isVisible()); i += 4) {
+      assert.equal(await timer(), dock)
       await advance(4)
-    assert.equal(await cue(), 'WASD')
+    }
+    assert.ok(await page.locator('#rush.charging').isHidden())
+    assert.equal(await cue(), 'Space')
+    assert.equal(await page.locator('#guide').evaluate((node) => getComputedStyle(node).opacity), '1')
     await play('36,110 j,500 w', 'tutorial-finish')
     assert.equal(await page.locator('#verdict').textContent(), 'Tutorial clear!')
     assert.equal(await page.locator('#delivered').textContent(), '32 / 32')

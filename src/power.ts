@@ -1,3 +1,4 @@
+import { onPursuitPath } from './pursuers.ts'
 import { Scenery } from './batch.ts'
 import * as T from 'three'
 import { add, batch, black, box, copper, drum, steel } from './geometry.ts'
@@ -232,6 +233,8 @@ export class Circuitry {
         // An intake replaces a bank of discharge pylons. Leave the opposite
         // side open as well when the two would overlap in the chase camera.
         if (intakeAt(game.level, side, z, 17) || intakeAt(game.level, -side, z, 6)) continue
+        // Keep the monster and its projectiles clear of the capacitor bank.
+        if (c.chases.some((run) => onPursuitPath(run, side, z))) continue
         const start = game.hopper ? 48 : game.level === 'pascal' ? 25 : 0
         const height = T.MathUtils.lerp(
           game.hopper ? 14 : c.terrain[0].y,

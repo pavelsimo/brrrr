@@ -213,6 +213,12 @@
   font: italic 900 1.52em/1.1 var(--display);
   text-transform: uppercase;
 }
+#cityTag:not(.mounted) {
+  /* Keep the fallback course name above Play, clear of the map status. */
+  top: auto;
+  bottom: calc(max(var(--edge), 5%) + clamp(64px, 11vh, 106px) + 18px);
+  translate: -50% 0;
+}
 /* The rooftop sign carries the name once the 3D map is available. */
 #cityTag.mounted {
   translate: -50% 0;

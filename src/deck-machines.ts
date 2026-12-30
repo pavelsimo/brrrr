@@ -1,16 +1,18 @@
 import * as T from 'three'
-import { deckBlank, deckReflections } from './deck.ts'
-import { localLights, metal } from './geometry.ts'
+import { deckBlank, deckReflections, inlay } from './deck.ts'
+import { add, batch, black, box, bright, copper, drum, hoop, localLights, metal, tau } from './geometry.ts'
 import type { Surface } from './course.ts'
 import { fuse, masked, overlap, bankAge, beat, refill } from './machinery.ts'
 import type { Game } from './sim.ts'
 
-// Every deck with a mechanism shares one instanced draw. The state arrives as
+// Rectangular mechanisms share one instanced draw. The state arrives as
 // four numbers per deck, so banks, cache lines, masks and belts animate on
 // the simulation clock and always show exactly what a landing will find.
 const kinds = { bank: 0, cache: 1, mask: 2, belt: 3 }
 
-export function deckMachines(root: T.Group, decks: Surface[]) {
+export function deckMachines(root: T.Group, surfaces: Surface[]) {
+  const drums = surfaces.filter((s) => s.r).map((s) => drumDeck(root, s))
+  const decks = surfaces.filter((s) => s.w)
   const count = decks.length
   const geometry = deckBlank(4, 4, 'machine')
   const size = new Float32Array(count * 3)
@@ -317,6 +319,7 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
   const m = new T.Matrix4()
   decks.forEach((s, i) => mesh.setMatrixAt(i, m.makeTranslation(s.x, s.y - 0.6, -s.z)))
   return (g: Game, t: number, air: T.Color) => {
+    for (const update of drums) update(g, t === 0)
     uniforms.clock.value = t
     uniforms.air.value.copy(air)
     const now = state.array
@@ -368,5 +371,55 @@ export function deckMachines(root: T.Group, decks: Surface[]) {
     })
     if (changed) state.needsUpdate = true
     if (moved) mesh.instanceMatrix.needsUpdate = true
+  }
+}
+
+const chrome = metal(0xb7d3de, 0.72, 0.23)
+const skin = metal(0xf6e6c6, 0.12, 0.48)
+const warning = new T.Color(0xff3322).multiplyScalar(1.7)
+
+// The ripple hits the hoop on the same tick that the head gives way.
+function drumDeck(root: T.Group, s: Surface) {
+  const { x, y, z, r } = s
+  const body = add(root, new T.Group(), x, y, -z)
+  const center = s.id === 'kick'
+  const gold = s.id === 'snareL' || s.id === 'tomL'
+  const light = bright(center ? 0xb5ff45 : gold ? 0xffb52b : 0x4effe2, 1.45)
+  const ready = light.color.clone()
+  const shell = metal(center ? 0x558727 : gold ? 0xbf4216 : 0x047674, 0.43, 0.24)
+  const depth = center ? 4.5 : 3.25
+  drum(body, shell, r - 0.24, depth, -depth / 2 - 0.15)
+  drum(body, skin, r - 0.16, 0.18, -0.09)
+  for (const h of [-0.2, -depth]) {
+    drum(body, chrome, r, 0.34, h)
+    drum(body, light, r + 0.02, 0.12, h)
+  }
+  for (const sign of [-1, 1]) drum(body, copper, r - 0.2, 0.12, -depth * 0.5 + sign * 0.21)
+  for (let i = 0; i < 16; i++) {
+    const a = (i * tau) / 16
+    const dx = (r - 0.06) * Math.sin(a),
+      dz = (r - 0.06) * Math.cos(a)
+    drum(body, chrome, 0.083, depth, 0, 8).position.set(dx, -depth / 2, dz)
+    for (const h of [-0.69, -depth + 0.49]) box(body, black, 0.43, 0.58, 0.48, dx, h, dz, 0.09).rotation.y = a
+    drum(body, copper, 0.14, 0.1, 0, 6).position.set(dx, 0.02, dz)
+  }
+  hoop(body, black, r - 0.47, 0.063)
+  hoop(body, light, r - 0.73, 0.096)
+  const ink = new T.Color(0x213452)
+  if (center) {
+    for (const side of [-1, 1]) inlay(body, side * 1.86, 0, 1.15, -side * 0.55, ink, 'forward', 2.45, 2.6)
+  } else inlay(body, 0, 0, 1.25, Math.sign(x) * 0.44, ink, 'forward', 3.6, 3.4)
+  batch(body)
+  const wave = hoop(body, light, 1, 0.046, 0.09)
+  return (g: Game, reduced: boolean) => {
+    const age = g.tick - (g.touched.get(s.id) ?? -Infinity)
+    const dropped = age >= fuse && age <= refill
+    body.visible = Math.abs(g.p.z - z) < 95 && (!dropped || (!reduced && age < fuse + 48))
+    if (!body.visible) return
+    const u = age > refill ? 0 : Math.min(1, age / fuse)
+    light.color.copy(ready).lerp(warning, u)
+    wave.visible = !reduced && u > 0 && u < 1
+    wave.scale.setScalar(Math.max(0.1, u * (r - 0.73)))
+    body.position.y = dropped ? y - 0.012 * (age - fuse) ** 2 : y
   }
 }
