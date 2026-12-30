@@ -113,74 +113,88 @@
     background-position: 0 0;
   }
 }
+
 .prompt {
-  margin-top: calc(6.7 * var(--unit));
+  margin-top: calc(5.8 * var(--unit));
+  width: 78%;
+  min-width: 232px;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.titleButtons {
   display: grid;
-  justify-items: center;
-  gap: clamp(12px, 2.3vh, 32px);
+  gap: clamp(12px, 2.8vh, 30px);
 }
-#adventure,
-#load {
-  width: max(196px, 64%);
-  min-height: clamp(44px, calc(5.4 * var(--unit)), 110px);
-  font-size: clamp(22px, calc(2.7 * var(--unit)), 54px);
+.titlePair {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 4%;
 }
-#adventure {
-  white-space: nowrap;
-  touch-action: manipulation;
-  letter-spacing: 0.04em;
+#title .titleButtons button {
+  justify-content: center;
+  min-height: clamp(44px, 5.7vw, min(10vh, 96px));
+  padding: 6px 8px;
+  gap: 0.45em;
+  font: italic 900 clamp(21px, min(2.85vw, 5.3vh), 48px)/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  border-radius: 3px;
+  transform: skew(-9deg);
 }
-#adventure svg {
-  flex: none;
-  width: 1.12em;
-  height: 1.12em;
+#title .titleButtons .titlePair button {
+  font-size: clamp(16px, min(2.08vw, 4.1vh), 36px);
+  min-height: clamp(40px, 4.7vw, min(8.5vh, 78px));
+  padding-inline: 5px;
+  gap: 0.32em;
 }
-#title .prompt button {
-  position: relative;
-  width: max(210px, 71%);
-  gap: 0.4em;
-  justify-content: flex-start;
-  padding-inline: min(8%, calc(3.4 * var(--unit)));
-}
-#title .prompt kbd {
-  margin-left: auto;
-  font:
-    600 clamp(11px, calc(1.05 * var(--unit)), 20px)/1.2 'Space Grotesk',
-    sans-serif;
-  letter-spacing: 0;
-  text-transform: none;
+#title .titleButtons svg {
+  color: #77faff;
+  width: 1.04em;
+  height: 1.04em;
   transform: skew(9deg);
 }
-#title #adventure kbd {
-  background: #48240024;
-  border-color: #36140470;
-  color: #0c1937;
-  box-shadow: 0 2px #36140470;
+#title #adventure svg {
+  color: inherit;
 }
-#title #start {
-  font-size: clamp(20px, calc(2.28 * var(--unit)), 46px);
-  min-height: clamp(41px, calc(4.6 * var(--unit)), 92px);
+#title #adventure,
+#load {
+  position: relative;
+  min-height: clamp(46px, 6.25vw, min(11vh, 108px));
+  font-size: clamp(23px, min(3.1vw, 5.8vh), 54px);
+  touch-action: manipulation;
+}
+#title .tutorialButton {
+  color: #e9fbff;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow:
+    inset 0 1px #fff3,
+    0 4px #071126,
+    0 7px 14px #02081991;
+}
+#title #start,
+#title #titleSettings {
   background:
     linear-gradient(118deg, #6aefff25 23%, transparent 23.5%), linear-gradient(#1b5b95, #123862 52%, #102445);
   color: #dcfcff;
   border: 1px solid #6be6ff;
   box-shadow:
     inset 0 1px #fff5,
-    0 3px #105d90,
-    0 6px 12px #020e25;
+    0 4px #105d90,
+    0 7px 14px #020e25;
   text-shadow: 0 2px #07122e;
 }
-#title #start svg {
-  color: #76f3ff;
-  width: 1.1em;
-  height: 1.1em;
+#title .titleButtons button:is(:hover, :focus-visible) {
+  filter: brightness(1.16);
+  translate: 0 -2px;
 }
-.touch #title .prompt button {
-  justify-content: center;
+#title .titleButtons button:active {
+  translate: 0 3px;
 }
 .prompt:has(#load:not([hidden]))::after {
   content: '';
-  min-height: clamp(90px, calc(9 * var(--unit)), 180px);
+  display: block;
+  min-height: clamp(90px, calc(11 * var(--unit)), 180px);
 }
 /* Let all of 08 stay in frame on tablets, and fade into the sky above the art. */
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
@@ -188,9 +202,6 @@
     background-size: 112vw auto;
     background-position: 72% center;
     mask: linear-gradient(transparent, black 10% 88%, transparent) center / 100% 63vw no-repeat;
-  }
-  #title .prompt button {
-    width: max(210px, 65%);
   }
   #title .lockup {
     margin-left: -0.75vw;
@@ -211,19 +222,22 @@
   .tagline {
     font-size: clamp(9px, 2.8vw, 16px);
   }
+
   .prompt {
-    margin: 0;
-    width: min(100%, 460px);
+    margin-top: 0;
+    width: min(81vw, 420px);
     align-self: center;
   }
-  #title .prompt button,
-  #title #load {
-    width: clamp(218px, 80%, 372px);
+  .titleButtons {
+    gap: clamp(12px, 2vh, 22px);
   }
-  #title #adventure {
-    font-size: clamp(22px, calc(2.7 * var(--unit)), 34px);
+  #title .titleButtons button {
+    min-height: clamp(46px, 7vh, 76px);
+    font-size: clamp(22px, 5.7vw, 34px);
   }
-
+  #title .titlePair button {
+    min-height: 44px;
+  }
   #title::before {
     background-size: auto min(70vh, 108vw);
     background-position: 90% 50%;
@@ -233,36 +247,23 @@
     background: linear-gradient(#030a20 13%, transparent 35% 64%, #030a20 88%);
   }
 }
-@media (max-width: 720px) and (orientation: landscape) {
-  #title .lockup {
-    margin-left: -1vw;
-  }
-  #title .prompt button {
-    width: clamp(174px, 31vw, 210px);
-  }
-  #title #adventure {
-    font-size: 19px;
-  }
-  #titleShop {
-    right: 12px;
-    top: 8px;
-    font-size: 18px;
-  }
-}
+
 @media (max-height: 500px) and (orientation: landscape) {
   .tagline {
     font-size: 9px;
-    letter-spacing: 0.19em;
+    letter-spacing: 0.18em;
   }
-  #title .prompt button {
-    padding-inline: 6%;
-    min-width: 174px;
+  .prompt {
+    margin-top: 5vh;
   }
-  #title .prompt kbd {
-    padding: 2px 3px;
+  .titleButtons {
+    gap: 11px;
   }
-  #title .prompt {
-    gap: 10px;
+  #title .lockup {
+    width: max(216px, calc(44 * var(--unit)));
+  }
+  #title .titlePair button {
+    min-height: 40px;
   }
 }
 body:has(#shop[open], #courses[open]) #title .wordmark::before,
@@ -286,34 +287,6 @@ body:has(#shop[open], #courses[open]) #title #gameTitle .logo::after {
     opacity: 0;
     translate: -22% 2%;
   }
-}
-#watchIntro {
-  position: absolute;
-  z-index: 2;
-  right: var(--pad);
-  bottom: var(--pad);
-  background: var(--glass);
-  color: #e0f6ff;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid #61cfff80;
-}
-@media (orientation: portrait) {
-  #watchIntro {
-    inset: var(--pad) auto auto 50%;
-    translate: -50% 0;
-  }
-}
-@media (max-width: 350px) {
-  #watchIntro,
-  #titleSettings {
-    padding-inline: 8px;
-  }
-}
-#watchIntro svg {
-  color: var(--gold);
-  width: 0.72em;
-  height: 0.72em;
 }
 #prologue {
   width: 100%;

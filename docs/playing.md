@@ -10,11 +10,11 @@ On the practice decks, tap **Gather**, then **Jump**. One tap gives you a run-up
 
 In the one-hit fight, dodge Deadlock’s slam and run onto a gold spring to bounce onto the eye. Finish through the gold gate.
 
-Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You can replay the tutorial at any time. It leaves crystals, medals, records, ghosts and teammate routes untouched. Choose Adventure at the finish to start Tesla.
+Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You can replay the tutorial at any time. It leaves crystals, medals, records, ghosts and teammate routes untouched. Choose **Race on Tesla** at the finish to start Adventure.
 
 ## Start a run
 
-A new Adventure opens with [Blackout](../public/blackout.mp4). Tap **Skip**, press **Space**, **Enter** or **Escape**, or use controller **A**, **B** or **Start** to go straight to the map. The game skips the film on return visits, offline and with reduced motion enabled. Choose **Intro** on the title screen to replay it online.
+A new Adventure opens with [Blackout](../public/blackout.mp4). Tap **Skip**, press **Space**, **Enter** or **Escape**, or use controller **A**, **B** or **Start** to go straight to the map. The game skips the film on return visits, offline and with reduced motion enabled. Choose **More → Intro** on the title screen to replay it online.
 
 **Adventure** opens the GPU cluster map. Mirage is erasing the cities to make room for copies of herself. Help 08 track the signal to Ada Lovelace and shatter her prisms. Press **Enter** or the controller’s **A** to open the map and again to start the highlighted course. You begin on Tesla. Finish each course to unlock the next GPU, then choose **Next GPU** to watch the threads ride the InfiniBand link. Use the arrows or D-pad to move between neighboring cities in any of the four directions. On touch, swipe the map to move between cities. Open **Routes** to jump to any city, enter **Free flight** or switch to **Free play**. The route winds across three rows. Pink locks mark closed cities on the signs and in the overview. Select one to see which course will open it. The map remembers your progress in this browser.
 
@@ -41,7 +41,9 @@ Tap the rim of the stick for immediate movement or drag from the center to ease 
 | Mute all sound | M | X while paused |
 | After a finish | R to retry, Enter for the next course, click Run details | A to select, Y to retry, X for the next course, B for courses |
 
-Open **Settings** from the title or pause menu to change keys, hints, graphics and sound. You can also adjust the touch layout, sensitivity and button size. Full screen is available in supported browsers. **Reduced motion** skips map travel and the flythrough, stops tips rotating and stills the circuit lights.
+Choose **More → Settings** on the title screen or **Settings** while paused to change keys, hints, graphics and sound. You can also adjust the touch layout, sensitivity and button size. Full screen is available in supported browsers. **Reduced motion** skips map travel and the flythrough, stops tips rotating and stills the circuit lights.
+
+Select **Race HUD** in Settings to cycle through three layouts. **Clean** starts with the thread count, timer and pause button. Hints and warnings appear as you need them. **Medal chase** adds chain and time targets. **Original** restores the full instrument panels. Your browser remembers your choice.
 
 ## Play offline
 
@@ -51,7 +53,7 @@ Open the game online first and give the browser time to save its files. Once the
 
 Pick up the crystals inside the gold rings. Azure gives **2**, jade **5**, violet **10** and gold **20**. Keep collecting after all 32 threads wake up. On Kepler, gather to break crystal clusters for more.
 
-Open **Shop** on the title screen with **S** or **X** on a controller. During a run, tap your crystal balance or open the pause menu. The race waits while you shop.
+Choose **More → Shop** on the title screen, press **S** or use **X** on a controller. During a run, choose **Pause → Settings → Shop**. With the Original HUD, you can also tap your crystal balance. The race waits while you shop.
 
 - **Crystal magnet** adds one meter of pickup range per level. You still need to reach a ring to wake threads.
 - **Crystal boost** adds one crystal to every pickup per level.
@@ -142,7 +144,7 @@ On a normal jump, stay spread and steer left or right. Hold **Brake** and tap **
 
 ## Chase a clean run
 
-Every course offers three medals. Deliver 32 threads, reach the clean chain target and finish under the time shown in the course picker. You can earn them on separate runs. Finish to bank your medals and longest chain.
+Every course offers three medals. Deliver 32 threads, reach the clean chain target and finish under the time shown in the course picker. You can earn them on separate runs. Finish to bank your medals and longest chain. The summary shows your rank, threads and time. Open **Run details** for medals, TFLOPS and other records.
 
 Each run also earns a rank from D to S, based on threads delivered and the time medal’s pace. Deliver all 32 within that time for an S. The results screen shows what you need for the next rank.
 

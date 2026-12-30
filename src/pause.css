@@ -4,7 +4,8 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
 }
 #pauseMenu {
   --inset: clamp(24px, 7vw, 144px);
-  --column: clamp(260px, 24vw, 390px);
+  --column: clamp(260px, 31vw, 440px);
+  backdrop-filter: blur(3px);
   background:
     linear-gradient(
       104deg,
@@ -43,7 +44,7 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
 .pauseActions {
   display: grid;
   width: min(100%, var(--column));
-  gap: clamp(5px, 1.1vh, 14px);
+  gap: clamp(9px, 2.2vh, 20px);
   margin-block: auto;
 }
 .courseLabel,
@@ -79,23 +80,26 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   font-size: clamp(68px, min(8vw, 13vh), 138px);
   margin: 0 0 0.22em -0.02em;
 }
-.pauseActions button {
+#pauseHome .pauseActions button {
   justify-content: start;
-  padding: 8px 20px;
   gap: 15px;
-  min-height: clamp(45px, 6.5vh, 68px);
-  font: 700 clamp(19px, 1.55vw, 26px)/1 var(--display);
+  min-height: clamp(44px, 9vh, 84px);
+  padding: 8px clamp(18px, 3vw, 48px);
+  font: italic 900 clamp(21px, min(2.7vw, 5.1vh), 42px)/1 var(--display);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  transform: skew(-7deg);
-  border: 0;
+  letter-spacing: 0.025em;
+  transform: skew(-9deg);
+}
+.pauseActions button:not(.launch) {
   background: var(--glass);
+  border: 1px solid var(--rim);
   box-shadow:
-    inset 3px 0 #91cfff70,
-    inset 0 1px #8cd9ff37;
+    inset 0 1px #fff3,
+    0 4px #071126,
+    0 7px 14px #02081991;
 }
 .pauseActions button:not(.launch):is(:hover, :focus-visible) {
-  transform: translateX(0.35em) skew(-7deg);
+  translate: 0.35em 0;
   box-shadow: inset 4px 0 var(--mint);
 }
 .pauseActions button:not(.launch):is(:hover, :focus-visible),
@@ -103,10 +107,13 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   background: #253e5d;
   border-color: var(--mint);
 }
-#resume {
+#pauseHome #resume {
   margin-bottom: 6px;
-  padding-inline: 20px;
-  font-size: clamp(24px, 2.2vw, 36px);
+  outline: 2px solid #ffda65;
+  outline-offset: 3px;
+}
+#pauseHome #resume:focus-visible {
+  outline-color: white;
 }
 .pauseActions svg {
   color: var(--mint);
@@ -117,32 +124,9 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   color: inherit;
   width: 0.8em;
 }
-.pauseActions kbd,
-.pauseActions .chevron {
-  margin-left: auto;
-}
-.pauseActions kbd {
-  background: #0b182c88;
-  box-shadow: none;
-  min-width: 29px;
-  border-color: #b0caf655;
-  color: #c4d2ec;
-  font: 600 13px/1.3 'Space Grotesk';
-  letter-spacing: normal;
-  text-transform: none;
-}
-#resume kbd {
-  background: transparent;
-  border-color: #10162973;
-  color: inherit;
-  transform: skew(6deg);
-}
-.pauseActions .chevron {
-  width: 29px;
-  height: 17px;
-}
 #tips {
-  margin-top: clamp(20px, 5vh, 64px);
+  margin-top: 16px;
+  width: 100%;
   background: var(--glass);
   border: 1px solid var(--rim);
   border-radius: 4px;
@@ -178,7 +162,6 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
 #tip {
   margin: 6px 0 0;
   line-height: 1.5;
-  min-height: 3em;
   text-shadow: 0 2px 6px #000;
 }
 
@@ -309,7 +292,8 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   }
   .checks,
   .sliders,
-  #fullScreen {
+  #fullScreen,
+  #pauseExtras {
     grid-column: 1;
   }
   .keySettings,
@@ -367,75 +351,36 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   #bindings {
     column-gap: 16px;
   }
-  #tip {
-    min-height: 6em;
-  }
   .pauseActions {
     width: 100%;
     max-width: 340px;
-    margin-top: 3vh;
-  }
-  #tips {
-    margin-top: auto;
   }
 }
 @media (max-height: 620px) {
   #pauseHome {
     padding-block: 16px;
   }
-  .pauseActions {
-    gap: 3px;
-  }
-  #tip {
-    min-height: 4.5em;
-  }
   #pauseTitle {
     font-size: 52px;
   }
-  #resume,
-  .pauseActions button {
-    min-height: 40px;
+  #pauseHome .pauseActions button {
     padding-block: 5px;
   }
   #tips {
     padding: 8px 14px;
-    margin-top: 12px;
     font-size: 14px;
   }
 }
 @media (max-height: 430px) and (orientation: landscape) {
-  #pauseHome {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: end;
-    gap: 5vw;
-  }
   #tip {
-    min-height: 0;
     line-height: 1.35;
   }
   .pauseActions {
     width: var(--column);
-    margin-block: auto;
-  }
-  #tips {
-    width: 49%;
   }
   #pauseMenu {
-    --column: 220px;
     background-color: #04091988;
   }
-}
-#titleSettings {
-  position: absolute;
-  top: var(--pad);
-  left: var(--pad);
-  z-index: 2;
-  min-height: 44px;
-  padding: 8px 14px;
-  background: var(--glass);
-  color: white;
-  border: 1px solid #61cfff80;
 }
 #preferences input[type='range'] {
   accent-color: var(--mint);
@@ -454,7 +399,36 @@ body:has(#pauseMenu[open]) > :is(header, footer, #boss, #split, #effect, #sessio
   padding: 8px 16px;
   justify-self: start;
 }
-.pauseActions #pauseShop span {
+#pauseShop span {
   margin-left: auto;
   color: var(--mint);
+}
+
+#hudMode,
+#pauseShop {
+  width: 100%;
+  justify-content: space-between;
+  background: transparent;
+  padding: 0;
+  min-height: clamp(42px, 5.6vh, 60px);
+  border: 0;
+  border-bottom: 1px solid #bed9ff29;
+}
+#hudMode b::after {
+  content: ' ›';
+}
+#pauseShop {
+  justify-content: flex-start;
+}
+@media (max-height: 360px) {
+  #pauseMenu #pauseHome {
+    padding-block: 8px;
+  }
+  #pauseHome #pauseTitle {
+    font-size: 38px;
+    margin-bottom: 4px;
+  }
+  #pauseHome .pauseActions {
+    gap: 7px;
+  }
 }

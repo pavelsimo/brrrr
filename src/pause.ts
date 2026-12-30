@@ -92,7 +92,14 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
   el('nextTip').onclick = () => tip(1)
 
   function advance(dt: number) {
-    if (home.hidden || tips.hidden || settings.reduced || tips.matches(':hover, :focus-within')) return
+    if (
+      preferences.hidden ||
+      standalone ||
+      tips.hidden ||
+      settings.reduced ||
+      tips.matches(':hover, :focus-within')
+    )
+      return
     elapsed += dt
     if (elapsed >= 8) tip(1)
   }
@@ -128,7 +135,6 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
     menu.setAttribute('aria-labelledby', open ? 'settingsTitle' : 'pauseTitle')
     menu.classList.toggle('still', settings.reduced)
     menu.scrollTop = 0
-    tips.hidden = !settings.hints
     rebinding = null
     bindings()
     if (menu.open) el(open ? 'settingsBack' : 'settings').focus()
@@ -136,6 +142,7 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
 
   function open(game: Game, settingsOnly = false) {
     standalone = settingsOnly
+    el('pauseExtras').hidden = standalone
     el('pausedCourse').textContent = game.course.name
     el('pausedRoute').textContent = game.boss.active ? game.boss.spec.name : game.course.title
     messages = gameTips(game)
@@ -192,9 +199,6 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
     } else if (code === 'ArrowDown' || code === 'ArrowUp') {
       e.preventDefault()
       move(code === 'ArrowDown' ? 1 : -1)
-    } else if (!home.hidden && !tips.hidden && (code === 'ArrowLeft' || code === 'ArrowRight')) {
-      e.preventDefault()
-      tip(code === 'ArrowLeft' ? -1 : 1)
     } else if (!home.hidden && !e.repeat && code === keys.restart) {
       e.preventDefault()
       el('restart').click()
@@ -220,7 +224,6 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
     } else if (pressed(0) && document.activeElement instanceof HTMLElement) document.activeElement.click()
     else if (!home.hidden) {
       if (pressed(3)) el('restart').click()
-      if (pressed(14) || pressed(15)) tip(pressed(14) ? -1 : 1)
     }
   }
   return { open, keydown, gamepad, advance }

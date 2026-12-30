@@ -17,7 +17,8 @@ import { grade, showMedals, targets, tflops } from './medals.ts'
 import { Chain } from './chain.ts'
 import { prologue } from './prologue.ts'
 import { Flythrough } from './flythrough.ts'
-import { Grid, docks, hopperRoutes, type GridRun } from './grid.ts'
+import { Grid, docks, hopperRoutes } from './grid.ts'
+import { seconds, threads, showDelivery } from './results.ts'
 import './pause.css'
 import './tutorial.css'
 import { touchControls } from './touch.ts'
@@ -26,7 +27,8 @@ import { accent, coursePicker, preview } from './carousel.ts'
 import { Clock, Game, direction, type Input } from './sim.ts'
 import { View } from './view.ts'
 import { wallTickLength } from './wall-camera.ts'
-import { Storage, switches, sliders } from './save.ts'
+import { Storage, switches, sliders, hudModes } from './save.ts'
+import './hud.css'
 import { display, pauseMenu } from './pause.ts'
 import { Audio } from './audio.ts'
 import { HZ } from './course.ts'
@@ -102,7 +104,8 @@ const shop = crystalShop(storage, () => {
   game.magnet = storage.wallet.magnet
   if (result.open) finishLook()
   if (onMap()) el('cluster').focus({ preventScroll: true })
-  else if (title.open) el('adventure').focus({ preventScroll: true })
+  else if (title.open && !menu.open)
+    el(el('moreChoices').hidden ? 'adventure' : 'titleShop').focus({ preventScroll: true })
   el('session').hidden = !storage.sessionOnly
   if (!title.open && !menu.open && !result.open && !selector.open) {
     guardRun()
@@ -184,15 +187,18 @@ function controls() {
       : padActive
         ? 'Left stick to fly · Right stick altitude · RT boost'
         : 'WASD to fly · Q/E altitude · Shift boost'
-  el('resumeKey').textContent = padActive ? 'Start' : 'Esc'
-  el('restartKey').textContent = padActive ? 'Y' : display(keys.restart, keys)
-  el('coursesKey').textContent = padActive ? 'Back' : 'L'
+  el('resume').title = padActive ? 'Start' : 'Esc'
+  el('restart').title = padActive ? 'Y' : display(keys.restart, keys)
+  el('switch').title = padActive ? 'Back' : 'L'
   el('skipKey').textContent = jumpKey
   for (const [id, key, button] of [
     ['adventure', 'Enter', 'A'],
     ['start', 'F', 'Y'],
     ['tutorial', 'T', 'LB'],
     ['titleShop', 'S', 'X'],
+  ])
+    el(id).title = padActive ? button : key
+  for (const [id, key, button] of [
     ['courseTutorial', 'T', 'LB'],
     ['toAdventure', 'A', 'Y'],
     ['toFree', 'F', 'Y'],
@@ -238,6 +244,9 @@ function courseLabel() {
   el('browse').querySelector('span')!.textContent = adventure ? 'Free play' : 'Courses'
 }
 function refresh() {
+  el('tips').hidden = !settings.hints
+  document.body.dataset.hud = settings.hud
+  el('hudMode').querySelector('b')!.textContent = settings.hud
   for (const dialog of [title, menu, selector, result]) dialog.classList.toggle('still', settings.reduced)
   courseLabel()
   const [pace, combo] = targets[game.level]
@@ -278,6 +287,7 @@ function syncMusic() {
 // Browsing the other mode doesn't change the run underneath the dialog.
 function choose(target: Mode = mode) {
   if (!ready) return
+  if (title.open && !el('moreChoices').hidden) titleMore(false)
   if (target === 'adventure' && title.open && !storage.adventureClears) {
     film.play(() => openCourses(target))
     return
@@ -309,7 +319,17 @@ function back() {
     audio.unlock()
   }
 }
-title.oncancel = (e) => e.preventDefault()
+function titleMore(open: boolean) {
+  el('mainChoices').hidden = open
+  el('moreChoices').hidden = !open
+  el(open ? 'titleSettings' : 'more').focus({ preventScroll: true })
+}
+el('more').onclick = () => titleMore(true)
+el('moreBack').onclick = () => titleMore(false)
+title.oncancel = (e) => {
+  e.preventDefault()
+  if (!el('moreChoices').hidden) titleMore(false)
+}
 el('start').onclick = el('toFree').onclick = () => choose('free')
 el('adventure').onclick = el('toAdventure').onclick = () => choose('adventure')
 selector.oncancel = (e) => {
@@ -467,48 +487,6 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   // Cover the last title or course frame until the tour camera has rendered.
   canvas.style.visibility = intro ? 'hidden' : ''
 }
-function seconds(ticks: number) {
-  return (ticks / HZ).toFixed(2) + 's'
-}
-function threads(n: number) {
-  return n + (n === 1 ? ' thread' : ' threads')
-}
-function delivery(run: GridRun | undefined, isBest: boolean) {
-  const blocks = run?.blocks ?? [{ sm: game.dock, lanes: game.lanes, ticks: game.tick, delay: 0 }]
-  el('gridResult').textContent = run
-    ? run.lanes + ' / ' + 32 * run.blocks.length + ' threads   ·   Grid ' + seconds(run.ticks)
-    : 'Block 07 delivered   ·   ' + game.lanes + ' / 32 threads'
-  const panel = el('blocks')
-  panel.replaceChildren()
-  for (let i = 0; i < blocks.length; i++) {
-    const block = blocks[i]
-    const row = document.createElement('div')
-    const name = document.createElement('span')
-    name.textContent = '0' + (i + 7) + (block.sm ? '  ·  SM ' + block.sm : '')
-    const bits = document.createElement('div')
-    for (let n = 0; n < 32; n++) {
-      const dot = document.createElement('i')
-      if (n < block.lanes) dot.className = 'on'
-      dot.style.animationDelay = (settings.reduced ? 0 : n * 0.014 + i * 0.14) + 's'
-      bits.append(dot)
-    }
-    const time = document.createElement('b')
-    time.textContent = seconds(block.ticks) + (block.delay ? ' + ' + seconds(block.delay) : '')
-    row.append(name, bits, time)
-    panel.append(row)
-  }
-  const busy = blocks.find((b) => b.delay > 0)
-  el('gridNote').textContent = run
-    ? (isBest
-        ? 'New grid record'
-        : 'Best ' + seconds((grid.reserve ? storage.trio : storage.grids[game.level])!.ticks)) +
-      ' · ' +
-      (busy ? 'SM ' + busy.sm + ' recharging' : 'Parallel delivery')
-    : student.racing
-      ? '08 missed the finish.'
-      : 'Solo run'
-  result.classList.toggle('still', settings.reduced)
-}
 function setReunion(open: boolean) {
   el('reunion').hidden = !open
   result.classList.toggle('encore', open)
@@ -529,9 +507,7 @@ function finish() {
   const team = grid.resolve()
   const gridBest = team ? storage.submitGrid(team) : false
   if (team) audio.play({ type: 'grid', value: team.lanes })
-  delivery(team, gridBest)
-  const run = game.run,
-    prev = storage.best
+  const run = game.run
   const previous = storage.goals(game.level)
   const prevScore = storage.highScore
   const points = tflops(game.level, run.ticks, run.lanes, chain.best, game.warpPops)
@@ -544,38 +520,40 @@ function finish() {
       lanes: run.lanes,
       ticks: run.ticks,
       chain: chain.best,
-      grid: !!team,
     })
 
   result.style.setProperty('--chip', accent(game.level))
   result.style.setProperty('--scene', 'url("' + preview(game.level) + '")')
   el('route').textContent = game.course.name + '  /  ' + (game.route || game.course.title)
   const { rank, goal } = grade(game.level, run.ticks, run.lanes)
+  el('rank').textContent = rank
   el('verdict').innerHTML = team ? 'Grid <em>clear!</em>' : 'Course <em>clear!</em>'
-  el('delivered').innerHTML =
-    (team?.lanes ?? run.lanes) + '<small> / ' + (team ? team.blocks.length * 32 : 32) + '</small>'
+  result.classList.toggle('still', settings.reduced)
+  el('delivery').hidden = !!tutorial
+  showDelivery(game, team)
+  el('yourThreads').innerHTML = run.lanes + '<small> / 32</small>'
   el('bestChain').textContent = String(chain.best)
-  el('timeTitle').textContent = 'Your time'
-  el('laneTitle').textContent = team ? 'Grid threads' : 'Threads'
   el('elapsed').innerHTML = (run.ticks / HZ).toFixed(2) + '<small>s</small>'
   result.classList.toggle('completed', mode === 'adventure' && game.level === levels.at(-1))
   el('again').querySelector('span')!.textContent = 'Retry'
-  el('gridNote').hidden = !!tutorial
+  el('medalNote').hidden = !result.classList.contains('completed')
+  const outcome = el('outcome')
+  outcome.hidden = !tutorial && !gridBest
+  el('highlight').textContent = gridBest ? 'Grid record' : ''
   if (!tutorial) {
     const completed = game
-    const ending = mode === 'adventure' && game.level === levels.at(-1)
-    if (!team) el('gridNote').textContent = '08 is practicing your route…'
     teach(game.level, demo, () => {
       if (game !== completed || !result.open) return
-      if (!team && !ending)
+      if (!team)
         el('gridNote').textContent = storage.plan?.passed
-          ? 'Retry to race 08. Choose different docks to avoid a Grid time penalty.'
+          ? 'Retry to race 08'
           : storage.plan
-            ? '08 reached ' +
-              progress(storage.plan.reached, completed.level) +
-              '. Retry to teach the rest of the route.'
-            : '08 needs another run to learn this route.'
-      if (!grid.reserve && storage.reserve) el('highlight').textContent += ' · 09 unlocked'
+            ? '08 reached ' + progress(storage.plan.reached, completed.level) + ' · Try again'
+            : 'Retry to help 08'
+      if (!grid.reserve && storage.reserve) {
+        outcome.hidden = false
+        el('highlight').textContent = gridBest ? 'Grid record · 09 unlocked' : '09 unlocked'
+      }
       el('saveWarning').hidden = !storage.sessionOnly
     })
   }
@@ -587,7 +565,7 @@ function finish() {
       el('verdict').innerHTML = 'Cluster <em>complete!</em>'
       el('route').textContent = 'Mirage defeated · All twelve GPUs online'
       const earned = levels.reduce((sum, id) => sum + storage.goals(id).filter((m) => m.earned).length, 0)
-      el('gridNote').textContent =
+      el('medalNote').textContent =
         'Adventure complete! ' +
         earned +
         ' / 36 medals · ' +
@@ -595,19 +573,10 @@ function finish() {
     }
     next.textContent = final ? 'View cluster' : 'Next GPU · ' + courses[nextCourse()].name
   } else next.textContent = 'Next · ' + courses[nextCourse()].name
-  let race = ''
-  if (team) {
-    const bestPartner = team.blocks.slice(1).sort((a, b) => a.ticks - b.ticks)[0]
-    const name = bestPartner === team.blocks[1] ? '08' : '09'
-    const delta = run.ticks - bestPartner.ticks
-    race = delta === 0 ? 'Tied ' + name : (delta < 0 ? '07' : name) + ' won by ' + seconds(Math.abs(delta))
-  }
-  el('score').innerHTML =
-    tflops(game.level, run.ticks, run.lanes, chain.best, game.warpPops).toLocaleString() +
-    ' <small>TFLOPS</small>'
+  el('score').innerHTML = points.toLocaleString() + ' <small>TFLOPS</small>'
   const { smashed, rescued } = game.encounters
-  el('stats').textContent = tutorial
-    ? [game.boss.spec.name, 'Chain ' + chain.best].join(' · ')
+  const stats = tutorial
+    ? [game.boss.spec.name, 'Chain ' + chain.best]
     : [
         'PB ' + seconds(storage.fastest[game.level]!),
         ...(game.warpPops ? [game.warpPops + (game.warpPops === 1 ? ' warp pop' : ' warp pops')] : []),
@@ -620,34 +589,37 @@ function finish() {
         ...(game.perfectGathers
           ? [game.perfectGathers + (game.perfectGathers === 1 ? ' perfect gather' : ' perfect gathers')]
           : []),
-        'Chain ' + chain.best,
         chain.falls + (chain.falls === 1 ? ' fall' : ' falls'),
-      ].join(' · ')
+      ]
+  el('stats').replaceChildren(
+    ...stats.map((text) => {
+      const stat = document.createElement('span')
+      stat.textContent = text
+      return stat
+    }),
+  )
+  const gridPB = team && (grid.reserve ? storage.trio : storage.grids[game.level])
   el('math').textContent =
     threads(run.lanes) +
     ' delivered in ' +
     (run.ticks / HZ).toFixed(2) +
-    's · Score includes speed, crew size, chain and Warp Pops'
+    's' +
+    (gridPB ? ' · Best Grid ' + seconds(gridPB.ticks) : '') +
+    (goal && !tutorial ? ' · ' + goal : '')
   el('compare').textContent = tutorial
     ? 'Tutorial · No records saved'
-    : (race ? race + ' · ' : '') +
-      (improved ? 'New personal best' : 'Best · ' + storage.highScore.toLocaleString() + ' TFLOPS')
-  const news = team
-    ? gridBest
-      ? 'New grid record'
-      : race
     : improved
-      ? prev
-        ? 'New best'
-        : 'First clear'
-      : ''
-  el('highlight').textContent = ['Rank ' + rank, news, goal].filter(Boolean).join(' · ')
+      ? 'New personal best'
+      : 'Best · ' + storage.highScore.toLocaleString() + ' TFLOPS'
+  el('coachName').hidden = !tutorial || !settings.dialogue
   if (tutorial) {
-    el('route').textContent = 'Hopper / Tutorial'
+    el('route').textContent = 'Hopper · ' + threads(run.lanes) + ' home'
     el('verdict').innerHTML = 'Tutorial <em>clear!</em>'
-    el('highlight').textContent = threads(run.lanes) + ' delivered · Ready to race'
+    el('highlight').textContent = settings.dialogue
+      ? 'What a stomp, 07! Race you to Tesla!'
+      : 'Deadlock defeated!'
     el('again').querySelector('span')!.textContent = 'Replay tutorial'
-    next.textContent = 'Adventure · ' + courses.tesla.name
+    next.textContent = 'Race on ' + courses.tesla.name
   }
   details(false)
   setReunion(game.level === 'ada' && !tutorial)
@@ -662,6 +634,8 @@ function finish() {
   el(el('reunion').hidden ? 'next' : 'resultsButton').focus()
 }
 function details(open: boolean) {
+  result.setAttribute('aria-labelledby', open ? 'compare' : 'verdict')
+  result.classList.toggle('breakdown', open)
   el('runDetails').hidden = !open
   el('summary').hidden = open
   el('showDetails').setAttribute('aria-expanded', String(open))
@@ -759,6 +733,11 @@ screen.orientation?.addEventListener('change', () => {
 })
 el('resume').onclick = resume
 el('mute').onclick = mute
+el('hudMode').onclick = () => {
+  settings.hud = hudModes[(hudModes.indexOf(settings.hud) + 1) % hudModes.length]
+  storage.writeSettings()
+  refresh()
+}
 for (const k of switches) {
   const toggle = document.getElementById(k) as HTMLInputElement | null
   if (!toggle) continue
@@ -836,7 +815,10 @@ window.addEventListener('keydown', (e) => {
       return
     }
     if (!selector.open) {
-      if (code === 'KeyS' && !e.repeat) openShop()
+      if (code === 'Escape') {
+        e.preventDefault()
+        if (!e.repeat && !el('moreChoices').hidden) titleMore(false)
+      } else if (code === 'KeyS' && !e.repeat) openShop()
       else if (activate) {
         e.preventDefault()
         if (e.target instanceof HTMLButtonElement) e.target.click()
@@ -998,7 +980,8 @@ function poll(dt: number) {
     return {}
   }
   if (title.open) {
-    if (pressed(9)) choose('adventure')
+    if (pressed(1) && !el('moreChoices').hidden) titleMore(false)
+    else if (pressed(9)) choose('adventure')
     else if (pressed(3)) choose('free')
     else if (pressed(2)) openShop()
     else navigate(title, pressed)
@@ -1978,14 +1961,9 @@ async function boot() {
   }
   previewLevel(game.level)
   el('load').hidden = true
-  el('tutorial').hidden = false
-  el('start').hidden = false
-  el('adventure').hidden = false
-  el('titleSettings').hidden = false
+  el('mainChoices').hidden = false
   el('titleSettings').onclick = () => paused.open(game, true)
-  el('watchIntro').hidden = false
   el('watchIntro').onclick = () => film.play()
-  el('titleShop').hidden = false
   el('adventure').focus({ preventScroll: true })
   requestAnimationFrame(frame)
 }

@@ -53,6 +53,6 @@ npm ci
 npm run dev
 ```
 
-Open the printed URL and press **Enter** for Adventure. After the opening film, press **Enter** on the map to start. Choose **Intro** on the title screen to watch the film again. Move with **WASD** or the **arrow keys**, jump with **Space**, and tap **Shift** to toggle Gather.
+Open the printed URL and press **Enter** for Adventure. After the opening film, press **Enter** on the map to start. Choose **More → Intro** on the title screen to watch the film again. Move with **WASD** or the **arrow keys**, jump with **Space**, and tap **Shift** to toggle Gather.
 
 [Player’s guide](docs/playing.md) · [Development](DEVELOPMENT.md) · [Playtest plan](PLAN.md)

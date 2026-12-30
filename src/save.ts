@@ -13,7 +13,9 @@ import {
   type Demonstration,
 } from './student.ts'
 import { throughput, sampleInterval, type Run } from './sim.ts'
+export const hudModes = ['Clean', 'Medal chase', 'Original'] as const
 export const defaults = {
+  hud: 'Clean' as (typeof hudModes)[number],
   muted: false,
   volume: 100,
   musicVolume: 80,
@@ -338,6 +340,7 @@ export class Storage {
   readSettings() {
     const saved = localStorage.getItem(prefs)
     const p = parseSettings(saved ?? localStorage.getItem('brrrr.settings'))
+    this.settings.hud = hudModes.includes(p.hud) ? p.hud : defaults.hud
     for (const k of sliders) {
       const [min, max] = k === 'controlSize' ? [80, 120] : k === 'sensitivity' ? [50, 150] : [0, 100]
       if (Number.isFinite(p[k])) this.settings[k] = Math.min(max, Math.max(min, p[k]))

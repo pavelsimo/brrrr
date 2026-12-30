@@ -466,53 +466,6 @@ kbd {
 #plan:disabled {
   cursor: default;
 }
-#blocks > div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--orange);
-  font-size: 12px;
-  margin: 13px 0;
-}
-#blocks > div + div {
-  color: #65eeff;
-}
-#blocks > div > span {
-  width: 78px;
-}
-#blocks > div > div {
-  display: grid;
-  grid-template-columns: repeat(16, 1fr);
-  gap: 3px;
-  flex: 1;
-}
-#blocks b {
-  width: 101px;
-  text-align: right;
-  font-size: 12px;
-}
-#blocks i {
-  background: #ffffff18;
-  height: 7px;
-  border-radius: 2px;
-}
-#blocks i.on {
-  background: currentColor;
-  box-shadow: 0 0 7px currentColor;
-}
-#result:not(.still) #blocks i.on {
-  animation: deliver 0.21s backwards;
-}
-@keyframes deliver {
-  from {
-    transform: translateY(-5px);
-    opacity: 0;
-  }
-}
-#gridNote {
-  font-size: 13px;
-  color: var(--gold);
-}
 @media (max-width: 760px) {
   #tracker {
     width: 144px;
@@ -522,15 +475,8 @@ kbd {
   #plan {
     font-size: 10px;
   }
-  #blocks > div {
-    gap: 4px;
-  }
-  #blocks > div > div {
-    gap: 2px;
-  }
 }
-#tracker #third,
-#blocks > div:nth-child(3) {
+#tracker #third {
   color: #b0ff52;
 }
 #thirdProgress {
@@ -542,9 +488,6 @@ kbd {
 #result.entering::backdrop {
   opacity: 0;
   pointer-events: none;
-}
-#result.entering #blocks i.on {
-  animation-play-state: paused;
 }
 #result:not(.still):not(.entering),
 #result:not(.still):not(.entering)::backdrop {

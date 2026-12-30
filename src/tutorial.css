@@ -14,26 +14,6 @@
   letter-spacing: normal;
   background: #163252;
 }
-#title .prompt #tutorial {
-  justify-content: center;
-  background: #05142bb0;
-  border: 0;
-  width: auto;
-  min-height: clamp(40px, calc(3.8 * var(--unit)), 80px);
-  padding: 6px 16px;
-  color: #a7faff;
-  gap: 0.6em;
-}
-#title .prompt #tutorial:is(:hover, :focus-visible) {
-  background: #15355a;
-  color: white;
-}
-#tutorial svg {
-  width: 1em;
-  height: 1em;
-  color: #64f6ff;
-  transform: skew(7deg);
-}
 @media (min-width: 961px) and (min-height: 561px) {
   #courseTutorial {
     margin-left: 1em;
@@ -128,12 +108,5 @@
   }
   .guided:has(#boss:not([hidden])) .warp {
     display: none;
-  }
-  #title .prompt #tutorial {
-    min-height: 36px;
-    padding-block: 4px;
-  }
-  #title .prompt {
-    gap: 12px;
   }
 }

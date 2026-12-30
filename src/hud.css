@@ -1,0 +1,248 @@
+/* The tutorial has its own layout. Keep the original instrument panels as an opt-in. */
+body[data-hud]:not([data-hud='Original'], .guided) {
+  --hud-height: clamp(44px, 5vw, 64px);
+  --hud-gap: calc(var(--pad) + var(--hud-height) + 14px);
+  --hud-shadow: 0 2px 3px #010619, 0 0 12px #02061eed;
+  header {
+    justify-content: flex-end;
+  }
+  .brand,
+  #wallet,
+  #mute,
+  .velocity,
+  .record,
+  #controls,
+  .clock small,
+  .warp::before,
+  #gain:not(.lost) {
+    display: none;
+  }
+  .actions {
+    gap: clamp(12px, 2vw, 30px);
+  }
+  #menu {
+    width: var(--hud-height);
+    height: var(--hud-height);
+    box-shadow:
+      inset 0 1px #fff3,
+      0 4px #071126,
+      0 7px 14px #02081991;
+  }
+  .actions .clock,
+  footer .warp {
+    min-width: 0;
+    height: var(--hud-height);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    text-shadow: var(--hud-shadow);
+  }
+  .clock {
+    position: relative;
+    gap: 0.55vw;
+    pointer-events: none;
+    #time {
+      font-size: clamp(23px, 3.6vw, 50px);
+    }
+    .pace {
+      display: block;
+      transform: none;
+      color: white;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      filter: drop-shadow(0 2px 3px #010619);
+      svg {
+        display: block;
+        transform: none;
+        width: clamp(16px, 2.4vw, 32px);
+        height: auto;
+        aspect-ratio: 1;
+        stroke-width: 3;
+      }
+    }
+  }
+  #timeTarget {
+    display: none;
+  }
+  footer .warp {
+    position: fixed;
+    inset: var(--pad) auto auto var(--pad);
+    gap: clamp(8px, 1.4vw, 20px);
+    line-height: 1;
+    > div:last-child {
+      padding: 0;
+      min-width: 0;
+    }
+    #grid {
+      display: grid;
+      --dot: clamp(4px, 0.75vw, 10px);
+      grid-template-columns: repeat(8, var(--dot));
+      gap: clamp(1.5px, 0.2vw, 3px);
+      transform: skew(-9deg);
+      filter: drop-shadow(0 2px 4px #030921);
+      i {
+        height: var(--dot);
+      }
+    }
+    #lanes {
+      font-size: clamp(26px, 4vw, 54px);
+    }
+    #gain:is([hidden], :not(.lost)) + span {
+      display: inline;
+      font-size: clamp(15px, 2vw, 26px);
+      color: #e1eaff;
+    }
+    #state {
+      max-width: 29vw;
+      white-space: normal;
+      font-size: clamp(12px, 1.32vw, 19px);
+      letter-spacing: 0.08em;
+    }
+    #coherence {
+      inset: auto 0 -7px;
+      height: 5px;
+    }
+    &:is(.pop-ready, .overheat) #coherence:not([hidden]) ~ div #state {
+      text-shadow: none;
+    }
+  }
+  #comms {
+    top: var(--hud-gap);
+  }
+  #wall {
+    left: 50%;
+    top: var(--pad);
+  }
+  &:not(.touch).running #radio:not(.routing) {
+    position: fixed;
+    inset: auto auto calc(var(--pad) + 8px) 50%;
+    translate: -50% 0;
+    margin: 0;
+    max-width: min(82vw, 600px);
+  }
+  #radio:not(:has(.nearby)) {
+    --badge-size: 2.85em;
+    min-height: 2.65em;
+    padding: 0.48em 0.92em;
+    &::before {
+      transform: skew(-7deg);
+      border-width: 1px;
+    }
+    &::after,
+    .portrait b {
+      display: none;
+    }
+    .portrait {
+      border: 0;
+      box-shadow: none;
+      background: none;
+      margin: -0.6em 0.5em -0.6em -0.18em;
+    }
+    #cueLine {
+      font-size: 1.28em;
+    }
+  }
+  /* Boss health owns the top left. Leave the charge indicator under it. */
+  &:has(#boss:not([hidden])) {
+    #boss {
+      top: var(--pad);
+    }
+    footer .warp {
+      top: calc(var(--hud-gap) + 8px);
+    }
+  }
+  #chain {
+    display: none;
+  }
+  &[data-hud='Medal chase'] {
+    #timeTarget {
+      display: block;
+      position: absolute;
+      right: 0;
+      top: 100%;
+      color: var(--gold);
+      font: 700 clamp(14px, 1.55vw, 21px)/1 var(--display);
+      white-space: nowrap;
+      &.missed {
+        color: #ffd4ca;
+      }
+    }
+    .clock .pace {
+      position: static;
+      filter: none;
+    }
+    .clock .pace svg {
+      filter: drop-shadow(0 2px 3px #010619);
+    }
+    &:not(:has(:is(#boss, #wall, #rush):not([hidden]))) {
+      #comms {
+        top: calc(var(--hud-gap) + clamp(26px, 3.2vw, 42px));
+      }
+      footer #chain {
+        display: flex;
+        position: fixed;
+        inset: var(--hud-gap) auto auto var(--pad);
+        font-size: clamp(15px, 1.85vw, 25px);
+        gap: 0.35em;
+        padding: 0;
+        color: var(--gold);
+        text-shadow: var(--hud-shadow);
+        &::before,
+        span,
+        .pin use:not(.pinIcon),
+        #chainArc {
+          display: none;
+        }
+        .pin {
+          width: 1.8em;
+          height: 1.35em;
+          color: inherit;
+          filter: drop-shadow(0 1px 3px #030921);
+          margin: 0 -0.35em;
+        }
+        .chainReadout {
+          min-width: 0;
+        }
+        #chainCount,
+        #chainTarget {
+          font: inherit;
+          color: inherit;
+        }
+      }
+    }
+    :is(#effect, #split) {
+      top: calc(var(--hud-gap) + 15px);
+    }
+  }
+  @media (max-width: 660px) {
+    #wall {
+      top: var(--hud-gap);
+    }
+    &.chased #comms {
+      display: none;
+    }
+    &:has(#boss:not([hidden])) footer .warp {
+      top: calc(var(--pad) + 44px);
+    }
+    #rush.battle {
+      top: calc(var(--pad) + 108px);
+    }
+    footer .warp #state {
+      max-width: 26vw;
+    }
+    #comms {
+      max-width: min(45vw, 215px);
+    }
+  }
+  @media (max-width: 380px) {
+    .clock .pace svg {
+      display: none;
+    }
+    footer .warp #grid {
+      --dot: 3.5px;
+    }
+  }
+}

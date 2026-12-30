@@ -176,7 +176,7 @@
 }
 #cityTag {
   position: absolute;
-  left: 50%;
+  left: var(--sign-x, 50%);
   top: var(--position, 25%);
   translate: -50% -100%;
   display: grid;
@@ -492,4 +492,75 @@
 .flying #fabric .gpu,
 #cluster:has(#mapOptions:not([hidden])) #fabric .gpu {
   pointer-events: none;
+}
+
+/* With a rooftop sign, the only caption we need is next to Play. */
+#cluster :is(#closeMap, #mapToggle) {
+  border-radius: 3px;
+  transform: skew(-8deg);
+}
+#cluster:not(.flying) #deploy {
+  top: auto;
+  bottom: max(var(--edge), 5%);
+  translate: -50% 0;
+  min-width: clamp(150px, 21vw, 320px);
+  font-size: clamp(22px, min(3vw, 5.5vh), 46px);
+  border-radius: 3px;
+}
+#cluster:not(.flying) #deploy kbd {
+  display: none;
+}
+#cluster:not(.flying) #cityTag.mounted:not(.locked) {
+  left: 50%;
+  top: auto;
+  bottom: calc(max(var(--edge), 5%) + clamp(42px, 11vh, 106px) + 10px);
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  max-width: 90vw;
+  white-space: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: clamp(16px, 2.1vw, 30px);
+}
+#cityTag.mounted:not(.locked)::after {
+  display: none;
+}
+#cluster:not(.flying) #fabric::after {
+  background: linear-gradient(transparent 68%, #02071ccd 87%, #02071cf7);
+}
+#routeInfo :is(.destination, .mapMessage) {
+  position: static;
+  text-align: left;
+  min-width: 0;
+  max-width: none;
+  padding: 8px;
+  font-size: 14px;
+}
+.flying #routeBest {
+  display: none;
+}
+#routeBest {
+  font-size: 14px;
+  margin-block: 6px;
+}
+#routeInfo #clusterTitle {
+  font-size: 26px;
+}
+#routeInfo #sector {
+  font-size: 15px;
+}
+#routeInfo #clears {
+  white-space: nowrap;
+}
+#routeInfo .mapMessage {
+  margin-bottom: 8px;
+}
+@media (max-width: 740px) {
+  #cluster:not(.flying) > .mapMessage {
+    top: calc(var(--edge) + 52px);
+    bottom: auto;
+    max-width: calc(100% - var(--edge) * 2);
+  }
 }

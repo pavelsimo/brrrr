@@ -6,6 +6,7 @@
     <title>BRRRR</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/menus.css" />
+    <link rel="stylesheet" href="/src/results.css" />
     <link rel="stylesheet" href="/src/title.css" />
     <link rel="stylesheet" href="/src/loading.css" />
     <link rel="manifest" href="/game.webmanifest" />
@@ -27,6 +28,12 @@
       aria-label="BRRRR. Use the touch stick, WASD or arrows to move. Tap Jump or press Space. Tap Gather or Shift once to gather and again to spread. Spread when the meter turns gold for a Warp Pop. 08 gives you tips as you run."
     ></canvas>
     <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="gear" viewBox="0 0 24 24">
+        <path
+          d="M10 2h4l.5 2.5 2.7 1.6 2.5-.8 2 3.4-1.9 1.8v3l1.9 1.8-2 3.4-2.5-.8-2.7 1.6L14 22h-4l-.5-2.5-2.7-1.6-2.5.8-2-3.4 1.9-1.8v-3L2.3 8.7l2-3.4 2.5.8 2.7-1.6z"
+        />
+        <circle cx="12" cy="12" r="3.5" />
+      </symbol>
       <symbol id="network" viewBox="0 0 24 24">
         <path d="M2 3h6v6H2zM16 15h6v6h-6zM8 6h10a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h10" />
       </symbol>
@@ -317,14 +324,6 @@
       <i id="introProgress"></i>
     </section>
     <dialog id="title" class="screen still" aria-labelledby="gameTitle" closedby="none">
-      <button id="titleSettings" class="tutorialButton" hidden>Settings</button>
-      <button id="watchIntro" class="tutorialButton" hidden>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1v14l12-7z" /></svg>
-        Intro
-      </button>
-      <button id="titleShop" class="tutorialButton" hidden>
-        <img src="./shop/Azure.png" alt="" />Shop <kbd>S</kbd>
-      </button>
       <div class="splash">
         <div class="lockup">
           <div class="wordmark">
@@ -335,18 +334,45 @@
           </div>
           <div class="prompt">
             <div id="load" class="loading" role="status">Loading</div>
-            <button id="adventure" class="launch" hidden>
-              <svg aria-hidden="true"><use href="#network" /></svg>
-              Adventure <kbd aria-hidden="true">Enter</kbd>
-            </button>
-            <button id="start" class="launch" hidden>
-              <svg aria-hidden="true"><use href="#tiles" /></svg>
-              Free play <kbd aria-hidden="true">F</kbd>
-            </button>
-            <button id="tutorial" class="tutorialButton" hidden>
-              <svg aria-hidden="true"><use href="#manual" /></svg>
-              Tutorial <kbd aria-hidden="true">T</kbd>
-            </button>
+            <div class="titleButtons" id="mainChoices" hidden>
+              <button id="adventure" class="launch">
+                <svg aria-hidden="true"><use href="#network" /></svg>
+                Adventure
+              </button>
+              <button id="start" class="launch">
+                <svg aria-hidden="true"><use href="#tiles" /></svg>
+                Free play
+              </button>
+              <div class="titlePair">
+                <button id="tutorial" class="tutorialButton">
+                  <svg aria-hidden="true"><use href="#manual" /></svg>
+                  Tutorial
+                </button>
+
+                <button id="more" class="tutorialButton" aria-controls="moreChoices">
+                  More
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h.2M12 12h.2M19 12h.2" stroke-width="4" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="titleButtons" id="moreChoices" hidden>
+              <button id="titleSettings" class="tutorialButton">
+                <svg><use href="#gear" /></svg>Settings
+              </button>
+              <button id="titleShop" class="tutorialButton"><img src="./shop/Azure.png" alt="" />Shop</button>
+              <div class="titlePair">
+                <button id="watchIntro" class="tutorialButton">
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path fill="currentColor" d="M3 1v14l12-7z" /></svg
+                  >Intro
+                </button>
+                <button id="moreBack" class="tutorialButton">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m8-8-8 8 8 8" /></svg>Back
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -370,43 +396,18 @@
           <h1 id="pauseTitle">Paused</h1>
           <button id="resume" class="launch" autofocus>
             <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z" /></svg>
-            Resume <kbd aria-hidden="true" id="resumeKey"></kbd>
+            Resume
           </button>
           <button id="restart">
             <svg><use href="#retry" /></svg><span>Restart</span>
-            <kbd aria-hidden="true" id="restartKey"></kbd>
           </button>
           <button id="switch">
             <svg><use href="#tiles" /></svg><span>Courses</span>
-            <kbd aria-hidden="true" id="coursesKey"></kbd>
-          </button>
-          <button id="pauseShop">
-            <img src="./shop/Azure.png" alt="" />Shop <span data-balance></span> crystals
           </button>
           <button id="settings" aria-controls="preferences">
-            <svg viewBox="0 0 24 24">
-              <path
-                d="M10 2h4l.5 2.5 2.7 1.6 2.5-.8 2 3.4-1.9 1.8v3l1.9 1.8-2 3.4-2.5-.8-2.7 1.6L14 22h-4l-.5-2.5-2.7-1.6-2.5.8-2-3.4 1.9-1.8v-3L2.3 8.7l2-3.4 2.5.8 2.7-1.6z"
-              />
-              <circle cx="12" cy="12" r="3.5" />
-            </svg>
-            Settings <svg class="chevron"><use href="#right" /></svg>
+            <svg><use href="#gear" /></svg>
+            Settings
           </button>
-        </div>
-        <div id="tips" role="group" aria-label="Game tips">
-          <div class="tipBar">
-            <svg viewBox="0 0 24 24">
-              <path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4" />
-            </svg>
-            Game tip
-            <button id="prevTip" aria-label="Previous tip">
-              <svg><use href="#right" /></svg>
-            </button>
-            <button id="nextTip" aria-label="Next tip">
-              <svg><use href="#right" /></svg>
-            </button>
-          </div>
-          <p id="tip"></p>
         </div>
       </div>
       <div id="preferences" hidden>
@@ -419,6 +420,7 @@
           <label>Left-handed controls<input id="leftHanded" type="checkbox" /></label>
           <label>Controller vibration<input id="vibration" type="checkbox" /></label>
           <label>Music<input id="music" type="checkbox" /></label>
+          <button id="hudMode" type="button">Race HUD <b></b></button>
           <label>Hints<input id="hints" type="checkbox" /></label>
           <label>08 dialogue<input id="dialogue" type="checkbox" /></label>
           <label>Reduced motion<input id="reduced" type="checkbox" /></label>
@@ -431,6 +433,26 @@
           <label>Overall volume<input type="range" id="volume" /></label>
           <label>Music volume<input type="range" id="musicVolume" /></label>
           <label>Effects volume<input type="range" id="effectsVolume" /></label>
+        </div>
+        <div id="pauseExtras">
+          <button id="pauseShop">
+            <img src="./shop/Azure.png" alt="" />Shop <span data-balance></span> crystals
+          </button>
+          <div id="tips" role="group" aria-label="Game tips">
+            <div class="tipBar">
+              <svg viewBox="0 0 24 24">
+                <path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4" />
+              </svg>
+              Game tip
+              <button id="prevTip" aria-label="Previous tip">
+                <svg><use href="#right" /></svg>
+              </button>
+              <button id="nextTip" aria-label="Next tip">
+                <svg><use href="#right" /></svg>
+              </button>
+            </div>
+            <p id="tip"></p>
+          </div>
         </div>
         <div id="touchHelp">
           <label>Stick sensitivity<input type="range" id="sensitivity" min="50" max="150" /></label>
@@ -472,42 +494,55 @@
         <button class="launch" id="resultsButton">View results</button>
       </section>
       <div class="victory">
-        <div class="heroArt" aria-hidden="true">
-          <div class="halo"></div>
-          <div class="pedestal"></div>
-          <canvas id="finishLook" width="600" height="420" hidden></canvas>
-          <img class="runner" src="./previews/runner.webp" alt="" />
-          <img class="pupil" src="./previews/pupil.webp" alt="" />
-          <div id="sparks"></div>
+        <div class="podium">
+          <div class="heroArt" aria-hidden="true">
+            <div class="halo"></div>
+            <div class="pedestal"></div>
+            <canvas id="finishLook" width="600" height="420" hidden></canvas>
+            <img class="runner" src="./previews/runner.webp" alt="" />
+            <img class="pupil" src="./previews/pupil.webp" alt="" />
+            <div id="sparks"></div>
+          </div>
+          <section id="delivery" aria-label="Thread deliveries">
+            <div id="gridResult">
+              <span><b id="delivered"></b> threads</span>
+              <span id="gridClock"></span>
+            </div>
+            <div id="blocks"></div>
+            <div id="gridNote" role="status"></div>
+          </section>
         </div>
         <div class="recap">
-          <div class="eyebrow">
-            <svg><use href="#flag" /></svg><span id="route"></span>
+          <div class="finishTitle">
+            <div class="eyebrow">
+              <svg><use href="#flag" /></svg><span id="route"></span>
+            </div>
+            <h1 id="verdict"></h1>
           </div>
-          <h1 id="verdict"></h1>
           <div id="saveWarning" role="alert" hidden>
             Storage unavailable. Progress lasts only in this tab.
           </div>
           <div id="summary">
-            <div class="outcome">
-              <svg><use href="#cup" /></svg><span id="highlight"></span>
+            <div id="outcome" class="outcome" role="status">
+              <svg><use href="#cup" /></svg><b id="coachName" hidden>08</b><span id="highlight"></span>
             </div>
             <div class="totals">
-              <div><span id="laneTitle">Threads</span><strong id="delivered"></strong></div>
-              <div id="chainStat"><span>Best chain</span><strong id="bestChain"></strong></div>
-              <div><span id="timeTitle">Time</span><strong id="elapsed"></strong></div>
-              <div><span>Your score</span><strong id="score"></strong></div>
+              <div><span>Rank</span><strong id="rank"></strong></div>
+              <div><span>Threads</span><strong id="yourThreads"></strong></div>
+              <div><span>Your time</span><strong id="elapsed"></strong></div>
             </div>
-            <div class="medals" id="earned" aria-label="Course medals"></div>
           </div>
           <div id="runDetails" hidden>
-            <strong id="gridResult"></strong>
-            <div id="blocks"></div>
             <div id="compare"></div>
+            <div class="detailScore">
+              <strong id="score"></strong><span>Best chain <b id="bestChain"></b></span>
+            </div>
+            <div class="medals" id="earned" aria-label="Course medals"></div>
+
             <div id="math"></div>
             <div id="stats"></div>
           </div>
-          <div id="gridNote" role="status"></div>
+          <div id="medalNote" hidden></div>
           <div class="finishButtons">
             <button id="again">
               <svg><use href="#retry" /></svg><span></span>
@@ -580,6 +615,7 @@
             <svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" /></svg>
           </button>
           <div id="mapOptions" hidden>
+            <div id="routeInfo"></div>
             <div id="routeChart" role="group" aria-label="Cluster overview"></div>
             <button id="fly" aria-pressed="false">
               <svg viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z" /></svg>
@@ -592,20 +628,21 @@
         </div>
         <div id="cityTag" aria-live="polite">
           <strong id="nodeName"></strong>
-          <span id="nodeTitle" aria-live="polite"></span>
+          <span id="nodeTitle"></span>
         </div>
         <div id="crossing" hidden></div>
         <button id="deploy" class="launch">
           <kbd aria-hidden="true">Enter</kbd><span></span><svg><use href="#boost" /></svg>
         </button>
-        <div class="mapMessage">
+        <div class="mapMessage" id="mapMessage">
           <img id="mirage" src="/cluster/mirage.webp" alt="Mirage" hidden />
           <span id="mapHint" aria-live="polite"></span>
           <span id="flightHelp"></span>
         </div>
-        <div class="destination">
+        <div class="destination" id="destination">
           <div id="sector"></div>
           <h1 id="clusterTitle"></h1>
+          <div id="routeBest" hidden></div>
           <div class="clusterScore">
             <div id="mapProgress" aria-hidden="true"></div>
             <svg><use href="#flag" /></svg>

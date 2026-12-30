@@ -105,6 +105,11 @@ export function clusterMap(
     fly.setAttribute('aria-pressed', String(active))
     fly.querySelector('span')!.textContent = active ? 'City view' : 'Free flight'
     panel.classList.toggle('flying', active)
+    // Keep progress with Routes, except when the same panel is the flight compass.
+    const destination = active ? panel : el('routeInfo')
+    const message = inRun ? panel : destination
+    destination.append(el('destination'))
+    message.append(el('mapMessage'))
     if (active) {
       panel.focus({ preventScroll: true })
       el('mirage').hidden = true
@@ -199,7 +204,7 @@ export function clusterMap(
       node.style.left = 50 * (1 + point.x) + '%'
       node.style.top = 50 * (1 - point.y) + '%'
       if (active) {
-        tag.style.left = 50 * (1 + top.x) + '%'
+        tag.style.setProperty('--sign-x', 50 * (1 + top.x) + '%')
         tag.style.setProperty('--position', 50 * (1 - top.y) + '%')
       }
     }
@@ -301,15 +306,18 @@ export function clusterMap(
       !['tesla', 'maxwell', 'ada'].includes(id)
     el('nodeTitle').textContent = locked
       ? 'Clear ' + courses[levels[i - 1]].name + ' to unlock'
-      : best
-        ? earned +
-          '/3 medals · ' +
-          (best / HZ).toFixed(2) +
-          's · ' +
-          (storage.scores[id] ?? 0).toLocaleString() +
-          ' TFLOPS'
-        : course.title
+      : course.title
+    el('routeBest').hidden = locked || !best
+    if (best)
+      el('routeBest').textContent =
+        earned +
+        '/3 medals · ' +
+        (best / HZ).toFixed(2) +
+        's · ' +
+        (storage.scores[id] ?? 0).toLocaleString() +
+        ' TFLOPS'
     crossing.textContent = (Math.abs(i - from) > 1 ? 'Flying to ' : 'InfiniBand  /  ') + course.name
+    tag.classList.toggle('locked', locked)
     deploy.hidden = deploy.disabled = locked
     const action = i < storage.adventureClears ? 'Replay' : 'Play'
     deploy.querySelector('span')!.textContent = action

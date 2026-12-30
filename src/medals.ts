@@ -89,7 +89,7 @@ export function grade(level: Level, ticks: number, lanes: number) {
 export function showMedals(
   row: Element,
   goals: Medal[],
-  finish?: { previous: Medal[]; lanes: number; chain: number; ticks: number; grid: boolean },
+  finish?: { previous: Medal[]; lanes: number; chain: number; ticks: number },
 ) {
   const badges = goals.map(({ icon, label, target, earned }, index) => {
     const badge = document.createElement('span')
@@ -109,9 +109,16 @@ export function showMedals(
     if (finish) {
       // Medals belong to 07, even on a grid clear where the totals include teammates.
       if (fresh) status = 'New medal'
-      else if (finish.grid && icon === 'Warp') status = 'You · ' + finish.lanes + ' / 32'
-      else if (finish.grid && icon === 'Time') status = 'You · ' + (finish.ticks / HZ).toFixed(2) + 's'
-      else if (!earned) {
+      else if (earned) {
+        const met =
+          icon === 'Time'
+            ? finish.ticks < target * HZ
+            : (icon === 'Warp' ? finish.lanes : finish.chain) >= target
+        if (!met) {
+          badge.classList.add('prior')
+          status = 'Prior run'
+        }
+      } else {
         // The time goal is strict. A tie still needs one tick off the clock.
         status =
           icon === 'Time'
