@@ -60,13 +60,17 @@ export function dockArt(root: T.Group, updraft: Updraft) {
     return { leaf, side }
   })
 
-  return (g: Game, _: unknown, t: number) => {
+  return (g: Game, t: number, preview: boolean) => {
     const lift = updraft.lifting(g)
     if (rotor) rotor.rotation.y = t * 5
     const leaving = g.ride?.kind === 'downdraft' && g.ride.to.id === updraft.exit.id
     const open = leaving ? 0 : T.MathUtils.smoothstep(updraft.opening(g), 0, 1)
     // Keep the retracted leaves clear of the low camera on either route.
+    // The flythrough sees the crossing before the real crew approaches.
+    // Show the retracted state used by the direct route under the roof.
+    const crossing = preview && g.level === 'tesla' && updraft.deck.id === 'buffer'
     ledge.visible =
+      !crossing &&
       g.p.z < roof.z + 18 &&
       (!!lift ||
         leaving ||

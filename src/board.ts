@@ -194,7 +194,7 @@ export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level
     y = s.y,
     z = -s.z
   const grate = level ? roofGrate(level, s) : 0
-  deckFace(group, rim, w, d, x, y, z, s.id, false, grate)
+  deckFace(group, rim, w, d, x, y, z, s.id, false, grate, level === 'tesla')
   if (grate) plenum(group, s, grate)
   else {
     housing(group, w - 0.2, 1.1, d - 0.2, x, y - 0.8, z, 0.24)

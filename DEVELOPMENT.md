@@ -39,6 +39,19 @@ blender -b --factory-startup --python-exit-code 1 -P art/cluster.py
 npx --yes @gltf-transform/cli@4.5.1 meshopt tmp/cluster.glb public/cluster/fabric.glb --quantize-position 16
 ```
 
+## Tesla’s Copper Crossing
+
+[The component kit](art/Copper.blend) contains one painted mesh per module. [The generator](art/copper.py) exports `HeatSink`, `Capacitor` and `Relay` with their feet centred at the origin, then spaces them out for editing in Blender. Keep the node names and the `Enamel` vertex colours. [The renderer](src/copper.ts) uses mint paint for the status lights and applies each mesh’s full transform to preserve the scale of the compressed geometry.
+
+The heat pipes attach below the bus and both wide landings. The [deck shader](src/deck.ts) narrows the traces on `buffer`, keeps the pitch through `byte` and widens them on `runout`. Keep those three surfaces solid so the gate and the patrol stay legible. The flythrough shows the retracted updraft roof. During play the roof follows the fan as usual.
+
+To regenerate the kit with Blender 5.3, save manual edits separately first. The first command overwrites the editable scene and compressed model. The second renders just Tesla’s course card.
+
+```sh
+npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/copper.py
+GPU=1 node art/previews.mjs tesla
+```
+
 ## Runtime
 
 The [production build](vite.config.ts) generates a service worker with a content-based cache version. [The worker](src/offline.js) installs the application and course assets, then caches the decorative Hopper model, map models and music on demand. An update waits until open pages close before removing the old cache. Use a fresh browser context to check a first visit.
@@ -202,6 +215,7 @@ For alternate routes and dock choices, use the [full input logs](tests/pilot/rou
 | `public/firehawk.glb` | Articulated raptor for the Ampere chase. Generated with [firehawk.py](art/firehawk.py) and compressed with Meshopt. |
 | `public/enemies.glb` | Six enemies modeled with Baku and Blender 5.3 in [Malware.blend](art/Malware.blend). |
 | `public/lane.glb` | Thread 07 model. The editable scene is [Lane-07.blend](art/Lane-07.blend). The client normalizes orientation and foot height. |
+| `public/copper.glb` | Tesla’s reusable heat sink, capacitor and memory tower. See [Tesla’s Copper Crossing](#teslas-copper-crossing). |
 | `public/hopper.glb` | Selected objects from [Experts.blend](art/Experts.blend), exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
 | `public/previews/*.webp` | Course camera views and transparent portraits rendered from the game’s Three.js scenes and character assets. |
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |

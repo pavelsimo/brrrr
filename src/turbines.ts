@@ -1,3 +1,4 @@
+import { visibleInstances } from './batch.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Level } from './levels.ts'
@@ -114,9 +115,9 @@ const stations: Record<Level, Intake[]> = {
     [1066, 0, 9],
   ],
   tesla: [
-    [37, 5, 7],
+    [37, 7, 10],
     [68, 3, -8],
-    [136, 5, 9],
+    [151, 9, 13],
     [233, 8, -9],
     [314, 7, 11],
     [398, 8, 7],
@@ -284,7 +285,7 @@ const finishes: Record<Level, [number, number, number]> = {
   ampere: [0x1be0ff, 0xa0e8ff, 0x255c85],
   fermi: [0xffad38, 0xc0ff86, 0x326954],
   hopper: [0xff7038, 0x84e7ff, 0xb84729],
-  tesla: [0xff7427, 0x82c7ff, 0x3d5f86],
+  tesla: [0xff7d32, 0x61ffdd, 0xee7335],
   kepler: [0x469fff, 0x7dffff, 0x617bb6],
   blackwell: [0xee4397, 0x59d8ff, 0x623d95],
   maxwell: [0xff4222, 0xffcb70, 0xb0442c],
@@ -684,25 +685,5 @@ export function coolingWorks(root: T.Group, level: Level, time: { value: number 
     pose.scale(new T.Vector3(scale, scale, scale))
     return { pose, bounds: assembly.boundingBox!.clone().applyMatrix4(pose) }
   })
-  const array = new T.InstancedMesh(assembly, intakeMaterial(level, time, low), units.length)
-  // Rotor spin lives in the shader. Only a change of visible housings
-  // requires a new instance transform, even during a camera reversal.
-  const uploaded: T.Matrix4[] = []
-  array.intersectsFrustum = (frustum) => {
-    let n = 0
-    let changed = false
-    for (const unit of units) {
-      if (!frustum.intersectsBox(unit.bounds)) continue
-      if (uploaded[n] !== unit.pose) {
-        uploaded[n] = unit.pose
-        array.setMatrixAt(n, unit.pose)
-        changed = true
-      }
-      n++
-    }
-    array.count = n
-    if (changed) array.instanceMatrix.needsUpdate = true
-    return n > 0
-  }
-  root.add(array)
+  root.add(visibleInstances(assembly, intakeMaterial(level, time, low), units))
 }

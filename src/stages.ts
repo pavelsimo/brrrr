@@ -1,3 +1,4 @@
+import { copperDistrict, type CopperWorks } from './copper.ts'
 import { binaryStars } from './orbit-view.ts'
 import { craneArt } from './crane-view.ts'
 import { gantryLights } from './lighting.ts'
@@ -130,7 +131,7 @@ function pedestal(g: T.Group, level: Level, x: number, y: number, z: number, r: 
   }
 }
 
-export function stage(game: Game) {
+export function stage(game: Game, copperWorks?: CopperWorks) {
   const { level, course, paths: flights, halfpipe } = game
   const root = new T.Group(),
     g = add(root, new Scenery())
@@ -142,6 +143,7 @@ export function stage(game: Game) {
   low.color.lerp(new T.Color(0x415678), 0.26)
   const accent = bright(volta ? 0xffbe50 : ampere ? 0xff7f36 : 0xff508d, 0.32)
   const gold = bright(amber, 1.45)
+  const rim = level === 'tesla' ? bright(0x64ffe1, 1.05) : neon
   const paint = metal(volta ? 0x106758 : ampere ? 0x17507d : 0x492472, 0.35, 0.42)
   const lit = bright(course.color, 0.65)
   const ivory = metal(0xe4cfa8, 0.18, 0.24)
@@ -201,7 +203,7 @@ export function stage(game: Game) {
       continue
     }
     if (s.w) {
-      const supported = slab(g, s, s.id === 'port' ? gold : neon, level)
+      const supported = slab(g, s, s.id === 'port' ? gold : rim, level)
       if ((level === 'pascal' || level === 'ada') && s.id === 'hub1') {
         inlay(g, x, y, z + 4.5, 0, gold.color)
       } else if (s.id === 'dockL' || s.id === 'dockR') {
@@ -377,7 +379,8 @@ export function stage(game: Game) {
     }
   }
   if (extra || level === 'rubin' || course.pulses) {
-    if (course.pulses) pulseCity(g, level, length, neon)
+    if (level === 'tesla' && copperWorks) copperDistrict(g, game, copperWorks)
+    else if (course.pulses) pulseCity(g, level, length, neon)
     else if (level === 'rubin') skyline(g, length, neon, course.rails)
     else skyway(game, g, root, neon, gold)
     return finish()

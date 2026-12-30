@@ -110,11 +110,9 @@ function component(
   }
 }
 
-export function motherboard(g: T.Group, game: Game) {
+export function boardStations(game: Game) {
   const level = game.level
-  const [color] = sockets[level]
-  const board = metal(color, 0.39, 0.33),
-    lamp = bright(game.course.color, 1.1)
+  const stations = []
   for (let at = 46, i = 0; at < game.course.arena.z - 54; at += level === 'blackwell' ? 38 : 76, i++) {
     const side = i % 2 ? -1 : 1
     const s = game.course.terrain.reduce((a, b) => (Math.abs(b.z - at) < Math.abs(a.z - at) ? b : a))
@@ -125,8 +123,16 @@ export function motherboard(g: T.Group, game: Game) {
       (max, q) => (Math.abs(q.z - at) < 20 ? Math.max(max, side * q.x + (q.w ? q.w / 2 : q.r)) : max),
       Math.max(12, game.halfpipe.edge(side, at, 7), railEdge(game.course.rails, side, at, 10) + 1.5),
     )
-    component(g, game, side * (edge + 7), s.y - 2, -at, board, lamp)
+    stations.push({ x: side * (edge + 7), y: s.y - 2, z: at })
   }
+  return stations
+}
+
+export function motherboard(g: T.Group, game: Game) {
+  const [color] = sockets[game.level]
+  const board = metal(color, 0.39, 0.33),
+    lamp = bright(game.course.color, 1.1)
+  for (const { x, y, z } of boardStations(game)) component(g, game, x, y, -z, board, lamp)
 }
 
 export function socket(arena: T.Group, game: Game) {

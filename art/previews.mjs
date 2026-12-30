@@ -4,9 +4,15 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { levels } from '../src/levels.ts'
 
+// Pass course IDs to update just those cards when the art changes.
+const requested = process.argv.slice(2)
+for (const name of requested) {
+  if (!levels.includes(name)) throw new Error('Unknown course ' + name)
+}
+
 // Flythrough phase, eye and target in course coordinates (+Z forward), vertical FOV, roll.
 const shots = {
-  tesla: [0.87, [-3, 7, 5], [0, 3, 27], 51, -0.03],
+  tesla: [0.28, [1, 11, 132], [1, 6, 152], 56, -0.04],
   hopper: [0.85, [3, 10, 0], [0, 5, 18], 52, 0],
   volta: [0.9, [3, 5, 12], [0, 3.8, 31], 50, 0],
   ampere: [0.82, [-8, 8, 10], [0, 3, 32], 58, -0.035],
@@ -86,7 +92,7 @@ try {
       return card.toDataURL('image/webp', 0.86).split(',')[1]
     }
   })
-  for (const level of levels) {
+  for (const level of requested.length ? requested : levels) {
     const data = await page.evaluate(([level, shot]) => window.capture(level, shot), [level, shots[level]])
     await writeFile('public/previews/' + level + '.webp', Buffer.from(data, 'base64'))
   }

@@ -45,6 +45,8 @@ export function roofGrate(level: Level, s: Surface) {
   const [machine, flywheel, walkway] = roofs[level]
   const { w, d, id } = s
   if (!w || !d || s.mech) return 0
+  // Only Tesla carries the formation traces onto this landing.
+  if (level === 'tesla' && id === 'runout') return 0
   if (flywheel.test(id) || (w >= 20 && d >= 20)) return rotating + machine
   if (walkway.test(id) || id === 'hub0' || id === 'hub2') return split + machine
   if (d >= 15 && w >= 6 && (/^k[0-9]+x/.test(id) || longCrossings.has(id))) return span + machine

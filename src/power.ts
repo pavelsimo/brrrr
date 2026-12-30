@@ -94,7 +94,7 @@ void main(){
 
 export class Circuitry {
   private low = { value: false }
-  private uniforms = {
+  readonly uniforms = {
     time: { value: 0 },
     flow: { value: 0 },
     load: { value: 0 },

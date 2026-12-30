@@ -44,6 +44,7 @@ import { stack, ThreadLandings } from './thread-landing.ts'
 import { threadCasing } from './thread-geometry.ts'
 import { center } from './tunnel.ts'
 import type { Flythrough } from './flythrough.ts'
+import type { CopperWorks } from './copper.ts'
 import { Circuitry } from './power.ts'
 import { section } from './slides.ts'
 import { helix } from './boss-view.ts'
@@ -259,6 +260,7 @@ export class View {
   guardians!: T.Group
   private mirage!: T.Group
   private splitDeck!: T.Group
+  private copperWorks?: CopperWorks
   relay!: T.Mesh
   hardware = new Map<Level, Hardware>()
   private cullStage?: ReturnType<typeof stage>['cull']
@@ -538,7 +540,7 @@ export class View {
     }
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
-      art = stage(g)
+      art = stage(g, this.copperWorks)
       this.power.wire(art.scenery)
       this.worlds.set(g.level, art)
       lightSurfaces(art.root)
@@ -661,8 +663,15 @@ export class View {
     ].map((n) => loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'))
     // Course signs are baked into textures when the first course is built.
     const display = document.fonts.load('italic 900 102px "Barlow Condensed"').catch(() => undefined)
+    const works = loader
+      .loadAsync(import.meta.env.BASE_URL + 'copper.glb')
+      .then((asset) => {
+        const { flow, surge } = this.power.uniforms
+        this.copperWorks = { source: asset.scene, flow, surge }
+      })
+      .catch((error) => console.warn('Using standard skyline for Tesla', error))
     const [[lane, bosses, shop, malware, relay, hawk, wasp, mirage, headgear, splitDeck]] = await Promise.all(
-      [Promise.all(assets), display],
+      [Promise.all(assets), display, works],
     )
     for (const asset of [hawk, wasp]) {
       asset.scene.traverse((obj) => {
@@ -1090,7 +1099,7 @@ export class View {
         !!intro || !g.tunnel || g.p.z < g.tunnel.tube.entry.z + 24 || g.p.z > g.tunnel.tube.end - 24
     const weather = hw.atmosphere(flow, settings.low)
     this.bloom.setSky(weather)
-    deckTime(flow, sky)
+    deckTime(flow, sky, g.tight)
     const t = g.tick / HZ
     if (g.chase.active) this.yaw = this.pitch = 0
     const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))

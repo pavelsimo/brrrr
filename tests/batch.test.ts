@@ -4,7 +4,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { gantryLights } from '../src/lighting.ts'
-import { bake, batch, roundedBox, Scenery } from '../src/batch.ts'
+import { bake, batch, roundedBox, Scenery, visibleInstances } from '../src/batch.ts'
 
 test('indexed boxes retain every rounded face and normal, including clamped radii', () => {
   for (const [w, h, d, r] of [
@@ -140,4 +140,36 @@ test('gantry lights retain every intersecting range, including wide views and ca
     assert.equal(visible.length, yaw ? 5 : 6)
     for (const lamp of yaw ? lamps.slice(6) : lamps.slice(0, 6)) assert.ok(lamp.visible)
   }
+})
+
+test('instance banks only upload when the visible poses change, including on a camera reversal', () => {
+  const geo = new T.BoxGeometry()
+  geo.computeBoundingBox()
+  const units = [-4, 3, -6].map((z) => {
+    const pose = new T.Matrix4().makeTranslation(0, 0, z)
+    return { pose, bounds: geo.boundingBox!.clone().applyMatrix4(pose) }
+  })
+  const bank = visibleInstances(geo, new T.MeshBasicMaterial(), units)
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 10)
+  function visible(yaw: number) {
+    camera.rotation.y = yaw
+    camera.updateMatrixWorld()
+    const frustum = new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    assert.equal(bank.intersectsFrustum(frustum), bank.count > 0)
+    return Array.from({ length: bank.count }, (_, i) => {
+      const pose = new T.Matrix4()
+      bank.getMatrixAt(i, pose)
+      return pose.elements[14]
+    })
+  }
+  assert.deepEqual(visible(0), [-4, -6])
+  const version = bank.instanceMatrix.version
+  assert.deepEqual(visible(0), [-4, -6])
+  assert.equal(bank.instanceMatrix.version, version)
+  assert.deepEqual(visible(Math.PI / 2), [])
+  assert.deepEqual(visible(Math.PI), [3])
+  assert.deepEqual(visible(0), [-4, -6])
+  assert.equal(bank.instanceMatrix.version, version + 2)
 })

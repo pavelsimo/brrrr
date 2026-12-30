@@ -162,6 +162,7 @@ export class Hardware {
   tunnelShell?: T.Group
   grid: ReturnType<typeof gridView>
   ticks: ((g: Game, b: Student | undefined, t: number, third?: Student) => void)[] = []
+  private fans: ReturnType<typeof dockArt>[] = []
   private freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
   atmosphere: ReturnType<typeof horizon>
@@ -254,7 +255,7 @@ export class Hardware {
         plaque(root, '▲ ' + String(to.y), 6, '#7effe2', to.x, to.y - 3.85, -to.z + to.d! / 2 + 0.1)
     }
     for (const lift of game.updrafts) {
-      this.ticks.push(dockArt(root, lift))
+      this.fans.push(dockArt(root, lift))
       const { fan } = lift
       if (lift.onDock) continue // The SM dock carries its own sign.
       const label = plaque(root, 'SPREAD ↑', 4.65, '#83ffff', fan.x, fan.y + 2.85, -fan.z - 2.6)
@@ -442,6 +443,8 @@ export class Hardware {
     this.freight?.(game, reduced)
     this.combat(game, reduced ? 0 : (game.tick + game.boss.introAge) / HZ, preview, reduced)
     this.grid.rack.visible = preview || game.p.z > game.course.finish - 92
-    for (const tick of this.ticks) tick(game, student, reduced ? 0 : game.tick / HZ, third)
+    const t = reduced ? 0 : game.tick / HZ
+    for (const fan of this.fans) fan(game, t, preview)
+    for (const tick of this.ticks) tick(game, student, t, third)
   }
 }

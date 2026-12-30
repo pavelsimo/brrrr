@@ -17,8 +17,10 @@ const amber = new T.Color(0xff9834)
 const gold = new T.Color(0xffc33e)
 const alarm = new T.Color()
 const blue = new T.Color(0x20dcff)
+const fold = { value: 0 }
 const deckSun = { value: new T.Vector4() }
-export function deckTime(flow: number, sky: Sky) {
+export function deckTime(flow: number, sky: Sky, tight: number) {
+  fold.value = tight
   clock.value = flow
   const { r, g, b } = sky.radiance.value
   const power = 0.38 + 0.62 * sky.weather.value.w
@@ -174,6 +176,7 @@ const enamel = metal(0x224466, 0.62, 0.31)
 enamel.onBeforeCompile = (shader, renderer) => {
   localLights(shader, renderer)
   shader.uniforms.current = clock
+  shader.uniforms.fold = fold
   deckReflections(shader)
   const panel = 'varying vec4 vPlate; varying vec3 vInk, vDeck; varying vec2 vTrim;\n'
   shader.vertexShader =
@@ -194,6 +197,9 @@ enamel.onBeforeCompile = (shader, renderer) => {
     panel +
     `
       uniform float current;
+      #ifdef COPPER_DECK
+      uniform float fold;
+      #endif
       float band(float d, float width, float aa){
         return 1. - smoothstep(max(0.,width-aa), width+aa, abs(d));
       }
@@ -205,8 +211,13 @@ enamel.onBeforeCompile = (shader, renderer) => {
         `
       vec2 p = vPlate.xy;
       vec2 halfSize = abs(vPlate.zw);
-      float grate = floor((vTrim.x+.25)*.5);
-      float serial = vTrim.x-grate*2.;
+      float finish = vTrim.x;
+      #ifdef COPPER_DECK
+      float route = floor((finish+.25)/32.);
+      finish -= route*32.;
+      #endif
+      float grate = floor((finish+.25)*.5);
+      float serial = finish-grate*2.;
       bool disc = vPlate.z < 0.;
       float aa = clamp(.54*max(fwidth(p.x),fwidth(p.y)),.002,.16);
       float fine = 1.-smoothstep(.018,.075,aa);
@@ -251,6 +262,9 @@ enamel.onBeforeCompile = (shader, renderer) => {
       float polish = .21*grain+.41*streak+.17*patina;
       float satin = mix(shade,serial,.45);
       vec3 body = mix(vec3(.016,.043,.082),vec3(.096,.144,.202),satin*satin);
+      #ifdef COPPER_DECK
+      body = mix(vec3(.16,.034,.021),vec3(.57,.154,.049),satin);
+      #endif
       body *= (1.+polish);
       body *= smoothstep(-.12,.13,seam);
       body *= 1.-.91*joint;
@@ -326,6 +340,9 @@ enamel.onBeforeCompile = (shader, renderer) => {
       float guard = cap*band(flank-.59,.33,aa);
       float ribs = band(ends-1.02,.16,aa)*band(fract((ends+flank*.43)*6.5)-.5,.25,aa*6.5);
       vec3 alloy = mix(vec3(.106,.195,.32),vec3(.46,.51,.56),serial);
+      #ifdef COPPER_DECK
+      alloy = mix(vec3(.017,.077,.089),vec3(.056,.178,.192),serial);
+      #endif
       vec3 metalTrim = alloy*(.97+.19*polish+.07*vInk);
       metalTrim *= 1.-.85*channel;
       metalTrim *= 1.-.88*channel*grille*fine;
@@ -336,6 +353,27 @@ enamel.onBeforeCompile = (shader, renderer) => {
       metalTrim += vec3(.38,.47,.54)*screw;
       metalTrim = mix(metalTrim,vec3(.48,.57,.67),lip);
       metalTrim *= .40+.60*contour;
+      #ifdef COPPER_DECK
+      metalTrim = mix(metalTrim,vec3(.78,.32,.11),lip);
+      // The bus physically narrows to the two-file Gather formation, then
+      // fans out after the byte. Match the pitch at both sides of the gap.
+      if (route>.5) {
+        bool exitLane = route>2.5;
+        float reach = halfSize.y+(exitLane ? -p.y : p.y);
+        float spread = route==2. ? 0. : clamp(reach-1.6,0.,halfSize.x-inset-1.99);
+        float track = abs(p.x)-1.12-spread;
+        float signal = exitLane ? 1.-fold : fold;
+        float pulse = pow(max(0.,cos((vDeck.z+current)*.57)),8.);
+        float ribbon = band(track,.13,aa);
+        float rails = band(abs(track)-.31,.038,aa);
+        float mask = band(track,.42,aa);
+        float live = ribbon*middle*contour;
+        body *= 1.-.91*mask;
+        body += vec3(.96,.54,.16)*rails;
+        totalEmissiveRadiance += vec3(.046,.91,.72)*live*(.50+.70*signal+.86*pulse)
+          + vec3(.94,.44,.10)*rails*middle*contour*(.26+.48*pulse);
+      }
+      #endif
       body = mix(body,metalTrim,armor);
       body *= 1.-.91*boundary;
 
@@ -399,6 +437,11 @@ enamel.onBeforeCompile = (shader, renderer) => {
       .replace(
         '#include <opaque_fragment>',
         `
+      #ifdef COPPER_DECK
+      // Compress sun glints on the running surface so the little white
+      // shells and their shadows still separate on the brightest panel.
+      outgoingLight /= 1.+.56*max(0.,outgoingLight.r-.36)*middle;
+      #endif
       if(grateMask>0.){
         // Roll off sun glare on the tiny punched lands. Cast shadows
         // still read across the sheet even over the warmest motor poles.
@@ -429,6 +472,10 @@ enamel.onBeforeCompile = (shader, renderer) => {
     `,
       )
 }
+
+const copperEnamel = metal(0xdc7035, 0.52, 0.31)
+copperEnamel.defines = { ...copperEnamel.defines, COPPER_DECK: 1 }
+copperEnamel.onBeforeCompile = enamel.onBeforeCompile
 
 // Sweep a short rolled edge around a rounded rectangle. The flat face and
 // the radii share vertices, so grazing highlights travel around the corners.
@@ -500,16 +547,19 @@ export function deckFace(
   id = 'runway',
   disc = false,
   grate = 0,
+  copper = false,
 ) {
   const geo = deckBlank(w, d, 'lid', disc)
-  const surface = new T.Mesh(geo, enamel)
+  const surface = new T.Mesh(geo, copper ? copperEnamel : enamel)
   surface.position.set(x, y, z)
   group.add(surface)
   // Local coordinates and a stable finish travel with each moving platform.
   let serial = 0
   for (const c of id) serial = (serial * 31 + c.charCodeAt(0) * 137) % 509
   // Reserve two units per grate so interpolating the finish can never select another layout.
-  finishPlate(geo, disc ? -w : w, d, rim.color, 2 * grate + serial / 509)
+  // A block of 32 covers all ten grate patterns, including the solid lid.
+  const route = copper ? ['buffer', 'byte', 'runout'].indexOf(id) + 1 : 0
+  finishPlate(geo, disc ? -w : w, d, rim.color, 32 * route + 2 * grate + serial / 509)
 }
 
 // The sign of the width distinguishes circles from rectangles on a batched lid.

@@ -16,9 +16,10 @@ const tesla: Course = {
   flythrough: {
     seconds: 6.8,
     via: [
-      { at: 'byte', side: 5 },
-      { at: 'buffer', side: -6 },
-      { at: 'word4', height: 14 },
+      // Swing alongside the intake and pass below the updraft roof.
+      { at: 'byte', side: 8, height: 4.2, back: 14 },
+      { at: 'buffer', side: 4, height: 5.2 },
+      { at: 'word4', side: -5, height: 12 },
       { at: 'bus', side: 6 },
       { at: 'word1', side: -5 },
       { at: 'west', side: 4 },

@@ -30,7 +30,12 @@ export type Sky = ReturnType<typeof sky>
 // Sky colours, sun direction, rack bank position and scale, then atmospheric
 // features.
 export const skies = {
-  tesla: sky([0x261f60, 0xee784a, 0x484578, 0xffb464], [0.105, 0.088], [-0.143, 0.156, 0.109], [1, 0, 0.51]),
+  tesla: sky(
+    [0x488dcf, 0xff9862, 0x80648a, 0xffc079],
+    [-0.09, 0.083],
+    [0.21, 0.125, 0.1],
+    [1, 0, 0.51, 1.17],
+  ),
   hopper: sky([0x211d58, 0xe94e3d, 0x513463, 0xff9f58], [-0.113, 0.078], [0.17, 0.143, 0.102], [0, 0, 0.86]),
   volta: sky(
     [0x050e2b, 0x168079, 0x114256, 0x72ffd6],

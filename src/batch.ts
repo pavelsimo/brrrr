@@ -197,3 +197,31 @@ export function batch(g: T.Group, mode: 'indexed' | 'faces' | 'course' = 'indexe
     }
   }
 }
+
+// Compact the visible transforms in place. Upload only when the set changes.
+// Poses and bounds are static, in world space, even for shader-driven rotors.
+export function visibleInstances(
+  geometry: T.BufferGeometry,
+  material: T.Material,
+  units: { pose: T.Matrix4; bounds: T.Box3 }[],
+) {
+  const array = new T.InstancedMesh(geometry, material, units.length)
+  const uploaded: T.Matrix4[] = []
+  array.intersectsFrustum = (frustum) => {
+    let n = 0
+    let changed = false
+    for (const unit of units) {
+      if (!frustum.intersectsBox(unit.bounds)) continue
+      if (uploaded[n] !== unit.pose) {
+        uploaded[n] = unit.pose
+        array.setMatrixAt(n, unit.pose)
+        changed = true
+      }
+      n++
+    }
+    array.count = n
+    if (changed) array.instanceMatrix.needsUpdate = true
+    return n > 0
+  }
+  return array
+}
