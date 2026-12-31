@@ -32,8 +32,8 @@ export function battleWear(level: Level) {
       float burn=1.-smoothstep(.15,.43,furrow);
       float fissure=(1.-smoothstep(.016,.047,crack))*(1.-smoothstep(.24,1.17,furrow));
       col*=1.-.84*max(burn,fissure);
-      col+=vec3(.55,.072,.014)*(.61*line(furrow,.059)+.4*fissure+.14*burn);
-      col+=vec3(.18,.083,.045)*line(furrow-.35,.053);
+      col+=vec3(.014,.32,.72)*(.61*line(furrow,.059)+.4*fissure+.14*burn);
+      col+=vec3(.029,.24,.31)*line(furrow-.35,.053);
     }
   `
     : `

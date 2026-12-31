@@ -1,3 +1,4 @@
+import { spanAt } from './contours.ts'
 import { reunion } from './reunion.ts'
 import { victoryEyes } from './grid-view.ts'
 import { gemstone, pickupRings } from './collectible.ts'
@@ -14,6 +15,8 @@ import { carve } from './overclock-view.ts'
 import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
 import { BreakerView } from './breaker-view.ts'
+import { silicon } from './silicon.ts'
+import { onSilicon } from './workstations.ts'
 import { isMonster, Pursuer } from './pursuers.ts'
 import { Stingwing } from './stingwing.ts'
 import { rescueRadius } from './rescue.ts'
@@ -44,9 +47,9 @@ import { stack, ThreadLandings } from './thread-landing.ts'
 import { threadCasing } from './thread-geometry.ts'
 import { center } from './tunnel.ts'
 import type { Flythrough } from './flythrough.ts'
-import type { CopperWorks } from './copper.ts'
+import type { DistrictKit } from './batch.ts'
 import { Circuitry } from './power.ts'
-import { section } from './slides.ts'
+import { section, bankAngle, contactAngle } from './slides.ts'
 import { helix } from './boss-view.ts'
 import { Hardware } from './hardware.ts'
 import { stage } from './stages.ts'
@@ -260,7 +263,9 @@ export class View {
   guardians!: T.Group
   private mirage!: T.Group
   private splitDeck!: T.Group
-  private copperWorks?: CopperWorks
+  private copperWorks?: DistrictKit
+  private carriers?: DistrictKit
+  private silicon?: DistrictKit
   relay!: T.Mesh
   hardware = new Map<Level, Hardware>()
   private cullStage?: ReturnType<typeof stage>['cull']
@@ -540,7 +545,7 @@ export class View {
     }
     let art = this.worlds.get(g.level)
     if (!g.hopper && !art) {
-      art = stage(g, this.copperWorks)
+      art = stage(g, this.copperWorks, this.carriers)
       this.power.wire(art.scenery)
       this.worlds.set(g.level, art)
       lightSurfaces(art.root)
@@ -555,13 +560,18 @@ export class View {
       sculpted?.traverse((obj) => {
         if (obj instanceof T.Mesh) obj.geometry = obj.geometry.clone()
       })
+      const fitted = onSilicon(g.level)
+        ? !!this.silicon
+        : (g.level === 'ampere' || g.level === 'maxwell') && !!this.carriers
       hw = new Hardware(
         g,
         sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()),
         this.relay,
         this.splitDeck,
         g.level === 'ada' ? this.mirage : undefined,
+        fitted,
       )
+      if (this.silicon) silicon(hw.root, g, this.silicon)
       this.power.install(g, hw.root, hw.tunnelShell)
       this.hardware.set(g.level, hw)
       lightSurfaces(hw.root)
@@ -663,16 +673,25 @@ export class View {
     ].map((n) => loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'))
     // Course signs are baked into textures when the first course is built.
     const display = document.fonts.load('italic 900 102px "Barlow Condensed"').catch(() => undefined)
-    const works = loader
-      .loadAsync(import.meta.env.BASE_URL + 'copper.glb')
-      .then((asset) => {
+    const kit = async (name: string) => {
+      try {
+        const { scene } = await loader.loadAsync(import.meta.env.BASE_URL + name + '.glb')
         const { flow, surge } = this.power.uniforms
-        this.copperWorks = { source: asset.scene, flow, surge }
-      })
-      .catch((error) => console.warn('Using standard skyline for Tesla', error))
-    const [[lane, bosses, shop, malware, relay, hawk, wasp, mirage, headgear, splitDeck]] = await Promise.all(
-      [Promise.all(assets), display, works],
-    )
+        return { source: scene, flow, surge }
+      } catch (error) {
+        console.warn('Using standard skyline for ' + name, error)
+      }
+    }
+    const [
+      [lane, bosses, shop, malware, relay, hawk, wasp, mirage, headgear, splitDeck],
+      ,
+      copperWorks,
+      carriers,
+      siliconKit,
+    ] = await Promise.all([Promise.all(assets), display, kit('copper'), kit('carriers'), kit('silicon')])
+    this.silicon = siliconKit
+    this.copperWorks = copperWorks
+    this.carriers = carriers
     for (const asset of [hawk, wasp]) {
       asset.scene.traverse((obj) => {
         if (obj instanceof T.Mesh) {
@@ -1076,14 +1095,13 @@ export class View {
     this.scene.fog!.color.copy(sky.air.value)
     const lifts = art?.lifts ?? [this.board.shuttle]
     art?.stars?.update(g.lifts, g.tick)
+    art?.transfers?.(g.lifts)
+    art?.gauges?.(g)
     lifts.forEach((m, i) => {
       const s = g.lifts[i]
       m.position.set(s.x, s.y, -s.z)
       if (s.id === 'skyCrane') art?.crane?.(s, g.p.z)
-      if (art && g.level === 'turing') {
-        const original = art.initial[i]
-        m.scale.set(s.w! / original.w!, 1, s.d! / original.d!)
-      }
+      art?.folds.get(i)?.(s)
     })
     for (const instance of this.hardware.values()) instance.root.visible = hw === instance
     hw.guided = !!this.tutorial
@@ -1099,7 +1117,7 @@ export class View {
         !!intro || !g.tunnel || g.p.z < g.tunnel.tube.entry.z + 24 || g.p.z > g.tunnel.tube.end - 24
     const weather = hw.atmosphere(flow, settings.low)
     this.bloom.setSky(weather)
-    deckTime(flow, sky, g.tight)
+    deckTime(flow, sky, g)
     const t = g.tick / HZ
     if (g.chase.active) this.yaw = this.pitch = 0
     const activation = settings.reduced ? 1 : Math.min(1, (g.tick - g.encounters.since) / (0.45 * HZ))
@@ -1172,9 +1190,10 @@ export class View {
       (g.p.z < 24 || this.camera.position.y < 0)
     const pipe = g.overclock
     const distance = pipe ? -p.z - pipe.start : 0
-    const slope = pipe && !pipe.flight ? pipe.bank(distance, pipe.offset) : 0
-    const surge = pipe ? 1 - T.MathUtils.smoothstep(g.tick - pipe.boostTick, 0, 55) : 0
     const slide = g.slide
+    const slope =
+      pipe && !pipe.flight ? pipe.bank(distance, pipe.offset) : slide ? bankAngle(slide, p.x, -p.z) : 0
+    const surge = pipe ? 1 - T.MathUtils.smoothstep(g.tick - pipe.boostTick, 0, 55) : 0
     const rail = g.rail >= 0
     const mix = (rate: number) => 1 - Math.exp(-dt * rate)
     let turn = 0
@@ -1276,6 +1295,7 @@ export class View {
       this.hull.rotation.z = slope * 0.8 + (moving ? m.bank * 0.44 : 0)
       this.hull.scale.z = 1 + (moving ? surge * 0.18 : 0)
     }
+    if (slide?.bank) this.hull.rotation.z += slope * 0.78
     if (moving && g.shuffle) {
       const age = T.MathUtils.clamp((g.tick - g.shuffle.tick) / 27, 0, 1)
       this.hull.rotation.z -= Math.sign(g.shuffle.dx) * tau * T.MathUtils.smootherstep(age, 0, 1)
@@ -1399,7 +1419,12 @@ export class View {
         Math.abs(pad.z - vote.z) < pad.d / 2 + 2.5
       this.landingAim.scale.setScalar(nearPad ? 0.65 : 1)
       this.landingAim.position.set(vote.x, vote.y + 0.15, -vote.z)
-      this.landingAim.rotation.x = deckPitch(g.course.slides, vote.z, vote.y)
+      this.landingAim.rotation.set(
+        deckPitch(g.course.slides, vote.z, vote.y, vote.x),
+        0,
+        contactAngle(g.course.slides, vote.x, vote.y, vote.z),
+        'ZXY',
+      )
     }
     this.marker.visible =
       !pipe &&
@@ -1413,13 +1438,14 @@ export class View {
       p.y - shadow > 0.14
     this.marker.position.copy(this.shadow.position)
     this.marker.position.y += 0.037
-    const grade = support ? deckPitch(g.course.slides, g.p.z, shadow) : 0
-    this.marker.rotation.x = grade
+    const grade = support ? deckPitch(g.course.slides, g.p.z, shadow, g.p.x) : 0
+    const cross = contactAngle(g.course.slides, g.p.x, shadow, g.p.z)
+    this.marker.rotation.set(grade, 0, cross, 'ZXY')
     this.marker.scale.setScalar(1 + T.MathUtils.clamp((p.y - shadow) * 0.07, 0, 0.35))
     this.shadow.material.opacity = settings.low ? 0.85 : 0.62
     this.shadow.rotation.order = 'ZXY'
     this.shadow.rotation.x = grade - Math.PI / 2
-    this.shadow.rotation.z = slope
+    this.shadow.rotation.z = slope || cross
     this.shadow.visible = pipe ? !pipe.flight || support === pipe.exit : !!support && !g.tunnel
     this.shadow.scale.setScalar(Math.max(0.45, 1 - (p.y - shadow) * 0.055))
     this.pulse.visible =
@@ -1828,7 +1854,11 @@ export class View {
         }
         const z = p.z - d.z + (f?.back ?? 0) + back
         let lane = p.x + d.x + lag + (f?.x ?? 0)
-        const strip = slide ? section(slide, -z) : support
+        const strip = slide
+          ? section(slide, -z)
+          : support?.contour
+            ? { ...support, ...spanAt(support, -z) }
+            : support
         if (g.ground && strip?.w && strip.w < 8.5 && !strip.mech) {
           const half = strip.w * 0.5 - 0.32
           lane = strip.x + half * Math.tanh((lane - strip.x) / half)
@@ -1853,7 +1883,7 @@ export class View {
         }
         addLane(
           lane,
-          (slide ? section(slide, -z).y : p.y) + size * 0.58 + d.y + (f?.y ?? 0),
+          (slide ? section(slide, -z, lane).y : p.y) + size * 0.58 + d.y + (f?.y ?? 0),
           z,
           size * (f?.scale ?? 1),
           moving && t - this.perfectTime < 0.38
@@ -1869,7 +1899,7 @@ export class View {
                   : [0xffffff, 0xade7ff, 0xffd49a, 0xb6ffdb, 0xf6caff][n % 5],
           f?.pitch,
           f?.yaw,
-          f?.roll,
+          (f?.roll ?? 0) + (slide?.bank ? bankAngle(slide, lane, -z) * 0.68 : 0),
           f,
         )
       }
@@ -2270,6 +2300,11 @@ export class View {
     if (g.split) offset += 0.1 * (1 - g.split.spread)
     arm -= 0.5 * air + 1.05 * drive
     lift += 3.45 * air - 1.03 * drive
+    // Look down the route on a fast straight. Restore the elevated
+    // placement view as soon as the crew leaves the deck or enters combat.
+    const vista = drive * (1 - air) * (1 - this.room) * T.MathUtils.smoothstep(this.camera.aspect, 0.88, 1.48)
+    lift -= vista * 1.12
+    offset += vista * 0.084
     // Let 07 rise in the frame but keep the projected landing above the
     // chassis on descent. Pitch with the boom, never with steering input.
     offset -= 0.075 * start
@@ -2399,7 +2434,10 @@ export class View {
     const snap = this.resetCamera || !moving || releasing
     this.chase += (chase - this.chase) * (snap || chase > this.chase ? 1 : mix(24))
     this.bank +=
-      ((shot?.turn ?? 0) * chase + (moving ? (g.glide?.bank ?? 0) * soaring * 0.14 : 0) - this.bank) *
+      ((shot?.turn ?? 0) * chase +
+        (moving && slide?.bank ? slope * 0.66 : 0) +
+        (moving ? (g.glide?.bank ?? 0) * soaring * 0.14 : 0) -
+        this.bank) *
       (snap ? 1 : mix(13))
     const toHero = p.clone().sub(this.camera.position)
     const angle = Math.atan2(toHero.y, Math.hypot(toHero.x, toHero.z))

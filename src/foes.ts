@@ -222,12 +222,13 @@ function lockDive(g: Game, f: Foe, arena: boolean) {
   } else {
     const chute = under(g.course.slides, z, x)
     if (chute) {
-      const strip = section(chute, z)
+      const strip = section(chute, z, x)
       mark.y = strip.y
       if (!slot) {
         const w = Math.max(0, chute.width / 2 - 1.15)
         mark.x = clamp(x, strip.x - w, strip.x + w)
-        flight.slope = Math.atan(section(chute, z + 0.5).y - section(chute, z - 0.5).y)
+        mark.y = section(chute, z, mark.x).y
+        flight.slope = Math.atan(section(chute, z + 0.5, mark.x).y - section(chute, z - 0.5, mark.x).y)
       }
     } else if (!slot) {
       let nearest = Infinity

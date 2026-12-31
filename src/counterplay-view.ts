@@ -69,12 +69,12 @@ function projectile(level: Level) {
       for (let i = 0; i < 3; i++) hoop(shape, hot, 0.94, 0.08, 0, false).rotation.set(0.6, (i * tau) / 3, 0.2)
       break
     case 'maxwell':
-      add(shape, new T.Mesh(new T.IcosahedronGeometry(0.86, 0), casing))
+      add(shape, new T.Mesh(new T.IcosahedronGeometry(0.86, 1), metal(0x166ae8, 0.25, 0.19)))
       for (let i = 0; i < 6; i++) {
         const a = (i * tau) / 6
         add(
           shape,
-          new T.Mesh(new T.ConeGeometry(0.38, 2.4, 5), i % 2 ? hot : rim),
+          new T.Mesh(new T.CapsuleGeometry(0.26, 1.41, 3, 7), i % 2 ? cold : steel),
           0.5 * Math.sin(a),
           0.78,
           0.5 * Math.cos(a),

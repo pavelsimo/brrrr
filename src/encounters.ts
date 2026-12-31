@@ -1,3 +1,4 @@
+import { section, under } from './slides.ts'
 import { pickups, type Pickup } from './pickups.ts'
 import { Hazards } from './hazards.ts'
 import { HZ, dist, type Surface, type Point } from './course.ts'
@@ -65,6 +66,7 @@ function crossesShell(from: Point, to: Point, old: Point, bot: Point, height: nu
 }
 
 export class Encounters {
+  private slides: Course['slides']
   bots: Bot[]
   foes: Foes
   items: Power[]
@@ -86,6 +88,7 @@ export class Encounters {
     g.emit(kind)
   }
   constructor(c: Course) {
+    this.slides = c.slides
     this.hazards = new Hazards(c)
     this.bots = c.enemies.map((spec) => new Bot(spec))
     this.foes = new Foes(c.foes)
@@ -96,6 +99,8 @@ export class Encounters {
     for (const bot of this.bots)
       if (!bot.dead) {
         bot.update(tick)
+        const chute = under(this.slides, bot.p.z, bot.p.x)
+        if (chute?.bank) bot.p.y += section(chute, bot.p.z, bot.p.x).y - bot.spec.y
         if (bot.spec.platform) {
           const lift = lifts.find((p) => p.id === bot.spec.platform)
           if (lift) bot.p.x += lift.x

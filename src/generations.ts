@@ -122,8 +122,8 @@ const fermi: Course = {
         (n - 1) * (i < 3 ? 3 : -3),
         (i < 3 ? 36 : 120) + n * 10,
         (i < 3 ? 2 : 10) + n * 1.25 + 0.85 * Math.sin((tick / HZ) * 2.7 - i * 1.25),
-        9,
-        9,
+        n === 1 ? 8.2 : 10.4,
+        n === 1 ? 8.4 : 8.8,
       )
     }),
   pads: [],
@@ -197,7 +197,7 @@ const ada: Course = {
   ],
   railLinks: [
     ['west', 'sky', -7],
-    ['sun', 'flare', 7],
+    ['sun', 'flare', 9.5],
   ],
   pulses: {
     runway: { gather: 'west', spread: 'east' },

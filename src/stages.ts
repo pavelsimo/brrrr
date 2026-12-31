@@ -1,15 +1,20 @@
-import { copperDistrict, type CopperWorks } from './copper.ts'
+import { fittings, discFittings } from './district-features.ts'
+import { manual, hydraulic, foldingDeck } from './moving-hardware.ts'
+import { iceShelf } from './glacier.ts'
+import { liftGauges } from './lift-gauges.ts'
+import { carrier, transfers } from './carriers.ts'
+import { foundry, port } from './industrial.ts'
+import { copperDistrict } from './copper.ts'
 import { binaryStars } from './orbit-view.ts'
 import { craneArt } from './crane-view.ts'
 import { gantryLights } from './lighting.ts'
 import { docks } from './grid.ts'
 import { checkpointSlab } from './arena.ts'
-import { Scenery } from './batch.ts'
+import { Scenery, type DistrictKit } from './batch.ts'
 import { BreakawayDeck } from './breakaway-deck.ts'
 import { deckFace, housing, inlay } from './deck.ts'
 import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
-import { pulseCity } from './pulse-view.ts'
-import { accelerators, maglev, railArt, skyline } from './rail-view.ts'
+import { accelerators, maglev, railArt } from './rail-view.ts'
 import { skyway } from './skyways.ts'
 import * as T from 'three'
 import { barrierArt, guide, slab } from './board.ts'
@@ -25,7 +30,6 @@ import {
   localLights,
   bright,
   amber,
-  halo,
   batch,
   drum,
   hoop,
@@ -131,8 +135,8 @@ function pedestal(g: T.Group, level: Level, x: number, y: number, z: number, r: 
   }
 }
 
-export function stage(game: Game, copperWorks?: CopperWorks) {
-  const { level, course, paths: flights, halfpipe } = game
+export function stage(game: Game, copperWorks?: DistrictKit, carriers?: DistrictKit) {
+  const { level, course, paths: flights } = game
   const root = new T.Group(),
     g = add(root, new Scenery())
   const volta = level === 'volta',
@@ -143,11 +147,10 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
   low.color.lerp(new T.Color(0x415678), 0.26)
   const accent = bright(volta ? 0xffbe50 : ampere ? 0xff7f36 : 0xff508d, 0.32)
   const gold = bright(amber, 1.45)
-  const rim = level === 'tesla' ? bright(0x64ffe1, 1.05) : neon
+  const rim = level === 'tesla' ? bright(0x64ffe1, 1.05) : level === 'maxwell' ? bright(0x4abaff, 1.08) : neon
   const paint = metal(volta ? 0x106758 : ampere ? 0x17507d : 0x492472, 0.35, 0.42)
   const lit = bright(course.color, 0.65)
-  const ivory = metal(0xe4cfa8, 0.18, 0.24)
-  const towers = metal(level === 'rubin' ? 0x123353 : volta ? 0x113643 : ampere ? 0x163758 : 0x301e4e)
+
   // Build each well into the trench. The fixed guard shares the static
   // metal batches so the moving parts never need a cutout shader.
   for (const [z, y, r, x] of floorIntakes(level)) {
@@ -166,6 +169,7 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
   for (const surface of course.terrain) {
     if (breakawayDeck?.replace(surface)) continue
     const s = checkpointSlab(surface, course)
+    if (level === 'kepler' && s.id !== 'dome' && iceShelf(g, s, gold)) continue
     if (s.id === 'dome' || s.id === 'elevator' || s.id.startsWith('mask') || s.mech) continue
     const { x, y, z } = s
     if (s.id === 'ampLaunch' || s.id === 'ampCatch') {
@@ -203,6 +207,10 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
       continue
     }
     if (s.w) {
+      if (level === 'fermi' && /^k3x[0-7]$/.test(s.id)) {
+        manual(g, s, false)
+        continue
+      }
       const supported = slab(g, s, s.id === 'port' ? gold : rim, level)
       if ((level === 'pascal' || level === 'ada') && s.id === 'hub1') {
         inlay(g, x, y, z + 4.5, 0, gold.color)
@@ -227,15 +235,6 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
         const launch = flights.find((path) => path.from === surface)
         guide(g, surface, course.terrain, surface.z + 1, neon, launch?.pad.z)
       }
-      if (level === 'fermi' && /^k3x[0-7]$/.test(s.id)) {
-        // An octave of inlaid keys, with the playable key picked out in gold.
-        const key = Number(s.id.slice(-1))
-        for (let n = 0; n < 8; n++) {
-          const tx = x + (n - 3.5) * 0.93
-          box(g, n === key ? gold : ivory, 0.87, 0.054, 3.8, tx, y + 0.07, -z + 1.25)
-          if ([0, 1, 3, 4, 5].includes(n)) box(g, black, 0.53, 0.13, 2.1, tx + 0.46, y + 0.135, -z + 0.44)
-        }
-      }
       if (s.w >= 10 && !supported) {
         const h = y + 16
         housing(g, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
@@ -249,6 +248,7 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
         rim = boost ? gold : neon
       deckFace(g, rim, 2 * s.r, 2 * s.r, x, y, -z, s.id, true)
       pedestal(g, level, x, y, z, s.r, rim.color)
+      discFittings(g, s, level)
       if (boost) {
         const diameter = Math.min(3.83, s.r * 1.25)
         inlay(g, x, y, z, 0, gold.color, 'spring', diameter, diameter)
@@ -264,7 +264,9 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
         )
       : undefined
   let crane: ReturnType<typeof craneArt> | undefined
-  const lifts = initial.map((s) => {
+  const wake = carriers && level === 'maxwell' ? port(g, root, carriers, course.arena) : undefined
+  const folds = new Map<number, ReturnType<typeof foldingDeck>>()
+  const lifts = initial.map((s, i) => {
     const mesh = add(root, new T.Group())
     if (stars && s.id.startsWith('orbit')) {
       stars.mount(mesh, s)
@@ -279,15 +281,14 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
       batch(mesh)
       return mesh
     }
-    slab(mesh, { ...s, x: 0, z: 0, y: 0 }, gold)
-    if (level === 'pascal' || level === 'fermi') {
-      drum(mesh, steel, 1.25, 8, 0, 24).position.y = -5
-      for (let n = 0; n < 6; n++)
-        drum(mesh, n % 2 ? neon : copper, 1.4, 0.26, 0, 24).position.y = -1.42 - 0.58 * n
-      inlay(mesh, 0, 0, 0, 0, neon.color, 'forward', 3.64, 3.58)
-    } else if (level === 'turing') {
-      inlay(mesh, 0, 0, 0, 0, neon.color, 'pinch', s.w! * 0.62, s.d! * 0.35)
+    if (carriers && carrier(g, mesh, level, s, wake)) return mesh
+    if (level === 'fermi') manual(mesh, s, true)
+    else if (level === 'pascal') hydraulic(mesh, s)
+    else if (level === 'turing') {
+      folds.set(i, foldingDeck(mesh, s))
+      return mesh
     } else {
+      slab(mesh, { ...s, x: 0, z: 0, y: 0 }, gold)
       inlay(mesh, 0, 0, 0, 0, gold.color, 'slide', Math.min(4.7, s.w! * 0.62), 3.2)
       for (const sign of [-1, 1]) {
         // Cover the full stroke and the two jaws, with stops before side intakes.
@@ -355,137 +356,67 @@ export function stage(game: Game, copperWorks?: CopperWorks) {
     }
   }
   for (const rail of course.rails) railArt(g, rail)
-  function finish() {
-    batch(g, 'course')
-    const lights = extra ? gantryLights(root) : undefined
-    function cull(frustum: T.Frustum) {
-      lights?.(frustum)
-      for (const [i, lift] of lifts.entries()) {
-        lift.updateMatrix()
-        lift.visible = frustum.intersectsBox(boxAt.copy(bounds[i]).applyMatrix4(lift.matrix))
-      }
-    }
-    return {
-      root,
-      motors: level === 'rubin' || level === 'maxwell' ? accelerators(root, course.rails) : undefined,
-      barriers,
-      crane,
-      stars,
-      lifts,
-      initial,
-      scenery: g,
-      breakawayDeck,
-      cull: lights || lifts.length ? cull : undefined,
-    }
-  }
-  if (extra || level === 'rubin' || course.pulses) {
-    if (level === 'tesla' && copperWorks) copperDistrict(g, game, copperWorks)
-    else if (course.pulses) pulseCity(g, level, length, neon)
-    else if (level === 'rubin') skyline(g, length, neon, course.rails)
-    else skyway(game, g, root, neon, gold)
-    return finish()
-  }
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < length / 6; i++) {
-      const z = i * 6 - 7
-      if (intakeAt(level, sign, z, 3)) continue
-      const x = sign * (24 + 2 * Math.sin(i * 7)),
-        top =
-          (volta ? 4 : ampere ? 12 : 19) +
-          z * (volta ? 0.095 : ampere ? 0.055 : 0.16) +
-          6 * Math.sin(i * 23 + sign)
-      box(g, towers, 10, top + 18, 5.75, sign * 32, (top - 18) / 2, -z)
-      for (let j = 0; j < 10; j++) {
-        box(g, steel, 10.3, 0.13, 5.8, sign * 32, top - 2 * j, -z)
-        box(g, j % 4 ? low : lit, 0.14, 0.12, 2.1, sign * 26.8, top - 2 * j - 1, -z)
-      }
-      if (volta) {
-        // Leave the outer wall and the chase camera clear through the apex.
-        if (halfpipe.edge(sign, z, 11) + 4 > Math.abs(x)) continue
-        // Copper windings sit on a forest of porcelain insulators.
-        drum(g, paint, 2.68, top + 17, 0, 24).position.set(x, (top - 17) / 2, -z)
-        for (let j = 0; j < 7; j++)
-          drum(g, j % 3 ? copper : low, 2.84, 0.26, 0, 24).position.set(x, top - 0.7 * j, -z)
-        // Long porcelain cores are jacketed in staggered broad copper taps.
-        const first = top - 8 - (i % 3) * 1.7
-        for (let band = first; band > -14; band -= 10.8) {
-          drum(g, steel, 2.77, 0.92, 0, 16).position.set(x, band, -z)
-          drum(g, copper, 2.83, 0.24, 0, 16).position.set(x, band + 0.16, -z)
-          drum(g, low, 2.82, 0.096, 0, 16).position.set(x, band - 0.21, -z)
+  if (carriers && ampere) foundry(g, root, carriers, game)
+  if (level === 'tesla' && copperWorks) copperDistrict(g, game, copperWorks)
+  fittings(g, game)
+  if (extra) skyway(game, g, root, neon, gold)
+  if (volta || ampere || level === 'blackwell') {
+    for (let i = 0; i < 5; i++) {
+      const z = 24 + i * 38,
+        y = z * (volta ? 0.095 : ampere ? 0.05 : 0.16)
+      if (!ampere && !intakeAt(level, 1, z) && !intakeAt(level, -1, z)) {
+        const radius = volta ? 22 : 18
+        for (let j = 0; j < 5; j++) {
+          const ring = hoop(
+            g,
+            j === 0 ? low : j === 4 ? accent : volta ? copper : paint,
+            radius + 0.3 * j,
+            0.17,
+            0,
+            false,
+          )
+          ring.position.set(0, y, -z - j * 0.52)
         }
-        for (const lane of [-1, 1]) {
-          const tx = x - sign * 2.52
-          box(g, steel, 0.31, top + 11, 0.36, tx, (top - 21) / 2, -z + lane * 0.76)
-          box(g, copper, 0.12, top + 11, 0.17, tx - sign * 0.17, (top - 21) / 2, -z + lane * 0.76)
-        }
-        drum(g, steel, 1.9, 1, 0, 24).position.set(x, top + 0.5, -z)
-        drum(g, accent, 0.54, 1.36, 0, 24).position.set(x, top + 1.6, -z)
-        if (i % 3 === 0) halo(g, course.color, 8, 0.2, x, top + 0.6, -z)
-      } else if (ampere) {
-        // Coolant manifolds, fins and the two memory banks.
-        box(g, paint, 6, top + 16, 5.1, x, (top - 16) / 2, -z)
-        for (let j = 0; j < 12; j++) {
-          box(g, j % 4 === 0 ? copper : steel, 6.6, 0.47, 5.3, x, top - 1.9 * j, -z)
-          box(g, j % 3 ? low : accent, 0.12, 0.17, 3.8, x - sign * 3.1, top - 1.9 * j - 0.57, -z)
-        }
-        if (i % 2 === 0) {
-          const pipe = drum(g, copper, 0.75, top + 15, 0, 16)
-          pipe.position.set(x - sign * 4.9, (top - 17) / 2, -z)
-          for (let n = 0; n < 5; n++)
-            drum(g, low, 0.84, 0.17, 0, 16).position.set(pipe.position.x, top - 3 - n * 3.5, -z)
-        }
-      } else {
-        // Blackwell's memory stacks follow the road. Break the long walls
-        // into recessed service bays with contacts, handles and status lamps.
-        const deck = course.terrain.reduce((a, b) => (Math.abs(a.z - z) < Math.abs(b.z - z) ? a : b))
-        const cap = deck.y + 6 + 4 * Math.sin(i * 0.68)
-        const tx = x - 2.52 * sign
-        box(g, towers, 5, cap + 20, 5.75, x, (cap - 20) / 2, -z)
-        for (let j = 0; j < 4; j++) {
-          const y = cap - 3 - j * 6.4
-          box(g, steel, 0.48, 6.12, 5.46, tx, y, -z)
-          box(g, black, 0.65, 4.7, 4.54, tx, y, -z)
-          for (const d of [-1, 1]) {
-            box(g, copper, 0.87, 0.42, 3.25, tx, y + d * 1.83, -z)
-            box(g, lit, 0.78, 0.28, 1.9, tx, y + d * 1.11, -z + 0.62)
-          }
-          box(g, paint, 0.94, 2.68, 0.78, tx, y, -z - 1.42)
+        for (let j = 0; j < 32; j++) {
+          const a = (tau * j) / 32
+          box(
+            g,
+            j % 4 ? paint : lit,
+            1.9,
+            0.85,
+            2.65,
+            (radius + 1) * Math.sin(a),
+            y + (radius + 1) * Math.cos(a),
+            -z - 1,
+          ).rotation.z = -a
         }
       }
+      if (ampere) add(root, new T.PointLight(0xff5d1b, 730, 40), i % 2 === 0 ? -8 : 10, y + 1, -z)
+      else add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
     }
   }
-  // Large silhouettes frame the route and distinguish each channel at a distance.
-  for (let i = 0; i < 5; i++) {
-    const z = 24 + i * 38,
-      y = z * (volta ? 0.095 : ampere ? 0.05 : 0.16)
-    if (!ampere && !intakeAt(level, 1, z) && !intakeAt(level, -1, z)) {
-      const radius = volta ? 22 : 18
-      for (let j = 0; j < 5; j++) {
-        const ring = hoop(
-          g,
-          j === 0 ? low : j === 4 ? accent : volta ? copper : paint,
-          radius + 0.3 * j,
-          0.17,
-          0,
-          false,
-        )
-        ring.position.set(0, y, -z - j * 0.52)
-      }
-      for (let j = 0; j < 32; j++) {
-        const a = (tau * j) / 32
-        box(
-          g,
-          j % 4 ? paint : lit,
-          1.9,
-          0.85,
-          2.65,
-          (radius + 1) * Math.sin(a),
-          y + (radius + 1) * Math.cos(a),
-          -z - 1,
-        ).rotation.z = -a
-      }
+  batch(g, 'course')
+  const lights = extra ? gantryLights(root) : undefined
+  function cull(frustum: T.Frustum) {
+    lights?.(frustum)
+    for (const [i, lift] of lifts.entries()) {
+      lift.updateMatrix()
+      lift.visible = frustum.intersectsBox(boxAt.copy(bounds[i]).applyMatrix4(lift.matrix))
     }
-    add(root, new T.PointLight(course.color, 420, 39), 0, y + 9, -z)
   }
-  return finish()
+  return {
+    root,
+    folds,
+    gauges: level === 'fermi' || level === 'pascal' ? liftGauges(root, level, initial) : undefined,
+    transfers: carriers && (ampere || level === 'maxwell') ? transfers(root, game, initial) : undefined,
+    motors: level === 'rubin' || level === 'maxwell' ? accelerators(root, course.rails) : undefined,
+    barriers,
+    crane,
+    stars,
+    lifts,
+    initial,
+    scenery: g,
+    breakawayDeck,
+    cull: lights || lifts.length ? cull : undefined,
+  }
 }

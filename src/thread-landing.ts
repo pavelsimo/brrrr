@@ -1,6 +1,6 @@
 import { MathUtils } from 'three'
 import { liftApronDepth } from './arena.ts'
-import { gravity, HZ, type Point, type Surface } from './course.ts'
+import { on, gravity, HZ, type Point, type Surface } from './course.ts'
 import { solid } from './machinery.ts'
 import type { follower } from './motion.ts'
 import type { Game } from './sim.ts'
@@ -95,14 +95,11 @@ export class ThreadLandings {
     let y = -Infinity
     for (const s of this.tops) {
       if (s.y <= y) continue
-      const dx = x - s.x,
-        dz = z - s.z
-      if (s.w ? Math.abs(dx) <= s.w * 0.5 && Math.abs(dz) <= s.d! * 0.5 : dx * dx + dz * dz <= s.r * s.r)
-        y = s.y
+      if (on({ x, y: s.y, z }, s, 0)) y = s.y
     }
     const ramp = under(this.slides, z, x)
     if (ramp) {
-      const floor = section(ramp, z)
+      const floor = section(ramp, z, x)
       // On a steep slide the rear rank is still up the hill from 07.
       if ((ramp.id === this.ground || floor.y <= this.ceiling) && Math.abs(x - floor.x) < ramp.width * 0.5)
         y = Math.max(y, floor.y)

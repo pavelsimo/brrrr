@@ -1,3 +1,4 @@
+import { spanAt } from './contours.ts'
 import { arenaPoint } from './arena.ts'
 import { attacks } from './chase.ts'
 import { blockerCenter, blockerY } from './hazards.ts'
@@ -91,7 +92,19 @@ function spot(g: Game): Spot | undefined {
       for (const z of s.w ? [ahead, ahead + 3, ahead - 3, p.z + 4, p.z, from, to] : [s.z]) {
         if (z < from || z > to || z - p.z > 18 || (!here && z < p.z + 2)) continue
         // Keep the animated outer hoop inside both edges, even on short steps.
-        const radius = Math.min(rescueRadius, half - Math.abs(x - s.x), depth - Math.abs(z - s.z))
+        let radius = Math.min(rescueRadius, half - Math.abs(x - s.x), depth - Math.abs(z - s.z))
+        if (s.contour) {
+          // A flared or tapering deck can be narrower at the far side of the hoop.
+          while (
+            radius > 0.45 &&
+            ![-1, -0.5, 0, 0.5, 1].every((t) => {
+              const row = spanAt(s, z + radius * t)
+              return Math.abs(x - row.x) + radius * Math.sqrt(1 - t * t) <= row.w / 2
+            })
+          )
+            radius *= 0.8
+          if (radius <= 0.45) continue
+        }
         const q = { x, y: s.y, z, radius }
         if (!clear(g, q)) continue
         const short = dist(p, q) < reach + 0.4

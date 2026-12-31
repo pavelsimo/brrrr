@@ -1,3 +1,4 @@
+import { finishLight } from './frame.ts'
 import { arenaRadius } from './arena.ts'
 import { pipeKey } from './arena-relief.ts'
 import type { Boss } from './boss.ts'
@@ -69,7 +70,7 @@ type Motor = (time: number, kick: number, power: number, boss: Boss, reduced: bo
 
 // All silhouettes sit behind the playable circle, facing inward.
 export function scenery(arena: T.Group, game: Game, relay: T.Mesh) {
-  const color = game.course.color
+  const color = finishLight(game)
   const accent = accents[game.level]
   const lead = bright(color, 0.37)
   const secondary = bright(accent, 0.24)
@@ -242,20 +243,35 @@ export function scenery(arena: T.Group, game: Game, relay: T.Mesh) {
         break
       }
       case 'maxwell': {
-        box(base, black, 8.35, 12.7, 1.71, 0, 0, -0.76)
-        for (let j = 0; j < 6; j++) {
-          const x = (j - 2.5) * 1.13
-          box(base, copper, 0.98, 9, 0.7, x, 0.25, 0.32)
-          box(motor, j % 2 ? lead : secondary, 0.72, 8, 0.15, x, 0.25, 0.79)
+        // The radiator opens onto a spinning impeller. Water pressure
+        // peaks as Riptide releases a wave or enters a charge.
+        box(base, black, 8.35, 12.7, 1.71, 0, 0, -0.76, 0.49)
+        for (let j = 0; j < 18; j++) box(base, steel, 7.64, 0.18, 0.55, 0, -5.7 + 0.66 * j, 0.17)
+        for (const x of [-3.88, 3.88]) {
+          drum(base, paint, 0.8, 11, 0, 20).position.set(x, 0, 0.81)
+          drum(base, secondary, 0.64, 9, 0, 20).position.set(x, 0, 1.17)
+          for (const y of [-4.5, -3.9, 3.9, 4.5]) {
+            drum(base, steel, 0.94, 0.46, 0, 20).position.set(x, y, 1.04)
+            hoop(base, lead, 0.93, 0.055).position.set(x, y, 1.04)
+          }
         }
-        for (let j = 0; j < 8; j++)
-          box(base, steel, 7.53, 0.39, 0.73, 0, -3.38 + j * 1.07, 1.02).rotation.x = 0.4
-        for (const x of [-3.89, 3.89]) {
-          box(base, copper, 1.2, 11, 1.8, x, 0.1, 0.4)
-          box(base, black, 0.38, 10, 0.42, x, 0.1, 1.2)
+        hub(base, black, 3.7, 1.1, 0.66, 36)
+        rim(base, paint, 3.51, 0.27, 1.16)
+        rim(base, lead, 3.21, 0.09, 1.42)
+        rim(base, secondary, 2.96, 0.053, 1.48)
+        hub(motor, steel, 1.01, 0.67, 1.53)
+        hub(motor, black, 0.76, 0.71, 1.56)
+        rim(motor, secondary, 0.67, 0.085, 1.92)
+        for (let i = 0; i < 11; i++) {
+          const a = (tau * i) / 11
+          box(motor, paint, 0.69, 2.01, 0.26, 1.88 * Math.sin(a), 1.88 * Math.cos(a), 1.39, 0.09).rotation.z =
+            0.43 - a
+          box(motor, lead, 0.088, 1.65, 0.16, 1.88 * Math.sin(a), 1.88 * Math.cos(a), 1.54).rotation.z =
+            0.43 - a
         }
-        motors.push((t, k, power) => {
-          motor.scale.y = 0.74 + 0.08 * Math.sin(t * 1.72) + 0.17 * power + 0.1 * k
+        motors.push((t, k, power, b, still) => {
+          motor.rotation.z = s * (t * 1.43 + (still ? 0 : k * 0.21 + 0.4 * power))
+          motor.position.z = still ? 0 : 0.18 * b.charge
         })
         break
       }

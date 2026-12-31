@@ -291,7 +291,7 @@ export class Touchdown {
       for (let col = 0; col <= cols; col++, i++) {
         const x = width * ((2 * col) / cols - 1)
         const dx = center + x - origin.x
-        const y = bank ? track.floor(z - track.start, x) : slice!.y
+        const y = bank ? track.floor(z - track.start, x) : section(track, z, center + x).y
         attributes.position.setXYZ(i, cos * dx - sin * dz, y + 0.08 - origin.y, sin * dx + cos * dz)
         attributes.uv.setXY(i, x, z - (start + end) / 2)
       }

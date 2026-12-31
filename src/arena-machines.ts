@@ -157,7 +157,7 @@ export function machineRig(
       wrist: contact(wing),
       ankle: contact(foot),
       drop: wreck(fx, guard, s, coil, bull),
-      wire: rotor ? undefined : arc(fx, coil ? 0x54faff : 0xff8234),
+      wire: rotor ? undefined : arc(fx, coil ? 0x54faff : 0x33caff),
     }
   })
   const blend = followThrough([core, head, ...wings])
@@ -202,7 +202,7 @@ export function machineRig(
     let charging = false
     let step = 0
     if (bull) {
-      // A low bellow, then the shoulders and horns deliver the firewall.
+      // A low bellow, then the shoulders and horns drive the coolant wave.
       const lean = b.beamAxis === 'x' ? -b.beamDirection : 1
       const curl = Math.max(load, still ? 0 : pulse(t, 1, beamStart - 18, beamStart - 12, beamStart + 3))
       const ram = Math.max(

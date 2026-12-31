@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { roundedBox } from './batch.ts'
+import type { Game } from './sim.ts'
 import type { Sky } from './atmosphere.ts'
 import { grating, machineLight } from './grating.ts'
 import { shaftLights } from './turbines.ts'
@@ -19,8 +20,11 @@ const alarm = new T.Color()
 const blue = new T.Color(0x20dcff)
 const fold = { value: 0 }
 const deckSun = { value: new T.Vector4() }
-export function deckTime(flow: number, sky: Sky, tight: number) {
-  fold.value = tight
+const dial = { value: 0 }
+const dials: Partial<Record<Game['level'], number>> = { hopper: 1, volta: 2, fermi: 3, blackwell: 4 }
+export function deckTime(flow: number, sky: Sky, game: Game) {
+  fold.value = game.tight
+  dial.value = dials[game.level] ?? 0
   clock.value = flow
   const { r, g, b } = sky.radiance.value
   const power = 0.38 + 0.62 * sky.weather.value.w
@@ -177,6 +181,7 @@ enamel.onBeforeCompile = (shader, renderer) => {
   localLights(shader, renderer)
   shader.uniforms.current = clock
   shader.uniforms.fold = fold
+  shader.uniforms.dial = dial
   deckReflections(shader)
   const panel = 'varying vec4 vPlate; varying vec3 vInk, vDeck; varying vec2 vTrim;\n'
   shader.vertexShader =
@@ -197,9 +202,7 @@ enamel.onBeforeCompile = (shader, renderer) => {
     panel +
     `
       uniform float current;
-      #ifdef COPPER_DECK
-      uniform float fold;
-      #endif
+      uniform float fold, dial;
       float band(float d, float width, float aa){
         return 1. - smoothstep(max(0.,width-aa), width+aa, abs(d));
       }
@@ -262,6 +265,38 @@ enamel.onBeforeCompile = (shader, renderer) => {
       float polish = .21*grain+.41*streak+.17*patina;
       float satin = mix(shade,serial,.45);
       vec3 body = mix(vec3(.016,.043,.082),vec3(.096,.144,.202),satin*satin);
+      #ifdef HAULER
+      // The load carries a painted chip, with a quiet centre and exposed
+      // copper contacts along the rim of the package.
+      body = diffuse * (.64+.47*satin);
+      #ifdef WATER_BLOCK
+        // Acrylic lid over paired milled channels, with a bank of exposed
+        // copper microfins either side of the direction marker.
+        vec2 ap = abs(p);
+        vec2 boxEdge = ap - halfSize + vec2(2.42,1.88);
+        float arc=length(max(boxEdge,0.))+min(0.,max(boxEdge.x,boxEdge.y));
+        float conduit = arc-.52;
+        float bed=band(conduit,.49,aa)*middle;
+        float seal=band(abs(conduit)-.306,.041,aa);
+        float split=band(conduit,.053,aa);
+        float trench = bed*band(conduit,.259,aa)*(1.-split);
+        float fin=band(arc+.21,.225,aa)*smoothstep(1.34,2.38,ap.y);
+        float rake=band(fract(p.x*6.)-.5,.34,aa*6.);
+        body=mix(body,vec3(.32,.107,.038)*(.13+.81*rake),fin);
+        body=mix(body,vec3(.008,.025,.048),bed);
+        body+=vec3(.14,.21,.23)*seal;
+        body+=vec3(.09,.072,.054)*split;
+        float run = atan(p.y,p.x)*6.+current*.35;
+        float pulse = pow(.5+.5*cos(run),5.);
+        totalEmissiveRadiance+=vec3(.001,.42,.76)*(trench*(.25+.64*pulse)+.037*bed);
+        vec2 notch=vec2(halfSize.x-2.34,halfSize.y-1.81);
+        float lengthToPort=length(ap-notch);
+        float sealCap=band(lengthToPort,.46,aa);
+        body=mix(body,vec3(.018,.035,.057),sealCap);
+        body+=vec3(.61,.38,.147)*band(lengthToPort-.35,.042,aa);
+        totalEmissiveRadiance+=vec3(.044,.69,1.2)*band(lengthToPort-.21,.046,aa);
+      #endif
+      #endif
       #ifdef COPPER_DECK
       body = mix(vec3(.16,.034,.021),vec3(.57,.154,.049),satin);
       #endif
@@ -343,6 +378,11 @@ enamel.onBeforeCompile = (shader, renderer) => {
       #ifdef COPPER_DECK
       alloy = mix(vec3(.017,.077,.089),vec3(.056,.178,.192),serial);
       #endif
+      #ifdef HAULER
+        alloy=vec3(.063,.093,.132);
+        float contact = band(fract(along*1.72)-.5,.27,aa*1.72)*band(flank-.85,.063,aa);
+        alloy += vec3(.88,.47,.13)*contact;
+      #endif
       vec3 metalTrim = alloy*(.97+.19*polish+.07*vInk);
       metalTrim *= 1.-.85*channel;
       metalTrim *= 1.-.88*channel*grille*fine;
@@ -374,6 +414,36 @@ enamel.onBeforeCompile = (shader, renderer) => {
           + vec3(.94,.44,.10)*rails*middle*contour*(.26+.48*pulse);
       }
       #endif
+      // Etch the inboard part of the annulus only. Direction marks,
+      // gold spring targets and the playable rim remain unobstructed.
+      if(disc && dial>.5 && halfSize.x>2.6 && contour>.98){
+        float a=atan(p.y,p.x+.00001);
+        float r=length(p);
+        float fibre=band(rim-1.30,.42,aa);
+        float wire=band(rim-1.,.026,aa);
+        vec3 glow=vInk;
+        float charge=.45;
+        if(dial<1.5){
+          float major=band(sin(6.*a)*r/6.,.074,aa);
+          float tick=band(sin(30.*a)*r/30.,.021,aa);
+          wire+=fibre*(major+tick*step(rim,1.24)*fine);
+          charge+=pow(max(.0,cos(a+current*.051)),6.);
+        }else if(dial<2.5){
+          float coil=fract(3.2*rim+a*.159155)-.5;
+          wire+=fibre*band(coil,.24,aa*3.2);
+          glow=mix(vec3(.94,.31,.06),vec3(.16,.97,.74),fold);
+          charge+=fold*(.52+.46*cos(4.*a+current*.43));
+        }else if(dial<3.5){
+          float meter=.31+.23*cos(floor(a*12.)*7.9+current*.41);
+          wire+=band(fract(a*12.)-.5,.29,aa*3.)*fibre*step(rim,1.06+meter);
+        }else{
+          wire+=band(rim-1.43+.22*sin(2.*a),.04,aa);
+          charge+=pow(max(.0,cos(2.*a+current*.13)),16.);
+        }
+        wire=clamp(wire,0.,1.)*(1.-armor);
+        body*=1.-.78*wire;
+        totalEmissiveRadiance+=glow*wire*charge*.8;
+      }
       body = mix(body,metalTrim,armor);
       body *= 1.-.91*boundary;
 
@@ -427,6 +497,9 @@ enamel.onBeforeCompile = (shader, renderer) => {
         `
       #include <normal_fragment_maps>
       vec2 bump = bevelDir*chamfer*.34+vec2(grain*.041,polish*.095);
+      #ifdef WATER_BLOCK
+      bump+=.24*sign(conduit)*seal*sign(p)*step(boxEdge.yx,boxEdge);
+      #endif
       bump += normalize(abs(gap-.28)+.001)*bolt*.32*sign(q);
       bump -= inward*sign(p)*band(face+.14,.072,aa)*.35;
       bump.x -= sign(p.x)*sign(flank-.55)*band(abs(flank-.55)-.22,.056,aa)*armor*(1.-cap)*.38;
@@ -473,9 +546,19 @@ enamel.onBeforeCompile = (shader, renderer) => {
       )
 }
 
-const copperEnamel = metal(0xdc7035, 0.52, 0.31)
-copperEnamel.defines = { ...copperEnamel.defines, COPPER_DECK: 1 }
-copperEnamel.onBeforeCompile = enamel.onBeforeCompile
+function paintedFace(color: number, defines: Record<string, number>) {
+  const mat = metal(color, 0.52, 0.31)
+  mat.defines = { ...mat.defines, ...defines }
+  mat.onBeforeCompile = enamel.onBeforeCompile
+  return mat
+}
+
+const finishes = {
+  copper: paintedFace(0xdc7035, { COPPER_DECK: 1 }),
+  casting: paintedFace(0xff7627, { HAULER: 1 }),
+  waterBlock: paintedFace(0x332f3b, { HAULER: 1, WATER_BLOCK: 1 }),
+}
+export type Finish = keyof typeof finishes
 
 // Sweep a short rolled edge around a rounded rectangle. The flat face and
 // the radii share vertices, so grazing highlights travel around the corners.
@@ -547,10 +630,10 @@ export function deckFace(
   id = 'runway',
   disc = false,
   grate = 0,
-  copper = false,
+  paint?: Finish,
 ) {
   const geo = deckBlank(w, d, 'lid', disc)
-  const surface = new T.Mesh(geo, copper ? copperEnamel : enamel)
+  const surface = new T.Mesh(geo, paint ? finishes[paint] : enamel)
   surface.position.set(x, y, z)
   group.add(surface)
   // Local coordinates and a stable finish travel with each moving platform.
@@ -558,7 +641,7 @@ export function deckFace(
   for (const c of id) serial = (serial * 31 + c.charCodeAt(0) * 137) % 509
   // Reserve two units per grate so interpolating the finish can never select another layout.
   // A block of 32 covers all ten grate patterns, including the solid lid.
-  const route = copper ? ['buffer', 'byte', 'runout'].indexOf(id) + 1 : 0
+  const route = paint === 'copper' ? ['buffer', 'byte', 'runout'].indexOf(id) + 1 : 0
   finishPlate(geo, disc ? -w : w, d, rim.color, 32 * route + 2 * grate + serial / 509)
 }
 
@@ -783,4 +866,27 @@ export function housing(
     local.setXYZW(i, front ? p.getX(i) : p.getZ(i), h * 0.5 - p.getY(i), front ? w : d, grate ? -grate : h)
   }
   geo.setAttribute('plate', local)
+}
+
+// A swept landing uses the same brushed metal, recesses, shadowing and
+// reflections as flat lids. Give each scanline its own local half-width.
+export function sweptFinish(paint?: Finish) {
+  return paint ? finishes[paint] : enamel
+}
+export function sweptPlate(
+  geo: T.BufferGeometry,
+  d: number,
+  tint: T.Color,
+  rows: { x: number; w: number }[],
+  cols: number,
+  z: number,
+  id: string,
+) {
+  const route = ['buffer', 'byte', 'runout'].indexOf(id) + 1
+  finishPlate(geo, 1, d, tint, route * 32)
+  const { plate, position } = geo.attributes
+  for (let i = 0; i < position.count; i++) {
+    const row = rows[Math.floor(i / (cols + 1))]
+    plate.setXYZW(i, position.getX(i) - row.x, position.getZ(i) + z, row.w / 2, d / 2)
+  }
 }

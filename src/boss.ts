@@ -64,7 +64,7 @@ const guardians = {
     opening: 'Grab the Thread Block',
     hp: 3,
     sides: 4,
-    tip: 'Grab the pink Thread Block. Run into both fists at speed, then ram the visor. The power returns if it expires.',
+    tip: 'Grab the pink Thread Block or parry a hammer blow to forge one. Ram both fists, then the visor.',
   },
   blackwell: {
     name: 'Blackout',
@@ -81,11 +81,11 @@ const guardians = {
     tip: 'Gather and skate through blue crystals to clear guards. Dodge Icefall or tap Gather when the circle turns amber.',
   },
   maxwell: {
-    name: 'Overheat',
-    opening: 'Jump the firewall',
+    name: 'Riptide',
+    opening: 'Jump the coolant surge',
     hp: 4,
     sides: 7,
-    tip: 'Jump the firewalls or tap Gather as a side vent erupts to send the flames back.',
+    tip: 'Jump the waves or tap Gather as a vent erupts. When two waves meet, Warp Pop inside the center valve.',
   },
   pascal: {
     name: 'Stack Overflow',
@@ -125,6 +125,7 @@ export const eyeHeight = 1.75
 export const eyeClose = 324
 const hoopDepth = 0.65
 const hoopZ = (t: number) => 7 - Math.max(0, t - 90) * 0.1
+export const valveRadius = 2.45
 export const beamStart = 54
 const beamTravel = 2 * (arenaRadius + 1)
 const beamEdge = 0.55
@@ -390,6 +391,9 @@ export class Boss {
       if (danger && this.deflecting) {
         shot.parried = true
         this.parry(g)
+        // The hammer stamps a new block around an unarmoured runner.
+        // hazard() excludes anyone already wearing a block.
+        if (this.level === 'ampere') g.encounters.activate(g, 'mega')
       } else if (danger && y < shot.height) this.hurt(g)
       else if (shot.inside && this.age - this.lastEvade > 36 && this.age - this.lastDamage > 36) {
         this.lastEvade = this.age
@@ -600,6 +604,21 @@ export class Boss {
   get crossfire() {
     return this.level === 'maxwell' && this.hits >= 2
   }
+  // Both wave fronts are the same distance from the center. A charged
+  // release on the valve can reverse the pair just before they meet.
+  get valveOpen() {
+    return (
+      this.crossfire &&
+      this.act !== 2 &&
+      !this.crossed &&
+      !this.defeated &&
+      !this.switching &&
+      !this.resting &&
+      this.phase >= beamStart &&
+      this.front * this.beamDirection >= -6 &&
+      this.front * this.beamDirection <= 0
+    )
+  }
   get beamAxis() {
     return this.level === 'maxwell' && this.hits % 2 === 1 ? 'x' : 'z'
   }
@@ -724,7 +743,15 @@ export class Boss {
     const x = g.p.x - c.x
     const z = g.p.z - c.z
     const far = Math.hypot(x, z)
-    if (far <= arenaRadius || far > arenaRadius + 1 || (z > 0 && Math.abs(x) < 7.4)) return
+    // Funnel across the two-metre apron without slowing a straight run.
+    // The opening in the circular rim stays the same on every course.
+    if (z > 0 && Math.abs(x) < 7.4) {
+      const width = g.course.exitRadius
+      const limit = 7.4 + (width - 7.4) * clamp((z - 14) / 2)
+      if (Math.abs(x) > limit) g.p.x = c.x + Math.sign(x) * limit
+      return
+    }
+    if (far <= arenaRadius || far > arenaRadius + 1) return
     g.p.x = c.x + (x * arenaRadius) / far
     g.p.z = c.z + (z * arenaRadius) / far
   }
@@ -1014,6 +1041,10 @@ export class Boss {
           if (t === reflected.land + 34) this.strike(g, 0, 6, 4)
           break
         }
+        if (this.valveOpen && g.warpPopTick === g.tick && g.ground && Math.hypot(x, z) <= valveRadius) {
+          this.strike(g, 0, 0, 0.7)
+          break
+        }
         const pair = this.crossfire
         const side = this.beamAxis === 'x'
         const first = !(this.crossed & 1) && Math.abs((side ? x : z) - this.front) < beamEdge
@@ -1189,7 +1220,9 @@ export class Boss {
             ? 'Dodge or wait for amber'
             : this.level === 'maxwell'
               ? 'Tap Gather to return'
-              : 'Dodge or tap Gather',
+              : this.level === 'ampere'
+                ? 'Tap Gather to forge'
+                : 'Dodge or tap Gather',
         1 - (threat.land - t) / 76,
         true,
       )
@@ -1297,7 +1330,7 @@ export class Boss {
       case 'maxwell':
       case 'pascal': {
         if (this.level === 'maxwell' && this.act !== 3 && this.volley.some((shot) => shot.parried))
-          return hint('Flare returned', 'Counterattack!', 1)
+          return hint('Jet reversed', 'Counterattack!', 1)
         if (this.level === 'pascal' && this.contactAge < 30)
           return hint('Direct hit', 'Rebound!', this.contactAge / 30)
         // Give the same time to react to fast and slow walls, including
@@ -1316,7 +1349,28 @@ export class Boss {
             ? Infinity
             : contact(axis === 'x' ? 'z' : 'x', this.crossFront, this.crossDirection),
         )
-        const label = this.crossfire ? (this.crossed ? 'One wall left' : 'Crossfire') : 'Firewall'
+        // A runner who starts charging early can still Pop before the
+        // first front arrives. Keep the jump cue for late arrivals.
+        if (
+          this.crossfire &&
+          !this.crossed &&
+          g.ground &&
+          g.gathering &&
+          Math.hypot(here.x, here.z) <= valveRadius
+        ) {
+          const meeting = beamStart + this.beamDuration / 2
+          if (this.valveOpen && g.coherence.popReady) return hint('Valve open', 'Spread now!', 1, true)
+          if (g.coherence.ticksToPop + 1 < Math.min(left, meeting - t)) {
+            return hint('Pressure rising', 'Hold for the valve', t / meeting)
+          }
+        }
+        const label = this.crossfire
+          ? this.crossed
+            ? 'One wave left'
+            : 'Crosscurrent'
+          : this.level === 'maxwell'
+            ? 'Coolant surge'
+            : 'Low sweep'
         if (left <= jumpWarning && g.ground) {
           const parry =
             this.level === 'maxwell' &&

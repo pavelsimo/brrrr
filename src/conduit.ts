@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { grain } from './deck.ts'
-import { black, copper, steel, tau, mint, ice, amber } from './geometry.ts'
+import { black, copper, steel, tau, mint, ice } from './geometry.ts'
 import { bank, center, edge, openings, radius, type Tunnel } from './tunnel.ts'
 import type { Level } from './levels.ts'
 
@@ -174,7 +174,7 @@ function casing(shell: T.Group, tube: Tunnel, level: Level, bus: T.ShaderMateria
       let dx = 0,
         dy = 0
       if (level === 'maxwell') {
-        // A wide foundry hall with squared shoulders.
+        // The coolant channel has wide, squared shoulders.
         dx = x * section.bay * (0.62 + (0.29 * Math.abs(y)) / radius)
         dy = (y * section.bay * 0.32 * Math.abs(x)) / radius
       } else if (spiral && section.bay) {
@@ -410,7 +410,7 @@ const fragment = `
     float window=pool(R.y-.37,.32)*(.38+.62*sky);
     light+=skylight*(.034+.14*window+.04*skybox);
     if(sleeve==0.)light+=vec3(.023,.099,.094)*fill*bounce;
-    if(sleeve==1.)light+=brass*fill*(.02+.09*pool(x,.81)*(1.-odd));
+    if(sleeve==1.)light+=tint*fill*(.02+.09*pool(x,.81)*(1.-odd));
     if(sleeve==2.)light+=ice*fill*(.046+.08*key);
     float shade=length(shadow.xy/max(.01,shadow.z)*vec2(.79,1.2));
     // The front of each bay catches the next work light. Keep alternate
@@ -515,10 +515,12 @@ const fragment = `
         inset+=brass*holes*filament*bright*ao*(.43+.75*seed);
         inset+=(light+.049*ice)*(.22-.21*holes);
       }else if(sleeve<1.5){
-        // Slanted exhaust louvres and a hot return inside the furnace.
+        // Dyed coolant behind slanted radiator fins, flowing back toward the port.
         float grate=fract((dz-.38*x)*2.7);
         float gap=band(grate-.42,.134,az*2.7);
-        inset+=brass*(.04+1.6*gap)*(.13+.84*pool(pocket.x,.73))*ao*(.58+seed);
+        float eddy=.5+.5*cos(z*2.9+time*8.+sin(7.*pocket.x+time*3.));
+        vec3 water=mix(vec3(.006,.08,.54),tint,eddy);
+        inset+=water*(.08+gap*(.77+.86*eddy))*(.13+.84*pool(pocket.x,.73))*ao*(.58+seed);
         inset+=(light+.08*ice)*.31*smoothstep(.55,1.,grate);
       }else if(sleeve<2.5){
         // Two copper coolant pipes behind a smoked cover, held by
@@ -684,7 +686,7 @@ const fragment = `
 export function conduitMaterial(tube: Tunnel, level: Level) {
   const [sleeve, tint, other] =
     level === 'maxwell'
-      ? [1, amber, 0xffca80]
+      ? [1, 0x25c5ff, 0x998fff]
       : level === 'turing'
         ? [2, ice, 0xe2f3ff]
         : level === 'blackwell'

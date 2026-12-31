@@ -4,7 +4,7 @@ import { parryTicks } from './counterplay.ts'
 import { flywheelView } from './flywheel-view.ts'
 import { gesture } from './guardian-motion.ts'
 import { counterplayArt } from './counterplay-view.ts'
-import { arc, eyeCorrection, eyeSight, firewall, lane, shockwave, target } from './boss-signals.ts'
+import { arc, eyeCorrection, eyeSight, pressureWall, lane, shockwave, target } from './boss-signals.ts'
 import { contactShadow, guardianRig, impact } from './boss-effects.ts'
 import { arrows } from './board.ts'
 import * as T from 'three'
@@ -25,6 +25,7 @@ import {
   tau,
 } from './geometry.ts'
 import {
+  valveRadius,
   socketRadius,
   socketCharge,
   blastTick,
@@ -623,11 +624,11 @@ export function encounterArt(
         const marks = fists.map(() => target(parts, 2.1, mint))
         const head = core.getObjectByName('ampereHead')!
         const shadow = wings.map(() => contactShadow(parts, 4.3, 4.8))
-        const coils = wings.map(() => arc(parts, 0xb064ff))
+        const coils = wings.map(() => arc(parts, 0xff8a0a))
         const socket = new T.Vector3(),
           elbow = new T.Vector3()
         const power = target(parts, 1.65, 0xff67f5)
-        const groundHit = impact(parts, 0xc283ff)
+        const groundHit = impact(parts, 0xff8c1a)
         const muzzle = new T.Vector3(),
           hitSpot = new T.Vector3()
         const discharge = wings.map(() => arc(parts, 0xff882c))
@@ -1118,8 +1119,28 @@ export function encounterArt(
       }
       case 'maxwell':
       case 'pascal': {
-        const wall = firewall(parts)
-        const secondWall = level === 'maxwell' ? firewall(parts) : undefined
+        const wall = pressureWall(parts, level === 'maxwell')
+        const valve = level === 'maxwell' ? add(parts, new T.Group()) : undefined
+        const dial = bright(0x54deff)
+        if (valve) {
+          hoop(valve, black, valveRadius, 0.16)
+          hoop(valve, dial, valveRadius, 0.073, 0.12)
+          for (let i = 0; i < 8; i++) {
+            const angle = (tau * i) / 8
+            box(
+              valve,
+              dial,
+              0.13,
+              0.06,
+              0.47,
+              1.94 * Math.sin(angle),
+              0.07,
+              1.94 * Math.cos(angle),
+            ).rotation.y = angle + 0.41
+          }
+          batch(valve)
+        }
+        const secondWall = level === 'maxwell' ? pressureWall(parts, true) : undefined
         const piston = add(parts, new T.Group())
         const crown = add(piston, new T.Group())
         drum(piston, black, 1.94, 0.27, 0.12, 12)
@@ -1160,11 +1181,28 @@ export function encounterArt(
           const b = g.boss
           const d = b.front,
             side = b.beamAxis === 'x'
-          wall(d, side, b.contactAge >= 0 && !(b.crossed & 1), b.beamDirection, b.phase, time)
+          const reversed = b.volley.some((q) => q.parried)
+          if (valve) {
+            valve.visible =
+              b.crossfire && !b.crossed && !b.resting && !b.switching && !b.defeated && !reversed
+            valve.position.y = b.elevation(0, 0) + 0.1
+            dial.color
+              .setHex(b.valveOpen ? mint : g.coherence.popReady ? gold : 0x47c7ff)
+              .multiplyScalar(b.valveOpen ? 2 : 0.86)
+            valve.scale.y = b.valveOpen ? 2 : 1
+          }
+          wall(
+            d,
+            side,
+            !reversed && b.contactAge >= 0 && !(b.crossed & 1),
+            b.beamDirection,
+            b.phase,
+            reduced ? 0 : time,
+          )
           secondWall?.(
             b.crossFront,
             !side,
-            b.crossfire && b.contactAge >= 0 && !(b.crossed & 2),
+            !reversed && b.crossfire && b.contactAge >= 0 && !(b.crossed & 2),
             b.crossDirection,
             b.phase,
             reduced ? 0 : time,

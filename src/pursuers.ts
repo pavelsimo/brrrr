@@ -90,7 +90,11 @@ function projectile(name: Monster) {
   const shot = new T.Group()
   group.add(floor, shot)
   const light = new T.MeshBasicMaterial({ color: new T.Color(design[name].tint).multiplyScalar(2) })
-  const core = new T.Mesh(name === 'Prismfang' ? diamond : sphere, name === 'Prismfang' ? light : dark)
+  const casing =
+    name === 'Railjaw'
+      ? new T.MeshStandardMaterial({ color: 0x057ad7, emissive: 0x00349a, metalness: 0.33, roughness: 0.16 })
+      : dark
+  const core = new T.Mesh(name === 'Prismfang' ? diamond : sphere, name === 'Prismfang' ? light : casing)
   const hoops = Array.from({ length: 3 }, (_, i) => new T.Mesh(ring, i === 1 ? flare : light))
   shot.add(core, ...hoops)
   if (name === 'Railjaw') {
@@ -144,8 +148,9 @@ function sonicRail() {
         float x=abs(p.x);
         float edge=smoothstep(.88,.96,x);
         float line=step(.93,fract(6.*p.y+travel-.36*x));
+        float prism=step(.88,fract(3.*p.y+travel*.5+.71*x));
         float a=(1.-smoothstep(.48,1.,abs(p.y)))*(.33+.5*edge+.16*line);
-        gl_FragColor=vec4(mix(vec3(.016,.14,.53),vec3(.22,1.44,2.),max(edge,line)),a);
+        gl_FragColor=vec4(mix(vec3(.19,.012,.29)+vec3(1.,.04,.28)*prism,vec3(.22,1.44,2.),max(edge,line)),a);
         #include <colorspace_fragment>
       }`,
     }),
@@ -189,6 +194,16 @@ export class Pursuer {
   }
 
   install({ scene, animations }: GLTF) {
+    if (this.name === 'Railjaw')
+      scene.traverse((node) => {
+        if (!(node instanceof T.Mesh)) return
+        const skin = node.material
+        // Pressure lines follow the mandible through the breach.
+        if (['Induction', 'Furnace', 'Solar'].includes(skin.name)) {
+          skin.color.setHex(0x14caff)
+          skin.emissive.setHex(skin.name === 'Solar' ? 0x0bb9ee : 0x006cc5)
+        } else if (skin.name === 'Vermilion enamel') skin.color.setHex(0x2454b1)
+      })
     this.body.add(scene)
     this.mixer = new T.AnimationMixer(scene)
     this.mixer.clipAction(animations[0]).play()
@@ -310,7 +325,9 @@ export class Pursuer {
         const blast = 1 - smoothstep(d, attack.radius, attack.impact)
         for (const hoop of hoops) hoop.scale.setScalar(live ? (blast * attack.radius) / 0.18 : 1)
         shot.rotation.y = 12 * time
-        light.color.setHex(live ? 0xffffff : design[name].tint).multiplyScalar(2)
+        light.color.setHex(live ? 0x4afaff : design[name].tint).multiplyScalar(2)
+        // The splash crest reaches the marked boundary before contact.
+        hoops[0].position.y = live ? Math.sin(blast * Math.PI) * 2.1 : 0
       } else if (name === 'Pulseclaw') {
         shot.quaternion.setFromUnitVectors(forward, this.aim.sub(this.origin).normalize())
         if (live) shot.rotation.set(-Math.PI / 2, 0, 0)

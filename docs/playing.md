@@ -103,7 +103,7 @@ On Tesla, Fermi and Ada Lovelace, a dotted arc shows where **Jump** will take yo
 The routes borrow three ideas from [Modal’s GPU Glossary](https://modal.com/gpu-glossary). The game takes a few liberties with the hardware.
 
 - **Tesla** turns [memory coalescing](https://modal.com/gpu-glossary/perf/memory-coalescing) into a shortcut. Nearby memory requests can share a transfer. Gather on mint to cross a row in one jump.
-- **Fermi** turns [bank conflicts](https://modal.com/gpu-glossary/perf/bank-conflict) into a musical choice. Different banks can work in parallel. Jump across the first group of moving keys. Later, spread on gold to play the group together or stay gathered and land on each key separately. Play all three keys in a group to wake up to eight threads, once per group.
+- **Fermi** turns [bank conflicts](https://modal.com/gpu-glossary/perf/bank-conflict) into a musical choice. Different banks can work in parallel. Jump across the first group of moving keys. Each key has three lights on either side. Gold marks the current key and mint marks those you’ve played. Later, spread on gold to play the group together or stay gathered and land on each key separately. Play all three keys in a group to wake up to eight threads, once per group.
 - **Ada Lovelace** takes its branching paths from [warp divergence](https://modal.com/gpu-glossary/perf/warp-divergence). Your entire pack follows one branch. Gather for mint on the left or spread for gold on the right. Toggle formation once during the first half of the jump to bend the arc toward the opposite landing. After the twin chutes, jump the red tethers at the ends of the high decks or take the lower route for protection. In the last timed room, tap Gather to send the center turret’s shot back.
 
 ## Gold shields
@@ -193,20 +193,28 @@ Each pair boosts your speed, adds to your chain and wakes or revives up to four 
 
 ## Routes worth trying
 
+### Kepler’s fourth descent
+
+After the third ice chute, look left for a copper ramp with gold arrows. Both paths lead to the same bank before the fifth descent.
+
+- **Ride the wall.** Hold Brake while steering up the right bank. Start turning back left before the crest so you pass above the second patrol and come down in the trough. Release Brake and jump from the gold stripes.
+- **Take the spillway.** Gather as you land, steer left onto the ramp and jump to the first round floe. Angle slightly left to land on the second. Jump toward the Warp Shield on the narrow shelf, then steer right to rejoin the pack.
+
+### Other crossings
+
 | Course | Try this on your next run |
 | --- | --- |
+| Tesla | Gather for the narrow copper bridge, or jump right onto the two outer contacts beside the fan. |
 | Hopper | Run the right bend after 04. Later, take Thread Block through the convoy or weave past three blockers on the left. |
-| Volta | Cut through the gardens. After the fork, turn left for the coil chain or jump right for the shield. Once the lock breaks, steer right to the spring. |
-| Ampere | Chain three speed boosts down the low road. Take the outside rail to bypass the S-bend. |
-| Blackwell | Break both locks on the stairs, then look for the outside terrace near the dome. |
-| Kepler | Take the shield on the right after the first slide. Pick up Kernel Strike on the bank after the second. |
-| Maxwell | Run from the fourth ferry onto the gold spring. Steer left in midair for Thread Block. Later, jump right onto the moving pallet for Warp Boost. |
-| Pascal | Follow the outside springs around the piston stacks. Cut right for Thread Block and steer left onto the anvil. |
-| Turing | Follow the rim around the pulsing pads. Steer around both sweepers on the late descent. |
-| Rubin | After the long drop, grab the shield before takeoff. Leap left to smash the lock. Dodge right, then cut back left for Warp Boost. |
-| Tesla | Gather through the mint hoops. After the Memory Wall, stay gathered inside the mint socket until it fills. |
-| Fermi | Stay gathered and jump onto each moving key. Listen for the chord on the third. |
-| Ada Lovelace | Take both high rails by choosing mint first and gold second. For both low routes, reverse the order. |
+| Volta | After NVLink, jump right across three copper windings. Turn back left on the highest one. |
+| Ampere | Chain three speed boosts down the low road. Watch the second and third carriers cross in opposite directions. |
+| Rubin | Jump right from the ridge to leave the rail. Cross three descending roofs and steer left to rejoin the track. |
+| Fermi | Take the low pedal on the right, or jump onto all three moving keys for the chord. |
+| Maxwell | From the left dock, jump left again onto the two small valves. Gather for the second jump, then cut right to the wide deck. |
+| Pascal | Follow the outside springs around the piston stacks. The blue gauges on a lift turn gold at the top of its stroke. |
+| Turing | Aim for the fixed middle strip when the wings retract. Take the outer rim to bypass the next moving pad. |
+| Blackwell | Take the narrow moving fins or arc right across the three large dishes. The last jump bends left toward the tunnel. |
+| Ada Lovelace | Cut left from the rose landing onto the central facet, then right toward the prism. Choose mint first and gold second for both high rails. |
 
 ## Machines underfoot
 
@@ -253,9 +261,9 @@ On Tesla, the **Memory Wall** fires electric bolts as it tears up the runway. Ye
 
 On Ampere, **Firehawk** burns the deck. Watch for red circles with an exclamation mark. Fireballs land there and leave burning patches. Steer toward the next ring as soon as you clear each row of blocks. When both outside lanes light up, take the middle. A hit slows 07 and costs up to four threads.
 
-On Rubin, a green mechanical wasp called **Stingwing** spits poison that eats through the deck. Green skulls mark where the globs will splash. Dodge the bubbling puddles by following the next ring. When you see two skulls together, hold the lane you’re in. A puddle slows 07 and costs up to four threads.
+On Rubin, **Stingwing** spits green etchant that eats through the copper rails. Green skulls mark where the globs will splash. Dodge the bubbling puddles by following the next ring. When you see two skulls together, hold the lane you’re in. A puddle slows 07 and costs up to four threads.
 
-On Maxwell, **Railjaw** drops magnetic mines onto orange starbursts. A mine lands before it explodes. Stay in the right lane through the first pair of rings to dodge the opening salvo.
+On Maxwell, **Railjaw** drops pressure mines onto orange starbursts. A mine lands before it bursts in a spray of coolant. Stay in the right lane through the first pair of rings to dodge the opening salvo.
 
 On Turing, **Pulseclaw** fires sonic pulses from its tail. A blue target marks the full reach of each expanding shockwave. Steer clear of the outer circle even while the wave is small.
 
@@ -330,10 +338,10 @@ Some guardians mark a single red circle during Signature. Step clear, or wait fo
 | --- | --- | --- |
 | Hopper | Deadlock | Jump straight up as Deadlock dives. Follow the amber arrow toward the cyan eye. When the ring turns mint, hold your direction. If you miss, run onto a gold spring for an automatic stomp. Touching the shell or claws costs two threads. On the second pass, jump the sweep or run into it and tap Gather to flip Deadlock. The last dive lands across the deck, so run for the circle and jump the shockwave on the way to the eye. |
 | Volta | Arc Flash | Move into the blue orb’s path. Gather to catch it and spread before it overloads. In Overdrive, dodge or parry the lightning while lining up the final catch. |
-| Ampere | Surge | Take the pink Thread Block and sprint into each fist. Ram the visor when it drops. In Overdrive, break either fist to expose the visor, then ram it. The surviving fist keeps firing. Grab another Thread Block during the shield if your power expires. |
+| Ampere | Surge | Grab the pink Thread Block or tap Gather when the hammer target turns amber to forge one. Sprint into each fist. Ram the visor when it drops. In Overdrive, break either fist to expose the visor, then ram it. The surviving fist keeps firing. Grab another Thread Block during the shield if your power expires. |
 | Blackwell | Blackout | Lead the crosshair over a gold tower. Run clear when it locks red and let the blast destroy the tower. |
 | Kepler | Frostbite | Gather and skate through blue crystals. Jump red shards or tap Gather at contact to shatter one for a guard. Skate out of the Icefall circle, jump the impact or tap Gather on amber. The second crystal brings an Interrupt and the third brings a Scoreboard. Each pickup clears the guard and its shots. In Overdrive, the Interrupt returns and Icefall speeds up. |
-| Maxwell | Overheat | Jump each firewall just before it reaches you. When two walls cross, clear both. In the first act you can also tap Gather at a vent as it erupts. Jump both walls in Overdrive. |
+| Maxwell | Riptide | Jump the coolant wave just before it reaches you. In the first act you can also tap Gather at a vent as it erupts. When two waves cross, jump both or stand inside the center valve and hold Gather early. Release as the valve turns mint to reverse both waves with a Warp Pop. This also works in Overdrive. |
 | Pascal | Stack Overflow | Run onto the piston and steer toward the high eye. The gold ring turns mint when you’re lined up. Dodge the low sweep on your way to the next piston. |
 | Turing | Race Condition | Track the moth with the floating mint badge through the Warp Shuffle and jump into it once the copies separate. A decoy costs threads. |
 | Rubin | Helix | Steer to bait the hoop, then line up with the marked lane. Jump through the high gold hoops and gather on the ground through the low mint hoop. |
@@ -372,7 +380,7 @@ Open **Run details** for each runner’s dock, threads and time. An orange delay
 07 follows the bends at about twice running speed. Fly through the mint arrows to avoid the orange electrical arcs.
 
 - **Volta** climbs through an open copper cage over one high crest. The whole marked side is safe, so a diagonal can clear a gate.
-- **Maxwell** dives twice through a steel furnace. Aim for the round port. Release the extra direction after picking up a gold packet.
+- **Maxwell** dives twice through a coolant manifold. Aim for the round port. Release the extra direction after picking up a gold packet.
 - **Turing** twists through a corkscrew lined with white panels and copper pipes. The last two gates need diagonal inputs. Hold down and right together, then up and left together.
 
 W and S steer up and down on screen, even when the tunnel twists. A and D steer left and right. Release to center or hold two directions to move diagonally. When the opening lights up and a check mark appears, you’re lined up. Keep steering until the meter fills, then follow the next direction. A shock costs up to four threads. After the last barrier you land at a checkpoint and regain normal controls.
@@ -415,7 +423,7 @@ The names borrow from [Modal’s GPU glossary](https://modal.com/gpu-glossary/de
 5. **Kepler · Glacier run**. Steer around red patrols with A and D on the five slides of the **Shader Pipeline**. They cross in pairs on the last three slides. Brake in tight bends and gather to slip past purple Collectors on the banks. Jump forward from the gold stripes.
 6. **Rubin · Switchback skyline**. Run between the mint stripes to ride the first **PCIe Rail**. Jump left to SM 81 for Thread Block or right to SM 82 for Warp Shield. Jump back to the middle and ride down. Gather for the optional amber lane, jump the gap and clear the patrol. Ride up to the fork, then take the last drop to the narrow platforms. Each rail ends at a checkpoint.
 7. **Fermi · Bank organ**. Jump across the three moving keys. Gather for the two round pins, then spread on the next gold deck. After the amber lane, gather for one more pin. The mint route takes you across three bells. Spread for the final vault.
-8. **Maxwell · Freight frenzy**. Cross ten moving freight platforms. Halfway through, dodge five electrical barriers in NVLink. Watch for patrols riding with you. Take the east dock for Kernel Strike.
+8. **Maxwell · Freight frenzy**. Cross ten moving water blocks. A mint strip marks the shared edge when two blocks line up. Halfway through, dodge five electrical barriers in NVLink. Watch for patrols riding with you. Take the east dock for Kernel Strike.
 9. **Pascal · Skyline lift**. Climb twelve pistons in groups of three. Watch the sliding blocks as you move to the front of each lift, then jump near the top. The wide ledges save your climb.
 10. **Turing · Pulse cascade**. Each of the six **Shader Pipeline** slides ends with a jump to a platform that grows and shrinks. After the third slide, steer through six quick turns in NVLink. Aim for the center and jump again to solid ground. The outline shows each platform’s maximum size.
 11. **Blackwell · Gravity well**. Finish via two different docks to unlock 09. Try the left and right terraces first, then take the narrow center dock while your teammates split up. Cross the moving platforms or take the outer towers. Fly through InfiniBand, then chain two launches to the summit.

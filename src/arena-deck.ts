@@ -1,3 +1,4 @@
+import { finishLight } from './frame.ts'
 import { battleWear } from './arena-wear.ts'
 import { arenaRadius, deckRadius, liftTicks } from './arena.ts'
 import { machineDeck, machining } from './arena-floor.ts'
@@ -165,10 +166,10 @@ const enamel = `
 export const accents = {
   hopper: 0x509cff,
   volta: 0xffc15d,
-  ampere: 0xcc62ff,
+  ampere: 0xff650c,
   blackwell: 0x7962ff,
   kepler: 0xa6c7ff,
-  maxwell: 0xffae33,
+  maxwell: 0x25ffed,
   pascal: 0x41dae2,
   turing: 0x7d80ff,
   tesla: 0x50fce6,
@@ -178,7 +179,7 @@ export const accents = {
 }
 
 export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
-  const color = game.level === 'ada' ? 0xff2444 : game.course.color
+  const color = game.level === 'ada' ? 0xff2444 : finishLight(game)
   const unlocked = new T.Color(mint)
   const trim = bright(color)
   const detail = bright(color, 0.48)
@@ -323,7 +324,7 @@ export function deck(arena: T.Group, game: Game, guardian: T.Vector3) {
         reduced ? 0 : 1 - T.MathUtils.smoothstep(age, 0, 116),
       )
     }
-    uniforms.seconds.value = t
+    uniforms.seconds.value = reduced ? 0 : t
     const damage = b.damage - Number(b.contactAge < 0)
     uniforms.pressure.value = b.active ? (damage / b.pips) * (1 - unlock) : 0
     // Preserve the last crater while Deadlock lifts into its next attack.

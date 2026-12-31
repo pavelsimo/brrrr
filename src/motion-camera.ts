@@ -1,3 +1,4 @@
+import { spanAt } from './contours.ts'
 import {
   MathUtils,
   Quaternion,
@@ -106,7 +107,7 @@ export class ChaseLine {
       const z = p.z + clamp(v.z * 0.64, 5, 13)
       const bend = under(g.course.slides, z, p.x)
       if (mark && !mark.miss) side = lerp(side, mark.x - p.x, 0.32)
-      if (bend) {
+      if (bend && !g.ground.startsWith('spill') && !(bend.bank && p.x < -8 && bend.id === 'slide4')) {
         const next = section(bend, z)
         side = lerp(side, next.x - p.x, 0.74)
         slope = (section(bend, p.z).y - next.y) / (z - p.z)
@@ -120,10 +121,10 @@ export class ChaseLine {
 
 // Local -Z in the render scene runs forward along a slide. Sample both
 // sides of a contact so the mark settles flat on the runout as well.
-export function deckPitch(slides: Slide[] | undefined, z: number, y: number) {
-  const ramp = under(slides, z)
-  if (!ramp || Math.abs(section(ramp, z).y - y) > 0.15) return 0
-  return Math.atan(section(ramp, z + 0.5).y - section(ramp, z - 0.5).y)
+export function deckPitch(slides: Slide[] | undefined, z: number, y: number, x?: number) {
+  const ramp = under(slides, z, x)
+  if (!ramp || Math.abs(section(ramp, z, x).y - y) > 0.15) return 0
+  return Math.atan(section(ramp, z + 0.5, x).y - section(ramp, z - 0.5, x).y)
 }
 
 // On a short jump 07 can dive underneath the next step while the rear
@@ -131,9 +132,11 @@ export function deckPitch(slides: Slide[] | undefined, z: number, y: number) {
 // before its nose reaches the edge, including the sides of round pads.
 export function diveHeight(decks: Surface[], x: number, y: number, z: number, size: number) {
   for (const deck of decks) {
-    const dx = Math.abs(x - deck.x)
     const dz = Math.abs(z + deck.z)
-    const edge = deck.w ? Math.max(dx - deck.w / 2, dz - deck.d! / 2) : Math.hypot(dx, dz) - deck.r
+    if (dz > (deck.d ? deck.d / 2 : deck.r) + 1.9) continue
+    const top = deck.contour ? spanAt(deck, -z) : deck
+    const dx = Math.abs(x - top.x)
+    const edge = top.w ? Math.max(dx - top.w / 2, dz - deck.d! / 2) : Math.hypot(dx, dz) - deck.r
     const clearance = deck.y - 0.94 * size - 0.46
     if (y > clearance && edge < 1.9)
       y = MathUtils.lerp(clearance, y, MathUtils.smoothstep(edge, size * 0.72, 1.9))
@@ -191,17 +194,18 @@ export function fallClearance(
     const dz = Math.abs(MathUtils.lerp(p.z, eye.z, u) + deck.z)
     const half = deck.d ? deck.d / 2 : deck.r
     if (dz > half + 2.4) continue
-    const dx = Math.abs(MathUtils.lerp(p.x, eye.x, u) - deck.x)
-    const edge = deck.w ? Math.max(dx - deck.w / 2, dz - half) : Math.hypot(dx, dz) - deck.r
+    const top = deck.contour ? spanAt(deck, -MathUtils.lerp(p.z, eye.z, u)) : deck
+    const dx = Math.abs(MathUtils.lerp(p.x, eye.x, u) - top.x)
+    const edge = top.w ? Math.max(dx - top.w / 2, dz - half) : Math.hypot(dx, dz) - deck.r
     const cover = (1 - MathUtils.smoothstep(edge, 1, 2.4)) * MathUtils.smoothstep(gap, 0.45, 1.65)
     if (!cover) continue
     // Project the far edge onto the viewing axis so the lens just clears
     // the apron, without cutting the next spring or the trailing ranks.
     const far =
-      (deck.x - eye.x) * forward.x +
+      (top.x - eye.x) * forward.x +
       (deck.y - 1.5 - eye.y) * forward.y -
       (deck.z + eye.z) * forward.z +
-      Math.abs(forward.x) * (deck.w ? deck.w / 2 : deck.r) +
+      Math.abs(forward.x) * (top.w ? top.w / 2 : deck.r) +
       Math.abs(forward.z) * half
     clearance = Math.max(clearance, far * cover)
   }

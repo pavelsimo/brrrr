@@ -1,4 +1,6 @@
-import { screenAt } from './mirage-screens.ts'
+import { finishLight } from './frame.ts'
+import { coolerAt } from './cooling.ts'
+import { screenAt } from './screen-layout.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, copper, cream, drum, hoop, metal, steel, tau } from './geometry.ts'
 import type { Level } from './levels.ts'
@@ -16,7 +18,7 @@ const sockets: Record<Level, [number, number, number]> = {
   kepler: [0x7bc7ed, 7, 13],
   rubin: [0x16865f, 9, 14],
   fermi: [0x166146, 12, 8],
-  maxwell: [0xb44e23, 6, 10],
+  maxwell: [0x155177, 6, 10],
   pascal: [0x913339, 8, 13],
   turing: [0xb32b73, 10, 12],
   blackwell: [0x244485, 4, 16],
@@ -117,6 +119,9 @@ export function boardStations(game: Game) {
     const side = i % 2 ? -1 : 1
     const s = game.course.terrain.reduce((a, b) => (Math.abs(b.z - at) < Math.abs(a.z - at) ? b : a))
     if (intakeAt(level, side, at, 7)) continue
+    // Keep the casting die and the cooling loop clear of motherboard towers.
+    if ((level === 'ampere' && at === 46) || (level === 'maxwell' && (at < 376 || coolerAt(side, at, 7))))
+      continue
     if (level === 'ada' && screenAt(side, at)) continue
     // Allow room for the entire crossing including its alternate paths.
     const edge = game.course.terrain.reduce(
@@ -136,10 +141,10 @@ export function motherboard(g: T.Group, game: Game) {
 }
 
 export function socket(arena: T.Group, game: Game) {
-  const [color, count, height] = sockets[game.level]
+  const [, count, height] = sockets[game.level]
   const g = add(arena, new T.Group())
-  const board = metal(color, 0.46, 0.36),
-    lamp = bright(game.course.color, 0.82)
+  const board = metal(0x142038, 0.56, 0.32),
+    lamp = bright(finishLight(game), 0.88)
   const radius = game.level === 'ada' ? 29 : 21
   for (let i = 0; i < count; i++) {
     const angle = ((i + 0.5) * tau) / count
@@ -154,22 +159,24 @@ export function socket(arena: T.Group, game: Game) {
     // Nothing hangs below the deck on this side. The camera follows 07 onto
     // the lift from there, and rises through it.
     if (z > 2) continue
-    const top = z < -2 && Math.abs(x) - inset > 8 ? h : -1.6
+    const top = z < -2 && Math.abs(x) - inset > 8 ? h * 0.51 : -1.6
     box(g, board, width, top + 14, 2, x, top / 2 - 7, z).rotation.y = angle
     box(g, lamp, width, 0.28, 2.25, x, top, z).rotation.y = angle
-    for (const delta of [-0.35, 0, 0.35]) {
-      box(
-        g,
-        copper,
-        0.58,
-        top + 14,
-        2.32,
-        x + width * delta * Math.cos(angle),
-        top / 2 - 7,
-        z - width * delta * Math.sin(angle),
-      ).rotation.y = angle
+    // Bake the local offsets into the same draw batches as the walls.
+    const rib = (mat: T.Material, w: number, h: number, d: number, u: number, v: number, depth: number) => {
+      const px = x + Math.cos(angle) * u - Math.sin(angle) * depth
+      const pz = z - Math.sin(angle) * u - Math.cos(angle) * depth
+      box(g, mat, w, h, d, px, top + v, pz).rotation.y = angle
+    }
+    for (const s of [-1, 1]) {
+      const u = s * width * 0.435
+      rib(copper, 0.7, top + 14, 0.73, u, -(top + 14) / 2, 1)
+      for (let j = 0; j < 4; j++) rib(steel, 1.01, 0.22, 1.01, u, -0.72 - j * 1.7, 1)
+    }
+    for (let i = 0; i < 10; i++) {
+      rib(i === 1 ? lamp : steel, width * 0.78, 0.15, 0.41, 0, -0.8 - 0.48 * i, 1.04)
     }
   }
-  for (const side of [-1, 1]) component(g, game, side * radius, 1, -14, board, lamp)
+
   batch(g)
 }

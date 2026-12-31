@@ -1,3 +1,4 @@
+import { cityRoutes, finishRoute } from './city-routes.ts'
 import { deckRadius, liftHeight } from './arena.ts'
 import { boarding, swing } from './crane.ts'
 import { memoryShields } from './memory-shield.ts'
@@ -255,6 +256,7 @@ export function extend(level: Level, course: Course) {
     hub('join' + id)
   }
   perform(acts[level][1])
+  cityRoutes(level, terrain, rings)
   // Patrol the valley under the strips. Use the same positions and
   // swept shell collision as regular Dropouts, including jump clears.
   const pipe = new Overclock({ level, course: { terrain } })
@@ -277,6 +279,9 @@ export function extend(level: Level, course: Course) {
     const rail = railLink(start, end, bend, terrain)
     const express = level === 'maxwell' && to === 'spillway'
     if (express) rail.speed = 26
+    // Longer outbound bends have a faster drive so the transfer window stays open.
+    if (level === 'rubin' && from === 'launch') rail.speed = 17.6
+    if (level === 'ada' && from === 'sun') rail.speed = 18.27
     for (const fraction of express ? [0.12, 0.31, 0.5, 0.69, 0.88] : [0.23, 0.5, 0.77]) {
       const p = railAt(rail.path.at(-1)!.s * fraction, rail.path)
       rings.push({ ...p, y: p.y + 1 })
@@ -329,7 +334,12 @@ export function extend(level: Level, course: Course) {
   const elevator = rect('elevator', x, z + 15, y, 18, 16)
   const arena = disc('dome', x, z + 20, y + liftHeight, deckRadius)
   const finish = arena.z + 24
-  terrain.push(elevator, arena, rect('port', x, finish - 2, arena.y, 16, 20))
+  const port = rect('port', x, finish - 2, arena.y, 16, 20)
+  finishRoute(level, port)
+  terrain.push(elevator, arena, port)
+  // Release a straight run from the arena rim only once it fits through
+  // the narrowest part of this connector, including asymmetric bends.
+  const exitRadius = Math.min(...port.contour!.stations.map(([dx, w]) => w / 2 - Math.abs(dx))) - 0.6
   return {
     ...course,
     pulses,
@@ -353,6 +363,7 @@ export function extend(level: Level, course: Course) {
     syncs,
     chases,
     mechs: new Map(terrain.filter((s) => s.mech).map((s) => [s.id, s])),
+    exitRadius,
     finish,
   }
 }

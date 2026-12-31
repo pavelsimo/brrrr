@@ -42,10 +42,14 @@ function puddle() {
           float dial=1.-smoothstep(.026,.026+aa,abs(r-.53-countdown*.34));
           c=mix(mix(dark,lime,max(.65*warning,dial)),vec3(2.,2.48,.98),icon);
         }else{
+          // Acid etches parallel conductors out of the landing.
           float wave=sin(6.*a+2.*clock)*.052+sin(11.*a-5.*clock)*.03;
           float s=r+wave*r;
           float ripple=.5+.5*sin(23.*s-11.*clock);
           c=mix(vec3(.016,.22,.025),lime,.32*ripple+.61*s);
+          float rail=abs(fract(p.x*3.2+.49)-.5);
+          float conductor=1.-smoothstep(.049,.084,rail);
+          c+=conductor*vec3(.44,.8,.39)*smoothstep(.1,.8,cos(p.y*18.-clock*13.));
           c=mix(c,dark,smoothstep(.78,.93,s));
         }
         gl_FragColor=vec4(mix(c,lime,border),fade*(1.-smoothstep(1.-aa,1.,r)));

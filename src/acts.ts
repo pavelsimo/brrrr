@@ -1,3 +1,4 @@
+import { shape } from './contours.ts'
 import { HZ, rect, type Point, type Surface } from './course.ts'
 import { revealTicks, type ChaseSpec } from './chase.ts'
 import type { FoeKind, FoeSpec, SyncSpec } from './foes.ts'
@@ -123,6 +124,115 @@ export function stageAct(
     const q = at(x, (start + end) / 2, y)
     const deck = rect(tag + count++, q.x, q.z, q.y, width, end - start)
     if (mech) deck.mech = mech
+    else if (kind === 'ringRun') {
+      const hand = x < 0 ? -1 : 1
+      shape(deck, [
+        [0, width],
+        [hand * 0.95, width + 1.9],
+        [hand * 1.6, width + 3.2],
+        [0, width],
+      ])
+    } else if (kind === 'socketRun') {
+      shape(deck, [
+        [0, 14],
+        [1.8, 13],
+        [2.5, 12],
+        [0, 10],
+        [-2.2, 12],
+        [0, 14],
+      ])
+    } else if (kind === 'highRail') {
+      // Dual-width shoes preserve the straight section of the rail catch.
+      shape(deck, [
+        [0, width],
+        [s * 1.4, width + 2.8],
+        [0, width],
+      ])
+    } else if (kind === 'coilRun') {
+      shape(deck, [
+        [0, width],
+        [0, width + 2],
+        [0, width + 2.8],
+        [0, width],
+      ])
+    } else if (kind === 'prisms') {
+      shape(
+        deck,
+        [
+          [0, width],
+          [Math.sign(x) * 1.6, width + 2.6],
+          [0, width],
+        ],
+        true,
+      )
+    } else if (
+      kind === 'iceCache' ||
+      (kind === 'predicate' && level !== 'blackwell') ||
+      kind === 'banks' ||
+      kind === 'freight'
+    ) {
+      shape(
+        deck,
+        [
+          [0, width],
+          [0, width + 1.7],
+          [0, width],
+        ],
+        kind === 'predicate',
+      )
+    } else if (kind === 'branch' && start > 8) {
+      // A fattened fighting line bows away from the fast cache landings.
+      const bow = (level === 'turing' ? 2.8 : 2) * Math.sign(q.x)
+      shape(
+        deck,
+        [
+          [0, width],
+          [bow, width + 2 * Math.abs(bow)],
+          [0, width],
+        ],
+        level === 'turing',
+      )
+    } else if (kind === 'ambush' && width === 8) {
+      shape(deck, [
+        [0, width],
+        [Math.sign(x) * 1.5, width + 3],
+        [0, width],
+      ])
+    } else if (kind === 'cage') {
+      // Recesses at the ends leave enemies and the sync gate on flat ground.
+      shape(
+        deck,
+        [
+          [0, 18],
+          [0, 22],
+          [0, 24],
+          [0, 22],
+          [0, 22],
+        ],
+        level === 'ada' || level === 'turing',
+      )
+    } else if (kind === 'roofline' && level !== 'rubin') {
+      shape(
+        deck,
+        [
+          [0, width],
+          [s * 1.7, width + 3.4],
+          [0, width],
+        ],
+        level === 'ada' || level === 'pascal',
+      )
+    } else if (kind === 'registers' && end - start > 14) {
+      const offset = x > 0 || (x === 0 && level === 'hopper') ? 1.2 : -1.2
+      shape(
+        deck,
+        [
+          [0, width],
+          [offset, width + 2.4],
+          [0, width],
+        ],
+        level !== 'hopper',
+      )
+    }
     c.terrain.push(deck)
     return deck
   }
@@ -468,7 +578,7 @@ export function stageAct(
       ring(-5.2, 72, rise)
       for (let i = 0; i < 8; i++) {
         const z = 16.5 + i * 8.2
-        road(5.4 + (i % 2 ? 1.6 : -0.6), z, z + 6, 5, 0.05 * i, { kind: 'cache' })
+        road(5.4 + (i % 2 ? 1.6 : -0.6), z, z + 6, 5, 0.05 * i, { kind: 'cache', ice: level === 'kepler' })
       }
       // Keep the outside trail's tiers, then fill two inside landings.
       for (const i of [1, 3, 5, 7, 2, 4]) ring(i % 2 ? 7 : 4.8, 19.5 + i * 8.2, 0.05 * i)

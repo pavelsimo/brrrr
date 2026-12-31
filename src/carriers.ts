@@ -1,0 +1,173 @@
+import * as T from 'three'
+import { add, batch, black, box, bright, copper, drum, metal, steel } from './geometry.ts'
+import { waterHeight } from './cooling.ts'
+import { slab } from './board.ts'
+import { inlay } from './deck.ts'
+import { mount, overlap, transferLinks } from './moving-decks.ts'
+import type { Surface } from './course.ts'
+import type { Game } from './sim.ts'
+
+const saffron = metal(0xff9b24, 0.35, 0.37)
+const nickel = metal(0x697e94, 0.72, 0.24)
+const coolant = bright(0x18bfff, 1.76)
+const lamp = bright(0xffcc5a, 1.3)
+const running = bright(0x61ffdc, 1.28)
+export function carrier(
+  g: T.Group,
+  moving: T.Group,
+  level: Game['level'],
+  s: Surface,
+  wake?: T.ShaderMaterial,
+) {
+  const kind = mount(level, s)
+  if (!kind) return false
+  const w = s.w!,
+    d = s.d!
+  const load = kind === 'waterBlock'
+  slab(moving, { ...s, x: 0, y: 0, z: 0 }, running, undefined, load ? 'waterBlock' : 'casting')
+  inlay(moving, 0, 0, 0, 0, lamp.color, 'slide', Math.min(4.7, w * 0.62), 3.2)
+  if (load) waterBlock(moving, w, d, s.y)
+  else foundryTrack(g, moving, s)
+  batch(moving)
+  if (load && wake) {
+    add(
+      moving,
+      new T.Mesh(new T.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), wake),
+      0,
+      waterHeight + 0.07 - s.y,
+      0,
+    )
+  }
+  return true
+}
+
+// A sealed copper cold plate on a sliding bearing. Its neck reaches the
+// coolant at every elevation and the moving fins stay inside the footprint.
+function waterBlock(m: T.Group, w: number, d: number, height: number) {
+  box(m, black, w - 0.36, 1.9, d - 0.36, 0, -1.69, 0, 0.45)
+  box(m, nickel, w - 0.25, 0.35, d - 0.25, 0, -2.62, 0, 0.15)
+  box(m, black, w - 1, 0.57, d - 1, 0, -2.97, 0, 0.25)
+  drum(m, steel, 2.52, 0.83, -3.39, 20)
+  drum(m, coolant, 2.3, 0.16, -3.84, 32)
+  drum(m, black, 1.97, height + 2.6, -5.22 - height * 0.5, 32)
+  for (let i = 0; i < 3; i++) {
+    const y = -4.5 - (i * (height + 0.16)) / 3
+    drum(m, steel, 2.035, 0.49, y, 32)
+    drum(m, i === 2 ? coolant : nickel, 2.067, 0.084, y + 0.134, 32)
+  }
+  for (const side of [-1, 1]) {
+    const z = side * (d / 2 - 0.23)
+    box(m, copper, w - 1.6, 0.89, 0.16, 0, -1.87, z)
+    box(m, coolant, w - 2.14, 0.135, 0.21, 0, -2.38, z)
+    for (let i = -16; i <= 16; i++) {
+      const tx = ((w - 2.4) * i) / 32
+      box(m, black, 0.107, 0.95, 0.32, tx, -1.85, z)
+      box(m, nickel, 0.051, 0.89, 0.32, tx + 0.049, -1.85, z)
+    }
+    const x = side * (w / 2 - 0.26)
+    for (let j = 0; j < 5; j++) {
+      box(m, j === 2 ? coolant : steel, 0.33, 0.126, d - 1.67, x, -1.48 - j * 0.211, 0)
+    }
+    for (const dir of [-1, 1]) {
+      const tx = dir * (w / 2 - 0.76)
+      box(m, steel, 1.27, 1.57, 0.82, tx, -1.82, z - side * 0.24, 0.19)
+      box(m, black, 0.95, 1.24, 0.81, tx, -1.84, z - side * 0.19, 0.14)
+      for (const [r, mat] of [
+        [0.382, nickel],
+        [0.303, copper],
+        [0.233, black],
+        [0.143, coolant],
+      ] as const) {
+        const flange = drum(m, mat, r, 0.1, -1.84, r > 0.3 ? 8 : 16)
+        flange.rotation.x = Math.PI / 2
+        flange.position.set(tx, -1.84, z + side * (0.29 - 0.17 * r))
+      }
+      box(m, saffron, 1.12, 0.25, 1.28, tx, -0.47, z - side * 0.48, 0.12)
+    }
+  }
+}
+
+function foundryTrack(g: T.Group, m: T.Group, s: Surface) {
+  const { center, range } = s.travel!
+  const half = s.w! * 0.5
+  const span = range + half
+  for (const side of [-1, 1]) {
+    const p = side * (s.d! * 0.5 - 1.13),
+      z = -s.z + p
+    box(g, steel, span * 2, 0.68, 0.79, center, s.y - 1.98, z)
+    box(g, copper, span * 2, 0.21, 0.9, center, s.y - 1.62, z)
+    box(g, lamp, span * 2, 0.095, 0.96, center, s.y - 1.59, z)
+    for (const edge of [-1, 1]) {
+      const x = center + edge * span
+      const h = s.y + 13
+      box(g, steel, 0.7, h, 0.9, x, s.y - 2 - h / 2, z)
+      box(g, black, 1.1, 1.37, 1.41, x, s.y - 1.76, z)
+      box(g, saffron, 1.12, 0.34, 1.42, x, s.y - 1.28, z)
+      box(g, lamp, 0.69, 0.19, 1.44, x, s.y - 1.74, z)
+      // Rollers enclose the guides at both extremes of travel.
+      const tx = edge * (half - 0.8)
+      box(m, black, 1.58, 1.18, 1.43, tx, -1.23, p, 0.19)
+      box(m, saffron, 1.59, 0.49, 1.54, tx, -1.35, p)
+      box(m, steel, 1.06, 1.1, 0.36, tx, -0.97, side * (s.d! * 0.5 - 0.13), 0.1)
+      box(m, lamp, 0.58, 0.21, 0.42, tx, -0.99, side * (s.d! * 0.5 - 0.13))
+    }
+  }
+}
+
+// A bar on each facing lip for a jump. On contiguous loads use one
+// continuous strip, clipped to the actual shared edge each frame.
+export function transfers(root: T.Group, game: Game, lifts: Surface[]) {
+  const links = transferLinks(game.level, game.course.terrain, lifts)
+  if (!links.length) return
+  const strips = add(
+    root,
+    new T.InstancedMesh(
+      new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new T.ShaderMaterial({
+        vertexShader: `
+      varying vec2 v;
+      void main(){
+        v=vec2(uv.x*length(instanceMatrix[0].xyz),uv.y);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }
+    `,
+        fragmentShader: `
+      varying vec2 v;
+      void main(){
+        float x=abs(fract(v.x*.75)-.5);
+        float mark=1.-smoothstep(.15,.16+fwidth(v.y),abs(v.y+x-.75));
+        gl_FragColor=vec4(mix(vec3(.006,.17,.19),vec3(.31,2.1,1.42),mark),1.);
+        #include <colorspace_fragment>
+      }
+    `,
+      }),
+      links.length * 2,
+    ),
+  )
+  strips.frustumCulled = false
+  const pose = new T.Matrix4()
+  return (current: Surface[]) => {
+    let n = 0
+    for (const link of links) {
+      const a = link.from(current),
+        b = link.to(current)
+      const shared = overlap(a, b)
+      if (!shared) continue
+      const { x, span } = shared
+      if (link.walk) {
+        strips.setMatrixAt(n++, pose.makeScale(span, 1, 0.91).setPosition(x, a.y + 0.032, -a.z - a.d! * 0.5))
+      } else {
+        for (const [s, sign] of [
+          [a, 1],
+          [b, -1],
+        ] as const)
+          strips.setMatrixAt(
+            n++,
+            pose.makeScale(span, 1, 0.57).setPosition(x, s.y + 0.032, -s.z - sign * (s.d! * 0.5 - 0.36)),
+          )
+      }
+    }
+    strips.count = n
+    strips.instanceMatrix.needsUpdate = true
+  }
+}

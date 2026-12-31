@@ -124,7 +124,7 @@ test('Turing can carve around both sweepers and descend without a jump', () => {
   assert.ok(!events.includes('jump'))
 })
 
-test('Maxwell can collect Thread Block above the furnace and smash through the lock', () => {
+test('Maxwell can collect Thread Block above the coolant and smash through the lock', () => {
   const { g, events } = fromCheckpoint('maxwell', 'join1', '94 wa,198 w,60 wd,180 w')
   assert.equal(g.ground, 'join2')
   assert.ok(events.includes('mega'))

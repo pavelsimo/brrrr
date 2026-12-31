@@ -61,7 +61,7 @@ Chases, NVLink, InfiniBand and Overclock belong in BRRRR. Each gives the player 
 
 | Section | The decision | How it should feel |
 | --- | --- | --- |
-| Chase | Which lane will still be safe when I reach it? | The camera reveals the threat, then gives the road back before the first dodge. The first three pursuers teach the lane warnings with bolts, fire and poison. The later four add timed mines, expanding waves, gravity wells and split lasers. Let the player steer without managing heat or pickups. |
+| Chase | Which lane will still be safe when I reach it? | The camera reveals the threat, then gives the road back before the first dodge. The first three pursuers teach the lane warnings with bolts, fire and etchant. The later four add timed mines, expanding waves, gravity wells and split lasers. Let the player steer without managing heat or pickups. |
 | NVLink | Can I collect the packet and still make the opening? | Volta teaches wide gates, Maxwell rewards precision and Turing tests diagonals through a corkscrew. The mint line always reads first. The packet is a voluntary detour. |
 | InfiniBand | Do I trust my aim enough to take the small gold port? | Keep Blackwell’s choice between a generous route and a faster one. Make the gold port itself the reward. A clean switch needs no extra button. |
 | Overclock | Where do I want to be on the next wall? | The bowl carries a beginner through. A skilled player takes a faster line by carving, jumping or committing to a bank. Let a missed strip cost time while leaving the next move playable. |
@@ -112,7 +112,7 @@ Keep the single pickup slot. Avoid replacing a power before the player reaches t
 
 **Ampere as a consistency check.** Preserve the low road, carriers and Firehawk. Move a renewable giant pickup beside a practice fist. Require the same armor and speed that Surge expects. Remove the extra timed cage before adding another explanation.
 
-**Maxwell as a pacing check.** Keep the ferry crossings, furnace NVLink, a heat sequence and the chase. Compare a ground route without the duplicate convoy, turret stretch and second combat stop against the existing route. Keep the long glide worth discovering. Test pickup changes separately.
+**Maxwell as a pacing check.** Keep the water block crossings, coolant NVLink, a heat sequence and the chase. Compare a ground route without the duplicate convoy, turret stretch and second combat stop against the existing route. Keep the long glide worth discovering. Test pickup changes separately.
 
 For any boss, start with the move the player practiced. Change the timing, angle or available space in the middle. Let the final hit reward mastery of that same move. Keep a second arena game only if it strengthens the lesson.
 

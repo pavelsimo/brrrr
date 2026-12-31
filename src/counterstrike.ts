@@ -8,7 +8,7 @@ import type { Game } from './sim.ts'
 export function counterstrike(arena: T.Group, { level }: Game) {
   if (['hopper', 'volta', 'ampere', 'pascal', 'turing'].includes(level)) return () => {}
   const color =
-    level === 'kepler' ? 0x55dfff : level === 'maxwell' ? 0xff7535 : level === 'rubin' ? mint : gold
+    level === 'kepler' ? 0x55dfff : level === 'maxwell' ? 0x37eeff : level === 'rubin' ? mint : gold
   const group = add(arena, new T.Group())
   const streak = add(
     group,

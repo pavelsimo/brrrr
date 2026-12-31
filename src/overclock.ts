@@ -52,14 +52,14 @@ const transition = [0, 0, 0, 0.28, 0.5, 0.72, 1, 1, 1]
 // Each course has its own turns, crest profile and two-tone enamel.
 // Rise is added above the common ramp so both handoffs stay level.
 const routes = {
-  tesla: { style: 'wide', rail: 0x008dff, light: 0x52ffe7, turn: 8.5, crest: 0, bumps: 1 },
+  tesla: { style: 'wide', rail: 0x99533e, light: 0x52ffe7, turn: 8.5, crest: 0, bumps: 1 },
   hopper: { style: 'carve', rail: 0xff4b79, light: 0x56eaff, turn: 12, crest: 2, bumps: 1 },
   volta: { style: 'wall', rail: 0x009d7c, light: 0xbdff34, turn: 16, crest: 0, bumps: 1 },
-  ampere: { style: 'slalom', rail: 0x254eff, light: 0xff65de, turn: 3, crest: 0, bumps: 2 },
+  ampere: { style: 'slalom', rail: 0xac3320, light: 0xff9052, turn: 3, crest: 0, bumps: 2 },
   kepler: { style: 'rollers', rail: 0x3664ff, light: 0xcfffff, turn: 3, crest: 3, bumps: 2 },
   rubin: { style: 'sweep', rail: 0xff3269, light: 0xffbe56, turn: 7, crest: 4, bumps: 1 },
   fermi: { style: 'rhythm', rail: 0x13926f, light: 0xbffff1, turn: 0, crest: 4, bumps: 3 },
-  maxwell: { style: 'slalom', rail: 0xdc2119, light: 0xff931e, turn: 4, crest: 2, bumps: 2 },
+  maxwell: { style: 'slalom', rail: 0x1f70ba, light: 0x56edf9, turn: 4, crest: 2, bumps: 2 },
   pascal: { style: 'stairs', rail: 0xfc792a, light: 0x99f1ff, turn: 9, crest: 0, bumps: 1 },
   turing: { style: 'rollers', rail: 0x7632ff, light: 0xff57be, turn: 6, crest: 4, bumps: 2 },
   blackwell: { style: 'sweep', rail: 0x5136c4, light: 0x00ffc4, turn: 11, crest: 0, bumps: 2 },

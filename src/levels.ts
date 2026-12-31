@@ -146,7 +146,7 @@ const layouts: Record<Level, Course> = {
       ['runway', 'roof', -9],
       ['spur', 'west', -7.5],
       ['ridge', 'valley', 10],
-      ['launch', 'dispatch', 8],
+      ['launch', 'dispatch', 10.5],
     ],
     lifts: () => [],
     pads: [],
@@ -311,13 +311,16 @@ const layouts: Record<Level, Course> = {
     finish: 170,
     checkpoints: ['bank', 'cacheIn', 'cacheTurn', 'sync', 'bus', 'merge'],
     lifts: (t) => [
-      { ...block('carrier', 3 + 6 * Math.sin((t / HZ) * 1.6), 46, 3, 8, 9), travel: { center: 3, range: 6 } },
       {
-        ...block('carrier2', -3 + 5 * Math.sin((t / HZ) * 1.9), 112, 6, 9, 9),
+        ...block('carrier', 3 + 6 * Math.sin((t / HZ) * 1.6), 46, 3, 8.8, 9),
+        travel: { center: 3, range: 6 },
+      },
+      {
+        ...block('carrier2', -3 + 5 * Math.sin((t / HZ) * 1.9), 112, 6, 9.8, 9),
         travel: { center: -3, range: 5 },
       },
       {
-        ...block('carrier3', -3 - 5 * Math.sin((t / HZ) * 1.9), 123, 7, 9, 9),
+        ...block('carrier3', -3 - 5 * Math.sin((t / HZ) * 1.9), 123, 7, 8.3, 9),
         travel: { center: -3, range: 5 },
       },
     ],
@@ -402,13 +405,16 @@ const layouts: Record<Level, Course> = {
       port(191, 29.8),
     ],
     lifts: (t) => [
-      { ...block('shiftA', 3 + 3 * Math.sin((t / HZ) * 2), 94, 15.5, 7, 9), travel: { center: 3, range: 3 } },
+      {
+        ...block('shiftA', 3 + 3 * Math.sin((t / HZ) * 2), 94, 15.5, 6.2, 9),
+        travel: { center: 3, range: 3 },
+      },
       {
         ...block('shiftB', 3 - 3 * Math.sin((t / HZ) * 2), 105, 16.5, 6, 9),
         travel: { center: 3, range: 3 },
       },
       {
-        ...block('shiftC', 3 + 3 * Math.sin((t / HZ) * 2), 116, 17.5, 7, 9),
+        ...block('shiftC', 3 + 3 * Math.sin((t / HZ) * 2), 116, 17.5, 6.2, 9),
         travel: { center: 3, range: 3 },
       },
     ],

@@ -137,7 +137,7 @@ test('Frostbite needs a moving, gathered warp to collect ice', () => {
     assert.equal(g.boss.hits, tight)
   }
 })
-test('Overheat takes damage only on a clean firewall jump', () => {
+test('Riptide takes damage only on a clean wave jump', () => {
   for (const jump of [true, false]) {
     const g = arena('maxwell')
     g.boss.phase = beamStart + 82

@@ -247,8 +247,8 @@ export function arc(parent: T.Group, color: number) {
 }
 
 // Both axes share one local frame. +z points along travel. A striped pool
-// projects ahead of the hot edge during windup, even on a side sweep.
-export function firewall(parent: T.Group) {
+// projects ahead of the leading edge during windup, even on a side sweep.
+export function pressureWall(parent: T.Group, coolant: boolean) {
   const root = add(parent, new T.Group())
   const uniforms = {
     span: { value: 0 },
@@ -285,8 +285,8 @@ export function firewall(parent: T.Group) {
         float edge=1.-smoothstep(.0,.51,abs(z));
         float stripe=smoothstep(.71,.84,wave)*step(0.,z)*(1.-smoothstep(.18,.34,halfStripe));
         float fade=smoothstep(-1.,.04,z)*(1.-smoothstep(2.,5.,z));
-        vec3 col=vec3(1.,.085,.019)*(edge*.76+fade*.23)
-            +vec3(1.,.28,.032)*stripe*fade*.87;
+        vec3 col=${coolant ? 'vec3(.009,.31,.95)' : 'vec3(1.,.085,.019)'}*(edge*.76+fade*.23)
+            +${coolant ? 'vec3(.14,.81,1.)' : 'vec3(1.,.28,.032)'}*stripe*fade*.87;
         gl_FragColor=vec4(col,power);
         #include <colorspace_fragment>
       }`,
@@ -297,10 +297,21 @@ export function firewall(parent: T.Group) {
     2,
   )
   pool.rotation.x = -Math.PI * 0.5
-  const heat = add(
+  // Curl the pressure front back toward the pumps at the foot and forward
+  // at the crest. It crosses the warning stripe at the actual hit height.
+  const sheet = new T.PlaneGeometry(1, 1.56, 1, coolant ? 16 : 1)
+  if (coolant) {
+    const { position, uv } = sheet.attributes
+    for (let i = 0; i < position.count; i++) {
+      const y = uv.getY(i) * 1.56
+      const lip = Math.exp(-18 * (y - 0.85) ** 2)
+      position.setZ(i, -0.84 * Math.max(0, 1 - y / 0.85) ** 2 + 0.29 * lip)
+    }
+  }
+  const frontMesh = add(
     root,
     new T.Mesh(
-      new T.PlaneGeometry(1, 1.56),
+      sheet,
       new T.ShaderMaterial({
         uniforms,
         transparent: true,
@@ -313,12 +324,34 @@ export function firewall(parent: T.Group) {
       void main() {
         vec2 p=vec2((v.x-.5)*span,v.y*1.56);
         float a=sin(p.x*3.1+time*8.)*.46 + sin(p.x*9.3-time*11.)*.23;
+        ${
+          coolant
+            ? `
+        float curl=sin(p.x*2.9+time*5.+a);
+        float crest=.85+curl*.10+.056*sin(11.*p.x-time*7.);
+        float d=p.y-crest;
+        float foam=1.-smoothstep(.0,.17,abs(d));
+        float lace=sin(p.x*22.+p.y*4.+time*9.)+cos(p.y*19.-time*6.+curl*4.);
+        float caustic=1.-smoothstep(.02,.31,abs(lace));
+        vec3 col=mix(vec3(.001,.018,.19),vec3(.0,.43,.79),smoothstep(.32,.85,p.y));
+        col+=vec3(.57,.98,1.)*(foam*1.21+caustic*.43);
+        // Drips clear the lip on brief parabolic arcs.
+        float cell=floor(p.x*6.);
+        float age=fract(time*2.7+.79*sin(cell*41.));
+        float drop=4.*age*(1.-age)*(.19+.38*fract(sin(cell*23.)*47.));
+        float spray=1.-smoothstep(.021,.058,length(vec2((fract(p.x*6.)-.5)*.24,(d-drop)*.66)));
+        col+=vec3(.44,.84,.99)*spray;
+        gl_FragColor=vec4(col,power*max(.91*(1.-smoothstep(.0,.089,d)),spray));
+        `
+            : `
         float crest=.97+.20*a+.18*pow(.5+.5*cos(p.x*15.+a*2.+time*10.),2.);
         float rim=1.-smoothstep(crest-.22,crest,p.y);
         float band=.42+.42*sin(p.x*5.-time*9.+p.y*7.);
         vec3 col=mix(vec3(.94,.025,.015),vec3(1.,.36,.018),band*.45+.32*p.y);
         col+=vec3(.52,.3,.05)*smoothstep(.6,.9,p.y);
         gl_FragColor=vec4(col,power*rim*.63);
+        `
+        }
         #include <colorspace_fragment>
       }`,
       }),
@@ -327,10 +360,12 @@ export function firewall(parent: T.Group) {
     0.78,
     0,
   )
-  heat.material.forceSinglePass = true
+  frontMesh.material.forceSinglePass = true
   const edge = add(root, new T.Group())
-  box(edge, bright(0xff4808, 1.7), 1, 0.25, 0.5, 0, 0.68)
-  box(edge, bright(0xffb345, 1.2), 1, 0.096, 0.56, 0, 0.81)
+  if (!coolant) {
+    box(edge, bright(0xff4808, 1.7), 1, 0.25, 0.5, 0, 0.68)
+    box(edge, bright(0xffb345, 1.2), 1, 0.096, 0.56, 0, 0.81)
+  }
   box(edge, bright(0xff2b21, 1.7), 1, 0.105, 0.62, 0, 0.19)
   return (d: number, side: boolean, active: boolean, direction: number, phase: number, time: number) => {
     const launched = phase >= beamStart
@@ -346,8 +381,8 @@ export function firewall(parent: T.Group) {
     const span = 2 * Math.sqrt(Math.max(0, deckRadius ** 2 - front * front))
     uniforms.span.value = span
     edge.scale.set(span, launched ? 1 : 0.17 + 0.68 * power, 1)
-    heat.scale.set(span, edge.scale.y, 1)
-    heat.position.y = 0.78 * edge.scale.y
+    frontMesh.scale.set(span, edge.scale.y, 1)
+    frontMesh.position.y = 0.78 * edge.scale.y
   }
 }
 

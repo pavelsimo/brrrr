@@ -36,7 +36,7 @@ const entrances = {
   },
   ampere: {
     seconds: 1.12,
-    color: 0xbe54ff,
+    color: 0xff7816,
     // Two banks of power cells close in from the gauntlets.
     field: `
       vec2 cell = floor(vec2(abs(p.x), p.y) * 2.7);
@@ -62,8 +62,8 @@ const entrances = {
   },
   maxwell: {
     seconds: 1.18,
-    color: 0xff3605,
-    // A flame front climbs the armor in tongues of different heights.
+    color: 0x29cbff,
+    // Ripples travel up the pump casing.
     field: `
       float x = p.x + .19*sin(p.y*3.2 + p.x);
       return .42 + .128*p.y + .12*sin(2.7*x) + .06*sin(6.3*x) + .034*sin(16.*x);`,

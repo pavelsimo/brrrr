@@ -55,6 +55,7 @@ function descent(pulse: boolean): Course {
   const slides: Slide[] = paths.map(([x, to, start, stop, w, bend], i) =>
     chute('slide' + (i + 1), x, to, start, stop, height - i * slideDrop, w, bend),
   )
+  if (!pulse) slides.forEach((s, i) => (s.bank = [-2.6, 3.2, -3.6, 4.2, -3.9][i]))
   const terrain = [rect('runway', 0, 1, height, 12, 14)]
   const finish = slides.at(-1)!.end + (pulse ? 27 : 14)
   const rings = [ring(0, 4, height)]
@@ -115,6 +116,16 @@ function descent(pulse: boolean): Course {
     return { x: s.x + side, y: s.y, z: s.z, range: 0 }
   })
   if (!pulse) {
+    // The inside line breaks away from bank2 before the sweeping right.
+    // Two staggered floes cut straight across the empty coolant spillway.
+    terrain.push(
+      rect('spillLip', -10.55, 155.5, 10, 4.6, 15),
+      disc('spillUpper', -9.6, 173.5, 8, 4.1),
+      disc('spillLower', -11.2, 185.75, 6.5, 4.05),
+      rect('spillShoe', -11.25, 199, 5, 4, 10),
+    )
+    rings.push(ring(-10, 162, 10), ring(-9.4, 166.5, 12), ring(-9.6, 173.5, 8), ring(-11.2, 185, 6.5))
+    powers.push(item('clone', -10.6, 198, 5))
     // Bank left for armour or stay on the ring line and thread the shutters.
     for (const [i, distance] of [
       [1, 11.5],
@@ -146,7 +157,7 @@ function descent(pulse: boolean): Course {
           'Watch for rings on the outer edge. Run along that rim for a speed boost past the moving pad.',
         ]
       : [
-          'Dodge red patrols on the slides and jump from the gold stripes.',
+          'Jump from gold. At the fourth bend, ride the right wall or jump left across the two ice floes.',
           'Spread on the left fan to rise to the roof. Gather or take the right dock to stay low.',
         ],
     slides,
@@ -159,7 +170,9 @@ function descent(pulse: boolean): Course {
     lifts: (t) =>
       pads.map((s, i) => {
         const u = 0.5 + 0.5 * Math.cos((t / HZ) * (1.85 + i * 0.13) + i * 2.35)
-        return { ...s, w: 3.2 + 8.8 * u, d: 5.8 + 4.2 * u }
+        // The outer leaves linger at full and folded extension.
+        const open = i % 2 ? u * u * (3 - 2 * u) : u
+        return { ...s, w: 3.2 + 8.8 * open, d: 5.8 + 4.2 * open }
       }),
     gates: [],
     enemies: pulse ? [] : glacierPatrols(slides, terrain),
@@ -185,7 +198,7 @@ function convoy(): Course {
   ]
   const enemies: EnemySpec[] = []
   // The opening pair is a chain shot. After that, alternate between
-  // patrols and clear decks, leaving the two firewall jumps unobstructed.
+  // patrols and clear decks, leaving the two coolant jumps unobstructed.
   for (const i of [0, 1, 4, 7, 9]) {
     const [, z, y] = layout[i]
     enemies.push({
@@ -203,7 +216,8 @@ function convoy(): Course {
       seconds: 7,
       via: [
         { at: 'merge', side: 3 },
-        { at: 'ferry5', side: 5, height: 10 },
+        // Swing out over the aircraft carrier before climbing over NVLink.
+        { at: { x: 19, z: 121, y: 6 }, side: -10, height: 13, back: 19 },
         { at: 'ferry3', side: -5 },
         { at: 'bank', side: -3 },
         { at: 'ferry0', side: 4, height: 8 },
@@ -212,7 +226,7 @@ function convoy(): Course {
     title: 'Freight frenzy',
     color: 0xff744b,
     tips: [
-      'Bots ride the orange freight platforms with you. Stomp red patrols and gather near vacuums.',
+      'Bots ride the water blocks with you. Stomp red patrols and gather near vacuums.',
       'Run across aligned ferries or ride the fourth ferry to the gold spring. Steer left in the air.',
     ],
     terrain: [
@@ -231,7 +245,7 @@ function convoy(): Course {
           x + range * Math.sin((t / HZ) * (1.48 + i * 0.04) + i * 2.4),
           z,
           y,
-          i % 3 === 0 ? 11 : 10,
+          [11.2, 9.8, 10.8, 11.2, 11][i % 5],
           // Ferries on the same floor share a lip. Cut across while
           // aligned or jump diagonally as the next car sweeps away.
           i === 4 || i === 5 ? 9.5 : 11,
@@ -277,7 +291,7 @@ function ascent(): Course {
     const x = offsets[i],
       z = 33 + i * 11 + Math.floor(i / 3) * 12,
       y = pistonBase(i)
-    towers.push(rect('piston' + i, x, z, y, 11, 9.5))
+    towers.push(rect('piston' + i, x, z, y, [11.6, 11, 11][i % 3], 9.5))
     // Bank round the outside of each stack. A coil gains a storey in
     // roughly twelve forward units. Steer back in on the third bounce.
     const side = i % 6 < 3 ? 1 : -1

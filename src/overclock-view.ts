@@ -1,3 +1,5 @@
+import { fractures } from './ice-field.ts'
+import { grain } from './deck.ts'
 import * as T from 'three'
 import { add, batch, black, box, bright, hoop, steel } from './geometry.ts'
 import { rim, takeoffKey, type Overclock } from './overclock.ts'
@@ -47,6 +49,80 @@ const patterns = {
   carve: 'col+=cyan*line(x-.45,.065)*.34;',
 }
 
+// The same boost paint sits on different hardware. These marks stay in
+// road coordinates, so even at the crest they never drift across a pad.
+const linings = {
+  tesla: `
+    float copperTrace=x-.9-.28*clamp(abs(mod(d,12.)-6.)-3.,0.,1.5);
+    float via=length(vec2(x-1.32,mod(d+6.,12.)-6.));
+    col+=vec3(.39,.11,.036)*(.27+.67*line(copperTrace,.037)+line(via-.22,.07));
+  `,
+  hopper: `
+    float tie=line(mod(d,1.05)-.525,.09);
+    col+=vec3(.31,.14,.037)*(.27*tie+line(x-1.58,.075));
+    col+=cyan*line(x-1.58,.041)*exp(-mod(d-clock*12.,5.));
+  `,
+  volta: `
+    vec2 disc=vec2(x-3.9,mod(d,5.)-2.5);
+    float radius=length(disc);
+    float loop=fract(radius*2.7-atan(disc.y,disc.x)*.15915);
+    col+=vec3(.52,.173,.045)*line(loop-.5,.144)*line(radius-.91,.72);
+  `,
+  ampere: `
+    vec2 seam=abs(mod(lane,vec2(2.5,4.))-vec2(1.25,2.));
+    float pool=1.-smoothstep(.0,.13,min(seam.x,seam.y));
+    col+=vec3(.95,.12,.012)*pool*(.21+.11*sin(d+clock*3.));
+    col+=trim*edge*line(mod(d+1.23*x,1.)-.5,.19)*.33;
+  `,
+  kepler: `
+    vec2 uv=lane*.63;
+    float snow=floe(uv*3.2);
+    float fog=smoothstep(.43,1.09,edge+.59*(snow-.5));
+    vec2 cracks=fracture(uv+.22*(snow-.5)-.28*normalize(eye).xz);
+    float vein=exp(-31.*cracks.x);
+    vec3 sheet=vec3(.04,.34,.62)*(.16+.6*snow+.22*cracks.y);
+    col=mix(col,sheet+vec3(.22,.37,.44)*vein,.81);
+    col+=vec3(.32,.54,.67)*fog*snow*1.35;
+  `,
+  rubin: `
+    vec2 slot=abs(fract(lane*vec2(1.73,.7))-.5);
+    float windows=line(slot.x,.21)*line(slot.y,.32);
+    col+=mix(rail,trim,step(0.,lane.x))*edge*windows*(.33+.18*sin(floor(d*.7)*3.1-clock*2.));
+  `,
+  fermi: `
+    float staff=0.;
+    for(int j=0;j<5;j++)staff+=line(x-.64-float(j)*.25,.017);
+    col+=vec3(.29,.145,.045)*staff;
+  `,
+  maxwell: `
+    float wave=sin(d*1.4-clock*4.+sin(x*4.))*.19;
+    float liquid=line(x-1.42,.77);
+    float flow=line(mod(d-clock*7.+x*.4+wave,3.)-1.5,.087);
+    col+=trim*liquid*(.055+.16*flow+.052*cos((x+wave)*13.));
+    col+=vec3(.19,.27,.39)*(line(x-.62,.048)+line(x-2.23,.048));
+  `,
+  pascal: `
+    col+=vec3(.61,.33,.041)*line(x-3.92,.56)*line(mod(d-.9*x,1.54)-.77,.35);
+  `,
+  turing: `
+    vec2 cell=abs(fract((lane+vec2(.0,clock*.13))*.33)-.5);
+    float crease=line(cell.x-cell.y,.021);
+    col+=mix(rail,trim,step(cell.x,cell.y))*(.045+.25*crease);
+  `,
+  blackwell: `
+    vec2 orbit=vec2(lane.x,mod(d+7.,14.)-7.);
+    float radius=length(orbit);
+    float band=line(radius-3.46,.06)+line(radius-4.1,.029);
+    col+=mix(rail,trim,.5+.5*cos(atan(orbit.y,orbit.x)-clock*2.))*band*.46;
+  `,
+  ada: `
+    float phase=mod(d+.74*x,5.);
+    float facet=abs(phase-2.5)*.4;
+    vec3 glass=mix(trim,rail,step(facet,fract(x*.64)));
+    col+=glass*(.064+.19*line(facet-fract(x*.64),.024));
+  `,
+}
+
 // Cross sections are sampled more finely on the steep walls. The track UVs
 // are in simulation units so the lit strips line up with their contact areas.
 function road(pipe: Overclock) {
@@ -75,6 +151,7 @@ function road(pipe: Overclock) {
     side: T.DoubleSide,
     uniforms: {
       clock: { value: 0 },
+      ...(pipe.level === 'kepler' ? { crystals: { value: grain } } : {}),
       trim: { value: new T.Color(pipe.route.light).multiplyScalar(1.5) },
       rail: { value: new T.Color(pipe.route.rail).multiplyScalar(1.45) },
       pads: { value: pipe.strips.map((s) => new T.Vector4(s.start, s.end, s.x, s.half)) },
@@ -96,6 +173,7 @@ function road(pipe: Overclock) {
       uniform float clock, boost;
       uniform vec3 trim, rail;
       uniform vec2 leader;
+      ${pipe.level === 'kepler' ? fractures : ''}
       uniform vec4 pads[${pipe.strips.length}];
       float line(float d,float w){
         float aa = max(.005, fwidth(d)*.55);
@@ -111,6 +189,7 @@ function road(pipe: Overclock) {
         float edge=smoothstep(2.2,5.5,x);
         vec3 col=vec3(.016,.019,.04)+rail*(.038+.18*edge);
         ${patterns[pipe.style]}
+        ${linings[pipe.level]}
         col+=vec3(.08,.095,.2)*gloss;
         // Recessed panel seams, lane dots, twin illuminated rails.
         col*=1.-.55*max(line(mod(d+2.,4.)-2.,.035),line(x-2.7,.03));

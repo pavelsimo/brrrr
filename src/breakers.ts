@@ -10,7 +10,7 @@ const instructions = {
   ram: 'Spread and ram at speed',
   lock: 'Line up the sight, then dodge',
   crystal: 'Gather through the crystal',
-  wave: 'Jump the moving firewall',
+  wave: 'Jump the coolant surge',
   rise: 'Jump through the high eye',
   crown: 'Tag the crowned moth',
   high: 'Jump through gold',

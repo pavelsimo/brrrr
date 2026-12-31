@@ -20,6 +20,26 @@ export class Stingwing {
     this.group.visible = false
     scene.add(this.group)
     this.body = asset.getObjectByName('Stingwing')!
+    // Match the twin maglev buses. Keep the etchant and its warning
+    // disks lime so the damage radius reads against the copper track.
+    this.body.traverse((node) => {
+      if (!(node instanceof T.Mesh)) return
+      const skin = node.material
+      switch (skin.name) {
+        case 'Lime shell':
+          skin.color.setHex(0xf0672b)
+          skin.emissive.setHex(0x381006)
+          break
+        case 'Citrus edge':
+          skin.color.setHex(0xff9a48)
+          skin.emissive.setHex(0xb53805)
+          break
+        case 'Emerald':
+          skin.color.setHex(0x0085a4)
+          skin.emissive.setHex(0x00818d)
+          break
+      }
+    })
     this.group.add(this.body)
     const part = (name: string) => this.body.getObjectByName(name)!
     this.head = part('Mask')

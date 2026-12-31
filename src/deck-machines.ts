@@ -1,3 +1,4 @@
+import { fractures } from './ice-field.ts'
 import * as T from 'three'
 import { deckBlank, deckReflections, inlay } from './deck.ts'
 import { add, batch, black, box, bright, copper, drum, hoop, localLights, metal, tau } from './geometry.ts'
@@ -45,6 +46,8 @@ export function deckMachines(root: T.Group, surfaces: Surface[]) {
   material.onBeforeCompile = (shader, renderer) => {
     localLights(shader, renderer)
     deckReflections(shader)
+    shader.uniforms.crystals = shader.uniforms.deckGrain
+    shader.fragmentShader = fractures + shader.fragmentShader
     Object.assign(shader.uniforms, uniforms)
     const varyings = `
       varying vec3 at, extent;
@@ -190,10 +193,18 @@ export function deckMachines(root: T.Group, surfaces: Surface[]) {
             ink = (.135+.068*shade)*face*(1.-burnt);
             float crack = abs(sin(p.x*2.1+sin(p.y*3.1)*1.7)+sin(p.y*2.7+sin(p.x*2.3)));
             if(what.y>.5){
-              // Ice over the evicting cells on Kepler.
-              bed=mix(bed,vec3(.11,.34,.49),.59);
-              rough=.15;
-              totalEmissiveRadiance+=vec3(.17,.37,.45)*line(crack,.025,aa*.5);
+              // Reuse the chute fracture field. Open the fissures as
+              // the touched cache line approaches its eviction tick.
+              float frost=floe(uv*5.);
+              vec2 fault=fracture(uv*.65+(frost-.5)*.084);
+              float vein=1.-smoothstep(.0,.015+.07*now.y+aa,fault.x);
+              bed=mix(vec3(.006,.058,.18),vec3(.074,.41,.69),floe(uv)+fault.y*.24);
+              bed=mix(bed,vec3(.52,.75,.9),smoothstep(.51,1.07,frost+exp(-edge*1.2)*.62));
+              rough=.18;
+              cavity*=.23;
+              slope*=.14;
+              totalEmissiveRadiance+=vein*mix(vec3(.32,.54,.67),tint,now.y);
+              crack=fault.x;
             }
             ink += now.y*(1.-smoothstep(.0,.13,crack));
             totalEmissiveRadiance += burnt*now.y*vec3(.5,.07,.02);

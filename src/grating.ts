@@ -18,7 +18,7 @@ const roofs: Record<Level, [number, RegExp, RegExp]> = {
   kepler: [coolant, /^(iceRun|join1)$/, /^(runway|dispatch|iceField)$/],
   rubin: [copper, /^(ridge|valley|join2)$/, /^(runway|west|east|launch|dispatch|hub1)$/],
   fermi: [copper, /^(octave|join0)$/, /^(runway|dispatch|join1)$/],
-  maxwell: [copper, /^(bank|dispatch)$/, /^(west|east|join1)$/],
+  maxwell: [coolant, /^(bank|dispatch)$/, /^(west|east|join1)$/],
   pascal: [coolant, /^(ledge5|dispatch)$/, /^(ledge2|ledge8|join1)$/],
   turing: [signal, /^(bank2|bank4|join1)$/, /^(bank1|bank3|dispatch)$/],
   blackwell: [signal, /^(bank|merge|join1)$/, /^(bus|sprint|dispatch)$/],

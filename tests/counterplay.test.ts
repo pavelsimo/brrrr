@@ -50,7 +50,7 @@ test('one timed tap blocks a whole lateral sweep, then saves one guard for the n
   assert.equal(g.lanes, 30)
 })
 
-test('a late tap turns a firewall back while a long hold still burns', () => {
+test('a late tap turns a coolant surge back while a long hold still takes damage', () => {
   for (const tap of [false, true]) {
     const g = arena('maxwell', 0, 0)
     while (!g.boss.hits && !g.boss.attempts)
@@ -75,7 +75,7 @@ test('a signature uses at most one marked volley and never overlays a precision 
   }
 })
 
-test('a moving runner can return the first vent from the dome entrance before the firewall arrives', () => {
+test('a moving runner can return the first vent from the dome entrance before the wave arrives', () => {
   const g = arena('maxwell', 0, -11)
   g.boss.step(g)
   const result: string[] = []
@@ -289,4 +289,52 @@ test('skating through the final blue crystal cancels the turret, its packet and 
   assert.equal(b.volley.length, 0)
   assert.equal(foes.packets.length, 0)
   assert.ok(foes.list.every((f) => f.spec.y < b.center.y || f.dead))
+})
+
+test('Surge stamps a Thread Block on a timed parry, never on a long hold', () => {
+  for (const tap of [false, true]) {
+    const g = arena('ampere', 0, -3)
+    for (let t = 0; t < 94; t++) {
+      g.step({ gather: !tap || g.boss.cue(g).action === 'Tap Gather to forge' })
+    }
+    assert.equal(g.boss.guard, tap)
+    assert.equal(!!g.mega, tap)
+    assert.equal(g.lanes, tap ? 32 : 30)
+    assert.equal(g.boss.hits, 0)
+  }
+})
+
+test('Riptide accepts a charged valve reversal in either wave direction, including overdrive', () => {
+  for (const hits of [2, 3]) {
+    const g = arena('maxwell', 0, 0, hits)
+    const b = g.boss
+    if (hits === 3) b.act = 3
+    while (!b.valveOpen && g.tick < 180) {
+      g.step({ gather: true })
+      if (!b.valveOpen) assert.equal(b.cue(g).action, 'Hold for the valve')
+    }
+    assert.ok(g.coherence.popReady)
+    assert.equal(b.cue(g).action, 'Spread now!')
+    g.step({})
+    assert.equal(b.hits, hits + 1)
+    assert.equal(g.lanes, 32)
+    assert.equal(b.valveOpen, false)
+  }
+})
+
+test('Riptide needs a full Pop, an open valve and a runner inside it', () => {
+  for (const [x, start, release] of [
+    [3, 0, 105],
+    [0, 0, 93],
+    [0, 42, 105],
+  ]) {
+    const g = arena('maxwell', x, 0, 3)
+    g.boss.act = 3
+    for (let i = 0; i < release; i++) g.step({ gather: i >= start })
+    assert.equal(g.boss.valveOpen, release === 105)
+    assert.equal(g.coherence.popReady, start === 0)
+    assert.notEqual(g.boss.cue(g).action, 'Spread now!')
+    g.step({})
+    assert.equal(g.boss.hits, 3)
+  }
 })

@@ -440,7 +440,7 @@ export class Game {
     const chute = under(this.course.slides, this.p.z, this.p.x)
     let support: Surface | undefined
     if (chute) {
-      const s = section(chute, this.p.z)
+      const s = section(chute, this.p.z, this.p.x)
       if (this.p.y >= s.y - 0.08 && on(this.p, s)) support = s
     }
     for (const s of this.tops)
@@ -468,7 +468,7 @@ export class Game {
     const level = (q: Surface) => q.id !== s.id && Math.abs(q.y - s.y) < 0.35 && on(p, q, 0.32)
     return (
       this.terrain.some((q) => !q.mech && level(q)) ||
-      !!this.course.slides?.some((q) => q.z <= z && z <= q.end && level(section(q, z)))
+      !!this.course.slides?.some((q) => q.z <= z && z <= q.end && level(section(q, z, x)))
     )
   }
   // Pascal's lifts can be almost level or a full storey apart. Estimate
@@ -681,7 +681,7 @@ export class Game {
       let hit = contact(p, v, before, tops, lifts, old, -1, false, this.level === 'pascal')
       const chute = under(this.course.slides, p.z, p.x)
       if (chute && v.y <= 0) {
-        const floor = section(chute, p.z)
+        const floor = section(chute, p.z, p.x)
         if (on(p, floor) && before.y >= floor.y - 0.001 && p.y <= floor.y) hit = floor
         else rim.visit(p, floor)
       }
@@ -855,7 +855,7 @@ export class Game {
     v.x = approach(v.x, steer * 11, dt * 57)
     p.z += v.z * dt
     p.x += v.x * dt
-    const floor = section(s, p.z)
+    const floor = section(s, p.z, p.x)
     p.y = floor.y
     v.y = 0
     this.coyote = 12
@@ -1210,7 +1210,7 @@ export class Game {
     }
     const chute = under(this.course.slides, p.z, p.x)
     if (chute && v.y <= 0) {
-      const floor = section(chute, p.z)
+      const floor = section(chute, p.z, p.x)
       if (on(p, floor) && before.y >= floor.y - 0.001 && p.y <= floor.y) {
         hit = floor
         this.emit('slide')

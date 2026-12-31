@@ -225,3 +225,32 @@ export function visibleInstances(
   }
   return array
 }
+
+export type DistrictKit = {
+  source: T.Group
+  flow: { value: number }
+  surge: { value: number }
+}
+
+// Meshopt stores a dequantisation transform below the named node. Include
+// it when computing both the instance and its world-space visibility box.
+export function moduleBank(
+  root: T.Group,
+  source: T.Group,
+  name: string,
+  material: T.Material,
+  poses: T.Matrix4[],
+) {
+  const mesh = source.getObjectByName(name)?.getObjectByProperty('isMesh', true)
+  if (!(mesh instanceof T.Mesh) || !poses.length) return
+  mesh.updateWorldMatrix(true, false)
+  const geometry: T.BufferGeometry = mesh.geometry
+  geometry.computeBoundingBox()
+  const units = poses.map((p) => {
+    const pose = new T.Matrix4().multiplyMatrices(p, mesh.matrixWorld)
+    return { pose, bounds: geometry.boundingBox!.clone().applyMatrix4(pose) }
+  })
+  const bank = visibleInstances(geometry, material, units)
+  bank.name = name
+  root.add(bank)
+}

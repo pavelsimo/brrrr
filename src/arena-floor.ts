@@ -143,18 +143,23 @@ const inlay: Record<Level, string> = {
     float ram=abs(abs(p.x)-5.);
     float slot=abs(mod(p.y+ram*.55,2.)-1.);
     pattern = line(ram-2.7,.085)*step(.17,slot)+line(ram-2.91,.042);
-    col+=inside*vec3(.041,.019,.083)+vec3(.095,.062,.17)*pattern;
+    col+=inside*vec3(.051,.016,.009)+vec3(.28,.071,.008)*pattern;
     col*=1.-.63*line(ram-3.2,.09)-.18*line(slot-.82,.042);
+    float pour=sin(.96*p.y+seconds*2.7+.71*sin(4.*ram+seconds));
+    float crack=line(ram-2.7,.17);
+    col+=crack*vec3(.45,.088,.005)*(.65+.35*pour);
     flow=-p.y;
   `,
   maxwell: `
-    // Cast-iron grill with recessed banks of cooling fins.
+    // Machined flow channels under an acrylic cold plate.
     vec2 grill=abs(mod(p,5.)-2.5);
     float lip=max(grill.x,grill.y);
     float slat=abs(mod(p.y+.25,.5)-.25);
     pattern=line(slat-.16,.031)*(1.-smoothstep(1.7,1.96,lip));
     col=col*(1.-.51*pattern-.64*line(lip-2.4,.11))
-      +vec3(.13,.04,.012)*(line(lip-2.15,.048)+.39*inside);
+      +vec3(.008,.064,.175)*(line(lip-2.15,.048)+.31*inside);
+    float current=sin(p.x*3.+1.2*sin(3.*p.y+seconds)+seconds*3.);
+    col+=vec3(.0,.13,.23)*(.5+.5*current)*pattern;
     flow=lip;
   `,
   rubin: `

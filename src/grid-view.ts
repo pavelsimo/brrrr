@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishLight } from './frame.ts'
 import { Scenery } from './batch.ts'
 import { add, batch, black, box, bright, copper, drum, halo, hoop, metal, steel, tau } from './geometry.ts'
 import type { Game } from './sim.ts'
@@ -14,7 +15,6 @@ const bankColors = [0x33efff, 0xb0ff39]
 const amber = bright(0xffa52f, 1.35)
 const edge = metal(0x9badc2, 0.62, 0.28)
 const intake = metal(0x213451, 0.44, 0.3)
-const glow = bright(0x76ecff, 1.2)
 
 // Every light has a clipped corner and a short return. A full rounded
 // box would spend hundreds of triangles on each of the 96 tiny lights.
@@ -48,7 +48,7 @@ export function victoryEyes() {
 }
 
 // Swept, pitched blades spin behind the static bearing and its retaining ring.
-function turbine(frame: T.Group, x: number) {
+function turbine(frame: T.Group, x: number, glow: T.MeshBasicMaterial, hue: number) {
   const y = 5.94
   const rotor = add(frame, new T.Group(), x, y, -0.07)
   const blade = new T.Shape()
@@ -77,7 +77,7 @@ function turbine(frame: T.Group, x: number) {
   cap.position.set(x, y, 0.04)
   cap.rotation.x = Math.PI / 2
   for (let j = -1; j <= 1; j++) box(frame, glow, 0.12, 0.56, 0.065, x + j * 0.23, y, 0.39).rotation.z = -0.43
-  halo(frame, 0x31aaff, 5, 0.25, x, y, 0.53)
+  halo(frame, hue, 5, 0.25, x, y, 0.53)
   return rotor
 }
 
@@ -88,7 +88,9 @@ export function gridView(root: T.Group, game: Game) {
   const port = c.terrain.find((s) => s.id === 'port')!
   const rack = add(root, new T.Group(), port.x, port.y, -c.finish - 4.8)
   const frame = add(rack, new Scenery())
-  const rotors = [turbine(frame, -8.97), turbine(frame, 8.97)]
+  const hue = finishLight(game)
+  const glow = bright(hue, 1.36)
+  const rotors = [-8.97, 8.97].map((x) => turbine(frame, x, glow, hue))
   box(frame, black, 12.28, 6.34, 1.61, 0, 5.91, -0.71, 0.42)
   box(frame, black, 22.96, 2.98, 1.61, 0, 1.43, -0.74, 0.32)
   box(frame, steel, 11.84, 6.1, 0.58, 0, 5.91, 0, 0.31)
@@ -97,12 +99,12 @@ export function gridView(root: T.Group, game: Game) {
     const y = 5.91 + 2.87 * s
     box(frame, edge, 10.77, 0.23, 0.36, 0, y, 0.29, 0.088)
     box(frame, black, 4.12, 0.31, 0.23, 0, y, 0.44, 0.085)
-    box(frame, amber, 3.75, 0.083, 0.18, 0, y, 0.55)
+    box(frame, glow, 3.75, 0.083, 0.18, 0, y, 0.55)
     box(frame, edge, 0.59, 5.88, 0.51, 5.76 * s, 5.91, 0.28, 0.18)
     box(frame, black, 0.42, 3.99, 0.23, 5.76 * s, 5.91, 0.51, 0.101)
     for (let i = 0; i < 12; i++)
       box(frame, copper, 0.24, 0.15, 0.24, 5.76 * s, 4.15 + 0.32 * i, 0.56).rotation.z = s * 0.46
-    for (const y of [3.4, 8.42]) box(frame, amber, 0.14, 0.64, 0.14, 5.76 * s, y, 0.52)
+    for (const y of [3.4, 8.42]) box(frame, glow, 0.14, 0.64, 0.14, 5.76 * s, y, 0.52)
     box(frame, steel, 3.87, 2.21, 0.72, s * bankX, 1.54, 0.02, 0.23)
     box(frame, black, 3.59, 1.95, 0.41, s * bankX, 1.54, 0.23, 0.17)
     box(frame, glow, 3.46, 0.076, 0.19, s * bankX, 0.38, 0.17)

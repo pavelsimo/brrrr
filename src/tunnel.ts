@@ -105,7 +105,13 @@ export function withTunnel(
     0,
     { at: exit.id, side: 9, height: 23, back: 10 },
     { at: { ...entry, z: entry.z + length * 0.62 }, side: 22, height: 28, back: 32 },
-    { at: { ...entry, z: entry.z + 24 }, side: 13, height: 25, back: 26 },
+    // Dip below the hardlines for a view along the coolant channel.
+    ...(kind === 'socket'
+      ? [
+          { at: { ...entry, z: entry.z + 24 }, side: 12, height: 23, back: 15 },
+          { at: entry.id, side: 5, height: 8, back: 8 },
+        ]
+      : [{ at: { ...entry, z: entry.z + 24 }, side: 13, height: 25, back: 26 }]),
   )
   return {
     ...c,

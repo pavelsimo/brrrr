@@ -1,6 +1,7 @@
 import { vault } from './mirage-view.ts'
 import { motherboard, socket } from './landmarks.ts'
 import { arenaRange } from './atmosphere.ts'
+import { refit } from './guardian-kit.ts'
 import { tagMechanisms } from './arena-expression.ts'
 import { arenaLift } from './arena-lift.ts'
 import { checkpointSlab } from './arena.ts'
@@ -20,7 +21,7 @@ import type { Game } from './sim.ts'
 const cyan = bright(mint, 1.35),
   hot = bright(0xff3f46, 2),
   amber = bright(gold, 1.8)
-export function circuit(root: T.Group, game: Game) {
+export function circuit(root: T.Group, game: Game, fitted = false) {
   const c = game.course
   const g = add(root, new T.Group())
   const start = c.terrain.find((s) => s.id === 'dispatch')!
@@ -60,9 +61,9 @@ export function circuit(root: T.Group, game: Game) {
       }
     }
   }
-  motherboard(g, game)
+  if (!fitted) motherboard(g, game)
   batch(g, 'course')
-  goal(root, c.arena.x, c.finish, c.arena.y)
+  goal(root, game)
 }
 
 export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh, mirage?: T.Group) {
@@ -82,6 +83,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
   // The articulated frame already carries indexed vertex paint. Keep it
   // separate while batching the visor's independently lit mechanisms.
   const frame = core.getObjectByName(game.level + 'Frame')
+  refit(core, game.level)
   if (frame) arena.add(frame)
   if (mirage) {
     // The trailer swaps just the lenses to bloodstone. The wing jewels stay cyan.

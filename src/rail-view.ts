@@ -1,8 +1,7 @@
 import * as T from 'three'
 import type { Game } from './sim.ts'
-import { type Rail, type Surface, railAt, railEdge, HZ } from './course.ts'
+import { type Rail, type Surface, railAt, HZ } from './course.ts'
 import { deckFace, inlay } from './deck.ts'
-import { intakeAt } from './turbines.ts'
 import { arrows } from './board.ts'
 import {
   add,
@@ -178,7 +177,10 @@ export function railArt(g: T.Group, rail: Rail) {
   const wire = rail.from.id === 'spur' ? bright(0xffc521, 2.4) : glow
   const first = Math.sign(points[Math.round(points.length * 0.3)].x - points[0].x)
   if (openSpan(rail)) {
-    transformer(g, points, first, 0.304, rail.from.id === 'runway')
+    // On the descent the roofs occupy the right side of the rail.
+    // Carry the first bend from inside and keep the jump over signA open.
+    const roofs = rail.from.id === 'ridge'
+    transformer(g, points, roofs ? -first : first, 0.304, roofs || rail.from.id === 'runway')
     // On Ada the low route runs right under the outside of the second
     // bend. Support the rail from its own side so a jump down to the
     // rooftops keeps the landing and the trailing pilots in view.
@@ -211,33 +213,6 @@ export function railArt(g: T.Group, rail: Rail) {
     box(g, wire, 0.12, 0.06, 3.6, start.x + s * 2, start.y + 0.1, -start.z + 1.5)
   }
   halo(g, mint, 4, 0.4, start.x, start.y + 0.27, -start.z)
-}
-
-// Staggered banks of dark glass leave the switchbacks clear against the skyline.
-export function skyline(g: T.Group, length: number, neon: T.Material, rails: Rail[]) {
-  const glass = metal(0x143650, 0.37),
-    window = bright(0x55ccff, 0.47)
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < length / 8; i++) {
-      const z = i * 8 - 6
-      if (intakeAt('rubin', side, z, 4)) continue
-      const x = side * Math.max(24 + 3 * Math.sin(i * 2.7), railEdge(rails, side, z, 7) + 8)
-      const top = 21 + 13 * Math.sin(i * 4.3 + side)
-      box(g, glass, 8, top + 16, 7.6, x, (top - 16) / 2, -z)
-      box(g, black, 6, 2, 6, x, top + 1, -z)
-      box(g, neon, 8.2, 0.14, 7.8, x, top - 0.45, -z)
-      for (let j = 0; j < 10; j++) {
-        const y = top - 1.6 - j * 2.3
-        box(g, steel, 8.2, 0.27, 7.75, x, y, -z)
-        box(g, j % 4 ? window : neon, 0.15, 0.32, j % 3 ? 3.5 : 1.4, x - side * 4, y - 0.9, -z + 1.3)
-        box(g, window, 3.5, 0.28, 0.15, x - side * 1.6, y - 0.9, -z + 3.8)
-      }
-      if (i % 3 === 0) {
-        box(g, copper, 0.26, 6, 0.26, x, top + 5, -z)
-        box(g, neon, 0.32, 1, 0.32, x, top + 8, -z)
-      }
-    }
-  }
 }
 
 // The through-bore motors are aligned to the local rail, so the rider sees

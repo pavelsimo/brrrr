@@ -52,6 +52,48 @@ npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit
 GPU=1 node art/previews.mjs tesla
 ```
 
+## Ampere’s casting line and Maxwell’s cooling loop
+
+[Carriers.blend](art/Carriers.blend) contains six painted modules. The [generator](art/carriers.py) shares the [mesh and export tools](art/hardware_kit.py) with Tesla. The casting die sits at the origin of `Caster`, with the ladle lip 6.2 m above it. Keep the yellow paint on the liquid and inside `Kiln` so the [shader](src/industrial.ts) can light both.
+
+[Maxwell’s layout](src/cooling.ts) reserves space for the `Loop` pump assemblies, the `Radiator` banks and a single `FlightDeck` after NVLink. The `Impeller` spins around its local origin. Keep the red channel of the blue glass paint intact during export. It stores distance along a pipe or height inside a reservoir. The [water shader](src/industrial.ts) places ripples at the pipe feet and around the water block bearings. Update those contact points if a pipe moves in Blender.
+
+The [deck renderer](src/carriers.ts) sizes the tracks and water blocks from the course surfaces. The [crossing lights](src/moving-decks.ts) read the current positions of both decks. Two facing strips mark the width available for a jump in Ampere. One continuous strip marks a shared edge in Maxwell. It goes dark when the overlap falls below 1.6 m. The lights show the current alignment and do not predict a landing. The reduced motion setting freezes the molten metal, impellers and coolant while the lifts keep moving.
+
+Save manual edits separately before regenerating the Blender scene, compressed model and course cards.
+
+```sh
+npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/carriers.py
+GPU=1 node art/previews.mjs ampere maxwell
+node --test tests/carriers.test.ts
+```
+
+## Course machinery
+
+[Silicon.blend](art/Silicon.blend) supplies nine more sets of hardware. The [layout](src/workstations.ts) measures each side of the route independently, including rail curves, banked turns, lift strokes, fan intakes and [Mirage’s screens](src/screen-layout.ts). Each pair of machines faces inward. The height follows the decks and slides. At the lift, place the final pair relative to the elevated arena. Ada already has vault walls around Mirage.
+
+Keep the `signal`, `pilot` and `glass` swatches in the [generator](art/silicon.py). The [renderer](src/silicon.ts) reads vertex colors to animate the lights and lenses. The oscillator hands and press ram have their own pivots. Export them at the origin. [Lift gauges](src/lift-gauges.ts) read the simulation directly, so the bank lights and piston scales stay accurate in replays.
+
+Save manual edits separately before regenerating the Blender file and model. The last command renders all twelve cards.
+
+```sh
+npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/silicon.py
+node --test tests/districts.test.ts
+GPU=1 node art/previews.mjs
+```
+
+[Runway guideways](src/runway.ts) follow the two outer seams so they leave the warning lanes clear. [Breakaway panels](src/breakaway-deck.ts) follow the same collapse front as the simulation. Keep reduced motion and the original warning times intact when changing the collapse.
+
+[Guardian fittings](src/guardian-kit.ts) attach to the head and fist joints before batching. Surge’s hammer parry awards the existing Thread Block. Riptide’s two fronts share one opening at the center valve. A charged release there can score once, including in Overdrive. Run `node --test tests/counterplay.test.ts` when changing the timing.
+
+## Shaping a crossing
+
+[City routes](src/city-routes.ts) place optional landings after the tunnels are inserted. [Act definitions](src/acts.ts) describe later crossings relative to the previous dock. Each station in a [contour](src/contours.ts) sets a lateral offset and a full usable width. Stations are equally spaced along the length of the deck. Use straight spans for a cut facet and smooth curves for a bend. [Deck geometry](src/swept-deck.ts), collision, rescue, the jump marker and the formation check all sample the same spans. Keep a clear central run through every finish connector.
+
+[Moving hardware](src/moving-hardware.ts) fits the keys, pistons and folding wings to the platform dimensions. [Kepler’s flumes](src/glacier.ts) use the signed bank height in [slides.ts](src/slides.ts). Pass the rider’s lateral position to `section` for contact height. Omitting it samples the centre. The last six metres are level across the full width.
+
+Run `node --test tests/city-routes.test.ts` to check the deck edges and drive the eight detours and Kepler’s high bank from spawn. For camera checks, follow the second spillway jump under the collar and Rubin’s jump between the first two rooftops. The camera reaches each overhead support after the pilot.
+
 ## Runtime
 
 The [production build](vite.config.ts) generates a service worker with a content-based cache version. [The worker](src/offline.js) installs the application and course assets, then caches the decorative Hopper model, map models and music on demand. An update waits until open pages close before removing the old cache. Use a fresh browser context to check a first visit.
@@ -65,10 +107,10 @@ The [production build](vite.config.ts) generates a service worker with a content
 - [sim.ts](src/sim.ts) runs at 120 Hz. Base speed is 12.2 units per second in either formation. Rings and clean landings build momentum. Braking is a separate input for ground movement, jumps and slides. Warp Shield blocks incoming hits. [Coherence](src/coherence.ts) drains over five seconds. Releasing Gather after 0.75 seconds triggers Warp Pop. Heat warnings start at 3.4 seconds. At five seconds and every second thereafter the crew loses one thread, down to 07. Spreading still triggers Warp Pop. Heat losses share one rescue ring on the next safe stretch. The input layer toggles Gather and recordings store its active state each tick. A full formation change takes 18 ticks. Each follower is tested for lateral clearance at the leader's landing line and at gates. Row depth is visual. The rail gathers the team automatically. Hopper climbs at 14 units per second and banks at 19. The motor pitch follows `Game.railSpeed`. Jump buffering and coyote time last 14 and 12 ticks respectively.
 - [Formation jumps](src/pulse.ts) use a deck ID and an optional destination per formation. On a two-way launch, keep the destinations at the same Z. Switching before halfway eases the original arc toward the other landing. [Pulse art](src/pulse-view.ts) samples the same curve as the simulation. [Course tests](tests/generations.test.ts) exercise both formations, alternate paths, chord rewards and boss counters.
 - Rubin connects rectangular decks with `railLinks`. Each entry names the departure deck, the arrival deck and a signed bend. A negative bend turns left first. [course.ts](src/course.ts) samples the curve by distance for the rider, followers, rings and [twin pipes](src/rail-view.ts). Climbs run at 16 units per second and drops at 20. The `drop` section in [kernel.ts](src/kernel.ts) adds the final descent. [Rail tests](tests/rails.test.ts) cover both directions, jumping off and recovery.
-- [slides.ts](src/slides.ts) supplies the same curved cross sections to collision detection and the meshes in [skyways.ts](src/skyways.ts). Slides accelerate toward 16 units per second, or 10 while braking. The last six units are flat. Leaving a side gives three ticks of jump grace. Moving platforms carry riders by their change in position each tick. Shrinking platforms check support against the new edges.
-- [tunnel.ts](src/tunnel.ts) inserts a tunnel at a wide checkpoint. [levels.ts](src/levels.ts) defines each bend, gold packet and safe opening. NVLink starts at 24 units per second along Z. Blackwell’s InfiniBand starts at 30 and moves the gold target into the wall for a steering-only boost. The HUD, gate trim and collision tests share `passage` for side gates, round ports and express ports. Steering stays relative to the centerline. [tunnel-view.ts](src/tunnel-view.ts) and the [chase camera](src/motion-camera.ts) sample the same path. [Conduit geometry](src/conduit.ts) gives Volta an open cage, Maxwell a flared furnace and Turing a twisting, three-lobed shell. Steering stays screen-relative. Reduced motion freezes the lights and arcs and disables camera roll and zoom. [save.ts](src/save.ts) adjusts older ghost positions on load. Run `node --test tests/tunnel.test.ts` to check flight, camera clearance, collisions and checkpoint handoffs.
+- [slides.ts](src/slides.ts) supplies the same curved cross sections to collision detection and the meshes in [skyways.ts](src/skyways.ts). Turing targets 16 metres per second. Kepler accelerates from 16.5 to 20 down each slope. Braking reduces either target by six. The last six units are flat. Leaving a side gives three ticks of jump grace. Moving platforms carry riders by their change in position each tick. Shrinking platforms check support against the new edges.
+- [tunnel.ts](src/tunnel.ts) inserts a tunnel at a wide checkpoint. [levels.ts](src/levels.ts) defines each bend, gold packet and safe opening. NVLink starts at 24 units per second along Z. Blackwell’s InfiniBand starts at 30 and moves the gold target into the wall for a steering-only boost. The HUD, gate trim and collision tests share `passage` for side gates, round ports and express ports. Steering stays relative to the centerline. [tunnel-view.ts](src/tunnel-view.ts) and the [chase camera](src/motion-camera.ts) sample the same path. [Conduit geometry](src/conduit.ts) gives Volta an open cage, Maxwell a coolant manifold and Turing a twisting, three-lobed shell. Steering stays screen-relative. Reduced motion freezes the lights and arcs and disables camera roll and zoom. [save.ts](src/save.ts) adjusts older ghost positions on load. Run `node --test tests/tunnel.test.ts` to check flight, camera clearance, collisions and checkpoint handoffs.
 - [power.ts](src/power.ts) animates the circuit traces, capacitor arcs and meter banks. The display clock advances at the starting line, pauses in menus and freezes with Reduced motion. Thread count controls the animation speed. Launch, ring and dock events send waves along the course without changing simulation ticks.
-- [frame.ts](src/frame.ts) paints the pixel-art skyline behind the finish.
+- [frame.ts](src/frame.ts) paints the GPU nameplate behind the finish. The lift, arena and exit share its course accent.
 
 ## Losing and rescuing threads
 
@@ -84,7 +126,7 @@ Every hit goes through `lose` in [sim.ts](src/sim.ts). It never takes 07 and han
 
 [Warp Split](src/warp-split.ts) runs above Hopper’s fork from dispatch to join0. The [Blender pad](art/Warp-Split.blend) on the right of dispatch exports to [warp-split.glb](public/warp-split.glb) via [warp-split.py](art/warp-split.py). Both formations use the same steering input and separate according to Gather. The gates in [split-view.ts](src/split-view.ts) use the simulation’s spacing. [Thread tests](tests/threads.test.ts) exercise the route with 07 and 08, missed pairs, Thread Block and the Perfect Gather checks.
 
-Perfect Gather compares the wide formation with the landing surface after resolving hazards. The event triggers sound, lighting and the run tally without changing movement or throughput. The existing `lanes` fields and asset names remain compatible with saved runs and models. Lesson layout 48 rechecks companion runs on Ada’s orbiting discs. Lesson layout 47 rechecks companion runs on Pascal’s cargo crane. Lesson layout 46 rechecks companion runs against Discord’s guards and Maxwell’s freight rail. Lesson layout 45 rechecks companion runs after replacing Fermi’s slides with collapsing drums. Lesson layout 44 rechecks companion runs after replacing Rubin’s slides with moving trains. Lesson layout 43 rechecks companion runs against Frostbite’s Icefall and guards. Lesson layout 42 rechecks companion runs after replacing Ampere’s slides with two launch coils. Lesson layout 41 rechecks companion runs against Surge’s guards and Overdrive cannon. Lesson layout 40 rechecks companion runs after removing destroyed chase decks. Lesson layout 39 rechecks companion runs against Arc Flash’s relay guards and Overdrive lightning. Lesson layout 38 rechecks companion runs after widening the gap between Volta’s memory banks. Lesson layout 37 rechecks companion runs after the chase checkpoint, rescue ring and Eclipse changes. Lesson layout 35 rechecks saved runs because a capture now restarts the chase. Lesson layout 34 rechecks saved routes after moving Warp Split, wing pads and overlapping rings. Lesson layout 30 revalidates saved runs against the new Overclock geometry and boost timing. Lesson layout 28 adds 189 ticks of neutral input at each chase entrance when replaying an older lesson. For layouts before 26, migration also adds a Brake tap where Gather used to cancel a Warp Pop boost. [The training worker](src/training-worker.ts) validates a new run on restart or finish. [The trainer](src/training.ts) queues concurrent requests and falls back to local validation if workers are unavailable.
+Perfect Gather compares the wide formation with the landing surface after resolving hazards. The event triggers sound, lighting and the run tally without changing movement or throughput. The existing `lanes` fields and asset names remain compatible with saved runs and models. Lesson layout 49 rechecks saved controls against the new deck contours, banks, moving platforms and rail paths. Lesson layout 48 rechecks companion runs on Ada’s orbiting discs. Lesson layout 47 rechecks companion runs on Pascal’s cargo crane. Lesson layout 46 rechecks companion runs against Discord’s guards and Maxwell’s freight rail. Lesson layout 45 rechecks companion runs after replacing Fermi’s slides with collapsing drums. Lesson layout 44 rechecks companion runs after replacing Rubin’s slides with moving trains. Lesson layout 43 rechecks companion runs against Frostbite’s Icefall and guards. Lesson layout 42 rechecks companion runs after replacing Ampere’s slides with two launch coils. Lesson layout 41 rechecks companion runs against Surge’s guards and Overdrive cannon. Lesson layout 40 rechecks companion runs after removing destroyed chase decks. Lesson layout 39 rechecks companion runs against Arc Flash’s relay guards and Overdrive lightning. Lesson layout 38 rechecks companion runs after widening the gap between Volta’s memory banks. Lesson layout 37 rechecks companion runs after the chase checkpoint, rescue ring and Eclipse changes. Lesson layout 35 rechecks saved runs because a capture now restarts the chase. Lesson layout 34 rechecks saved routes after moving Warp Split, wing pads and overlapping rings. Lesson layout 30 revalidates saved runs against the new Overclock geometry and boost timing. Lesson layout 28 adds 189 ticks of neutral input at each chase entrance when replaying an older lesson. For layouts before 26, migration also adds a Brake tap where Gather used to cancel a Warp Pop boost. [The training worker](src/training-worker.ts) validates a new run on restart or finish. [The trainer](src/training.ts) queues concurrent requests and falls back to local validation if workers are unavailable.
 
 On Hopper, jumping right from the turntable or forward from an HBM pad guides the pilot toward the next landing. The simulation and landing marker both use `steerAir` in [sim.ts](src/sim.ts). Reversing direction or shuffling cancels the assist. [Route tests](tests/game.test.ts) cover jump timing, braking and Gather.
 
@@ -102,7 +144,7 @@ Ampere uses [Firehawk](src/firehawk.ts). The jet follows the lower bill and fans
 
 On Ampere, [acts.ts](src/acts.ts) places fireballs between rows of blocks and leaves the lane to the next ring clear. [fire-rain.ts](src/fire-rain.ts) and [chase.ts](src/chase.ts) use the distance to each impact to time the warning, descent and landing. Slowing down gives players extra time to react. The outer warning circle marks the collision radius.
 
-Rubin’s [Stingwing](src/stingwing.ts) loads alongside Firehawk. The wasp banks out to the side as the camera turns, keeping the runway clear. Late entries and reduced motion start with the wasp already flanking the pilot. [Venom](src/venom.ts) draws the jet, curved spits, skull markers and splashes. The same breakaway deck tints and folds panels inward under the poison. A split shot covers both other lanes where two consecutive rings line up. [Chase tests](tests/firehawk.test.ts) replay all seven chases with a quarter-second delay after each gate.
+Rubin’s [Stingwing](src/stingwing.ts) loads alongside Firehawk. The wasp banks out to the side as the camera turns, keeping the runway clear. Late entries and reduced motion start with the wasp already flanking the pilot. [Venom](src/venom.ts) draws the jet, curved spits, skull markers and splashes. The same breakaway deck tints and folds panels inward under the etchant. A split shot covers both other lanes where two consecutive rings line up. [Chase tests](tests/firehawk.test.ts) replay all seven chases with a quarter-second delay after each gate.
 
 [Railjaw, Pulseclaw, Nullkraken and Prismfang](src/pursuers.ts) use skinned models. The renderer loads each model when preparing its course and draws floor warnings independently of the model. The service worker caches all four for offline play. The game positions the projectiles from the animated bones and uses the same distances as the simulation for each warning and hit. The [pursuer tests](tests/pursuers.test.ts) check the exported joints, reduced motion, split shots, gravity and shockwave timing.
 
@@ -192,15 +234,15 @@ Run `node tests/pilot/hesitation.ts` for the slower companion check. It tries th
 | Tesla | 67.442 s | 32 |
 | Hopper | 71.375 s | 32 |
 | Volta | 77.792 s | 32 |
-| Ampere | 65.433 s | 32 |
+| Ampere | 65.383 s | 32 |
 | Kepler | 71.133 s | 32 |
-| Rubin | 75.367 s | 32 |
+| Rubin | 84.267 s | 32 |
 | Fermi | 70.133 s | 32 |
 | Maxwell | 92.133 s | 32 |
-| Pascal | 90.067 s | 32 |
+| Pascal | 89.300 s | 32 |
 | Turing | 99.250 s | 32 |
 | Blackwell | 87.333 s | 32 |
-| Ada Lovelace | 92.083 s | 32 |
+| Ada Lovelace | 92.225 s | 32 |
 
 For alternate routes and dock choices, use the [full input logs](tests/pilot/routes.json) with [recording tests](tests/recordings.test.ts).
 
@@ -216,6 +258,8 @@ For alternate routes and dock choices, use the [full input logs](tests/pilot/rou
 | `public/enemies.glb` | Six enemies modeled with Baku and Blender 5.3 in [Malware.blend](art/Malware.blend). |
 | `public/lane.glb` | Thread 07 model. The editable scene is [Lane-07.blend](art/Lane-07.blend). The client normalizes orientation and foot height. |
 | `public/copper.glb` | Tesla’s reusable heat sink, capacitor and memory tower. See [Tesla’s Copper Crossing](#teslas-copper-crossing). |
+| `public/silicon.glb` | Instanced course hardware, oscillator hands and press ram. See [Course machinery](#course-machinery). |
+| `public/carriers.glb` | Ampere’s casting arm and furnace, plus Maxwell’s liquid cooling system and flight deck. See [the Blender kit](#amperes-casting-line-and-maxwells-cooling-loop). |
 | `public/hopper.glb` | Selected objects from [Experts.blend](art/Experts.blend), exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
 | `public/previews/*.webp` | Course camera views and transparent portraits rendered from the game’s Three.js scenes and character assets. |
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |

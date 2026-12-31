@@ -151,16 +151,16 @@ function crystal() {
   return g
 }
 
-function firewall() {
+function coolant() {
   const g = new T.Group()
-  box(g, hot, 8.4, 0.37, 0.41, 0, -0.72)
+  box(g, spark, 8.4, 0.37, 0.41, 0, -0.72)
   box(g, pearl, 8.4, 0.11, 0.52, 0, -0.61)
   for (const s of [-1, 1]) {
     box(g, black, 0.95, 1.38, 1.52, s * 4.27, -0.2, 0, 0.26)
-    for (let i = 0; i < 3; i++) box(g, hot, 0.73, 0.12, 0.23, s * 4.27, 0.1 - i * 0.29, 0.72)
-    halo(g, 0xff3622, 5, 0.74, s * 2.35, -0.6)
+    for (let i = 0; i < 3; i++) box(g, spark, 0.73, 0.12, 0.23, s * 4.27, 0.1 - i * 0.29, 0.72)
+    halo(g, 0x179eff, 5, 0.74, s * 2.35, -0.6)
   }
-  for (let i = -6; i <= 6; i++) add(g, new T.Mesh(new T.ConeGeometry(0.2, 0.55, 4), hot), i * 0.6, -0.31)
+  for (let i = -6; i <= 6; i++) add(g, new T.Mesh(new T.SphereGeometry(0.31, 8, 6), spark), i * 0.6, -0.31)
   chevrons(g, yolk, 1, 0.47, 0, 1.52)
   batch(g)
   return g
@@ -201,7 +201,7 @@ function breakerModel(kind: Counter) {
   if (kind === 'rise' || kind === 'high' || kind === 'low') return aperture(kind)
   if (kind === 'crown') return moth(true)
   if (kind === 'crystal') return crystal()
-  if (kind === 'wave') return firewall()
+  if (kind === 'wave') return coolant()
   return beetle(kind)
 }
 

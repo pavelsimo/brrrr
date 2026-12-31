@@ -107,6 +107,8 @@ try {
   assert.ok(all.includes('blackout.mp4'))
   assert.ok(all.includes('warp-split.glb'))
   assert.ok(all.includes('copper.glb'))
+  assert.ok(all.includes('carriers.glb'))
+  assert.ok(all.includes('silicon.glb'))
   assert.equal(await page.locator('#prologue video').getAttribute('src'), null)
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.warp.best.hopper.acts1')))
   const advance = (n) => page.evaluate((n) => window.advance(n), n)
@@ -770,7 +772,8 @@ try {
       assert.equal(best.lanes, 32)
       assert.ok(best.trace.length > 500)
       const score = await page.locator('#best').textContent()
-      assert.equal(score.replace(/\D/g, ''), '14020')
+      // The widened freight bend keeps the rail route's chain at 18.
+      assert.equal(score.replace(/\D/g, ''), '14180')
       assert.equal(
         await page.locator('#verdict').textContent(),
         name === 'rail' ? 'Course clear!' : 'Grid clear!',

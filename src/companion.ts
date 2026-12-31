@@ -11,7 +11,7 @@ const greetings: Record<Level, string> = {
   ampere: 'Jump when the carriers line up!',
   blackwell: 'Race you to the top, 07!',
   kepler: 'Ice slides! Can we go first?',
-  maxwell: 'We’re hopping freight trains!',
+  maxwell: 'Ride the water blocks, 07!',
   pascal: 'Those pistons go all the way up!',
   turing: 'The pads grow. Watch their edges!',
   tesla: 'Mirage cut the power. Rings wake four!',
@@ -35,7 +35,7 @@ const bosses: Record<Level, [string, string, string]> = {
   ],
   ampere: [
     'Take pink and ram the fists!',
-    'The pink Thread Block comes back!',
+    'Parry the hammer to forge a block!',
     'Grab pink. Sprint into a fist!',
   ],
   blackwell: [
@@ -49,9 +49,9 @@ const bosses: Record<Level, [string, string, string]> = {
     'Gather through blue to clear the guard!',
   ],
   maxwell: [
-    'Jump the red firewall as it reaches us!',
-    'That wall sweeps across the deck!',
-    'Jump just before the wall hits!',
+    'Jump the blue wave as it reaches us!',
+    'Tap Gather when the vent erupts!',
+    'Jump just before the wave hits!',
   ],
   pascal: [
     'Ride the piston into the eye!',
@@ -97,7 +97,7 @@ function tactic(g: Game, direct: boolean) {
     return direct ? 'Grab pink and ram the visor!' : 'The visor’s down. Our turn!'
   if (g.level === 'rubin' && b.hits === 1)
     return direct ? 'Stay down. Gather through mint!' : 'That mint hoop is much lower!'
-  if (b.crossfire) return direct ? 'Jump where the walls cross!' : 'Two walls this time, 07!'
+  if (b.crossfire) return direct ? 'Jump where the waves cross!' : 'Warp Pop at the center valve!'
   return bosses[g.level][direct ? 2 : 1]
 }
 

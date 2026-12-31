@@ -116,7 +116,7 @@ test('dives, hoops and charges lead a moving player, then stay put through a dod
   }
 })
 
-test('Deadlock and Overheat can cut across the arena from either side', () => {
+test('Deadlock and Riptide can cut across the arena from either side', () => {
   for (const side of [-1, 1]) {
     const g = duel('hopper', side * 7, -7)
     const b = g.boss

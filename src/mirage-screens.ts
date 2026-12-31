@@ -1,35 +1,7 @@
 import * as T from 'three'
 import { add, batch, black, box, bright, steel } from './geometry.ts'
-import { courses } from './levels.ts'
+import { gateways, singles } from './screen-layout.ts'
 import type { Game } from './sim.ts'
-
-function screen(id: string, x: number, dz: number, height: number, scale = 1) {
-  const deck = courses.ada.terrain.find((d) => d.id === id)!
-  return { x, y: deck.y + height, z: deck.z + dz, scale }
-}
-
-const gateways = [
-  screen('runway', 14, 16, 3.8, 0.79),
-  screen('hub1', 19.5, -6, 5),
-  screen('hub4', 19.5, -5, 5),
-]
-const singles = [
-  screen('prism', 19, -6, 4),
-  screen('merge', -18, 2, 6),
-  screen('join1', 16, 11, 5),
-  screen('spillway', 17, -6, 5),
-  screen('hub2', 17, -8, 4),
-  screen('hub5', -16, -13, 5),
-  screen('elevator', 0, 9.5, 5.3, 0.93),
-]
-
-// Leave a clear sightline through the local crystals and socket towers.
-export function screenAt(side: number, z: number) {
-  return (
-    gateways.some((p) => Math.abs(z - p.z) < 15) ||
-    singles.some((p) => Math.sign(p.x) === side && Math.abs(z - p.z) < 15)
-  )
-}
 
 // A faceted transmission of the vault rig. Paint the fixed facets just once.
 // The display shader supplies both moving lenses behind the gold brows.
@@ -152,7 +124,7 @@ export function mirageScreens(root: T.Group) {
   const towers = add(root, new T.Group())
   const pairs = add(towers, new T.Group())
   const overhead = add(towers, new T.Group())
-  function mount(group: T.Group, { x, y, z, scale }: ReturnType<typeof screen>) {
+  function mount(group: T.Group, { x, y, z, scale }: (typeof singles)[number]) {
     const display = add(group, mast.clone(), x, y, -z)
     add(display, supports.clone()).rotation.z = group === overhead ? Math.PI : 0
     display.rotation.y = -Math.sign(x) * 0.54

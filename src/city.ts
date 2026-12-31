@@ -177,7 +177,7 @@ export function district(root: T.Group, course: Course, clock: { value: number }
     kepler: [1.6, 17, 0.29],
     rubin: [1.95, 8, 0],
     fermi: [1.38, 11, 0],
-    maxwell: [0.82, 14, -0.07],
+    maxwell: [0.25, 28, 0],
     pascal: [0.3, 25, 0],
     turing: [1.13, 13, 0.18],
     blackwell: [2, 15, -0.3],
@@ -224,6 +224,7 @@ export function district(root: T.Group, course: Course, clock: { value: number }
     }
     for (let z = -8; z < length; z += 4 + random() * 3) {
       const x = sign * (15 + random() * 3)
+      if (level === 'maxwell' && z < dispatch.z) continue
       const roof = -10 + random() * 6
       box(blocks, shell, 6, roof + 16, 3.8, x, (roof - 16) / 2, -z)
       box(blocks, shell, 4.8, 0.56, 2.7, x, roof + 0.28, -z)

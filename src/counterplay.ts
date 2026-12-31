@@ -26,7 +26,7 @@ export const counterNames = {
   ampere: 'Hammer blow',
   blackwell: 'Eclipse',
   kepler: 'Icefall',
-  maxwell: 'Flare vents',
+  maxwell: 'Pressure vents',
   pascal: 'Pile driver',
   turing: 'Wing storm',
   tesla: 'Arc discharge',

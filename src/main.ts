@@ -1559,8 +1559,8 @@ function message(type: string, value: number) {
       const cue = {
         'Memory Wall': 'Steer clear of bolts',
         Firehawk: 'Dodge blocks and fire',
-        Stingwing: 'Dodge the poison',
-        Railjaw: 'Dodge the mines',
+        Stingwing: 'Avoid the rail acid',
+        Railjaw: 'Dodge pressure mines',
         Pulseclaw: 'Avoid the shockwaves',
         Nullkraken: 'Steer away from gravity wells',
         Prismfang: 'Dodge the split beams',

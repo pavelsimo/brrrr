@@ -1,3 +1,4 @@
+import { spanAt } from './contours.ts'
 import { HZ, gravity, jump, on, roofs, speed, tileSpeed, type Point, type Surface } from './course.ts'
 import { orbitStep } from './orbit.ts'
 import { maxSwingStep } from './crane.ts'
@@ -162,6 +163,7 @@ export class NearestRim {
     if (p.y > s.y) return
     const dy = Math.max(0, s.y - p.y - landingDepth)
     if (dy * dy >= this.best) return
+    if (s.contour) s = { ...s, ...spanAt(s, p.z) }
     const dx = p.x - s.x,
       dz = p.z - s.z
     let x = p.x,

@@ -1,3 +1,4 @@
+import { finishLight } from './frame.ts'
 import * as T from 'three'
 import { liftApronDepth, liftHeight, liftTicks, liftTravel } from './arena.ts'
 import {
@@ -20,7 +21,8 @@ import type { Game } from './sim.ts'
 // A freight car rides four fixed guides. Its collars retract into the
 // floor as the surrounding deck catches up with the car at the summit.
 export function arenaLift(arena: T.Group, game: Game) {
-  const { elevator, color, arena: center } = game.course
+  const { elevator, arena: center } = game.course
+  const color = finishLight(game)
   const shaft = add(arena, new T.Group(), 0, -liftHeight, center.z - elevator.z)
   const guides = add(shaft, new T.Group())
   const car = add(shaft, new T.Group())

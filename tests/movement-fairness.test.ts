@@ -75,7 +75,7 @@ for (const act of [1, 3] as const) {
       }
   })
 
-  test('Overheat act ' + act + ' can be cleared on the jump cue after a missed wall', () => {
+  test('Riptide act ' + act + ' can be cleared on the jump cue after a missed wall', () => {
     const g = arena('maxwell', act, 0, 0)
     const b = g.boss
     let jumpAt = -HZ

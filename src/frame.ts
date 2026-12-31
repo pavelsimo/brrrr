@@ -1,93 +1,80 @@
-// Pixel-art backdrop behind the finish gate.
-export function sunrise() {
+import * as T from 'three'
+import { levels, type Level } from './levels.ts'
+import type { Game } from './sim.ts'
+
+// Use the colour of the machine at the end of the run. The two industrial
+// courses deliberately use a contrasting colour for the playable edge.
+export function finishLight(game: Game) {
+  switch (game.level) {
+    case 'tesla':
+      return 0x4effd8
+    case 'ampere':
+      return 0xff7419
+    case 'maxwell':
+      return 0x33caff
+    case 'ada':
+      return 0xff234f
+    default:
+      return game.course.color
+  }
+}
+
+// The 32 socket lamps stay amber for 07. The small etched nameplate and
+// the two fan bezels carry the colour of the district behind the sockets.
+const plates = new Map<Level, T.CanvasTexture>()
+export function nameplate(game: Game) {
+  const level = game.level
+  const cached = plates.get(level)
+  if (cached) return cached
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 88
+  canvas.width = 768
+  canvas.height = 256
   const c = canvas.getContext('2d')!
-  let seed = 7
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const sky = c.createLinearGradient(0, 0, 0, 88)
-  for (const [i, color] of [
-    '#1a2054',
-    '#643b81',
-    '#ed6381',
-    '#ffa261',
-    '#ffc068',
-    '#e46562',
-    '#753c77',
-    '#202552',
-  ].entries())
-    sky.addColorStop(i / 7, color)
-  c.fillStyle = sky
-  c.fillRect(0, 0, 256, 88)
-  for (let i = 0; i < 72; i++) {
-    c.fillStyle = i % 3 ? '#ffcfa5' : '#fff4cd'
-    c.fillRect(Math.floor(random() * 256), Math.floor(random() * 27), 1, 1)
-  }
-  for (let y = -22; y <= 22; y++) {
-    const r = Math.round(Math.sqrt(22 * 22 - y * y))
-    c.fillStyle = y < 4 ? '#fff5b0' : '#ffce70'
-    if (y < 5 || y % 4 !== 0) c.fillRect(128 - r, 39 + y, 2 * r, 1)
-  }
-  for (let i = 0; i < 270; i++) {
-    const x = Math.floor(random() * 256),
-      y = 55 + Math.floor(random() * 33)
-    c.fillStyle = Math.abs(x - 128) < (90 - y) * 0.55 + random() * 9 ? '#ffcd79' : '#321d625e'
-    c.fillRect(x, y, Math.ceil(random() * 14), 1)
-  }
-  const ridge = (points: number[][], color: string) => {
-    c.fillStyle = color
-    for (let i = 1; i < points.length; i++) {
-      const [x0, y0] = points[i - 1],
-        [x1, y1] = points[i]
-      for (let x = x0; x < x1; x++) {
-        const y = Math.round(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0) + random() * 2)
-        c.fillRect(x, y, 1, Math.max(1, 55 - y))
-      }
+  const tint = '#' + new T.Color(finishLight(game)).getHexString()
+  c.fillStyle = '#050b19'
+  c.fillRect(0, 0, 768, 256)
+  const light = c.createLinearGradient(0, 0, 0, 256)
+  light.addColorStop(0, tint + '40')
+  light.addColorStop(0.56, tint + '06')
+  light.addColorStop(1, tint + '33')
+  c.fillStyle = light
+  c.fillRect(0, 0, 768, 256)
+  c.strokeStyle = tint
+  c.lineWidth = 5
+  c.beginPath()
+  c.moveTo(52, 11)
+  c.lineTo(756, 11)
+  c.lineTo(756, 204)
+  c.lineTo(716, 245)
+  c.lineTo(12, 245)
+  c.lineTo(12, 52)
+  c.closePath()
+  c.stroke()
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const x = 384 + s * 342,
+        y = 81 + 22 * i
+      c.beginPath()
+      c.moveTo(x, y)
+      c.lineTo(x - 25 * s, y)
+      c.lineTo(x - 44 * s, y + (i - 2) * 9)
+      c.lineTo(x - 57 * s, y + (i - 2) * 9)
+      c.stroke()
+      c.fillStyle = tint
+      c.fillRect(x - 57 * s - 4, y + (i - 2) * 9 - 4, 9, 9)
     }
   }
-  ridge(
-    [
-      [0, 17],
-      [26, 33],
-      [51, 23],
-      [75, 41],
-      [89, 34],
-      [125, 55],
-      [146, 55],
-      [180, 29],
-      [192, 38],
-      [221, 20],
-      [256, 33],
-    ],
-    '#834272',
-  )
-  ridge(
-    [
-      [0, 28],
-      [20, 38],
-      [38, 31],
-      [79, 52],
-      [121, 55],
-      [154, 55],
-      [191, 47],
-      [212, 33],
-      [222, 39],
-      [256, 25],
-    ],
-    '#402d60',
-  )
-  for (const side of [0, 1]) {
-    for (let i = 0; i < 55; i++) {
-      const x = Math.floor(random() * 78),
-        y = 12 + Math.floor(x * 0.58 + random() * 18)
-      const left = side ? 252 - x : x
-      c.fillStyle = '#101935'
-      c.fillRect(left, y, 5, 64 - Math.floor(x / 8) - y)
-      if (i % 3 === 0) c.fillRect(left + 2, y - 6, 1, 6)
-      c.fillStyle = i % 2 ? '#ff9866' : '#75d9e8'
-      for (let j = y + 2; j < 55; j += 4) if (random() > 0.55) c.fillRect(left + 1, j, 2, 1)
-    }
-  }
-  return canvas
+  c.textAlign = 'center'
+  c.fillStyle = tint
+  c.font = 'italic 900 48px "Barlow Condensed",sans-serif'
+  c.fillText('GPU   /   ' + String(levels.indexOf(level) + 1).padStart(2, '0'), 384, 71)
+  c.font = 'italic 900 132px "Barlow Condensed",sans-serif'
+  c.shadowBlur = 26
+  c.shadowColor = tint
+  c.fillStyle = '#edfaff'
+  c.fillText(game.course.name.toUpperCase(), 384, 199, 521)
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  plates.set(level, map)
+  return map
 }

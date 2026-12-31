@@ -166,14 +166,21 @@ export class Hardware {
   private freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
   atmosphere: ReturnType<typeof horizon>
-  constructor(game: Game, model: T.Object3D, relay: T.Mesh, splitDeck: T.Group, mirage?: T.Group) {
+  constructor(
+    game: Game,
+    model: T.Object3D,
+    relay: T.Mesh,
+    splitDeck: T.Group,
+    mirage?: T.Group,
+    fitted = false,
+  ) {
     const c = game.course,
       root = this.root
     this.atmosphere = horizon(root, c, game.level)
     if (mirage) this.ticks.push(mirageScreens(root))
     if (c.pulses) this.ticks.push(pulseArt(root, game, plaque))
     if (game.level === 'rubin') this.freight = express(root)
-    circuit(root, game)
+    circuit(root, game, fitted)
     if (game.hopper) {
       const railGroup = add(root, new T.Group())
       for (const rail of c.rails) railArt(railGroup, rail)

@@ -1,34 +1,22 @@
+import { spanAt } from './contours.ts'
+import { exchange, receiver } from './district-features.ts'
+import { sweptDeck } from './swept-deck.ts'
 import { Scenery } from './batch.ts'
 import * as T from 'three'
-import { deckFace, housing, inlay } from './deck.ts'
+import { deckFace, housing, inlay, type Finish } from './deck.ts'
 import { roofGrate } from './grating.ts'
 import type { Level } from './levels.ts'
-import { grateHeight, intakeAt } from './turbines.ts'
-import { sunrise } from './frame.ts'
+import { grateHeight } from './turbines.ts'
+import { nameplate, finishLight } from './frame.ts'
+import type { Game } from './sim.ts'
 import { highway, gates, shuttleAt, exitX, roofs, runway, type Surface } from './course.ts'
-import {
-  add,
-  box,
-  black,
-  steel,
-  copper,
-  metal,
-  bright,
-  ice,
-  mint,
-  rose,
-  amber,
-  halo,
-  batch,
-  drum,
-} from './geometry.ts'
+import { add, box, black, steel, copper, bright, ice, mint, rose, amber, halo, batch } from './geometry.ts'
 const cyan = bright(ice, 1.3),
   green = bright(mint, 1.25),
   pink = bright(rose, 1.4),
   orange = bright(amber, 1.6),
   white = bright(0xffedcc, 1.6)
-const trace = bright(0x356798),
-  dark = metal(0x142440, 0.38, 0.43)
+const trace = bright(0x356798)
 export function arrows(group: T.Group, x: number, y: number, z: number, angle: number, mat: T.Material) {
   for (const sign of [-1, 1])
     for (let n = 0; n < 3; n++) {
@@ -69,16 +57,19 @@ export function guide(
   const tint = mat.color
   if (clear || ahead.length < 2) {
     const mark = launchZ === undefined ? z : tip
-    inlay(group, s.x, s.y, mark - 0.63, 0, tint, 'forward', Math.min(3.12, s.w! - 0.72))
+    const row = s.contour ? spanAt(s, mark - 0.63) : s
+    const yaw = s.contour ? Math.atan2(row.x - spanAt(s, mark + 1.37).x, 2) : 0
+    inlay(group, row.x, s.y, mark - 0.63, yaw, tint, 'forward', Math.min(3.12, row.w! - 0.72))
     return
   }
   // Place the choice near takeoff, clear of the starting pack. A pair
   // of landings on the same side only needs one set of chevrons.
-  const reach = Math.max(0, Math.min(s.w! * 0.2, s.w! / 2 - 1.6))
+  const top = s.contour ? spanAt(s, tip) : s
+  const reach = Math.max(0, Math.min(top.w! * 0.2, top.w! / 2 - 1.6))
   for (const side of [-1, 1]) {
     const target = ahead.find((q) => Math.sign(q.x - s.x) === side)
     if (!target) continue
-    const x = s.x + side * Math.min(reach, Math.abs(target.x - s.x))
+    const x = top.x + side * Math.min(reach, Math.abs(target.x - top.x))
     const angle = Math.atan2(x - target.x, target.z - tip)
     inlay(group, x + 0.63 * Math.sin(angle), s.y, tip - 0.63 * Math.cos(angle), angle, tint)
   }
@@ -187,14 +178,16 @@ export function liftSupport(group: T.Group, height: number, strip: T.Material) {
   }
 }
 
-export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level?: Level) {
+export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level?: Level, finish?: Finish) {
+  if (s.contour && level) return sweptDeck(group, s, rim, level)
   const w = s.w!,
     d = s.d!,
     x = s.x,
     y = s.y,
     z = -s.z
   const grate = level ? roofGrate(level, s) : 0
-  deckFace(group, rim, w, d, x, y, z, s.id, false, grate, level === 'tesla')
+  const paint = level === 'tesla' ? 'copper' : finish
+  deckFace(group, rim, w, d, x, y, z, s.id, false, grate, paint)
   if (grate) plenum(group, s, grate)
   else {
     housing(group, w - 0.2, 1.1, d - 0.2, x, y - 0.8, z, 0.24)
@@ -242,6 +235,7 @@ export function board(scene: T.Group, finish: number) {
   deckFace(g, orange, runway.w! - 0.45, runway.d! - 0.23, runway.x, runway.y + 0.008, -runway.z)
   slab(shuttle, { ...shuttleAt(0), x: 0, y: 0, z: 0 }, orange)
   batch(shuttle)
+  exchange(g)
   for (const s of highway) {
     const rim = /west|east/.test(s.id)
       ? green
@@ -281,32 +275,6 @@ export function board(scene: T.Group, finish: number) {
     const dx = i - 40
     box(g, i % 6 ? steel : trace, 0.26, 0.4, finish, x + dx, -5.36, -36 - finish / 2)
   }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < (finish - 10) / 5.2; i++) {
-      const z = -45 - i * 5.2,
-        dx = x + side * (23 + 2 * Math.cos(i * 13))
-      const h = 21 + 5 * Math.sin(i * 3.86 + side) + i * 0.24
-      if (intakeAt('hopper', side, -z, 2.6)) continue
-      box(g, black, 6, h + 7, 4.88, dx, h / 2 - 3.5, z, 0.17)
-      for (let r = 0; r < 12; r++) {
-        const y = h - 2 * r
-        box(g, steel, 6.16, 0.19, 4.94, dx, y, z)
-        box(g, (r + 3 * i) % 7 ? trace : cyan, 0.12, 0.19, 2.1, dx - side * 3.08, y - 1, z)
-      }
-      if (i % 3 === 0) {
-        drum(g, steel, 1.28, h + 2, h / 2 - 6, 24).position.set(dx - side * 5, h / 2 - 6, z)
-        for (let r = 0; r < 3; r++)
-          drum(g, r === 1 ? cyan : copper, 1.34, 0.33, 0, 24).position.set(dx - side * 5, h - 6 - r * 0.6, z)
-      }
-      box(g, dark, 8, h + 17, 5, dx + side * 9, h / 2, z)
-    }
-  }
-  for (let j = 0; j < 22; j++) {
-    const h = 32 + 8 * Math.sin(j * 73)
-    box(g, black, 4, h, 8, x + 4.4 * (j - 11), h / 2, -finish - 25)
-    for (let i = 0; i < 8; i++)
-      box(g, trace, 3, 0.12, 0.12, x + 4.4 * (j - 11), h - 2 - i * 2.2, -finish - 20.95)
-  }
   for (const z of [60, 100, 137, 180])
     add(scene, new T.PointLight(z === 180 ? amber : ice, 440, 40), x, 26, -z)
   batch(g, 'course')
@@ -333,35 +301,32 @@ export function barrierArt(scene: T.Group, gates: { x: number; y: number; z: num
     return g
   })
 }
-let finishImage: T.CanvasTexture | undefined
-export function goal(scene: T.Group, x: number, z: number, y: number) {
+export function goal(scene: T.Group, game: Game) {
+  const {
+    arena: { x, y },
+    finish: z,
+  } = game.course
+  const hue = finishLight(game)
+  const lamp = bright(hue, 1.3)
   const root = add(scene, new T.Group(), x, y, -z)
   const g = add(root, new T.Group())
+  receiver(g, game.level, lamp)
 
   for (const side of [-1, 1]) {
     // Low beacons leave the full rack visible past the finish line.
     const x = side * 6.24
     box(g, black, 0.68, 2.31, 0.75, x, 1.06, 0.9, 0.14)
     box(g, steel, 0.85, 0.56, 1.2, x, 0.28, 0.9, 0.12)
-    box(g, orange, 0.31, 1.14, 0.17, x, 1.23, 1.25, 0.06)
+    box(g, lamp, 0.31, 1.14, 0.17, x, 1.23, 1.25, 0.06)
     box(g, white, 0.72, 0.22, 0.77, x, 2.02, 0.9, 0.068)
-    halo(g, amber, 2.21, 0.24, x, 2.06, 1.32)
+    halo(g, hue, 2.21, 0.24, x, 2.06, 1.32)
   }
   for (let i = 0; i < 16; i++)
     for (let j = 0; j < 2; j++)
       box(g, (j + i) % 2 ? white : black, 0.75, 0.03, 0.75, 0 + (i - 7.5) * 0.75, 0.03, j * 0.75 + 0.6)
-  if (!finishImage) {
-    finishImage = new T.CanvasTexture(sunrise())
-    finishImage.magFilter = T.NearestFilter
-    finishImage.colorSpace = T.SRGBColorSpace
-  }
-  // A small sunset display sits between the two teammate banks.
   add(
     root,
-    new T.Mesh(
-      new T.PlaneGeometry(7.6, 2.52),
-      new T.MeshBasicMaterial({ map: finishImage, color: 0x9ca8d7 }),
-    ),
+    new T.Mesh(new T.PlaneGeometry(7.6, 2.52), new T.MeshBasicMaterial({ map: nameplate(game) })),
     0,
     1.48,
     -4.58,

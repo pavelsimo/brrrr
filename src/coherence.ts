@@ -20,6 +20,11 @@ export class Coherence {
     return Math.min(1, (capacity - this.remaining) / sweetSpotTicks)
   }
 
+  // A vented pack has to Spread again before it can build a new Pop.
+  get ticksToPop() {
+    return this.vent ? Infinity : Math.max(0, sweetSpotTicks - (capacity - this.remaining))
+  }
+
   get chargedTicks() {
     return this.popReady ? capacity - this.remaining - sweetSpotTicks : 0
   }

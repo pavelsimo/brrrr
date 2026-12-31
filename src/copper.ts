@@ -1,24 +1,17 @@
 import * as T from 'three'
-import { visibleInstances } from './batch.ts'
+import { moduleBank, type DistrictKit } from './batch.ts'
 import { boardStations } from './landmarks.ts'
 import { railEdge } from './course.ts'
 import { add, black, box, bright, drum, localLights, metal, steel } from './geometry.ts'
 import type { Game } from './sim.ts'
 import { intakeAt } from './turbines.ts'
 
-export type CopperWorks = {
-  source: T.Group
-  flow: { value: number }
-  surge: { value: number }
-}
-
 type Part = 'Capacitor' | 'HeatSink' | 'Relay'
 
 // Build in card space. Gaps between banks frame the outer district and the sun.
-export function copperDistrict(root: T.Group, game: Game, { source, flow, surge }: CopperWorks) {
+export function copperDistrict(root: T.Group, game: Game, { source, flow, surge }: DistrictKit) {
   heatPipes(root, game)
   const stations = boardStations(game)
-  source.updateMatrixWorld(true)
   const finish = metal(0xffffff, 0.36, 0.34)
   finish.vertexColors = true
   finish.onBeforeCompile = (shader, renderer) => {
@@ -84,18 +77,7 @@ export function copperDistrict(root: T.Group, game: Game, { source, flow, surge 
     }
   }
   for (const name of Object.keys(modules) as Part[]) {
-    // Meshopt stores a dequantisation transform below the named node.
-    const mesh = source.getObjectByName(name)?.getObjectByProperty('isMesh', true)
-    if (!(mesh instanceof T.Mesh)) continue
-    const geometry: T.BufferGeometry = mesh.geometry
-    geometry.computeBoundingBox()
-    const units = modules[name].map((pose) => {
-      pose.multiply(mesh.matrixWorld)
-      return { pose, bounds: geometry.boundingBox!.clone().applyMatrix4(pose) }
-    })
-    const bank = visibleInstances(geometry, finish, units)
-    bank.name = name
-    root.add(bank)
+    moduleBank(root, source, name, finish, modules[name])
   }
 }
 

@@ -1,3 +1,4 @@
+import { spanAt, type Contour } from './contours.ts'
 // Course space is right, forward, up (x, z, y). The renderer negates z.
 import type { Mech } from './machinery.ts'
 export const HZ = 120,
@@ -12,6 +13,7 @@ export type Surface = Point & {
   r: number
   w?: number
   d?: number
+  contour?: Contour
   mech?: Mech
   // Horizontal ferry stroke and the fully expanded size of a pulse pad.
   travel?: { center: number; range: number }
@@ -99,9 +101,12 @@ export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export function on(p: Point, s: Surface, margin = 0.28) {
   const dz = Math.abs(p.z - s.z)
   if (!s.w) return dz <= s.r + margin && dist(p, s) <= s.r + margin
-  const edge = Math.max(0, dz - s.d! / 2)
+  // Splitting a bend into fractional lengths can put a shared seam a few
+  // ulps outside both decks in a zero-margin landing check.
+  const edge = Math.max(0, dz - s.d! / 2 - 1e-10)
   if (edge > margin) return false
-  const side = Math.max(0, Math.abs(p.x - s.x) - s.w / 2)
+  const top = s.contour ? spanAt(s, p.z) : s
+  const side = Math.max(0, Math.abs(p.x - top.x) - top.w! / 2)
   return side <= margin && (side === 0 || edge === 0 || Math.hypot(side, edge) <= margin)
 }
 export const tileSpeed = 5.8

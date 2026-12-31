@@ -13,7 +13,7 @@ const hooks: Record<Level, string> = {
   ampere: 'Jump between moving carriers and dodge sliding blocks on the bridges.',
   blackwell: 'Race through InfiniBand. Two different docks unlock 09.',
   kepler: 'Dodge patrols on the five slides of the Shader Pipeline.',
-  maxwell: 'Ride freight platforms and thread the round NVLink ports.',
+  maxwell: 'Ride water blocks and thread the round NVLink ports.',
   pascal: 'Time your climb past moving blocks and pulsing beams.',
   turing: 'Six slides, shrinking pads and diagonal NVLink gates.',
 }

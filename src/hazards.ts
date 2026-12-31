@@ -1,3 +1,4 @@
+import { section, under } from './slides.ts'
 import { HZ, on, type Point } from './course.ts'
 import type { Course } from './levels.ts'
 import type { Game } from './sim.ts'
@@ -7,7 +8,11 @@ export const hot = (tick: number) => heatCycle(tick) > 0.69
 
 export type Beam = Point & { width: number; phase: number }
 export type Blocker = Point & { range: number; piston?: number; platform?: string }
-export const blockerY = (q: Blocker, g: Game) => (q.piston === undefined ? q.y : g.lifts[q.piston].y)
+export function blockerY(q: Blocker, g: Game) {
+  if (q.piston !== undefined) return g.lifts[q.piston].y
+  const s = under(g.course.slides, q.z, q.x)
+  return s?.bank ? section(s, q.z, blockerX(q, g)).y : q.y
+}
 export const beamPhase = (q: Beam, tick: number) => ((tick + q.phase) % 300) / 300
 export const live = (q: Beam, tick: number) => beamPhase(q, tick) < 0.5
 export function blockerCenter(q: Blocker, g: Game) {

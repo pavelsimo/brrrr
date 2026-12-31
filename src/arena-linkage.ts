@@ -28,10 +28,10 @@ export function linkage(
   const pinA = new T.Vector3(),
     pinB = new T.Vector3()
   const metal = new T.Color(0x302a4b)
-  const jacket = new T.Color(cat ? 0x7432d8 : siege ? 0x482b62 : 0x148b91)
-  const gold = new T.Color(cat ? 0xd4d8ff : 0xffae33)
+  const jacket = new T.Color(cat ? 0xaa3612 : siege ? 0x482b62 : 0x148b91)
+  const gold = new T.Color(cat ? 0xffad48 : 0xffae33)
   const silver = new T.Color(0xb7bed1)
-  const light = new T.Color(cat ? 0x39fffc : siege ? 0xff285e : 0xffe235).multiplyScalar(2.4)
+  const light = new T.Color(cat ? 0xffdc64 : siege ? 0xff285e : 0xffe235).multiplyScalar(2.4)
   const tint = new T.Color()
   const unit = new T.Vector3(0, 1, 0),
     point = new T.Vector3(),
