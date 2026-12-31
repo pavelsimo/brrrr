@@ -1,3 +1,6 @@
+import { linkMaterial, rayMaterial, rayMesh } from './energy.ts'
+import { linkGuard, outrider } from './airborne.ts'
+import type { CityEnemies } from './enemy-models.ts'
 import * as T from 'three'
 import { shotTicks, type Glide } from './glide.ts'
 import { HZ } from './course.ts'
@@ -169,25 +172,10 @@ function gate(fold: boolean) {
   return { root, rim, sides, fold, bonus }
 }
 
-function airborneGuard() {
-  const g = new T.Group()
-  box(g, coral, 1.79, 1.28, 1.1, 0, 0, 0, 0.31)
-  box(g, black, 1.58, 0.84, 0.42, 0, 0.08, 0.48, 0.19)
-  for (const s of [-1, 1]) {
-    box(g, honey, 0.53, 0.17, 0.15, s * 0.36, 0.12, 0.69, 0.07).rotation.z = s * 0.34
-    box(g, dark, 0.54, 0.64, 1.13, s * 0.93, 0, 0, 0.14)
-    box(g, honey, 0.36, 0.28, 0.48, s * 0.95, -0.23, 0.33, 0.11)
-    box(g, ivory, 0.89, 0.17, 0.66, s * 1.35, 0.12, 0, 0.08).rotation.z = s * 0.46
-    box(g, coral, 0.43, 0.5, 0.68, s * 0.47, -0.57, 0.13, 0.13)
-  }
-  hoop(g, honey, 0.5, 0.057, 0.72)
-  batch(g)
-  return g
-}
-
 function interceptor() {
   const root = new T.Group()
-  const body = add(root, airborneGuard())
+  const craft = outrider()
+  const body = add(root, craft.root)
   const glow = halo(root, 0xff3228, 3.8, 0.52)
   const burst = add(root, new T.Group())
   hoop(burst, honey, 1, 0.055, 0, false)
@@ -198,20 +186,23 @@ function interceptor() {
   batch(burst)
   const guns = [-1, 1].map((side) => {
     const gun = add(root, new T.Group())
-    const beam = box(gun, cyan, 0.075, 0.075, 1)
+    const beam = add(gun, rayMesh(rayMaterial(cyan.color)))
+    beam.scale.setScalar(0.061)
     const bolt = box(gun, pearl, 0.17, 0.17, 1.6)
     const flash = halo(gun, 0x24eeff, 2.8, 0.9)
     return { side, gun, beam, bolt, flash }
   })
   return {
     root,
-    update(drone: Glide['drones'][number], tick: number, p: T.Vector3, reduced: boolean) {
+    update(drone: Glide['drones'][number], g: Game, p: T.Vector3, reduced: boolean, models: CityEnemies) {
+      const { tick } = g
       const { x, y, z } = drone.p
       const distance = z + p.z
       const size = 0.9 * (1 - T.MathUtils.smoothstep(distance, 20, 32))
       const hit = drone.destroyed !== undefined
       const age = hit ? (tick - drone.destroyed!) / HZ : 0
       body.visible = !hit
+      if (!hit) craft.pose(models, g.level, tick, distance, reduced)
       body.position.set(x, y, -z)
       body.scale.setScalar(size)
       body.rotation.z = reduced ? 0 : drone.side * Math.min(0.55, distance * 0.025)
@@ -273,13 +264,11 @@ function flare() {
 
 function encounter() {
   const root = new T.Group()
-  const guards = [-1, 1].map(() => add(root, airborneGuard()))
-  const alarm = bright(0xff2442, 1.65)
+  const guards = [linkGuard(), linkGuard()]
+  for (const guard of guards) root.add(guard.root)
+  const alarm = linkMaterial('flight')
   const beams = [-1, 1].map(() => {
-    const link = add(root, new T.Group())
-    box(link, alarm, 1, 0.12, 0.12, 0, 0, 0)
-    halo(link, 0xff2442, 2.64, 0.58)
-    return link
+    return add(root, new T.Mesh(new T.PlaneGeometry(1, 0.72), alarm))
   })
   const flash = flare()
   return {
@@ -297,8 +286,10 @@ function encounter() {
       const arrival = T.MathUtils.smoothstep(u, 0.38, 0.57)
       const reach = 4.87 - 2.45 * dive
       const tether = arrival * (1 - evade) * (1 - T.MathUtils.smoothstep(age, 0, 0.095))
-      for (const [j, m] of guards.entries()) {
+      for (const [j, guard] of guards.entries()) {
+        const m = guard.root
         const s = j ? 1 : -1
+        guard.pose(g.level, g.tick, s, dive, reduced)
         const z = age * 9.1
         const beam = beams[j]
         const width = reach * tether
@@ -334,6 +325,7 @@ function encounter() {
 }
 
 export class GlideView {
+  cities!: CityEnemies
   root = new T.Group()
   private pad = add(this.root, launcher())
   private craft?: ReturnType<typeof glider>
@@ -386,7 +378,7 @@ export class GlideView {
       }
       const model = this.drones[active++]
       model.root.visible = true
-      model.update(drone, g.tick, p, reduced)
+      model.update(drone, g, p, reduced, this.cities)
     }
     const { root, wings } = this.craft
     const t = g.tick / HZ

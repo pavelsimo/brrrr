@@ -24,16 +24,19 @@ function parry() {
     const axle = new T.Group()
     axle.position.set(0, 0.44, -0.3)
     const body = new T.Group()
-    root.add(body, axle)
+    const ram = new T.Group()
+    ram.position.set(0, 0.65, 0.8)
+    root.add(body, axle, ram)
     root.position.set(f.p.x, f.p.y, -f.p.z)
     const parts = new Map([
       ['interrupt_body', body],
       ['interrupt_wheels', axle],
+      ['interrupt_ram', ram],
     ])
     fx.begin()
     fx.draw(g, f, root, parts, 0xff4a28, 0, reduced, low)
     fx.finish()
-    return { root, axle, marks: fx.mesh.count }
+    return { root, axle, ram, marks: fx.mesh.count }
   }
   return { g, f, gate, frame }
 }
@@ -47,12 +50,15 @@ test('a parried charger squashes, rolls away and sheds its axle without changing
   assert.ok(pose.root.position.y > f.p.y + 2)
   assert.ok(pose.root.position.x < f.p.x)
   assert.ok(pose.axle.position.length() > 1)
+  assert.ok(pose.ram.position.distanceTo(pose.axle.position) > 1)
+  assert.notDeepEqual(pose.ram.position, hit.ram.position)
   assert.ok(-pose.root.position.z < gate.z)
   g.p.x = -12
   frame(64)
   const seek = frame(37)
   assert.deepEqual(seek.root.position, pose.root.position)
   assert.ok(seek.axle.quaternion.equals(pose.axle.quaternion))
+  assert.deepEqual(seek.ram.position, pose.ram.position)
   assert.deepEqual(f.p, at)
   assert.equal(g.encounters.smashed, 1)
   assert.ok(!frame(90).root.visible)

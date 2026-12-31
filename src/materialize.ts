@@ -114,6 +114,44 @@ if (formation < 1.) {
 #include <opaque_fragment>
 `
 
+// Keep a whole rivet, key or feather on one trajectory. Each primitive
+// carries its own local centre and a stable seed from the indexed bake.
+function departure(level: Level) {
+  switch (level) {
+    case 'tesla':
+      return 'flight += vec3(side*3., 6.*abs(sin(d*8.+h))* (1.-d)-6.*d,-5.-3.*h);'
+    case 'hopper':
+      // Crush the boiler plates into the blast before the surrounding
+      // rings fly clear, so a detached disk can't read like another shot.
+      return `
+        flight = vec3(side*(4.+h*8.),5.*sin(h*42.)+3.-8.*d,-2.-h);
+        if (length(piece.xy) < .1) offset *= 1.-smoothstep(.15,.64,damage.y);
+      `
+    case 'volta':
+      return 'flight = vec3(9.*cos(h*41.+d), 4.+7.*sin(h*41.+d)-d*6., -4.*h);'
+    case 'ampere':
+      return 'flight += vec3(side*4., 7.+12.*h - d*15.,-3.*h);'
+    case 'kepler':
+      return 'flight = vec3(side*(7.+h*6.),2.*sin(h*31.)-5.*d,5.*cos(h*39.));'
+    case 'rubin':
+      return 'flight = vec3(cos(d*4.+h*21.),sin(d*4.+h*21.),-h)*(6.+h*5.);'
+    case 'fermi':
+      return 'flight += vec3(side*(4.+4.*h), 13.*h+4.-d*11., -1.5);'
+    case 'maxwell':
+      return 'flight += vec3(side*6., (9.+9.*h)*(1.-d)-4.*d, -2.*h);'
+    case 'pascal':
+      return 'flight += vec3(side*3.*h, 15.+5.*h-d*25.,-3.+4.*h);'
+    case 'turing':
+      return 'flight += vec3(side*6.*h,5.+3.*sin(h*79.+d*4.),-3.*h);'
+    case 'blackwell':
+      return 'flight = -piece.xyz + vec3(2.*cos(angle),2.*sin(angle),-5.*d)*(1.-d);'
+    case 'ada':
+      return 'flight *= 1.42; flight.y += 4.*h + 3.*d;'
+    default:
+      return 'flight.y += 3.-10.*d;'
+  }
+}
+
 export function materialize(core: T.Object3D, level: Level) {
   const { field, color, seconds } = entrances[level]
   const formation = { value: 0 }
@@ -124,51 +162,97 @@ export function materialize(core: T.Object3D, level: Level) {
     float field(vec3 p) { ${field} }
     float arrival(vec3 p) { return mix(.085, .82, clamp(field(p), 0., 1.)); }
   `
-  const particles: T.ShaderMaterial[] = []
-  // Batch first, then patch only the guardian's materials. The GLB shares
-  // metals between courses, while the three moth clones share this clock.
-  for (const part of core.children) {
-    const rest = { value: part.position.clone() }
-    const targets: number[] = []
-    for (const mesh of part.children) {
-      if (!(mesh instanceof T.Mesh)) continue
-      // Sample actual surface vertices, so sparks land on the moving parts.
-      const points = mesh.geometry.getAttribute('position')
-      for (let i = 0; i < points.count; i += Math.ceil(points.count / 40))
-        targets.push(points.getX(i), points.getY(i), points.getZ(i))
-      const mat = mesh.material.clone() as T.MeshStandardMaterial
-      mat.customProgramCacheKey = () => 'materialize-' + level
-      mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, { formation, ion, rest })
-        shader.vertexShader =
-          'varying vec3 vRest; uniform vec3 rest;\n' +
-          shader.vertexShader.replace(
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\nvRest = position + rest;',
-          )
-        shader.fragmentShader =
-          timing +
-          'varying vec3 vRest;\n' +
-          shader.fragmentShader.replace('#include <opaque_fragment>', resolve)
-      }
-      mesh.material = mat
+  const damage = { value: new T.Vector2() }
+  const patched = new Set<T.Material>()
+  const local = new T.Matrix4(),
+    point = new T.Vector3()
+  core.updateWorldMatrix(true, true)
+  const inverse = core.matrixWorld.clone().invert()
+  function prepare(mesh: T.Mesh, targets: number[]) {
+    const geometry = mesh.geometry
+    const points = geometry.getAttribute('position')
+    local.multiplyMatrices(inverse, mesh.matrixWorld)
+    const pose = new Int16Array(3 * points.count)
+    const step = Math.ceil(points.count / 22)
+    for (let i = 0; i < points.count; i++) {
+      point.fromBufferAttribute(points, i).applyMatrix4(local)
+      if (i % step === 0) targets.push(point.x, point.y, point.z)
+      point.multiplyScalar(1024).toArray(pose, 3 * i)
     }
-    // Each spark spirals in just ahead of its own patch of armor.
-    const geometry = new T.BufferGeometry()
-    geometry.setAttribute('position', new T.Float32BufferAttribute(targets, 3))
-    const sparks = new T.ShaderMaterial({
-      uniforms: { formation, ion, rest },
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      vertexShader:
-        timing +
+    geometry.setAttribute('bindPose', new T.BufferAttribute(pose, 3))
+    const mat = mesh.material as T.MeshStandardMaterial
+    if (patched.has(mat)) return
+    patched.add(mat)
+    const compile = mat.onBeforeCompile
+    const key = mat.customProgramCacheKey()
+    mat.customProgramCacheKey = () => key + '-guardian-' + level
+    mat.onBeforeCompile = (shader, renderer) => {
+      compile.call(mat, shader, renderer)
+      Object.assign(shader.uniforms, { formation, ion, damage })
+      shader.vertexShader =
         `
-        uniform vec3 rest;
+        attribute vec3 bindPose;
+        attribute vec4 piece;
+        varying vec3 vRest;
+        uniform vec2 damage;
+      ` +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        vRest = bindPose/1024.;
+        if(damage.y > 0.) {
+          float h = piece.w;
+          float d = clamp(damage.y*1.35-h*.34,0.,1.);
+          float side = sign(sin(53.*h));
+          vec3 flight = normalize(vec3(2.*side,cos(h*24.),-h)+piece.xyz*.5)*(4.+5.*h);
+          float angle = d*(h-.5)*18.;
+          float cs = cos(angle), sn = sin(angle);
+          vec3 offset = transformed-piece.xyz;
+          offset.xy = mat2(cs,sn,-sn,cs)*offset.xy;
+          offset.yz = mat2(cs,sn,-sn,cs)*offset.yz;
+          ${departure(level)}
+          transformed = piece.xyz+offset*(1.-smoothstep(.15,.96,d))+flight*d;
+        }
+      `,
+        )
+      shader.fragmentShader =
+        timing +
+        'varying vec3 vRest; uniform vec2 damage;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+          if (damage.x > 0.) {
+            float sparkRim = pow(1.-saturate(abs(dot(normal,normalize(vViewPosition)))),2.);
+            float pulseLine = 1.-smoothstep(0.,1.4,abs(length(vRest.xy)-(1.-damage.x)*7.));
+            outgoingLight *= 1.+damage.x*.54;
+            outgoingLight += damage.x*(vec3(.39,.085,.025)+ion*.14)*(sparkRim*2.7+.53*pulseLine);
+          }
+          ${resolve}
+        `,
+        )
+    }
+  }
+  // The three moths share both the hit clock and the spark cloud.
+  const targets: number[] = []
+  core.traverse((mesh) => {
+    if (mesh instanceof T.Mesh && mesh.material instanceof T.MeshStandardMaterial) prepare(mesh, targets)
+  })
+  // Each spark spirals in just ahead of its own patch of armor.
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(targets, 3))
+  const sparks = new T.ShaderMaterial({
+    uniforms: { formation, ion },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader:
+      timing +
+      `
         varying float light;
         void main() {
           float s = seed(position.xy + position.z);
-          float t = clamp((arrival(position + rest) - formation) * 2.4, 0., 1.);
+          float t = clamp((arrival(position) - formation) * 2.4, 0., 1.);
           float angle = 6.283 * s + t * 1.8;
           vec3 from = vec3(cos(angle), sin(angle), .6) * (2. + 5.*s);
           vec4 view = modelViewMatrix * vec4(position + t*t*from, 1.);
@@ -176,7 +260,7 @@ export function materialize(core: T.Object3D, level: Level) {
           gl_PointSize = clamp((60. + 85.*s) / -view.z, 1., 7.);
           light = sin(t * 3.14159) * smoothstep(0., .1, formation);
         }`,
-      fragmentShader: `
+    fragmentShader: `
         uniform vec3 ion;
         varying float light;
         void main() {
@@ -184,15 +268,24 @@ export function materialize(core: T.Object3D, level: Level) {
           gl_FragColor = vec4(ion + .45*glow, glow * light);
           #include <colorspace_fragment>
         }`,
-    })
-    particles.push(sparks)
-    part.add(new T.Points(geometry, sparks))
-  }
+  })
+  core.add(new T.Points(geometry, sparks))
 
   // The boss assembles during the opening power-up.
-  return (age: number, reduced: boolean) => {
-    formation.value = reduced ? 1 : Math.min(1, age / (HZ * seconds))
-    for (const sparks of particles) sparks.visible = formation.value < 1
-    return formation.value
+  return (age: number, reduced: boolean, hit: number, collapse: number) => {
+    const flash =
+      hit < 0
+        ? 0
+        : Math.max(
+            (level === 'hopper' ? 0.52 : 0.73) * (1 - T.MathUtils.smoothstep(hit, 0, 17)),
+            0.96 * (1 - T.MathUtils.smoothstep(Math.abs(collapse - 0.57), 0, 0.105)),
+          )
+    damage.value.set(reduced ? 0 : flash, reduced ? 0 : T.MathUtils.smoothstep(collapse, 0.52, 0.94))
+    // Finish printing the shell before the camera pulls out. Keep the
+    // old lock aperture on its own complete power-up clock.
+    const arrival = reduced ? 1 : Math.min(1, age / (HZ * seconds))
+    formation.value = Math.min(1, arrival * 2)
+    sparks.visible = formation.value < 1
+    return arrival
   }
 }

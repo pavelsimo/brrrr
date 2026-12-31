@@ -71,7 +71,13 @@ const tesla: Course = {
     ring(0, 175, 6),
   ],
   powers: [],
-  enemies: [{ kind: 'dropout', x: 0, z: 160, y: 6, range: 1 }],
+  enemies: [
+    // The byte lesson tracks this patrol. Keep the main line open until here.
+    { kind: 'dropout', x: 0, z: 160, y: 6, range: 1, hopOffset: 68 },
+    { kind: 'dropout', x: -3.65, z: 65, y: 2, range: 1.55, hopOffset: 85 },
+    { kind: 'dropout', x: 3.65, z: 68, y: 2, range: 1.55, hopOffset: 201 },
+    { kind: 'collector', x: 4.47, z: 122.5, y: 5, range: 1.02 },
+  ],
   locks: [],
   heat: [],
 }

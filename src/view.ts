@@ -5,12 +5,12 @@ import { gemstone, pickupRings } from './collectible.ts'
 import { extraRingSlots } from './dock-routes.ts'
 import { WarpPop } from './warp-pop.ts'
 import { Sparks } from './sparks.ts'
+import { CityEnemies } from './enemy-models.ts'
 import { Threats } from './threats.ts'
 import { livery } from './livery.ts'
 import { deckTime, updateDeckLights } from './deck.ts'
 import { wardrobe } from './wardrobe.ts'
 import { crystalTier, gems } from './crystals.ts'
-import { pulseGuardian } from './pulse-view.ts'
 import { carve } from './overclock-view.ts'
 import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
@@ -50,7 +50,7 @@ import type { Flythrough } from './flythrough.ts'
 import type { DistrictKit } from './batch.ts'
 import { Circuitry } from './power.ts'
 import { section, bankAngle, contactAngle } from './slides.ts'
-import { helix } from './boss-view.ts'
+import { guardian } from './guardian-kit.ts'
 import { Hardware } from './hardware.ts'
 import { stage } from './stages.ts'
 import { Actors, pickupScale } from './actors.ts'
@@ -260,8 +260,8 @@ export class View {
   private inletZ = -100
   breakers = new BreakerView()
   glide = new GlideView()
-  guardians!: T.Group
   private mirage!: T.Group
+  private warden!: T.Group
   private splitDeck!: T.Group
   private copperWorks?: DistrictKit
   private carriers?: DistrictKit
@@ -562,18 +562,12 @@ export class View {
     }
     let hw = this.hardware.get(g.level)
     if (!hw) {
-      // Dome construction reparents and batches the articulated meshes.
-      // Keep the loaded source intact for a return visit after eviction.
-      const sculpted = this.guardians.getObjectByName(g.level)?.clone()
-      sculpted?.traverse((obj) => {
-        if (obj instanceof T.Mesh) obj.geometry = obj.geometry.clone()
-      })
       const fitted = onSilicon(g.level)
         ? !!this.silicon
         : (g.level === 'ampere' || g.level === 'maxwell') && !!this.carriers
       hw = new Hardware(
         g,
-        sculpted ?? (g.course.pulses ? pulseGuardian(g) : helix()),
+        guardian(g.level, this.warden),
         this.relay,
         this.splitDeck,
         g.level === 'ada' ? this.mirage : undefined,
@@ -669,13 +663,13 @@ export class View {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const assets = [
       'lane',
-      'guardians',
       'shop',
       'enemies',
       'relay',
       'firehawk',
       'stingwing',
       'mirage',
+      'warden',
       'headgear',
       'warp-split',
     ].map((n) => loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'))
@@ -691,12 +685,20 @@ export class View {
       }
     }
     const [
-      [lane, bosses, shop, malware, relay, hawk, wasp, mirage, headgear, splitDeck],
+      [lane, shop, malware, relay, hawk, wasp, mirage, warden, headgear, splitDeck],
       ,
       copperWorks,
       carriers,
       siliconKit,
-    ] = await Promise.all([Promise.all(assets), display, kit('copper'), kit('carriers'), kit('silicon')])
+      cities,
+    ] = await Promise.all([
+      Promise.all(assets),
+      display,
+      kit('copper'),
+      kit('carriers'),
+      kit('silicon'),
+      CityEnemies.load(loader),
+    ])
     this.silicon = siliconKit
     this.copperWorks = copperWorks
     this.carriers = carriers
@@ -711,8 +713,8 @@ export class View {
     this.firehawk = new Firehawk(this.scene, hawk.scene)
     this.wasp = new Stingwing(this.scene, wasp.scene)
     this.mirage = mirage.scene
+    this.warden = warden.scene
     this.splitDeck = splitDeck.scene
-    this.guardians = bosses.scene
     this.relay = relay.scene.getObjectByName('Relay') as T.Mesh
     const sapphire = metal(0xffffff, 0.32, 0.18)
     sapphire.vertexColors = true
@@ -726,7 +728,8 @@ export class View {
       )
     }
     this.relay.material = sapphire
-    this.threats.load(malware.scene, this.relay)
+    this.glide.cities = this.actors.cities = cities
+    this.threats.load(malware.scene, this.relay, cities)
     const facets = gemstone()
     this.jewels = this.coins.map((_, i) => {
       const gem = gems[crystalTier(i)]
@@ -2159,7 +2162,8 @@ export class View {
       -p.z,
       g.chase.active || g.ascending ? 0 : speedBlur * speedBlur,
     )
-    const nextFov = (g.boss.active ? Math.min(69, this.baseFov) : this.baseFov) + speedFov
+    const nextFov =
+      (g.boss.active ? Math.min(this.camera.aspect < 1 ? 76 : 69, this.baseFov) : this.baseFov) + speedFov
     // Clip the last overhead gantry when pulling back for a dome entrance.
     this.camera.near = g.boss.active ? (g.boss.charging && moving ? 1.5 : 7) : 0.08
     this.camera.fov += (nextFov - this.camera.fov) * ((this.resetCamera && !g.tunnel) || !moving ? 1 : mix(8))

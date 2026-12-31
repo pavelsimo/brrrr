@@ -23,10 +23,10 @@ export function battleCamera(
   const wide = g.level === 'turing' || g.level === 'kepler' || g.level === 'blackwell'
   const machines = g.level === 'tesla' || g.level === 'maxwell' || g.level === 'rubin'
   const giant = mirage || machines || g.hopper || g.level === 'kepler' || g.level === 'pascal'
-  const bull = g.level === 'maxwell'
-  const charger = bull && b.act === 2 ? b.panic?.foes[0] : undefined
-  // The bull's back can extend six units past the charge point.
-  // Leave room for the turn as the horns approach the near rim.
+  const riptide = g.level === 'maxwell'
+  const charger = riptide && b.act === 2 ? b.panic?.foes[0] : undefined
+  // Riptide's crane can extend six units past the charge point.
+  // Leave room for the turn as the pincers approach the near rim.
   const skirt = charger ? MathUtils.smoothstep(z - charger.p.z, 4, 13) : 0
   const high = machines || g.level === 'pascal' || wide
   const end = still ? 0 : b.collapse
@@ -88,7 +88,7 @@ export function battleCamera(
     push * 0.91 -
     sweep * 1.65
   const reach =
-    (siege ? 20 : wide ? 19 : 17.6) +
+    (siege ? 21 : wide ? 19 : 17.6) +
     rear * 1.09 +
     flank * 4.5 -
     1.35 * finish -
@@ -113,7 +113,7 @@ export function battleCamera(
   const position = new Vector3(
     x + shift + shoulder + 0.29 * pad - 3.75 * wind + press * across,
     y + height - 1.24 * flip - 3.7 * wind + press * 1.45,
-    -z + 3.45 * eclipse + reach + spread - lock * 3.2 - wind * 2.45 + press * 1.3,
+    -z + 3.45 * eclipse + reach + spread - lock * 1.8 - wind * 2.45 + press * 1.3,
   )
   // Look down on the landing plane so that a short jump reads differently
   // from an overshoot. Keep both the pilot and a distant eye in the shot.
@@ -165,9 +165,17 @@ export function battleCamera(
     )
   const portrait = MathUtils.smoothstep(1 - camera.aspect, 0, 0.4)
   if (portrait) {
-    position.x = MathUtils.lerp(position.x, p.x, portrait * 0.76)
-    position.z = MathUtils.lerp(position.z, p.z + 11, portrait * 0.75)
+    // A close follow can cross the guardian when the runner reaches the
+    // far rim. Frame the space between them, leaving both in front.
+    position.x = MathUtils.lerp(position.x, p.x, portrait * 0.55)
+    position.z = MathUtils.lerp(position.z, Math.max(-z + 17.4, p.z + 14.5), portrait * 0.67)
     position.y = MathUtils.lerp(position.y, y + 13, portrait * 0.8)
+    // Show both tips of Riptide’s open pincers on tall phones. Let the
+    // snap take us back into the normal combat frame as the reveal ends.
+    if (riptide && b.charging) {
+      const room = MathUtils.clamp(18.5 / camera.aspect - 26, 0, 15)
+      position.z += room * (still ? 1 : 1 - MathUtils.smoothstep(b.charge, 0.79, 1))
+    }
   }
   camera.position.lerp(position, snap || still ? 1 : 1 - Math.exp(-dt * 10))
   // Aim from the actual camera, including on the approach. Even a player
@@ -178,7 +186,7 @@ export function battleCamera(
     ? 0
     : MathUtils.smoothstep(hit, -b.replyTicks, 14) * (1 - MathUtils.smoothstep(hit, 48, 105))
   const room =
-    (mirage ? 2.45 : machines ? 3.46 : giant ? 2.93 : siege ? 1.24 : 0.55) + reaction * 1.14 + press * 0.56
+    (mirage ? 2.93 : machines ? 3.46 : giant ? 2.93 : siege ? 2.05 : 0.55) + reaction * 1.14 + press * 0.56
   const aim = new Vector3(
     x + shift * (0.6 + 0.28 * flank) + 0.36 * pad,
     y +
@@ -197,9 +205,9 @@ export function battleCamera(
   if (overhead) aim.lerp(new Vector3(midX, y + 2.45, midZ), overhead)
   if (opening) aim.lerp(new Vector3(x, y + 1.65, -z - 1), opening)
   if (overview) {
-    // Follow the shoulder down as the bull drops into the ring. At
+    // Follow the shoulder down as Riptide drops into the ring. At
     // the near edge bias the view toward the tail through the pivot.
-    const arrival = bull ? 2.36 * (1 - MathUtils.smoothstep(b.age - b.actAt, 40, 82)) : 0
+    const arrival = riptide ? 2.36 * (1 - MathUtils.smoothstep(b.age - b.actAt, 40, 82)) : 0
     aim.lerp(
       new Vector3(
         x + shift * 0.35,
@@ -209,13 +217,15 @@ export function battleCamera(
       overview,
     )
   }
-  if (portrait) aim.x = MathUtils.lerp(aim.x, p.x, portrait * 0.72)
+  if (portrait) aim.x = MathUtils.lerp(aim.x, p.x, portrait * 0.38)
   camera.lookAt(aim)
   camera.rotation.order = 'YXZ'
   // Keep the pilot between the two thumb controls when flanking a boss.
-  if (touch && camera.aspect > 1 && !opening) {
+  if ((portrait || (touch && camera.aspect > 1)) && !opening) {
     const bearing = Math.atan2(camera.position.x - p.x, camera.position.z - p.z)
-    const limit = Math.atan(0.3 * camera.aspect * Math.tan(MathUtils.degToRad(camera.fov / 2)))
+    const limit = Math.atan(
+      (portrait ? 0.69 : 0.3) * camera.aspect * Math.tan(MathUtils.degToRad(camera.fov / 2)),
+    )
     camera.rotation.y = MathUtils.clamp(camera.rotation.y, bearing - limit, bearing + limit)
   }
   const feet = Math.atan2(camera.position.y - y, camera.position.z - p.z)
@@ -225,7 +235,13 @@ export function battleCamera(
     // Tilt up until the nearest core reaches its lower safe margin.
     const rearCore = Math.atan2(camera.position.y - y, camera.position.z + z - 10)
     const margin = Math.atan(0.62 * Math.tan(MathUtils.degToRad(camera.fov / 2)))
-    camera.rotation.x = Math.min(camera.rotation.x, margin - rearCore)
+    // The core margin takes effect with the overview. Applying the full
+    // correction on its first tick can crop the entire guardian mid-pose.
+    camera.rotation.x = MathUtils.lerp(
+      camera.rotation.x,
+      Math.min(camera.rotation.x, margin - rearCore),
+      overview * overview,
+    )
   }
   camera.rotation.x -= impulse * 0.015
   camera.rotation.z = impulse * 0.017 * (b.impact.x < 0 ? -1 : 1)

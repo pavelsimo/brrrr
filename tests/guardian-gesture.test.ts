@@ -1,11 +1,94 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import assert from 'node:assert/strict'
-import { Group, InstancedMesh, Object3D } from 'three'
-import { expression } from '../src/arena-expression.ts'
-import { followThrough, linkage, stops } from '../src/arena-linkage.ts'
+import {
+  Box3,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  PerspectiveCamera,
+  Vector3,
+} from 'three'
+import { levels } from '../src/levels.ts'
+import { linkage, stops } from '../src/arena-linkage.ts'
 import { machineDeck } from '../src/arena-floor.ts'
 import { Game } from '../src/sim.ts'
+import { battleCamera } from '../src/battle-camera.ts'
 import { restTicks } from '../src/boss.ts'
+
+// Load the live rigs with only the canvas required for the halo textures.
+const context = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
+Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => context }) } })
+const { guardian } = await import('../src/guardian-kit.ts')
+const { encounterArt } = await import('../src/boss-view.ts')
+Reflect.deleteProperty(globalThis, 'document')
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const { scene: warden } = await loader.parseAsync(
+  new Uint8Array(readFileSync(new URL('../public/warden.glb', import.meta.url))).buffer,
+  '',
+)
+
+function rig(g: Game) {
+  const arena = new Group()
+  const core = guardian(g.level, warden)
+  arena.add(core)
+  arena.position.set(g.boss.center.x, g.boss.center.y, -g.boss.center.z)
+  const wings = ['Left', 'Right'].map((side) => core.getObjectByName(g.level + side)!)
+  const draw = encounterArt(arena, g, core, wings, new Mesh(undefined, new MeshStandardMaterial()))
+  return {
+    arena,
+    core,
+    pose: (still = false) => {
+      draw(g, g.tick / 120, still)
+      arena.updateMatrixWorld(true)
+    },
+  }
+}
+
+test('Mirage retains all 96 trailer parts at their original mounts and the red prism gaze', async () => {
+  const { scene } = await loader.parseAsync(
+    new Uint8Array(readFileSync(new URL('../public/guardians.glb', import.meta.url))).buffer,
+    '',
+  )
+  const archive = scene.getObjectByName('ada')!
+  archive.position.set(0, 0, 0)
+  archive.updateWorldMatrix(true, true)
+  warden.updateWorldMatrix(true, true)
+  for (const [name, count] of [
+    ['adaHead', 38],
+    ['adaLeft', 29],
+    ['adaRight', 29],
+  ] as const) {
+    const current = warden.getObjectByName(name)!
+    const original = archive.getObjectByName(name)!
+    assert.equal(current.children.length, count)
+    assert.equal(original.children.length, count)
+    for (const part of original.children) {
+      const match = current.children.find((child) => child.name === part.name)
+      assert.ok(match, part.name)
+      // The packed asset uses quantized vertices inside extra transform nodes.
+      const bounds = new Box3().setFromObject(match, true)
+      const reference = new Box3().setFromObject(part, true)
+      assert.ok(bounds.min.distanceTo(reference.min) < 0.001, part.name)
+      assert.ok(bounds.max.distanceTo(reference.max) < 0.001, part.name)
+    }
+  }
+  const { core } = rig(new Game('ada'))
+  const lenses = core
+    .getObjectsByProperty('isMesh', true)
+    .filter((obj) => (obj as Mesh).material instanceof MeshStandardMaterial)
+    .map((obj) => (obj as Mesh).material as MeshStandardMaterial)
+    .filter((mat) => mat.name === 'Mirage glow')
+  assert.deepEqual(
+    lenses.map((mat) => mat.emissive.getHex()),
+    [0xff0028],
+  )
+})
 
 function surge(broken: number[], x: number) {
   const g = new Game('ampere'),
@@ -28,10 +111,11 @@ test('either cannon can be knocked out, opening its own lane on the very next pu
     const safe = surge([i], x),
       live = surge([i], -x)
     const b = safe.boss
-    const face = expression()
-    face.update(b, false, 0)
-    assert.equal(face.uniforms.motors.value.getComponent(i), 0)
-    assert.ok(face.uniforms.motors.value.getComponent(1 - i) > 0.5)
+    const { core, pose } = rig(safe)
+    pose()
+    const flues = core.getObjectsByProperty('name', 'Flue')
+    assert.equal(flues.length, 2)
+    assert.ok(flues[i].scale.y < flues[1 - i].scale.y - 0.4)
     assert.equal(b.elevation(x, -3), 0)
     assert.ok(b.elevation(-x, -3) > 1)
     assert.equal(b.cue(safe).warning, false)
@@ -81,35 +165,79 @@ test('one shared piston draw loses the severed arm and keeps its partner above t
   rig.dispose()
   rig.geometry.dispose()
 })
-test('a contact shuts the struck eye longer and a reduced-motion pose stays steady', () => {
-  const b = new Game('volta').boss
-  const rig = expression()
+test('the portrait reveal keeps both Riptide pincers inside the frame', () => {
+  const g = new Game('maxwell', { bossIntro: true })
+  const { x, y, z } = g.boss.center
+  g.p = { x, y, z: z - 3 }
+  // Match the Maxwell pilot entry tick and the reveal frame from cast.mjs.
+  g.tick = 8839
+  g.boss.introAge = 97
+  const { core, pose } = rig(g)
+  const tip = new Vector3()
+  for (const aspect of [390 / 844, 9 / 16]) {
+    const camera = new PerspectiveCamera(76, aspect, 0.08, 160)
+    for (const still of [false, true]) {
+      pose(still)
+      battleCamera(camera, new Vector3(x, y, -g.p.z), g, true, still, 1 / 60, true)
+      camera.updateMatrixWorld()
+      for (const side of ['Left', 'Right']) {
+        let extent = 0
+        core.getObjectByName('maxwell' + side)!.traverseVisible((obj) => {
+          if (!(obj instanceof Mesh)) return
+          const points = obj.geometry.getAttribute('position')
+          for (let i = 0; i < points.count; i++) {
+            tip.fromBufferAttribute(points, i).applyMatrix4(obj.matrixWorld).project(camera)
+            extent = Math.max(extent, Math.abs(tip.x))
+          }
+        })
+        assert.ok(extent > 0.5 && extent < 1, side + ' ' + extent)
+      }
+    }
+  }
+})
+
+test('Arc Flash recoils on the struck side and holds steady with reduced motion', () => {
+  const g = new Game('volta')
+  const { core, pose } = rig(g)
+  const b = g.boss
   b.lastHit = 12
   b.impact.x = -3
-  b.age = 44
-  rig.update(b, false, 0)
-  const { face } = rig.uniforms
-  assert.ok(face.value.x < 0.2 && face.value.y > 1)
-  rig.update(b, true, 0)
-  assert.equal(face.value.x, face.value.y)
+  b.age = 23
+  const eyes = core.getObjectsByProperty('name', 'Iris')
+  assert.equal(eyes.length, 2)
+  pose()
+  assert.ok(eyes[0].scale.y < 0.2 && eyes[1].scale.y > 0.45)
+  pose(true)
+  assert.equal(eyes[0].scale.y, eyes[1].scale.y)
 })
-test('the arm completes a cast across a phase reset and releases its pose on retry', () => {
-  const b = new Game('blackwell').boss
-  const arm = new Object3D()
-  const draw = followThrough([arm])
-  b.age = b.phase = 215
-  arm.position.x = 4
-  draw(b, false)
-  b.phase = 0
-  b.age++
-  arm.position.x = -4
-  draw(b, false)
-  assert.equal(arm.position.x, 4)
-  b.age += 11
-  arm.position.x = -4
-  draw(b, false)
-  assert.ok(Math.abs(arm.position.x) < 1e-5)
-  arm.position.x = 3
-  draw(new Game('blackwell').boss, false)
-  assert.equal(arm.position.x, 3)
+
+test('all twelve guardian rigs render the same pose on repeated frames and leave combat untouched', () => {
+  for (const level of levels) {
+    const g = new Game(level)
+    const b = g.boss
+    g.tick = b.age = 215
+    b.phase = 111
+    const { arena, pose } = rig(g)
+    const capture = () => {
+      const matrices: number[] = []
+      arena.traverseVisible((node) => matrices.push(...node.matrixWorld.elements))
+      assert.ok(matrices.length > 16 * 10 && matrices.every(Number.isFinite), level)
+      return matrices
+    }
+    const before = { ...g.p }
+    pose()
+    const first = capture()
+    pose()
+    assert.deepEqual(capture(), first, level)
+    b.phase = 0
+    b.age++
+    g.tick++
+    pose()
+    const release = capture()
+    assert.notDeepEqual(release, first, level)
+    assert.deepEqual(g.p, before)
+    assert.equal(b.phase, 0)
+    assert.equal(b.age, 216)
+    assert.equal(b.damage, 0)
+  }
 })

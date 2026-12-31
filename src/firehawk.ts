@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fireRain } from './chase.ts'
 import { HZ } from './course.ts'
 import { FireRain, flameShader } from './fire-rain.ts'
 import type { Game } from './sim.ts'
@@ -132,16 +133,28 @@ export class Firehawk {
     const bank = reduced ? 0 : Math.sin(t * 2.7) * 0.11
     const gap = g.chase.gap(g)
     const burn = smoothstep(dist, 0.76, 1.96) * (1 - smoothstep(exit, 0.06, 0.33))
+    // Bellows compress in the shoulders, then a kick travels down the tail.
+    let heave = 0,
+      snap = 0
+    if (active && !reduced)
+      for (const q of run.shots) {
+        const d = q.z + p.z - fireRain.descent
+        heave = Math.max(
+          heave,
+          (1 - smoothstep(d, 0, fireRain.warning - fireRain.descent)) * smoothstep(d, -2, 0),
+        )
+        snap = Math.max(snap, (1 - smoothstep(d, -3, 0)) * smoothstep(d, -9, -3))
+      }
     const front = -p.z - gap
     const x = run.x + Math.sin(t * 2.7) * 1.9
     const y = run.y + 6.25 + approach * 1.1 - 0.51 * Math.sin(beat) + pull * 5.2
     this.rig.position.set(x, y, -front + 5.85 + approach * 2.2 - exit * 8)
     this.rig.rotation.set(-0.07 + 0.32 * pull, -bank, bank - 0.36 * pull)
     this.head.rotation.set(-0.05 - 0.32 * burn + 0.22 * pull, bank * 1.6, -bank * 0.85)
-    this.jaw.rotation.x = -0.1 - 0.65 * burn
-    this.tail.rotation.x = 0.17 + 0.13 * Math.cos(beat)
+    this.jaw.rotation.x = -0.1 - 0.65 * burn + 0.18 * heave - 0.14 * snap
+    this.tail.rotation.x = 0.17 + 0.13 * Math.cos(beat) - 0.21 * snap
     for (const { arm, wrist, foot, side } of this.wings) {
-      arm.rotation.z = side * (0.24 * Math.sin(beat) - 0.095 + 0.19 * pull)
+      arm.rotation.z = side * (0.24 * Math.sin(beat) - 0.095 + 0.19 * pull + 0.12 * heave - 0.14 * snap)
       wrist.rotation.z = side * (0.27 * Math.sin(beat - 0.95) - 0.19)
       wrist.rotation.y = side * (-0.15 + 0.16 * Math.cos(beat))
       foot.rotation.x = -0.28 + 0.32 * Math.sin(beat - 0.7)

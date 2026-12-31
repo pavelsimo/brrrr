@@ -236,16 +236,22 @@ export function machining(level: Level) {
     col*=1.-.49*depth*line(dist+1.,.26);
     col+=depth*vec3(.23,.26,.31)*line(dist-.78,.041);
     float pulse = 1.-smoothstep(.0,1.1,abs((flow+17.)-warn*39.));
-    float brightEdge = line(dist-.064,.061)+.38*line(dist-.31,.027);
-    float chevron = step(.5,fract((p.x+p.y)*.86))*line(dist-.38,.14);
+    // Keep an unbroken rim on the tested contour. The inner rail lights
+    // progressively, then the whole plate turns hot on the live stroke.
+    float brightEdge = line(dist-.063,.047)+.47*line(dist-.54,.021);
+    float stripe = abs(fract((p.x+p.y)*.53+.5)-.5);
+    float hatch = 1.-smoothstep(.102,.15,stripe);
+    float edgeTicks = hatch*line(dist-.31,.14);
     float charge = .35+.65*warn;
     vec3 heatColor=mix(vec3(1.,.255,.021),vec3(1.,.024,.065),smoothstep(.21,.82,warn));
     vec3 ember=vec3(1.,.21,.025);
-    col=mix(col,col*.36+heatColor*(.18+.45*warn+.23*pattern),driven*min(1.,heat*4.));
-    col+=driven*heatColor*charge*(brightEdge*1.6+chevron*.64+.28*pulse)*step(.001,heat);
-    float hatch = smoothstep(.64,.74,fract((p.x+p.y)*.65));
-    col=mix(col,vec3(1.,.92,.68),hatch*driven*.52*min(1.,heat*4.));
-    col+=driven*live*(ember*(.4+1.05*pattern)+vec3(.42,.18,.033)*ribs);
+    float lit=driven*min(1.,heat*8.4);
+    float field=smoothstep(.57,.74,dist);
+    float wash=.12+.22*warn+.13*pattern+.13*pulse+.19*hatch*field;
+    col=mix(col,col*.36+heatColor*wash*(.42+.58*field),lit);
+    col+=lit*heatColor*(brightEdge*1.45+edgeTicks*charge+.23*exp(-edge*3.1));
+    col+=lit*vec3(1.,.78,.44)*(.47*brightEdge+.62*edgeTicks+.16*pulse*hatch);
+    col+=driven*live*(ember*(.46+.76*pattern)+vec3(.39,.17,.041)*ribs);
     // A cold return stroke marks the route left behind by a hit.
     col+=press.w*driven*fill*(.088+.38*brightEdge+.15*pattern);
     col+=vec3(.13,.25,.32)*depth*line(dist+.73,.039);

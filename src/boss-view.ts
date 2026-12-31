@@ -1,10 +1,21 @@
+import { crystal as cutCrystal, crystalMaterial } from './energy.ts'
+import { foldMoth } from './turing-guardian.ts'
 import { cores } from './panic.ts'
 import { arenaRadius } from './arena.ts'
 import { parryTicks } from './counterplay.ts'
 import { flywheelView } from './flywheel-view.ts'
-import { gesture } from './guardian-motion.ts'
 import { counterplayArt } from './counterplay-view.ts'
-import { arc, eyeCorrection, eyeSight, pressureWall, lane, shockwave, target } from './boss-signals.ts'
+import {
+  arc,
+  boltGuide,
+  eyeCorrection,
+  eyeSight,
+  pressureWall,
+  lane,
+  shockwave,
+  target,
+  targetingBeam,
+} from './boss-signals.ts'
 import { contactShadow, guardianRig, impact } from './boss-effects.ts'
 import { arrows } from './board.ts'
 import * as T from 'three'
@@ -49,41 +60,13 @@ const glow = bright(mint, 1.5),
   yellow = bright(gold, 1.7),
   blue = bright(0x43caff, 1.7)
 const smooth = (t: number) => T.MathUtils.smoothstep(t, 0, 1)
-type Update = (g: Game, time: number, back: T.Group, reduced?: boolean) => void
+type Update = (g: Game, time: number, reduced?: boolean) => void
 
 // Follow the rising guard for the duration of its entrance. In a swarm,
 // the captain arrives first and marks the dive.
 function summoningGuard(g: Game) {
   const b = g.boss
   if (b.act === 2) return b.panic?.foes.find((f) => !f.dead && f.seen >= 0 && g.tick - f.seen < 26)
-}
-
-// A gyroscope with two counter-rotating rotors and a suspended lens.
-export function helix() {
-  const model = new T.Group()
-  const shell = metal(0xed5931, 0.42),
-    lamp = metal(mint)
-  lamp.name = 'Lens'
-  lamp.emissive.setHex(mint).multiplyScalar(1.7)
-  const head = add(model, new T.Group())
-  head.name = 'rubinHead'
-  add(head, new T.Mesh(new T.IcosahedronGeometry(1.85, 1), shell))
-  box(head, black, 3.55, 1.56, 1.35, 0, 0, 1.1, 0.5)
-  for (const s of [-1, 1]) {
-    const eye = add(head, new T.Mesh(new T.SphereGeometry(0.55, 16, 10), lamp), s * 0.81, 0, 1.88)
-    eye.scale.set(1.11, 1.2, 0.34)
-    hoop(head, copper, 0.68, 0.069, 0, false).position.set(s * 0.81, 0, 1.82)
-    const rotor = add(model, new T.Group())
-    rotor.name = s < 0 ? 'rubinLeft' : 'rubinRight'
-    const r = 2.68
-    hoop(rotor, copper, r, 0.24, 0, false)
-    hoop(rotor, lamp, r - 0.18, 0.073, 0, false)
-    for (let i = 0; i < 6; i++) {
-      const a = (i * tau) / 6
-      box(rotor, shell, 1.12, 0.62, 0.8, r * Math.sin(a), r * Math.cos(a), 0, 0.15).rotation.z = -a
-    }
-  }
-  return model
 }
 
 // Build only the moving parts required by this course. Each cached model
@@ -99,6 +82,7 @@ export function encounterArt(
   const perform = guardianRig(arena, core, wings, game)
   const level = game.level
   let alignSight: (() => void) | undefined
+  let afterPose: ((g: Game, time: number, reduced: boolean) => void) | undefined
   const marker = (parent: T.Group, material: T.Material, r: number) => {
     const g = add(parent, new T.Group())
     hoop(g, material, r, 0.072)
@@ -125,14 +109,12 @@ export function encounterArt(
           batch(floor)
         }
         const prism = add(parts, relay.clone())
-        const jewel = level === 'ada' ? (relay.material as T.MeshStandardMaterial).clone() : undefined
-        if (jewel) {
-          jewel.vertexColors = false
-          jewel.emissiveIntensity = 0.33
-          prism.material = jewel
+        const jewel = new T.Color()
+        if (level === 'ada') {
+          prism.material = crystalMaterial(jewel)
         }
         const glow = halo(parts, gold, 5, 0.46, 0, 0, 0)
-        return (g, time, _, reduced) => {
+        return (g, time, reduced) => {
           const b = g.boss
           const { x, z, high, gather } = b.socket
           const color = gather ? mint : gold
@@ -145,21 +127,23 @@ export function encounterArt(
           floor.position.set(x, 0.17 + b.elevation(x, z), -z)
           floor.rotation.y = piano || reduced ? 0 : time * 0.65
           const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / b.prismDeadline
-          mark(!piano && ready && b.lift < 0.13, x, -z, time, fill, false, 0.16 + b.elevation(x, z), color)
+          mark(
+            !piano && ready && b.lift < 0.13,
+            x,
+            -z,
+            reduced ? 0 : time,
+            fill,
+            false,
+            0.16 + b.elevation(x, z),
+            color,
+          )
           prism.visible = glow.visible = ready && level === 'ada'
           prism.position.set(x, b.elevation(x, z) + (high ? 2.45 : 0.68), -z)
           prism.scale.setScalar(high ? 1 : 0.54)
           prism.rotation.y = reduced ? 0 : time * 1.7
           glow.position.copy(prism.position)
           glow.material.color.setHex(color)
-          if (jewel) {
-            jewel.color.setHex(color)
-            jewel.emissive.copy(jewel.color)
-          }
-          if (!reduced)
-            wings.forEach((wing, i) => {
-              wing.rotation.z += (i ? 1 : -1) * 0.28 * Math.sin(time * 4 + fill * Math.PI)
-            })
+          jewel.setHex(color).multiplyScalar(2.15)
         }
       }
       case 'rubin': {
@@ -201,15 +185,15 @@ export function encounterArt(
           from.set(0, 0, 0.92).applyMatrix4(hand.matrix).applyMatrix4(core.matrix)
           aperture.position.lerp(from, 1 - progress)
         }
-        return (g, time, _, reduced) => {
+        return (g, time, reduced) => {
           const b = g.boss
           const { x, z, high } = b.hoop
           const tint = high ? gold : mint
           const ready = Math.abs(g.p.x - b.center.x - x) < 1.8
           const cast = smooth((b.phase - 63) / 27)
           ring.visible = b.phase > 0
-          guide(ring.visible, x, -z, time, ready, tint)
-          footprint(ring.visible, x, -z, time, clamp(b.phase / 90), false, 0.15, tint)
+          guide(ring.visible, x, -z, reduced ? 0 : time, ready, tint)
+          footprint(ring.visible, x, -z, reduced ? 0 : time, clamp(b.phase / 90), false, 0.15, tint)
           light.color.setHex(tint).multiplyScalar(1.62)
           through.color.copy(light.color)
           const height = (high ? 2.95 : 1.45) + b.elevation(x, z)
@@ -247,7 +231,7 @@ export function encounterArt(
           batch(base)
           return { base, coil }
         })
-        // The GLB uses a separate emissive material for the eye and
+        // Deadlock uses a separate emissive material for the eye and
         // chin lights. Keep the arms gold to identify the moving hazard.
         const face = core
           .getObjectByName('hopperHead')!
@@ -261,21 +245,7 @@ export function encounterArt(
         const cyan = new T.Color(0x24faff)
         const slam = impact(diveArt, 0xff832e)
         const lens = halo(diveArt, mint, 4.7, 0.58)
-        const track = add(diveArt, new T.Group())
-        const path = scarlet
-        const stripe = new T.MeshBasicMaterial({
-          color: 0xff2647,
-          transparent: true,
-          depthWrite: false,
-          opacity: 0.15,
-        })
-        box(track, stripe, 14, 0.01, 4.9)
-        for (const sign of [-1, 1]) {
-          box(track, path, 14, 0.05, 0.077, 0, 0, sign * 2.45)
-          for (let j = 0; j < 7; j++)
-            box(track, path, 0.16, 0.07, 1.35, 2 * j - 6, 0, sign * 0.55).rotation.y = -sign * 0.58
-        }
-        batch(track)
+        const track = lane(diveArt, 0xff2647, 2.45)
         const leading = target(diveArt, 2.45, 0xff2647)
         const brackets = add(diveArt, new T.Group())
         const amber = bright(0xff9a18, 1.8)
@@ -290,15 +260,14 @@ export function encounterArt(
         const hand = new T.Vector3(),
           toe = new T.Vector3()
         const point = new T.Vector3()
-        return (game, time, back, reduced = false) => {
+        return (game, time, reduced = false) => {
           const b = game.boss
           wave(b)
           diveArt.visible = !b.wheel && b.phase > 0
-          wheel(game, time, reduced)
+          wheel(game, reduced ? 0 : time, reduced)
           if (b.wheel) {
             iris.emissive.copy(baseLight)
             iris.color.copy(baseTint)
-            back.visible = false
             return
           }
           const t = b.phase
@@ -343,7 +312,7 @@ export function encounterArt(
             settle < 0 && b.contactAge >= 25 && (!sweep || imminent),
             x,
             -z,
-            time * 1.72,
+            reduced ? 0 : time * 1.72,
             clamp(t / b.slamTick),
             imminent && !clear,
             0.145 + b.lift,
@@ -357,15 +326,23 @@ export function encounterArt(
             b.sweeping,
             b.sweepX,
             -b.slam.z,
-            time,
+            reduced ? 0 : time,
             1,
             !clear,
             0.16,
             parrying ? mint : counter ? 0xff9a18 : 0xff2647,
           )
-          track.visible = sweep && settle < 0 && b.contactAge >= 22
-          track.scale.x = (x - b.sweepX) / 14
-          track.position.set((x + b.sweepX) / 2, 0.15 + b.lift, -b.slam.z)
+          track(
+            sweep && settle < 0 && b.contactAge >= 22,
+            b.sweepX,
+            -z,
+            reduced ? 0 : time,
+            b.sweeping,
+            0xff2647,
+            x,
+            -z,
+            0.15 + b.lift,
+          )
           scrape.visible = b.sweeping && !reduced
           if (scrape.visible) {
             for (let i = 0; i < scrape.count; i++) {
@@ -381,7 +358,6 @@ export function encounterArt(
             }
             scrape.instanceMatrix.needsUpdate = true
           }
-          back.visible = dive < 0.3
           const q = returning ? b.impact : b.slam
           const crouch = reduced ? 0 : smooth((t - 14) / 27) * (1 - smooth((t - 42) / 17))
           const vault = reduced ? 0 : Math.sin(flight * Math.PI) * landing
@@ -402,7 +378,6 @@ export function encounterArt(
           // front of the visor until the instant the eye faces upward.
           const windup = reduced || !soar ? 0 : smooth((t - 36) / 58) * (1 - clamp(1 + settle / 25) ** 4)
           if (side || soar) {
-            back.visible = false
             const retreat = b.contactAge < b.slamTick && b.wheelHit !== b.lastHit
             const a = sweep ? start : smooth(t / (b.slamTick - 39))
             const px = retreat ? b.impact.x : 0
@@ -506,8 +481,7 @@ export function encounterArt(
         }
         const light = halo(orb, 0x24cdff, 6.6, 0.95)
         const path = lane(parts, 0x43caff, 1.9)
-        const bend = add(parts, new T.InstancedMesh(new T.OctahedronGeometry(0.15), blue, 48))
-        bend.frustumCulled = false
+        const bend = boltGuide(parts)
         const ring = target(parts, 1.9, 0x43caff)
         const bolts = wings.map(() => arc(parts, 0x42ebff))
         const source = new T.Vector3()
@@ -515,7 +489,32 @@ export function encounterArt(
         trail.frustumCulled = false
         const matrix = new T.Matrix4()
         const pos = new T.Vector3()
-        return (g, time, _, reduced) => {
+        let drawing = false
+        afterPose = (g, time, reduced) => {
+          const b = g.boss,
+            held = !!b.caught
+          const guard = !reduced && summoningGuard(g)
+          if (guard) pos.set(guard.p.x - b.center.x, guard.p.y - b.center.y + 0.8, b.center.z - guard.p.z)
+          bolts.forEach((bolt, i) => {
+            const side = i ? 1 : -1
+            wings[i].updateMatrix()
+            core.updateMatrix()
+            source
+              .set(side * 1.52, 0.35, 0.9)
+              .applyMatrix4(wings[i].matrix)
+              .applyMatrix4(core.matrix)
+            if (held) source.set(orb.position.x + side * 0.54, orb.position.y - 1.42, orb.position.z)
+            bolt(
+              !reduced && (!!guard || held || drawing),
+              source,
+              guard ? pos : orb.position,
+              time + i * 0.27,
+              0.062,
+              held ? 0.24 : 0.48,
+            )
+          })
+        }
+        return (g, time, reduced) => {
           const b = g.boss,
             q = b.bolt
           const held = !!b.caught
@@ -532,27 +531,16 @@ export function encounterArt(
             incoming,
             b.boltLane,
             Math.max(-q.z, b.hits ? 1 : -7),
-            time,
+            reduced ? 0 : time,
             railAligned,
             railAligned && g.tight > 0.55 ? mint : 0x43caff,
           )
-          bend.visible = incoming && b.hits > 0 && q.z > -1
-          if (bend.visible) {
-            let count = 0
-            for (let n = 0; n < 48; n++) {
-              const z = -1 + n / 6
-              if (z > q.z) break
-              matrix.makeTranslation(b.boltX(z), 0.18, -z)
-              bend.setMatrixAt(count++, matrix)
-            }
-            bend.count = count
-            bend.instanceMatrix.needsUpdate = true
-          }
+          bend(incoming && b.hits > 0 && q.z > -1, b, q.z, reduced ? 0 : time)
           ring(
             incoming || held,
             held ? g.p.x - b.center.x : q.x,
             held ? b.center.z - g.p.z : -q.z,
-            time * 2,
+            reduced ? 0 : time * 2,
             held ? 1 - overload : clamp(b.phase / 72),
             overload > 0.68,
             0.16,
@@ -571,6 +559,7 @@ export function encounterArt(
           else orb.position.set(q.x, 1.12 + 3.48 * (1 - draw), -q.z)
           const charge =
             returning || held ? 1 : smooth((age - returnTicks) / 18) * (0.62 + 0.38 * smooth(b.phase / 52))
+          drawing = incoming && b.phase < 72 && charge > 0.2
           orb.scale.setScalar(charge * (1 + overload * 0.26 + 0.045 * Math.sin(time * 17)))
           orb.rotation.set(time * 4 + overload ** 2 * tau * 2, time * 2, time * 3)
           light.material.color.setHex(tint)
@@ -591,26 +580,6 @@ export function encounterArt(
             }
             trail.instanceMatrix.needsUpdate = true
           }
-          const guard = !reduced && summoningGuard(g)
-          if (guard) pos.set(guard.p.x - b.center.x, guard.p.y - b.center.y + 0.8, b.center.z - guard.p.z)
-          bolts.forEach((bolt, i) => {
-            const side = i ? 1 : -1
-            wings[i].updateMatrix()
-            core.updateMatrix()
-            source
-              .set(side * 1.52, 0.35, 0.9)
-              .applyMatrix4(wings[i].matrix)
-              .applyMatrix4(core.matrix)
-            if (held) source.set(orb.position.x + side * 0.54, orb.position.y - 1.42, orb.position.z)
-            bolt(
-              !reduced && (!!guard || held || (incoming && b.phase < 72 && charge > 0.2)),
-              source,
-              guard ? pos : orb.position,
-              time + i * 0.27,
-              0.062,
-              held ? 0.24 : 0.48,
-            )
-          })
         }
       }
       case 'ampere': {
@@ -633,13 +602,13 @@ export function encounterArt(
           hitSpot = new T.Vector3()
         const discharge = wings.map(() => arc(parts, 0xff882c))
         const vents = wings.map(() => halo(parts, 0xff6937, 3.8, 0.78))
-        return (g, time, back, reduced) => {
+        return (g, time, reduced) => {
           const b = g.boss
           pickup.visible = !g.mega && !b.switching && !b.defeated
           const height = b.elevation(reactor.x, reactor.z)
           pickup.position.set(reactor.x, 1.4 + height + 0.22 * Math.sin(time * 5), -reactor.z)
           pickup.rotation.y = 0.33 * Math.sin(time * 3)
-          power(pickup.visible, reactor.x, -reactor.z, time * 2, 0, false, 0.145 + height)
+          power(pickup.visible, reactor.x, -reactor.z, reduced ? 0 : time * 2, 0, false, 0.145 + height)
           const age = b.age - b.lastHit
           const scan = Math.atan2(g.p.x - b.center.x, 13)
           const side = Math.sign(b.impact.x)
@@ -668,7 +637,6 @@ export function encounterArt(
           core.position.set(0, 0, 0)
           core.rotation.set(0, 0, 0)
           core.scale.setScalar(1)
-          back.visible = !exposed
           // The last gauntlet braces. Losing it yanks Surge away from the
           // runner, hangs the chassis on one corner, then drops it hard.
           const second = exposed && !reduced
@@ -713,7 +681,6 @@ export function encounterArt(
               scan * 0.65 + side * (0.26 * roll - 0.31 * brace),
               0.04 * Math.sin(time * 4) - side * (1.07 * roll - 0.34 * brace - 0.34 * crouch),
             )
-            back.position.x = lean * 0.58
             head.scale.set(1.27 + 0.08 * settle, 1.27 - 0.18 * settle, 1.27)
           }
           // Load from the shoulder. The muzzle kicks back while the
@@ -829,7 +796,14 @@ export function encounterArt(
               elbow.set(head.position.x + s * (2.56 + stagger), 0.34 + 2.42 * stagger, head.position.z + 1.24)
             }
             const sparking = broken && second && age < 72 && (age < 34 || Math.sin(time * 28 + i * 3) > 0.32)
-            coils[i](sparking || severed, socket, elbow, time + i, 0.068, second || severed ? 0.42 : 0.25)
+            coils[i](
+              sparking || severed,
+              socket,
+              elbow,
+              reduced ? 0 : time + i,
+              0.068,
+              second || severed ? 0.42 : 0.25,
+            )
           })
           marks.forEach((m, i) => {
             const active = b.ramTarget(i) && !b.resting && !b.switching
@@ -839,7 +813,7 @@ export function encounterArt(
               active,
               q.x,
               -q.z,
-              time * 1.5,
+              reduced ? 0 : time * 1.5,
               g.mega ? clamp(1 - imminent / 8) : 0,
               !g.mega,
               0.14 + b.lift,
@@ -851,10 +825,9 @@ export function encounterArt(
       case 'blackwell': {
         const brass = metal(0xd38b34, 0.58, 0.28)
         const enamel = metal(0x483454, 0.36, 0.34)
-        const crystal = metal(0xffad23, 0.39, 0.19)
-        crystal.emissive.setHex(0xff960f).multiplyScalar(0.52)
-        const charged = metal(0xff372a, 0.32, 0.21)
-        charged.emissive.setHex(0xff1a35).multiplyScalar(0.77)
+        const crystal = crystalMaterial(new T.Color(0xffb523).multiplyScalar(1.91))
+        const charged = crystalMaterial(new T.Color(0xff2844).multiplyScalar(2.45))
+        const stone = cutCrystal().scale(0.73, 0.84, 0.73)
         const nodes = towers.map(() => {
           const tower = add(parts, new T.Group())
           const lamps = bright(gold, 0.94)
@@ -919,24 +892,16 @@ export function encounterArt(
           // Textured contact planes must be added after batching, which
           // discards UVs on the solid meshes.
           contactShadow(tower, 5.64, 5.46)(0, 0, 0)
-          const gem = add(tower, new T.Mesh(new T.OctahedronGeometry(0.73), crystal), 0, 2.89)
+          const gem = add(tower, new T.Mesh(stone, crystal), 0, 2.89)
           const glow = halo(tower, gold, 5, 0.65, 0, 2.62)
           return { tower, winding, gem, glow, lamps }
         })
         const track = target(parts, 3.2, gold)
         const armed = target(parts, 2.13, mint)
-        const laser = new T.MeshBasicMaterial({
-          transparent: true,
-          opacity: 0.73,
-          depthWrite: false,
-          blending: T.AdditiveBlending,
-        })
-        const beam = add(parts, new T.Mesh(new T.CylinderGeometry(1, 1, 1, 8), laser))
+        const { mesh: beam, uniforms: laser, align } = targetingBeam(parts)
         const flare = halo(parts, 0xff2647, 4, 0.86)
         const impactPoint = new T.Vector3(),
-          source = new T.Vector3(),
-          axis = new T.Vector3(),
-          up = new T.Vector3(0, 1, 0)
+          source = new T.Vector3()
         const explosion = add(parts, new T.Group())
         const flame = hoop(explosion, bright(0xffdd85, 1.36), 1, 0.067, 0.25)
         const scorch = new T.MeshBasicMaterial({
@@ -965,14 +930,11 @@ export function encounterArt(
         alignSight = () => {
           if (!beam.visible || !parts.visible) return
           core.updateMatrix()
-          source.set(0, 1.9, 1.8).applyMatrix4(core.matrix)
-          axis.subVectors(impactPoint, source)
-          beam.scale.y = axis.length()
-          beam.position.lerpVectors(impactPoint, source, 0.5)
-          beam.quaternion.setFromUnitVectors(up, axis.normalize())
+          source.set(0, 0, 2.38).applyMatrix4(core.matrix)
+          align(source, impactPoint)
           flare.position.copy(source)
         }
-        return ({ boss: b, p }, time, _, reduced) => {
+        return ({ boss: b, p }, time, reduced) => {
           const age = b.age - b.lastBlast
           const live = !b.defeated
           const { x, z } = b.lock
@@ -998,8 +960,8 @@ export function encounterArt(
             lamps.color.setHex(focus && locked ? 0xff5235 : gold).multiplyScalar(focus ? 1.32 : 0.93)
             gem.material = focus && locked ? charged : crystal
             gem.scale.setScalar(focus ? 1.26 : 1)
-            gem.position.y = 2.92 + 0.99 * sink + 0.19 * Math.sin(time * 5 + i)
-            gem.rotation.y = time * 2.7
+            gem.position.y = 2.92 + 0.99 * sink + (reduced ? 0 : 0.19 * Math.sin(time * 5 + i))
+            gem.rotation.y = reduced ? 0 : time * 2.7
             glow.material.opacity = reveal * (focus ? 0.98 : 0.56)
             glow.material.color.setHex(focus ? tint : gold)
           })
@@ -1008,7 +970,7 @@ export function encounterArt(
             aim >= 0 && !locked,
             q.x,
             -q.z,
-            time * 2,
+            reduced ? 0 : time * 2,
             1,
             false,
             0.15 + b.elevation(q.x, q.z),
@@ -1019,7 +981,7 @@ export function encounterArt(
             show,
             x,
             -z,
-            locked ? 0 : -time * 2,
+            locked || reduced ? 0 : -time * 2,
             locked ? 1 - power : b.phase / lockTick,
             locked,
             0.16 + b.elevation(x, z),
@@ -1027,14 +989,12 @@ export function encounterArt(
           )
           beam.visible = flare.visible = show
           if (show) {
-            // Cradle the sight between the gauntlets, clear of the eyes.
-            const brace = reduced ? 0 : smooth((b.phase - lockTick + 42) / 42)
-            wings[0].position.x -= 1.46 * brace
-            wings[1].position.x += 1.46 * brace
             impactPoint.set(x, 0.16 + b.elevation(x, z), -z)
             const w = locked ? 0.083 + 0.22 * power ** 3 : 0.043
-            beam.scale.setScalar(w)
-            laser.color.setHex(tint)
+            laser.radius.value = w
+            laser.tint.value.setHex(tint)
+            laser.time.value = reduced ? 0 : time
+            laser.power.value = power
             flare.material.color.setHex(tint)
             flare.scale.setScalar(3.2 + power * 4)
           }
@@ -1097,7 +1057,7 @@ export function encounterArt(
           if (!(i % 2)) add(g, relay.clone(), 0, 1.5)
           return g
         })
-        return ({ boss: b }, time, _, reduced) => {
+        return ({ boss: b }, time, reduced) => {
           // Keep the orbit readable while the shield is up, but retract
           // both colors until skating through them counts again.
           const rise = b.resting ? (reduced ? 0 : smooth(1 - (b.restUntil - b.age) / 32)) : 1
@@ -1177,7 +1137,7 @@ export function encounterArt(
           }
         }
         const landing = target(parts, 1.8, mint)
-        return (g, time, back, reduced) => {
+        return (g, time, reduced) => {
           const b = g.boss
           const d = b.front,
             side = b.beamAxis === 'x'
@@ -1222,7 +1182,7 @@ export function encounterArt(
               ready,
               pad.x,
               -pad.z,
-              time,
+              reduced ? 0 : time,
               exposed ? 0 : 1,
               false,
               0.435 + lift * 1.52 + piston.position.y,
@@ -1275,14 +1235,15 @@ export function encounterArt(
           return {
             body,
             wings,
+            fold: foldMoth(body),
             shell,
             shadow: contactShadow(parts, 5.8, 2.9),
             mark: target(parts, 2, mint),
             gust: impact(parts, mint),
           }
         })
-        return ({ boss: b, p }, time, back, reduced) => {
-          core.visible = back.visible = false
+        return ({ boss: b, p }, time, reduced) => {
+          core.visible = false
           // The next shuffle chooses a different leader on the very
           // frame a hit lands. Keep the crown at the struck position
           // through recoil before showing the next round's leader.
@@ -1313,7 +1274,7 @@ export function encounterArt(
           const coil = reduced ? 0 : smooth((beatAge + 47) / 25) * (1 - smooth((beatAge + 12) / 12))
           const land = reduced ? 0 : smooth((beatAge + 10) / 10) * (1 - smooth(beatAge / 17))
           const rightToLeft = b.hits === 1
-          moths.forEach(({ body, wings, shadow, mark, gust, shell }, i) => {
+          moths.forEach(({ body, wings, shadow, mark, gust, shell, fold }, i) => {
             const q = b.moth(i)
             const winner = hit ? q.x === b.impact.x : i === b.real
             const display = winner ? show : 0
@@ -1358,7 +1319,16 @@ export function encounterArt(
             body.scale.x *= 1 - 0.14 * coil + 0.15 * land
             gust(q.x, 0.16, -q.z, reduced ? 1 : beatAge / 29, 2.02)
             shadow(x, -z, body.position.y)
-            mark(ready, q.x, -q.z, time, clamp(1 - (b.phase - shuffled) / 360), false, 0.17, 0xba6cfa)
+            mark(
+              ready,
+              q.x,
+              -q.z,
+              reduced ? 0 : time,
+              clamp(1 - (b.phase - shuffled) / 360),
+              false,
+              0.17,
+              0xba6cfa,
+            )
             if (winner) {
               crown.position.set(x, body.position.y + 3.64, -z)
               crown.rotation.set(-0.41, 0, 0.08 * beat)
@@ -1378,6 +1348,7 @@ export function encounterArt(
                     (winner ? flutter * 0.4 * Math.sin(time * 25) : 0)),
               )
             })
+            fold(b, time, !!reduced, i, air, recoil || panic, retreat)
           })
         }
       }
@@ -1390,7 +1361,7 @@ export function encounterArt(
   const source = new T.Vector3(),
     destination = new T.Vector3()
   const counterplay = counterplayArt(arena, level, wings)
-  return (g, time, back, reduced = false) => {
+  return (g, time, reduced = false) => {
     const b = g.boss
     // The moths themselves live in the moving target group. Leave their
     // silhouettes and the gold towers visible while the weapons are idle.
@@ -1400,11 +1371,7 @@ export function encounterArt(
       (b.act !== 2 || level === 'turing' || level === 'volta') &&
       (!b.charging || level === 'turing' || level === 'blackwell') &&
       (!b.defeated || b.contactAge < 0 || (level === 'blackwell' && b.age - b.lastBlast < 22))
-    perform(g, time, back, reduced, () => {
-      if (!reduced && !['kepler', 'maxwell', 'rubin'].includes(level) && (!b.defeated || b.contactAge < 0))
-        gesture(g, core, wings, time)
-      update(g, time, back, reduced)
-    })
+    perform(g, time, reduced, () => update(g, time, reduced))
     if (conduit && summon) {
       const live = cores[b.panic?.live ?? -1]
       const powered = b.active && b.act === 2 && !b.switching && !!live
@@ -1437,6 +1404,7 @@ export function encounterArt(
       }
       bolt(live, source, destination, time + i, 0.075, 0.26)
     })
+    afterPose?.(g, time, reduced)
     alignSight?.()
     counterplay(g, time, reduced)
   }

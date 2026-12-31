@@ -54,7 +54,12 @@ export const worlds = [
     courses: ['pascal', 'turing', 'blackwell', 'ada'] as const,
   },
 ] as const
-export type EnemySpec = Point & { kind: 'dropout' | 'collector'; range: number; platform?: string }
+export type EnemySpec = Point & {
+  kind: 'dropout' | 'collector'
+  range: number
+  platform?: string
+  hopOffset?: number
+}
 export type Power = Point & { kind: Pickup }
 // Aim at a surface ID or a generated point. Offsets are in course units.
 export type Waypoint = { at: string | Point; side?: number; height?: number; back?: number }

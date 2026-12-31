@@ -1,3 +1,4 @@
+import { crystal, crystalMaterial, rayMaterial, rayMesh } from './energy.ts'
 import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { attacks, pulseRadius, type ChaseSpec } from './chase.ts'
@@ -58,7 +59,15 @@ function marker(name: Monster) {
         else mark=abs(q.x+q.y*.77-.39)-.069;
         float glyph=1.-smoothstep(-aa,aa,mark);
         float rim=1.-smoothstep(.049,.049+aa,abs(r-.93));
-        vec3 c=vec3(.04,.008,.04);
+        // A keyed bevel surrounds the lane glyph. The clock closes into
+        // the diamond, but the outer perimeter never leaves the hit disk.
+        float bevel=1.-smoothstep(.022,.022+aa,abs(r-.738));
+        float keys=step(.51,cos(4.*a));
+        vec3 c=vec3(.04,.008,.04)+ink*(.19*bevel*keys+.086*exp(-abs(mark)*9.));
+        if(symbol>2.5) {
+          float inner=1.-smoothstep(.12,.17+aa,q.x+q.y*.77);
+          c+=ink*(.65*inner+.34*step(.91,cos(a*4.))*step(.6,r));
+        }
         if(remaining>0.){
           float dial=1.-smoothstep(.025,.025+aa,abs(r-.52-.32*remaining));
           c+=ink*(rim*step(-.4,cos(a*12.))+dial);
@@ -79,7 +88,7 @@ const forward = new T.Vector3(0, 0, 1)
 const ring = new T.TorusGeometry(1, 0.058, 6, 36)
 const sphere = new T.SphereGeometry(1, 16, 12)
 const diamond = new T.OctahedronGeometry(1)
-const ray = new T.CylinderGeometry(1, 1, 1, 7).rotateX(Math.PI / 2)
+const prism = crystal()
 const dark = new T.MeshBasicMaterial({ color: 0x09051b })
 const flare = new T.MeshBasicMaterial({ color: new T.Color(2, 1.9, 1.45) })
 const beams = [0xff217e, 0xffab0e, 0x10eaff]
@@ -94,7 +103,8 @@ function projectile(name: Monster) {
     name === 'Railjaw'
       ? new T.MeshStandardMaterial({ color: 0x057ad7, emissive: 0x00349a, metalness: 0.33, roughness: 0.16 })
       : dark
-  const core = new T.Mesh(name === 'Prismfang' ? diamond : sphere, name === 'Prismfang' ? light : casing)
+  const core =
+    name === 'Prismfang' ? new T.Mesh(prism, crystalMaterial(light.color)) : new T.Mesh(sphere, casing)
   const hoops = Array.from({ length: 3 }, (_, i) => new T.Mesh(ring, i === 1 ? flare : light))
   shot.add(core, ...hoops)
   if (name === 'Railjaw') {
@@ -116,7 +126,19 @@ function projectile(name: Monster) {
     hoops[2].rotation.x = 1.47
   }
   if (name === 'Pulseclaw') core.visible = false
-  const rays = name === 'Prismfang' ? Array.from({ length: 4 }, () => new T.Mesh(ray, light)) : []
+  const rays = []
+  if (name === 'Prismfang') {
+    const ray = rayMaterial(light.color)
+    for (let i = 0; i < 4; i++) rays.push(rayMesh(ray))
+    // The girdle turns with the split crystal. The two crossed meridians
+    // are narrow enough to show the beam passing through the cut faces.
+    hoops[0].rotation.x = Math.PI / 2
+    hoops[0].scale.setScalar(1.13)
+    for (let i = 1; i <= 2; i++) {
+      hoops[i].rotation.y = (i === 1 ? -1 : 1) * 0.84
+      hoops[i].scale.set(1.27, 1.08, 0.76)
+    }
+  }
   for (const r of rays) group.add(r)
   return { group, floor, shot, hoops, light, rays }
 }
@@ -243,6 +265,20 @@ export class Pursuer {
     body.rotation.set(0, side * (Math.PI + flank * 1.98), -side * 0.24 * arc, 'YXZ')
     body.scale.setScalar(lerp(scale, winged ? 0.53 : 0.71, flank))
     this.mixer?.setTime(time)
+    // Cock the body on the existing warning and kick back on release.
+    // Sample by distance so knockback, pauses and replays agree with the
+    // shot. The port follows the rig. The target stays on its deck mark.
+    let load = 0,
+      kick = 0
+    if (active && !reduced) {
+      const { descent, warning } = attacks[name]
+      for (const q of run.shots) {
+        const age = z + descent - q.z
+        if (age < descent - warning || age > 6) continue
+        load = Math.max(load, smoothstep(age, descent - warning, 0) * (1 - smoothstep(age, 0, 1.4)))
+        kick = Math.max(kick, smoothstep(age, 0, 1.4) * (1 - smoothstep(age, 1.4, 6)))
+      }
+    }
     if (this.rail) {
       this.rail.visible = flank > 0.82 && body.visible && !!this.mixer
       this.rail.position.copy(body.position)
@@ -253,14 +289,18 @@ export class Pursuer {
       // Breach, then dive under the broken runway after the last bite.
       const rise = reduced ? 1 : smoothstep(time, 0, 0.65)
       body.position.y -= 4.6 * (1 - rise) + end * 8
-      body.rotation.x += end * 1.2 - 0.34 * (1 - rise)
+      body.rotation.x += end * 1.2 - 0.34 * (1 - rise) + 0.073 * load - 0.16 * kick
+      body.position.y += 0.44 * kick - 0.19 * load
     } else if (name === 'Pulseclaw') {
-      body.rotation.x += end * 0.83
+      body.rotation.x += end * 0.83 - 0.11 * load + 0.19 * kick
+      body.scale.y *= 1 - 0.09 * load + 0.07 * kick
       body.position.y -= end * 3
     } else if (name === 'Nullkraken') {
       body.scale.multiplyScalar(1 - 0.99 * end)
       body.position.y += 5 * end
-      body.rotation.z += end * 3.1
+      body.rotation.z += end * 3.1 + 0.18 * load - 0.09 * kick
+      body.scale.x *= 1 - 0.13 * load + 0.11 * kick
+      body.scale.y *= 1 + 0.105 * load - 0.077 * kick
       const debris = this.debris!
       debris.count = low || reduced || !this.mixer ? 0 : 24
       for (let i = 0; i < debris.count; i++) {
@@ -275,7 +315,8 @@ export class Pursuer {
     } else {
       body.position.y += end * 9
       body.rotation.x -= 0.59 * end
-      body.rotation.z += 0.52 * end
+      body.rotation.z += 0.52 * end + side * (0.14 * load - 0.24 * kick)
+      body.position.y += 0.36 * load - 0.55 * kick
     }
     this.fire(g, run, z, time, reduced, low)
   }
@@ -344,7 +385,7 @@ export class Pursuer {
       } else {
         // The beam splits at the crystal and converges inside the marked lane.
         shot.position.lerpVectors(this.origin, this.aim, 0.52)
-        shot.scale.set(0.52, 0.9, 0.52)
+        shot.scale.set(0.61, 0.95, 0.61)
         shot.rotation.y = time * 6
         if (progress < 0.23 || d < attack.impact - 1.6) continue
         const width = live ? 0.095 : 0.028

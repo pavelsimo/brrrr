@@ -1,9 +1,13 @@
+import { powerEnamel } from './energy.ts'
+import { patrolPose } from './patrol-motion.ts'
+import { beetleRig } from './beetle-view.ts'
+import { CityEnemies, shell as enemyPaint } from './enemy-models.ts'
 import { holograms } from './motion-fx.ts'
 import { faceplate } from './livery.ts'
 import { pickups as catalog } from './pickups.ts'
 import { spark, WeaponView } from './weapon-view.ts'
 import { impact } from './boss-effects.ts'
-import { throwPatrol } from './knockout.ts'
+import { fragments, throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
 import { bank, center, openings, radius } from './tunnel.ts'
 import { blockerX, blockerY } from './hazards.ts'
@@ -28,13 +32,11 @@ import {
 import type { Game } from './sim.ts'
 import type { Student } from './student.ts'
 import { HZ } from './course.ts'
-const red = metal(0xf01b38, 0.218, 0.219),
-  purple = metal(0x8b3bf4, 0.238, 0.212),
-  blue = metal(0x00b3dc, 0.22, 0.215)
+const blue = metal(0x00b3dc, 0.22, 0.215)
 const eyes = bright(0xffe682, 1.8),
   aqua = bright(0x47f8ff, 1.45),
   magenta = bright(0xfe6dff, 1.55)
-const ruby = bright(0xff3949, 1.45)
+
 function student(extra = false) {
   const led = extra ? lime : aqua,
     shell = extra ? metal(0x87bf20) : blue
@@ -112,97 +114,9 @@ function student(extra = false) {
   })
 }
 function enemy(vacuum: boolean) {
-  const g = new T.Group(),
-    shell = vacuum ? purple : red,
-    lamp = vacuum ? magenta : ruby
-  const y = vacuum ? 0.98 : 0.78
-  const brow = vacuum ? 1.235 : 0.863
-  const lid = vacuum ? 1.71 : 1.27
-  const trim = metal(0x9aaacf, 0.72, 0.232)
-  // The tall intake wears a violet wraparound hood. The jumper has a
-  // squat, split racing cowl and spring shoes under the cheek plates.
-  box(g, black, 1.84, vacuum ? 1.42 : 0.95, 1.26, 0, y, 0, 0.23)
-  box(g, shell, 1.81, vacuum ? 1.396 : 0.95, 1.28, 0, y + 0.029, 0.026, 0.254)
-  box(g, steel, 1.72, 0.68, 0.346, 0, brow, 0.515, 0.17)
-  box(g, faceplate(), 1.634, 0.607, 0.318, 0, brow, 0.565, 0.15)
-  // Rear service panel, visible when you jump past a patrol.
-  box(g, shell, 1.35, vacuum ? 1.058 : 0.729, 0.137, 0, y, -0.619, 0.068)
-  box(g, black, 1.07, 0.518, 0.096, 0, y, -0.663, 0.048)
-  for (let n = -1; n <= 1; n++) {
-    box(g, steel, 0.871, 0.056, 0.075, 0, y + n * 0.122, -0.711).rotation.x = 0.36
-    box(g, lamp, 0.695, 0.036, 0.027, 0, y + n * 0.122 + 0.054, -0.715)
-  }
-  const cargo = new T.Group(),
-    fan = new T.Group()
-  for (const s of [-1, 1]) {
-    const x = s * 0.548
-    // Raised opposing brows carry the patrol's hostile expression all
-    // the way down to a handful of pixels.
-    box(g, eyes, 0.445, 0.141, 0.065, s * 0.367, brow, 0.73, 0.031).rotation.z = s * 0.34
-    box(g, shell, 0.884, 0.133, 0.298, s * 0.43, brow + 0.313, 0.556, 0.065).rotation.z = s * 0.158
-    box(g, shell, 0.693, 0.186, 1.14, s * 0.49, lid - 0.061, -0.045, 0.09)
-    box(g, black, 0.54, 0.078, 0.515, s * 0.472, lid + 0.014, -0.139, 0.038)
-    for (let k = 0; k < 3; k++) {
-      box(g, k === 0 ? lamp : steel, 0.397, 0.042, 0.076, s * 0.467, lid + 0.065, -0.284 + k * 0.145)
-    }
-    // Cooling fins live behind a bolt-on cheek guard.
-    const cheekY = vacuum ? 0.909 : 0.718
-    box(g, black, 0.373, 0.758, 0.896, s * 0.987, cheekY, 0, 0.14)
-    box(g, shell, 0.327, 0.614, 0.682, s * 1.04, cheekY + 0.088, 0.062, 0.105)
-    box(g, steel, 0.32, 0.412, 0.12, s * 1.013, cheekY, 0.377, 0.06)
-    for (let k = -1; k <= 1; k++)
-      box(g, k ? black : lamp, 0.211, 0.054, 0.088, s * 1.025, cheekY + k * 0.115, 0.407).rotation.z =
-        s * 0.22
-    const cap = drum(g, black, 0.258, 0.115, cheekY, 20)
-    cap.position.x = s * 1.162
-    cap.rotation.z = Math.PI / 2
-    const hub = drum(g, lamp, 0.146, 0.069, cheekY, 20)
-    hub.position.x = s * 1.202
-    hub.rotation.z = Math.PI / 2
-    box(g, black, 0.68, 0.33, 1.21, x, 0.198, 0.021, 0.104)
-    box(g, steel, 0.694, 0.122, 1.23, x, 0.143, 0.024, 0.059)
-    box(g, lamp, 0.605, 0.057, 1.13, x, 0.053, 0.041)
-    box(g, lamp, 0.414, 0.051, 0.035, x, 0.2, 0.638)
-    if (vacuum) {
-      // Ribbed supply hoses either side of the turbine.
-      drum(g, black, 0.169, 0.633, 0.577, 16).position.set(s * 0.716, 0.577, 0.568)
-      for (let k = 0; k < 4; k++)
-        drum(g, k === 2 ? lamp : trim, 0.18, 0.044, 0.381 + k * 0.121, 16).position.set(
-          s * 0.716,
-          0.381 + k * 0.121,
-          0.568,
-        )
-    } else {
-      box(g, trim, 0.18, 0.205, 0.152, s * 0.508, 0.486, 0.693, 0.048).rotation.z = -s * 0.19
-      box(g, shell, 0.29, 0.12, 0.29, s * 0.705, 0.452, 0.522, 0.05)
-    }
-  }
+  const g = new T.Group()
+  const cargo = new T.Group()
   if (vacuum) {
-    // The intake projects toward approaching players. The outer chrome
-    // flange stays fixed while the vanes orbit the dark central spindle.
-    for (const [mat, r, h, z] of [
-      [black, 0.452, 0.367, 0.729],
-      [shell, 0.421, 0.097, 0.893],
-      [black, 0.373, 0.158, 0.904],
-    ] as const) {
-      const throat = drum(g, mat, r, h, 0.502, 32)
-      throat.rotation.x = Math.PI / 2
-      throat.position.z = z
-    }
-    hoop(g, trim, 0.385, 0.033, 0.502, false).position.z = 0.985
-    hoop(g, magenta, 0.329, 0.021, 0.502, false).position.z = 1.006
-    fan.position.set(0, 0.502, 1.003)
-    const vane = new T.Shape()
-    vane.moveTo(-0.044, 0.089)
-    vane.quadraticCurveTo(-0.043, 0.219, 0.12, 0.277)
-    vane.lineTo(0.018, 0.304)
-    vane.quadraticCurveTo(-0.115, 0.261, -0.106, 0.084)
-    vane.closePath()
-    const blade = new T.ExtrudeGeometry(vane, { depth: 0.015, bevelEnabled: false, curveSegments: 5 })
-    for (let i = 0; i < 8; i++) add(fan, new T.Mesh(blade, trim)).rotation.z = (i * tau) / 8
-    const hub = drum(fan, black, 0.129, 0.054, 0, 20)
-    hub.rotation.x = Math.PI / 2
-    hoop(fan, magenta, 0.08, 0.019, 0, false).position.z = 0.033
     for (const s of [-1, 1]) {
       box(cargo, cream, 0.52, 0.45, 0.4, s * 0.32, 1.98, 0, 0.09)
       box(cargo, black, 0.44, 0.32, 0.11, s * 0.32, 1.99, 0.2, 0.06)
@@ -214,24 +128,14 @@ function enemy(vacuum: boolean) {
     }
     hoop(cargo, magenta, 0.72, 0.031, 2.25)
     batch(cargo)
-    batch(fan)
-  } else {
-    box(g, black, 0.974, 0.17, 0.114, 0, 0.478, 0.648, 0.057)
-    for (let i = -2; i <= 2; i++)
-      box(g, ruby, 0.062, 0.089, 0.03, i * 0.126, 0.478, 0.705).rotation.z = -0.251
-    for (const s of [-1, 1])
-      box(g, trim, 0.215, 0.041, 0.087, s * 0.093, lid + 0.029, 0.311).rotation.y = -s * 0.56
   }
   halo(g, vacuum ? 0xc22cff : 0xff1525, 2, 0.45, 0, 0.18)
-  batch(g)
-  // Instances share geometry and materials, but each collector spins and
-  // carries its own cargo independently.
   return () => {
-    const bot = g.clone(),
-      load = cargo.clone(),
-      rotor = fan.clone()
-    if (vacuum) bot.add(load, rotor)
-    return { g: bot, cargo: load, fan: rotor }
+    const bot = g.clone()
+    const load = vacuum ? add(bot, cargo.clone()) : undefined
+    const shell = add(bot, new T.Mesh(undefined, enemyPaint))
+    const joint = add(bot, new T.Mesh(undefined, enemyPaint))
+    return { g: bot, cargo: load, shell, joint, rig: undefined as ReturnType<typeof beetleRig> | undefined }
   }
 }
 const kinds = Object.keys(catalog) as Power['kind'][]
@@ -240,15 +144,21 @@ const lime = bright(0xc9ff36, 1.3),
 const lights = { mega: magenta, cache: lime, clone: purpleGlow, salvo: spark }
 function power(kind: Power['kind']) {
   const g = new T.Group(),
-    light = lights[kind]
-  box(g, black, 1.23, 1.23, 0.48, 0, 0, 0, 0.14).rotation.z = Math.PI / 4
+    light = powerEnamel(lights[kind].color)
+  box(g, light, 1.23, 1.23, 0.48, 0, 0, 0, 0.14).rotation.z = Math.PI / 4
   for (let j = 0; j < 4; j++) {
     const a = (tau * (j + 0.5)) / 4
-    box(g, light, 1.21, 0.09, 0.1, 0.61 * Math.sin(a), 0.61 * Math.cos(a), 0.23, 0.046).rotation.z = -a
+    const x = Math.sin(a),
+      y = Math.cos(a)
+    box(g, steel, 1.18, 0.18, 0.24, 0.594 * x, 0.594 * y, 0.144, 0.054).rotation.z = -a
+    box(g, light, 1.14, 0.081, 0.1, 0.609 * x, 0.609 * y, 0.247, 0.034).rotation.z = -a
+    // Break the outer bevel at the corners so the central symbol stays
+    // distinct even when a power-up overlaps the luminous launch trail.
+    box(g, light, 0.58, 0.039, 0.05, 0.735 * x, 0.735 * y, 0.096, 0.014).rotation.z = -a
   }
   for (let j = 0; j < 4; j++) {
     const a = (j * Math.PI) / 2
-    box(g, steel, 0.24, 0.18, 0.38, 0.739 * Math.sin(a), 0.739 * Math.cos(a), 0.093, 0.049).rotation.z = -a
+    box(g, steel, 0.27, 0.22, 0.38, 0.739 * Math.sin(a), 0.739 * Math.cos(a), 0.093, 0.049).rotation.z = -a
     box(g, light, 0.112, 0.073, 0.027, 0.739 * Math.sin(a), 0.739 * Math.cos(a), 0.29).rotation.z = -a
   }
   if (kind === 'cache') {
@@ -278,7 +188,7 @@ function power(kind: Power['kind']) {
     const geo = new T.ShapeGeometry(shape)
     add(g, new T.Mesh(geo, light), 0, 0, 0.28)
   }
-  halo(g, light.color.getHex(), 3.2, 0.46)
+  halo(g, lights[kind].color.getHex(), 3.2, 0.46)
   batch(g)
   return g
 }
@@ -290,6 +200,28 @@ export function pickupScale(dz: number) {
 const dropout = enemy(false),
   collector = enemy(true)
 export class Actors {
+  cities!: CityEnemies
+  private city?: Game['level']
+  private fitPatrols(level: Game['level']) {
+    this.city = level
+    for (const pair of this.bots)
+      for (const [n, bot] of pair.entries()) {
+        const kind = n ? 'collector' : 'dropout'
+        const body = this.cities.get(level, kind + '_shell')
+        if (!body) continue
+        bot.shell.geometry = (body.children[0] as T.Mesh).geometry
+        bot.shell.rotation.set(0, 0, 0)
+        bot.shell.position.set(0, 0, 0)
+        const beetle = level === 'tesla' && n === 0
+        bot.joint.visible = !beetle
+        if (beetle) bot.rig ??= beetleRig(bot.g, this.cities)
+        bot.rig?.show(beetle)
+        if (beetle) continue
+        const part = this.cities.get(level, kind + (n ? '_fan' : '_legs'))!
+        bot.joint.geometry = (part.children[0] as T.Mesh).geometry
+        bot.joint.position.copy(part.position)
+      }
+  }
   speakingAt = -Infinity
   portrait = ''
   cheerAt = -Infinity
@@ -415,7 +347,9 @@ export class Actors {
     this.burst.instanceMatrix.needsUpdate = true
     return u
   }
-  shards = new T.InstancedMesh(new T.OctahedronGeometry(0.168), eyes, 12 * this.bots.length)
+  private chip = new T.Object3D()
+  private shardColor = new T.Color()
+  shards = new T.InstancedMesh(new T.OctahedronGeometry(0.168), bright(0xffffff, 1.55), 12 * this.bots.length)
   low = false
   private crashes = new T.Group()
   private impacts: { root: T.Group; play: ReturnType<typeof impact> }[] = []
@@ -655,49 +589,48 @@ export class Actors {
         play(0, 0.9, 0, u, 3.2)
         continue
       }
-      const m = new T.Matrix4(),
-        size = new T.Vector3()
-      for (let i = 0; i < 12; i++) {
+      const [metal, inlay, width, length, loft, spin] = fragments[game.level]
+      const { chip, shards, shardColor } = this
+      for (let i = 0; i < 12 && shards.count < shards.instanceMatrix.count; i++) {
         const a = (i * tau) / 12
-        size.set(0.64, 0.74, 1.3 + (i % 3) * 0.65).multiplyScalar(1 - u)
-        m.makeRotationY(a + u * 4)
-          .scale(size)
-          .setPosition(
-            origin.x + Math.sin(a) * 3 * u,
-            origin.y + 1 + u * (6 + (i % 4) - u * 11),
-            origin.z + Math.cos(a) * 3 * u,
-          )
-        this.shards.setMatrixAt(this.shards.count++, m)
+        const theta = a + (game.level === 'blackwell' ? u * spin * 0.41 : 0)
+        chip.scale.set(width, 0.68, length * (0.8 + 0.28 * (i % 3))).multiplyScalar(1 - u)
+        chip.rotation.set(u * (3 + (i % 4)), a + u * spin, spin * u * 0.53, 'YXZ')
+        chip.position.set(
+          origin.x + Math.sin(theta) * 3 * u,
+          origin.y + 1 + u * ((6 + (i % 4)) * loft - u * 11),
+          origin.z + Math.cos(theta) * 3 * u,
+        )
+        chip.updateMatrix()
+        shards.setMatrixAt(shards.count, chip.matrix)
+        shards.setColorAt(shards.count++, shardColor.setHex(i % 3 ? metal : inlay))
       }
     }
     for (let i = crashes; i < this.impacts.length; i++) this.impacts[i].root.visible = false
     this.shards.visible = this.shards.count > 0
-    if (this.shards.visible) this.shards.instanceMatrix.needsUpdate = true
+    if (this.shards.visible) {
+      this.shards.instanceMatrix.needsUpdate = true
+      this.shards.instanceColor!.needsUpdate = true
+    }
+    if (this.city !== game.level) this.fitPatrols(game.level)
     this.bots.forEach((pair, i) => {
       const bot = enc.bots[i]
-      pair.forEach(({ g, cargo, fan }, n) => {
+      pair.forEach(({ g, cargo, joint, shell, rig }, n) => {
         g.visible =
           !!bot &&
           (!bot.dead || (!!bot.strike && game.tick - bot.burstAt < 0.72 * HZ)) &&
           Number(bot.spec.kind === 'collector') === n
         if (!g.visible) return
         g.position.copy(world(bot.p))
-        g.rotation.set(
-          0,
-          Math.atan2(game.p.x - bot.p.x, bot.p.z - game.p.z) * 0.62,
-          reduced ? 0 : Math.sin(t * 6 + i) * 0.08,
-          'XYZ',
-        )
-        cargo.visible = !!bot.caught
-        fan.rotation.z = reduced ? 0 : -t * (bot.caught ? 12 : 7)
-        if (bot.dead) throwPatrol(g, bot, game.tick, reduced, this.low)
-        else if (!reduced && n === 0) {
-          // Anticipate the spring launch and compress on return. The top
-          // of the shell stays within a few centimeters of its stomp plane.
-          const phase = t * 4.6 + bot.spec.z
-          const squat = Math.max(0, -Math.sin(phase)) ** 4
-          g.scale.set(1 + 0.036 * squat, 1 - 0.048 * squat, 1 + 0.028 * squat)
-        } else g.scale.setScalar(1)
+        if (game.level === 'tesla' && rig) {
+          g.rotation.set(0, 0, 0)
+          g.scale.setScalar(1)
+          rig.pose(shell, bot, game.p, reduced)
+          if (bot.dead) throwPatrol(game.level, g, bot, game.tick, reduced, this.low)
+          return
+        }
+        patrolPose(game, bot, g, shell, joint, cargo, reduced)
+        if (bot.dead) throwPatrol(game.level, g, bot, game.tick, reduced, this.low)
       })
     })
     this.items.forEach((pair, i) => {

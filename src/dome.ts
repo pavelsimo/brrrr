@@ -1,15 +1,13 @@
 import { vault } from './mirage-view.ts'
 import { motherboard, socket } from './landmarks.ts'
 import { arenaRange } from './atmosphere.ts'
-import { refit } from './guardian-kit.ts'
-import { tagMechanisms } from './arena-expression.ts'
 import { arenaLift } from './arena-lift.ts'
 import { checkpointSlab } from './arena.ts'
 import { counterstrike } from './counterstrike.ts'
 import { aftershock } from './aftershock.ts'
 import * as T from 'three'
-import { add, batch, black, box, bright, gold, halo, hoop, mint, steel, tau, world } from './geometry.ts'
-import { encounterArt, helix } from './boss-view.ts'
+import { add, batch, box, bright, gold, mint, steel, world } from './geometry.ts'
+import { encounterArt } from './boss-view.ts'
 import { scenery } from './arena-wings.ts'
 import { deck } from './arena-deck.ts'
 import { aperture } from './aperture.ts'
@@ -19,7 +17,6 @@ import { goal, guide, slab } from './board.ts'
 import type { Game } from './sim.ts'
 
 const cyan = bright(mint, 1.35),
-  hot = bright(0xff3f46, 2),
   amber = bright(gold, 1.8)
 export function circuit(root: T.Group, game: Game, fitted = false) {
   const c = game.course
@@ -75,41 +72,12 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
   const debris = aftershock(arena, game)
   const reply = counterstrike(arena, game)
   const machines = mirage ? undefined : scenery(arena, game, relay)
-  const neon = bright(c.color, 0.8)
-  if (game.level === 'rubin' && !model.getObjectByName('rubinHead')) model.add(...helix().children.slice())
   const core = add(arena, model, 0, 4.7, -8.7)
   const surface = deck(arena, game, core.position)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
-  // The articulated frame already carries indexed vertex paint. Keep it
-  // separate while batching the visor's independently lit mechanisms.
-  const frame = core.getObjectByName(game.level + 'Frame')
-  refit(core, game.level)
-  if (frame) arena.add(frame)
-  if (mirage) {
-    // The trailer swaps just the lenses to bloodstone. The wing jewels stay cyan.
-    core.traverse((o) => {
-      if (o instanceof T.Mesh && /Prism[_ ]eye/.test(o.name)) {
-        const eye = o.material.clone() as T.MeshStandardMaterial
-        eye.name = 'Mirage glow'
-        eye.color.setHex(0x5c0010)
-        eye.emissive.setHex(0xff0028)
-        eye.emissiveIntensity = 1.48
-        o.material = eye
-      }
-    })
-  }
-  tagMechanisms(core, game.level)
-  for (const part of core.children) batch(part as T.Group, 'faces')
   const iris = aperture(arena, game.boss.spec.sides, c.color)
   const appear = materialize(core, game.level)
   const charge = powerUp(arena, game)
-  const back = add(arena, new T.Group(), 0, 4.6, -10.65)
-  const shield = hoop(back, neon, 4.5, 0.075, 0, false)
-  for (let i = 0; i < game.boss.spec.sides; i++) {
-    const a = (tau * i) / game.boss.spec.sides
-    box(back, neon, 0.92, 0.3, 0.28, 4.5 * Math.sin(a), 4.5 * Math.cos(a), 0).rotation.z = -a
-  }
-  halo(back, c.color, 15, 0.41)
   const encounter = encounterArt(arena, game, core, wings, relay)
   const prison = mirage && vault(arena, mirage, core, wings)
   const visor = game.level === 'pascal' ? core.getObjectByName('pascalHead') : undefined
@@ -133,22 +101,15 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
     lift(g, t, reduced)
     surface(g, t, collapse, reduced, hit)
     machines?.(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup, b, reduced)
-    core.visible = back.visible = b.active
+    core.visible = b.active
     charge(b, reduced)
-    const progress = b.active ? appear(b.introAge + b.age, reduced) : 0
+    const progress = b.active ? appear(b.introAge + b.age, reduced, b.contactAge, collapse) : 0
     // Swing the lock clear of the lift before the lens reaches the rim.
     // Finish folding it into the guardian as the first plates arrive.
     const unlock = 0.18 * T.MathUtils.smoothstep(g.liftAge, 14, 58)
     iris(b.center.z - g.p.z, b.clear ? 1 : T.MathUtils.lerp(unlock, 1, progress), t, reduced)
-    back.scale.setScalar(T.MathUtils.smoothstep(progress, 0, 0.88))
-    back.position.x = 0
-    shield.material = windup ? hot : neon
-    back.rotation.z = t * 0.45
-    encounter(g, t, back, reduced)
-    if (prison) {
-      back.visible = false
-      prison(g, t, reduced)
-    }
+    encounter(g, t, reduced)
+    prison?.(g, t, reduced)
     // Release debris at the lens, in arena space. Once the blow lands
     // the fragments keep their own trajectory through the backswing.
     const direct = visor && b.act !== 2 && since >= 0 && since < 86

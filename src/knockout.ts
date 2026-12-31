@@ -2,6 +2,7 @@ import * as T from 'three'
 import { HZ } from './course.ts'
 import type { Foe, Strike } from './foes.ts'
 import type { Bot } from './encounters.ts'
+import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
 import { strikeMarks } from './threat-signals.ts'
 
@@ -16,12 +17,78 @@ const inverse = new T.Quaternion()
 const rotation = new T.Quaternion()
 const spin = new T.Euler()
 
+// Fragments share a batch but inherit the broken armour. In order:
+// metal, inlay, breadth, length, loft and signed spin.
+export const fragments: Record<Level, readonly [number, number, number, number, number, number]> = {
+  tesla: [0xff9935, 0x53fff6, 0.51, 2.4, 1.22, 7],
+  hopper: [0x6cf8ff, 0xff6532, 0.97, 1.18, 0.86, 3],
+  volta: [0xb4f442, 0xff5680, 0.94, 1.9, 1.25, -5],
+  ampere: [0xff4a11, 0xffc549, 0.98, 1.17, 0.72, 2],
+  kepler: [0x54d9ff, 0xffffff, 0.45, 2.84, 1.12, -4],
+  rubin: [0xff4472, 0x50faff, 0.42, 2.6, 0.83, -6],
+  fermi: [0xffcd39, 0xff7546, 0.82, 1.62, 1.27, 12],
+  maxwell: [0x5cdfff, 0xf74426, 1.02, 1.6, 0.78, -3],
+  pascal: [0xffb032, 0xf9fcff, 1.13, 1.33, 0.79, 4],
+  turing: [0xff85be, 0x64fcff, 1.15, 1.66, 1, -9],
+  blackwell: [0xb85cff, 0xffae33, 0.63, 1.24, 1.05, 15],
+  ada: [0xff84e4, 0xa0faff, 0.75, 2.4, 1.14, 6],
+}
+
+// Rest-space lens centres on the actual Blender joints, including the
+// single-eyed gauge and eclipse, and the eyes mounted on the chassis.
+// The final value is half the spacing (zero for a single lens).
+type Lenses = readonly [number, number, number, number]
+const stunned: Partial<Record<Foe['kind'], Partial<Record<Level, Lenses>>>> = {
+  interrupt: {
+    tesla: [0.9, 1.01, 0.5, 0.318],
+    hopper: [0.86, 1.115, 0.46, 0.366],
+    volta: [0.94, 1.236, 0.52, 0.52],
+    ampere: [0.9, 1.05, 0.48, 0.323],
+    kepler: [0.94, 1.2, 0.51, 0.445],
+    rubin: [0.8, 1.11, 0.48, 0.319],
+    fermi: [0.98, 1.057, 0.45, 0.322],
+    maxwell: [0.86, 1.13, 0.45, 0.34],
+    pascal: [1.04, 0.855, 0.46, 0.3],
+    turing: [1.13, 1.07, 0.46, 0.33],
+    blackwell: [0.76, 0.873, 0.41, 0.268],
+    ada: [0.92, 1.005, 0.42, 0.33],
+  },
+  conflict: {
+    ampere: [1.72, 0.95, 0.53, 0.36],
+    kepler: [1.718, 0.797, 0.48, 0.34],
+    maxwell: [1.89, 0.53, 0.42, 0.54],
+    pascal: [1.64, 0.82, 0.46, 0.33],
+    turing: [1.61, 0.84, 0.42, 0.28],
+    blackwell: [1.936, 0.842, 0.57, 0],
+    ada: [1.57, 0.79, 0.43, 0.32],
+  },
+  divergence: {
+    hopper: [1.4, 0.51, 0.65, 0],
+    kepler: [1.09, 0.64, 0.37, 0.25],
+    fermi: [1.07, 0.38, 0.38, 0.22],
+    maxwell: [1.12, 0.6, 0.4, 0.23],
+    turing: [1.24, 0.74, 0.36, 0.23],
+    blackwell: [1.15, 0.72, 0.47, 0],
+    ada: [1.08, 0.65, 0.31, 0.17],
+  },
+  leak: {
+    tesla: [0.61, 0.87, 0.49, 0],
+    hopper: [0.38, 0.79, 0.39, 0.3],
+    volta: [0.8, 1.4, 0.44, 0.29],
+    kepler: [1.06, 0.92, 0.52, 0.36],
+    maxwell: [0.72, 1.01, 0.39, 0.34],
+    pascal: [0.24, 0.69, 0.38, 0.24],
+    blackwell: [1.153, 0.89, 0.4, 0.23],
+    ada: [0.88, 0.86, 0.37, 0.24],
+  },
+}
 type Victim = Foe['kind'] | Bot['spec']['kind']
 
 // Freeze the contact for a few frames, then pitch the face up to camera
 // before turning the whole machine over its centre of mass. All positions
 // are sampled from one clock, including the tail of the arc.
 function tumble(
+  level: Level,
   root: T.Group,
   kind: Victim,
   strike: Strike,
@@ -64,6 +131,52 @@ function tumble(
     -side * (pop * 0.26 + 0.73 * roll + turn * (ram ? 6 : 12)),
     'ZXY',
   )
+  // Once clear of the hit pose, separate top-heavy, light and spinning
+  // shells. Leave the recovery time and the forward limit at gates alone.
+  const corkscrew = side * turn
+  switch (level) {
+    case 'tesla':
+      root.rotation.x -= 0.54 * Math.sin(28 * turn)
+      break
+    case 'hopper':
+      root.rotation.z += corkscrew * 8
+      break
+    case 'volta':
+      root.rotation.y += corkscrew * 10
+      break
+    case 'ampere':
+      root.rotation.x *= 0.53
+      root.rotation.z += corkscrew * 6
+      break
+    case 'kepler':
+      root.rotation.z += corkscrew * 14
+      root.rotation.y += corkscrew * 15
+      break
+    case 'rubin':
+      root.rotation.z -= corkscrew * 15
+      break
+    case 'fermi':
+      root.rotation.x += 1.17 * Math.sin(17 * turn)
+      break
+    case 'maxwell':
+      root.rotation.y -= corkscrew * 12
+      break
+    case 'pascal':
+      root.rotation.x += turn * 11
+      root.rotation.z *= 0.31
+      break
+    case 'turing':
+      root.rotation.z += side * 2.23 * Math.sin(15 * turn)
+      break
+    case 'blackwell':
+      root.rotation.y += corkscrew * 19
+      root.rotation.x *= 0.35
+      break
+    case 'ada':
+      root.rotation.z += corkscrew * 13
+      root.rotation.y -= corkscrew * 21
+      break
+  }
   const speed = weak ? 0.63 : short ? 0.78 : 1
   // An edge hit needs more height and less drift to clear the pylons.
   const edge = ease(origin.x * side, 4, 9)
@@ -85,7 +198,14 @@ function direction(x: number, strike: Strike) {
 }
 
 // Patrol models already have their own batched shells and impact sparks.
-export function throwPatrol(root: T.Group, bot: Bot, tick: number, reduced: boolean, low: boolean) {
+export function throwPatrol(
+  level: Level,
+  root: T.Group,
+  bot: Bot,
+  tick: number,
+  reduced: boolean,
+  low: boolean,
+) {
   const strike = bot.strike!
   const kind = bot.spec.kind
   const age = (tick - bot.burstAt) / HZ
@@ -93,6 +213,7 @@ export function throwPatrol(root: T.Group, bot: Bot, tick: number, reduced: bool
   root.rotation.y = Math.atan2(strike.x - bot.p.x, bot.p.z - strike.z) * 0.62
   root.scale.setScalar(1)
   tumble(
+    level,
     root,
     kind,
     strike,
@@ -129,6 +250,9 @@ function recoil(root: T.Group, parts: Map<string, T.Object3D>, f: Foe, time: num
       const axle = parts.get('interrupt_wheels')!
       axle.rotation.x = time * 54
       drop(root, axle, time, h, -side * 3.8, 6)
+      const ram = parts.get('interrupt_ram')!
+      ram.position.z += 0.19 * snap
+      drop(root, ram, time, h, side * 4.7, 3.1)
       break
     }
     case 'scoreboard': {
@@ -208,24 +332,23 @@ export class Knockouts {
     mesh.setColorAt(mesh.count++, color.setHex(0xffcb43))
   }
 
-  dazed(f: Foe, parts: Map<string, T.Object3D>) {
-    switch (f.kind) {
-      case 'interrupt':
-        this.eyes(parts.get('interrupt_body')!, 0.804, 0.92, 1.11, 0.49)
-        break
-      case 'conflict':
-        this.eyes(parts.get('conflict_body')!, 1.67, 0.57, 0.96, 0.46)
-        break
-      case 'divergence':
-        this.eyes(parts.get('divergence_body')!, 1.17, 0.401, 0.88, 0.435)
-        break
-      case 'scoreboard':
-        this.eyes(parts.get('scoreboard_head')!, 0, 0.07, 0.82)
-        break
-      case 'leak':
-        for (const s of both) this.eyes(parts.get('leak_dome')!, 0.833, 0.808, 0.47, 0, s * 0.32)
-        break
+  dazed(level: Level, f: Foe, parts: Map<string, T.Object3D>) {
+    if (f.kind === 'scoreboard') {
+      this.eyes(parts.get('scoreboard_head')!, 0, 0.07, 0.82)
+      return
     }
+    const lens = stunned[f.kind]?.[level]
+    if (!lens) return
+    const [y, z, width, gap] = lens
+    const part =
+      f.kind === 'leak'
+        ? level === 'hopper' || level === 'pascal'
+          ? 'leak_base'
+          : 'leak_dome'
+        : f.kind + '_body'
+    const mount = parts.get(part)!
+    this.eyes(mount, y, z, width, 0, -gap)
+    if (gap) this.eyes(mount, y, z, width, 0, gap)
   }
 
   draw(
@@ -266,12 +389,12 @@ export class Knockouts {
       root.scale.set(1.46 * k, 0.24 * k, 1.12 * k)
       root.visible = k > 0
     } else {
-      const time = tumble(root, f.kind, strike, age, f.height, side, travel, short, reduced)
+      const time = tumble(g.level, root, f.kind, strike, age, f.height, side, travel, short, reduced)
       if (time === undefined) return
       if (!reduced) recoil(root, parts, f, time, side)
       if (!short && !reduced && time > 0 && time < 0.54 && !f.crashed)
         this.mark(1, tint, center, 0.87 * f.size * (1 - ease(time, 0.31, 0.54)), 0, tail)
-      if (!low) this.dazed(f, parts)
+      if (!low) this.dazed(g.level, f, parts)
     }
     if (reduced) return
     const parry = strike.move === 'parry' || strike.move === 'return'
@@ -290,13 +413,18 @@ export class Knockouts {
       }
     }
     if (short || f.crashed || age > 0.39) return
+    const [metal, inlay, , , loft, spin] = fragments[g.level]
     for (let i = 0; i < 5; i++) {
       const t = age / (0.29 + (i % 3) * 0.05)
       if (t >= 1) continue
-      const a = i * 2.4 + side * 0.41
+      const a = i * 2.4 + side * 0.41 + spin * t * 0.071
       const r = (0.56 + 2.5 * (2 - t) * t) * radius
-      tail.set(origin.x + Math.cos(a) * r, origin.y + Math.sin(a) * r * 0.75 + t * (3 - t * 3.2), origin.z)
-      this.mark(2, i % 2 ? ink : 0xffb016, tail, (i % 2 ? 0.82 : 1.22) * radius, t)
+      tail.set(
+        origin.x + Math.cos(a) * r,
+        origin.y + Math.sin(a) * r * 0.75 + t * (3 * loft - t * 3.2),
+        origin.z,
+      )
+      this.mark(2, i % 2 ? ink : i === 2 ? inlay : metal, tail, (i % 2 ? 0.82 : 1.22) * radius, t)
     }
   }
 }

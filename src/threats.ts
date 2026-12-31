@@ -1,104 +1,31 @@
+import { linkMaterial } from './energy.ts'
 import * as T from 'three'
-import { bake } from './batch.ts'
+import { CityEnemies, moving, sculpt, shell } from './enemy-models.ts'
+import type { Level } from './levels.ts'
 import { deckMachines } from './deck-machines.ts'
 import { arenaFloor } from './arena-floor.ts'
 import { add, amber, box, black, bright, halo, hoop, mint, steel, world } from './geometry.ts'
 import { lightSurfaces } from './lighting.ts'
+import { leakPose, pairedPose, ramPose, shieldPose } from './threat-motion.ts'
 import { cageDepth, windup, type Foe, type FoeKind } from './foes.ts'
 import { coreRadius, cores, openTicks } from './panic.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
 import { WallBolts } from './wall-bolts.ts'
-import { armour, finish, flightParts, hazardPaint, turretParts } from './malware.ts'
 import { CacheMisses } from './cache-misses.ts'
 import { Gun, Scoreboards } from './scoreboard.ts'
 import { Knockouts } from './knockout.ts'
-import { aimMaterial, tetherMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
+import { blindCorner, aimMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
 
-const shell = hazardPaint()
-
-function merge(parts: T.BufferGeometry[]) {
-  let vertices = 0,
-    indices = 0
-  for (const p of parts) {
-    vertices += p.attributes.position.count
-    indices += p.index!.count
-  }
-  const geo = new T.BufferGeometry()
-  const index = new Uint32Array(indices)
-  for (const [key, width] of [
-    ['position', 3],
-    ['normal', 3],
-    ['color', 3],
-    ['finish', 3],
-  ] as const) {
-    const out = new Float32Array(vertices * width)
-    let at = 0
-    for (const p of parts) {
-      out.set(p.attributes[key].array as Float32Array, at)
-      at += p.attributes[key].count * width
-    }
-    geo.setAttribute(key, new T.BufferAttribute(out, width))
-  }
-  let at = 0,
-    base = 0
-  for (const p of parts) {
-    for (let i = 0; i < p.index!.count; i++) index[at++] = p.index!.getX(i) + base
-    base += p.attributes.position.count
-  }
-  return geo.setIndex(new T.BufferAttribute(index, 1))
+// Only the cores and loose packets still use the common arena asset.
+// Every moving enemy joint is filled from the city atlas when dressed.
+const joints = {
+  interrupt: ['body', 'wheels', 'ram'],
+  divergence: ['body', 'coil'],
+  conflict: ['body', 'shieldL', 'shieldR'],
+  leak: ['base', 'dome'],
 }
-
-// Rebuild a loaded model with one mesh per moving part. Pivots survive.
-const moving =
-  /^(interrupt_(body|wheels)|scoreboard_(base|head)|divergence_(body|coil)|leak_(dome|base)|conflict_(body|shield[LR])|core_(shell|heart|petal\d)|packet_body|wall_(head|jaw|fan[LR]))$/
-function sculpt(source: T.Object3D): T.Group {
-  armour(source)
-  const out = new T.Group()
-  out.name = source.name
-  out.position.copy(source.position)
-  out.quaternion.copy(source.quaternion)
-  const parts: T.BufferGeometry[] = []
-  const paint = (mesh: T.Mesh, chain: T.Matrix4) => {
-    const { color, name } = mesh.material as T.MeshStandardMaterial
-    const geo = bake(new T.Mesh(mesh.geometry, mesh.material)).applyMatrix4(chain)
-    // Mirrored armour has reversed winding once baked into the joint.
-    if (chain.determinant() < 0) {
-      const index = geo.index!.clone()
-      for (let i = 0; i < index.count; i += 3) {
-        const first = index.getX(i)
-        index.setX(i, index.getX(i + 2))
-        index.setX(i + 2, first)
-      }
-      geo.setIndex(index)
-    }
-    const n = geo.attributes.position.count
-    const tint = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) tint.set([color.r, color.g, color.b], i * 3)
-    geo.setAttribute('color', new T.BufferAttribute(tint, 3))
-    const coat = finish(name)
-    const surface = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) surface.set(coat, i * 3)
-    parts.push(geo.setAttribute('finish', new T.BufferAttribute(surface, 3)))
-  }
-  const visit = (node: T.Object3D, chain: T.Matrix4) => {
-    if (node instanceof T.Mesh) paint(node, chain)
-    for (const child of node.children) {
-      if (moving.test(child.name)) {
-        out.add(sculpt(child))
-        continue
-      }
-      child.updateMatrix()
-      visit(child, chain.clone().multiply(child.matrix))
-    }
-  }
-  visit(source, new T.Matrix4())
-  if (parts.length) out.add(new T.Mesh(merge(parts), shell))
-  return out
-}
-
-const families = ['interrupt', 'divergence', 'leak', 'conflict', 'core', 'packet']
 type Model = {
   root: T.Group
   parts: Map<string, T.Object3D>
@@ -128,6 +55,8 @@ const solo = [0]
 
 export class Threats {
   root = new T.Group()
+  private cities!: CityEnemies
+  private level?: Level
   private models = new Map<string, T.Group>()
   private pool = new Map<FoeKind, Model[]>()
   private wakes = new PacketWakes()
@@ -160,6 +89,7 @@ export class Threats {
   private padLight = bright(mint, 1.9)
   private pad = hoop(this.relay, this.padLight, 2.1, 0.08, 0.16)
   private aims: T.Mesh[] = []
+  private corners: T.Mesh[] = []
   private knockouts = new Knockouts()
   private struck: Foe[] = []
   private field = new T.ShaderMaterial({
@@ -185,11 +115,33 @@ export class Threats {
     this.root.add(this.arena, this.knockouts.mesh, this.wakes.mesh)
   }
 
-  load(asset: T.Group, relay: T.Mesh) {
-    for (const name of families) this.models.set(name, sculpt(asset.getObjectByName(name)!))
-    const bakePart = (source: T.Group) => (sculpt(source).children[0] as T.Mesh).geometry
-    this.misses = new CacheMisses(this.root, flightParts().map(bakePart), shell)
-    this.guns = new Scoreboards(this.root, turretParts().map(bakePart), shell, pools.scoreboard)
+  load(asset: T.Group, relay: T.Mesh, cities: CityEnemies) {
+    this.cities = cities
+    for (const name of ['core', 'packet']) this.models.set(name, sculpt(asset.getObjectByName(name)!))
+    for (const [name, nodes] of Object.entries(joints)) {
+      const rig = new T.Group()
+      for (const node of nodes) {
+        const part = add(rig, new T.Group())
+        part.name = name + '_' + node
+        add(part, new T.Mesh(undefined, shell))
+      }
+      this.models.set(name, rig)
+    }
+    const flights: T.BufferGeometry[] = []
+    const guns: T.BufferGeometry[] = []
+    const wings = cities.variants(flights, 'miss', ['body', 'wing'])
+    const barrels = cities.variants(guns, 'scoreboard', [
+      'mount',
+      'leg',
+      'boot',
+      'hull',
+      'barrel',
+      'optic',
+      'lamp',
+      'lit',
+    ])
+    this.misses = new CacheMisses(this.root, flights, shell, wings)
+    this.guns = new Scoreboards(this.root, guns, shell, pools.scoreboard, barrels)
     for (const kind of Object.keys(pools) as (keyof typeof pools)[]) {
       const size = kind === 'divergence' ? pools[kind] * 2 : pools[kind]
       this.pool.set(
@@ -208,7 +160,7 @@ export class Threats {
     }
     this.beacon = add(this.relay, relay.clone())
     halo(this.beacon, 0x37deff, 5, 0.54)
-    const tether = tetherMaterial()
+    const tether = linkMaterial('tether')
     for (let i = 0; i < pools.divergence; i++) {
       const g = new T.Mesh(new T.PlaneGeometry(1, 0.98), tether)
       this.root.add(g)
@@ -221,6 +173,7 @@ export class Threats {
       const aim = new T.Mesh(strip, lane)
       this.root.add(aim)
       this.aims.push(aim)
+      this.corners.push(add(this.root, blindCorner()))
     }
     this.cores = cores.map(({ x, z }) => {
       const core = this.make('core')
@@ -265,6 +218,27 @@ export class Threats {
     return { root, parts, body, gun, joints, airborne: false }
   }
 
+  private dress(level: Level) {
+    this.level = level
+    for (const [kind, models] of this.pool) {
+      if (kind === 'scoreboard') continue
+      for (const model of models) {
+        for (const { part, rest } of model.joints) {
+          const source = this.cities.get(level, part.name)
+          part.visible = !!source
+          if (!source) continue
+          const mesh = part.children[0] as T.Mesh
+          mesh.geometry = (source.children[0] as T.Mesh).geometry
+          part.position.copy(source.position)
+          part.quaternion.copy(source.quaternion)
+          part.scale.copy(source.scale)
+          part.updateMatrix()
+          rest.copy(part.matrix)
+        }
+      }
+    }
+  }
+
   private pose(g: Game, f: Foe, model: Model, t: number, reduced: boolean) {
     const { root, parts, body } = model
     if (model.airborne) {
@@ -282,51 +256,41 @@ export class Threats {
     const born =
       reduced || g.course.foes.includes(f.spec) ? 1 : f.seen < 0 ? 0 : ease(g.tick - f.seen, -1, 26)
     const size = f.size * born
+    body.scale.x = 1
     body.rotation.set(0, 0, 0)
     body.position.set(0, 0, 0)
-    const bob = reduced ? 0 : Math.sin(t * 6 + f.spec.x)
     switch (f.kind) {
-      case 'interrupt': {
-        const wheels = parts.get('interrupt_wheels')!
-        wheels.rotation.x = 0
-        if (f.state === 'windup') {
-          // Paw the ground and lean back, then lower the horns.
-          const u = Math.min(1, age / windup)
-          body.position.z = -0.7 * ease(u, 0, 0.7)
-          body.rotation.x = -0.22 * ease(u, 0, 0.7)
-          body.position.x = reduced ? 0 : 0.06 * Math.sin(t * 60)
-          wheels.rotation.x = reduced ? 0 : t * 42
-        } else if (f.state === 'charge') {
-          body.rotation.x = 0.13
-          wheels.rotation.x = reduced ? 0 : t * 48
-        } else if (f.state === 'stun') {
-          body.rotation.z = reduced ? 0.16 : 0.24 * Math.sin(t * 9)
-          body.rotation.y = reduced ? 0 : 0.3 * Math.sin(t * 5)
-          if (!reduced) wheels.rotation.x = 6 * ease(age, 0, 40)
-        } else body.position.y = 0.04 * bob
+      case 'interrupt':
+        ramPose(
+          g.level,
+          f,
+          age,
+          t,
+          body,
+          parts.get('interrupt_wheels')!,
+          parts.get('interrupt_ram')!,
+          reduced,
+        )
         break
-      }
       case 'scoreboard':
         root.rotation.y = 0
         model.gun!.pose(g, f, reduced)
         break
-      case 'divergence':
-        parts.get('divergence_body')!.rotation.z = bob * 0.045
+      case 'leak':
+        leakPose(g.level, f, parts.get('leak_dome')!, parts.get('leak_base')!, t, reduced)
         break
-      case 'leak': {
-        const dome = parts.get('leak_dome')!
-        const squash = reduced ? 0 : 0.09 * Math.sin(t * 7 + f.spec.z)
-        dome.scale.set(1 - squash, 1 + squash, 1 - squash)
+      case 'conflict':
+        shieldPose(
+          g.level,
+          f,
+          age,
+          t,
+          body,
+          parts.get('conflict_shieldL')!,
+          parts.get('conflict_shieldR')!,
+          reduced,
+        )
         break
-      }
-      case 'conflict': {
-        const recoil = reduced ? 0 : 0.65 * Math.sin(age * 0.17) * (1 - ease(age, 6, 32))
-        const a = f.state === 'open' ? (1.7 + recoil) * ease(age, 0, 12) * (1 - ease(age, 100, 120)) : 0
-        parts.get('conflict_shieldL')!.rotation.y = -a
-        parts.get('conflict_shieldR')!.rotation.y = a
-        body.position.y = 0.05 * Math.abs(bob)
-        break
-      }
     }
     root.scale.setScalar(size)
     if (!f.dead && (f.state === 'open' || f.state === 'stun')) {
@@ -335,12 +299,13 @@ export class Threats {
         const press = 0.46 * (1 - ease(age, 3, 13)) - 0.17 * ease(age, 3, 13) * (1 - ease(age, 13, 27))
         root.scale.set(1 + press * 0.52, 1 - press, 1 + press * 0.31).multiplyScalar(size)
       }
-      this.knockouts.dazed(f, parts)
+      this.knockouts.dazed(g.level, f, parts)
     }
   }
 
   update(g: Game, t: number, reduced: boolean, air: T.Color, low = false, pilotZ = g.p.z) {
     if (!this.wall) return
+    if (this.level !== g.level) this.dress(g.level)
     updateSignals(t, reduced)
     const used = new Map<FoeKind, number>()
     const take = (kind: FoeKind) => {
@@ -348,12 +313,13 @@ export class Threats {
       used.set(kind, n + 1)
       return this.pool.get(kind)![n]
     }
+    let corners = 0
     let tethers = 0,
       aims = 0
     const { list, packets } = g.encounters.foes
     this.wakes.update(packets, reduced, g.tick)
     this.misses.begin()
-    this.guns.begin()
+    this.guns.begin(g.level)
     this.knockouts.begin()
     this.struck.length = 0
     for (const f of list) {
@@ -370,6 +336,22 @@ export class Threats {
           this.struck.push(f)
         continue
       }
+      if (
+        f.kind === 'interrupt' &&
+        !g.boss.active &&
+        (f.state === 'windup' || f.state === 'charge') &&
+        ahead > 0 &&
+        ahead < 26 &&
+        corners < this.corners.length
+      ) {
+        for (const lock of g.encounters.hazards.locks) {
+          if (lock.broken || lock.z < g.p.z || lock.z > f.p.z || Math.abs(f.p.y - lock.y) > 2) continue
+          const x = T.MathUtils.lerp(g.p.x, f.p.x, (lock.z - g.p.z) / ahead)
+          if (Math.abs(x - lock.x) > 3.15 * lock.scale) continue
+          this.corners[corners++].position.set(f.p.x, f.p.y + 3.26, -f.p.z)
+          break
+        }
+      }
       if (f.kind === 'divergence') {
         const w = f.gap(g.tick)
         const tether = this.tethers[tethers]
@@ -378,7 +360,17 @@ export class Threats {
           const model = take('divergence')!
           this.pose(g, f, model, t, reduced)
           model.root.position.x += side * w
-          model.parts.get('divergence_coil')!.rotation.y = reduced ? 0 : t * 7 * side
+          if (g.level === 'turing' || g.level === 'blackwell' || g.level === 'hopper')
+            model.body.scale.x = side
+          pairedPose(
+            g.level,
+            side,
+            model.parts.get('divergence_body')!,
+            model.parts.get('divergence_coil')!,
+            t,
+            f,
+            reduced,
+          )
           if (side > 0) {
             // Keep the beam attached during a summon and on a raised floor.
             const size = model.root.scale.y
@@ -430,7 +422,20 @@ export class Threats {
       for (const side of sides) {
         const model = take(f.kind)!
         this.pose(g, f, model, f.burstAt / HZ, reduced)
-        if (pair) model.root.position.x += side * f.gap(f.burstAt)
+        if (pair) {
+          model.root.position.x += side * f.gap(f.burstAt)
+          pairedPose(
+            g.level,
+            side,
+            model.parts.get('divergence_body')!,
+            model.parts.get('divergence_coil')!,
+            f.burstAt / HZ,
+            f,
+            reduced,
+          )
+          if (g.level === 'turing' || g.level === 'blackwell' || g.level === 'hopper')
+            model.body.scale.x = side
+        }
         this.knockouts.draw(g, f, model.root, model.parts, glow[f.kind], side, reduced, low)
         if (model.gun && model.root.visible) this.guns.draw(model.gun, reduced, low)
       }
@@ -440,6 +445,7 @@ export class Threats {
     for (const [kind, models] of this.pool)
       models.forEach((model, i) => i >= (used.get(kind) ?? 0) && (model.root.visible = false))
     this.tethers.forEach((q, i) => (q.visible = i < tethers))
+    this.corners.forEach((q, i) => (q.visible = i < corners))
     this.aims.forEach((q, i) => (q.visible = i < aims))
     this.packets.forEach((q, i) => {
       const p = packets[i]

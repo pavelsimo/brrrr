@@ -31,6 +31,7 @@ export function vault(arena: T.Group, source: T.Group, core: T.Object3D, wings: 
       float lamp = smoothstep(.89,.99,max(paint.r,paint.b));
       float ruby = smoothstep(.9,1.,paint.r)*(1.-smoothstep(.2,.48,paint.g));
       outgoingLight = mix(outgoingLight*.61+paint*.17, paint*2.35,lamp);
+      outgoingLight *= 1.-.33*ruby;
       outgoingLight = mix(outgoingLight,vec3(.04,1.6,1.13),ruby*release);
       #include <opaque_fragment>`,
       )

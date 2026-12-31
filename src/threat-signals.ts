@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Packet } from './foes.ts'
 
-const seconds = { value: 0 }
+import { signalTime as seconds } from './energy.ts'
 
 export function updateSignals(t: number, reduced: boolean) {
   seconds.value = reduced ? 0 : t
@@ -36,45 +36,45 @@ function signal(effect: string) {
   return material
 }
 
+// A lock can hide an entire charger on a stair. Repeat its lane chevrons
+// above the obstruction, with the same warning colour and movement.
+export function blindCorner() {
+  const ink = signal(`
+    vec2 p=at*2.-1.;
+    float d=abs(abs(p.y-.52*abs(p.x)+.23+.055*sin(seconds*11.))-.30);
+    float edge=max(d,abs(p.x)-.65);
+    vec3 col=mix(vec3(1.,.026,.061),vec3(.029,.008,.047),smoothstep(.133,.175,edge));
+    col+=vec3(.85,.52,.21)*(1.-smoothstep(.01,.058,edge));
+    gl_FragColor=vec4(col,1.-smoothstep(.22,.255,edge));`)
+  ink.depthTest = false
+  const mesh = new T.Mesh(new T.PlaneGeometry(1.48, 1.39), ink)
+  mesh.visible = false
+  mesh.renderOrder = 4
+  return mesh
+}
+
 // The UV origin is at the far end of the cast. Keep both edges stationary
 // while the chevron train travels out from the charging Interrupt.
 export function aimMaterial() {
   return signal(`
-    float x = abs(at.x*2.-1.);
-    float y = 1.-at.y;
-    float edge = smoothstep(.89,.94,x);
-    float cap = smoothstep(.988,.994,y);
-    float progress = y*reach*.318;
-    float band = abs(fract(progress + x*.21 - seconds*1.83)-.5);
-    float aa = min(.12,fwidth(progress)*.58);
-    float arrows = (1.-smoothstep(.085-aa,.102+aa,band))*(1.-smoothstep(.63,.68,x));
-    float marks = (1.-smoothstep(.19,.28,abs(fract(progress*3.+x*.42)-.5)))
-                  *smoothstep(.69,.75,x)*(1.-smoothstep(.83,.88,x));
-    float glow = exp(-7.*(1.-x));
-    float line = max(edge,cap);
-    vec3 hot = vec3(.11,.013,.065);
-    vec3 color = mix(hot,vec3(2.25,1.74,.61),max(line,arrows));
-    color = mix(color,vec3(.11,.004,.03),marks);
-    gl_FragColor = vec4(color,.54+.1*glow+.46*line+(.46*arrows+.44*marks)*(1.-line));
-  `)
-}
-
-// Divergence retains a continuous plasma core even at the trough between
-// pulses. Filaments leave one coil and rejoin precisely at the other.
-export function tetherMaterial() {
-  return signal(`
-    float x = at.x;
-    float y = at.y*2.-1.;
-    float wave = sin(6.283185*x*4. - seconds*8.)*sin(x*3.141593);
-    float bolt = y-.48*wave;
-    float fuzz = min(.24,fwidth(y)*.42);
-    float core = 1.-smoothstep(.18-fuzz,.32+fuzz,abs(y));
-    float arc = 1.-smoothstep(.018-fuzz,.086+fuzz,abs(bolt));
-    float glow = exp(-abs(y)*3.);
-    float nodes = pow(max(0.,cos(18.85*x-seconds*6.)),6.);
-    vec3 color = mix(vec3(2.,.058,.44),vec3(.39,1.7,2.1),arc);
-    color += vec3(.38,1.1,1.62)*core*(1.+nodes*.64);
-    gl_FragColor = vec4(color,min(1.,.61*glow+core+arc*.85)*(1.-smoothstep(.74,1.,abs(y))));
+    float x=abs(at.x*2.-1.);
+    float z=(1.-at.y)*reach;
+    float aa=clamp(fwidth(z)*.54,.013,.21);
+    float phase=z*.36-seconds*1.94;
+    float cut=abs(fract(phase+.24*x)-.5);
+    float chevron=(1.-smoothstep(.061-aa*.36,.097+aa*.36,cut))*(1.-smoothstep(.52,.61,x));
+    float tick=(1.-smoothstep(.15,.23,abs(fract(phase*3.+x*.4)-.5)))*
+      smoothstep(.65,.72,x)*(1.-smoothstep(.82,.88,x));
+    float front=1.-smoothstep(.05,.21,reach-z);
+    float line=max(smoothstep(.86,.95,x),front);
+    float sweep=pow(max(0.,cos(1.78*z-seconds*11.)),4.);
+    float rim=exp(-7.*(1.-x));
+    vec3 inside=vec3(.19,.006,.034)+vec3(.34,.012,.004)*(rim+sweep*.31);
+    vec3 color=mix(inside,vec3(1.34,.052,.026),tick+.66*rim);
+    color=mix(color,vec3(1.91,.73,.11),line);
+    color=mix(color,vec3(2.15,1.65,.71),chevron);
+    color+=line*sweep*vec3(.67,1.,.79);
+    gl_FragColor=vec4(color,min(1.,.47+.28*rim+.17*tick+.53*max(line,chevron)));
   `)
 }
 
@@ -208,9 +208,11 @@ export function diveSignals(capacity: number) {
             alpha = .17*(1.-smoothstep(.52,.67,d)) + max(max(rim,arc),max(point,teeth));
           } else if (cue.x < 1.5) {
             float y = abs(at.y);
-            float dash = smoothstep(.3,.55,fract(7.*at.x - u*2.));
-            ink = mix(pink,sun,dash);
-            alpha = (1.-smoothstep(.32,1.,y))*(.2+.63*dash);
+            float dash=abs(fract(6.*at.x-u*2.)-.5);
+            float pin=1.-smoothstep(.17,.38,y);
+            float facet=1.-smoothstep(.18,.28,dash+.26*y);
+            ink=mix(pink,sun,facet)+light*.57*pin;
+            alpha=(.33+.67*facet)*(1.-smoothstep(.21,1.,y))+pin*.26;
           } else if (cue.x < 2.5) {
             float w = 1.-at.x;
             float y = abs(at.y);
@@ -365,7 +367,7 @@ export function cannonSignals(capacity: number) {
             vec3 travel = mat3(modelViewMatrix)*instanceMatrix[2].xyz;
             vec3 across = cross(eye.xyz,travel);
             across /= max(length(across),.001);
-            eye.xyz += travel*uv.x + across*at.y*.168;
+            eye.xyz += travel*uv.x + across*at.y*.235;
             at.x = uv.x;
           } else {
             eye.xy += position.xy*instanceMatrix[0].x;
@@ -383,11 +385,12 @@ export function cannonSignals(capacity: number) {
           vec3 sun = vec3(2.,1.24,.42);
           if(cue.x < .5) {
             float y = abs(at.y);
-            float dash = abs(fract(7.*at.x - cue.z*2.35)-.5);
-            float line = (1.-smoothstep(.2,.52,y))*(1.-smoothstep(.29,.38,dash));
-            float alpha = (.59*(1.-smoothstep(.42,.95,y))+.41*line)*(1.-smoothstep(.79,1.,at.x));
-            vec3 signal = mix(vec3(.39,.004,.014),hot,1.-smoothstep(.25,.68,y));
-            gl_FragColor = vec4(mix(signal,sun,line*.85),alpha*t);
+            float d=abs(fract(6.*at.x-cue.z*2.35)-.5);
+            float core=1.-smoothstep(.04,.23,y);
+            float dart=1.-smoothstep(.14,.23,d+y*.27);
+            float line=1.-smoothstep(.04,.18,abs(y-.64));
+            float alpha=(.42*core+.28*(1.-y)+.6*dart+.25*line*dart)*(1.-smoothstep(.83,1.,at.x));
+            gl_FragColor=vec4(mix(hot,sun,dart*.69)+sun*core*.36,alpha*t);
           } else if(cue.x < 1.5) {
             vec2 q = abs(at);
             float arm = min(q.y + q.x*.032, q.x + q.y*.081);

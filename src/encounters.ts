@@ -1,3 +1,4 @@
+import { bound } from './beetle.ts'
 import { section, under } from './slides.ts'
 import { pickups, type Pickup } from './pickups.ts'
 import { Hazards } from './hazards.ts'
@@ -11,7 +12,9 @@ export class Bot {
   spec: EnemySpec
   p: Point
   previous: Point
+  motionTick = 0
   caught = 0
+  caughtAt = 0
   burstAt = -1
   crashed = false
   strike?: Strike
@@ -24,9 +27,16 @@ export class Bot {
     this.previous = { ...spec }
   }
   update(tick: number) {
+    this.motionTick = tick
     Object.assign(this.previous, this.p)
     const t = tick / HZ,
       a = this.spec
+    if (a.kind === 'dropout' && a.hopOffset !== undefined) {
+      const leap = bound(tick, a.hopOffset)
+      this.p.x = a.x + a.range * leap.x
+      this.p.y = a.y + leap.y
+      return
+    }
     const hop = Math.max(0, Math.sin(t * 4.6 + a.z))
     this.p.x = a.x + a.range * Math.sin(t * 2 + a.z)
     // Carry the stolen lanes down the platform so 07 can give chase.
@@ -228,6 +238,7 @@ export class Encounters {
         d <= 2.45 - 1.3 * g.tight
       ) {
         bot.caught = g.lose(4, false)
+        bot.caughtAt = g.tick
         g.emit('snatch', bot.caught)
       }
     }

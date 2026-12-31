@@ -88,7 +88,7 @@ export function flywheelView(parts: T.Group, core: T.Object3D, wings: T.Object3D
       0.27 * wind - 0.38 * cast + 0.19 * flail,
     )
     core.scale.set(1.15, 1.15 - 0.1 * cast, 0.66 + 0.46 * riseUp)
-    // The hand has an off-centre pivot in guardians.glb. Solve its
+    // The coupling rod has an off-centre pivot. Solve its
     // translation in shoulder space, keeping the axle pinned to the palm.
     core.updateMatrix()
     inverse.copy(core.matrix).invert()

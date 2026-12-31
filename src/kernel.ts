@@ -257,6 +257,28 @@ export function extend(level: Level, course: Course) {
   }
   perform(acts[level][1])
   cityRoutes(level, terrain, rings)
+  if (level === 'tesla') {
+    // The fast branch flies over interleave. Both routes meet at burstEnd.
+    // On the stairs guard the outside of each bend, clear of the ring line.
+    function patrol(id: string, dx: number, dz: number, range: number, hopOffset?: number) {
+      const deck = terrain.find((q) => q.id === id)!
+      extra.enemies.push({
+        kind: hopOffset === undefined ? 'collector' : 'dropout',
+        x: deck.x + dx,
+        y: deck.y,
+        z: deck.z + dz,
+        range,
+        hopOffset,
+      })
+    }
+    patrol('dispatch', 3.8, 3.2, 1.35, 122)
+    patrol('interleave', -3.2, -0.5, 1.45)
+    patrol('burstEnd', 3.15, 1.6, 1.48, 30)
+    patrol('k0x0', -3.25, 1, 1.14, 156)
+    patrol('k0x3', 3.7, 0, 1.04)
+    const lane = terrain.find((q) => q.id === 'k2x0')!
+    foes.push({ kind: 'interrupt', x: lane.x + 2.3, y: lane.y, z: lane.z + 13 })
+  }
   // Patrol the valley under the strips. Use the same positions and
   // swept shell collision as regular Dropouts, including jump clears.
   const pipe = new Overclock({ level, course: { terrain } })

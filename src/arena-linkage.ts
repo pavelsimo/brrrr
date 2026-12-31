@@ -110,45 +110,6 @@ export function linkage(
   }
 }
 
-// A socket can be released at any point in a wind-up. Keep the last
-// rendered pose through the first few ticks of the return flight so the
-// attack clock resetting doesn't teleport the head or fists.
-export function followThrough(objects: T.Object3D[]) {
-  const poses = objects.map((node) => ({
-    node,
-    p: new T.Vector3(),
-    q: new T.Quaternion(),
-    s: new T.Vector3(),
-  }))
-  let previous: Boss | undefined
-  let tick = 0,
-    phase = 0,
-    act = 0,
-    start = -1000
-  return (b: Boss, still: boolean) => {
-    if (!still && b === previous && b.age >= tick && b.age - tick < 18) {
-      if (b.phase < phase || act !== b.act || (phase === 0 && b.phase > 0)) start = b.age
-      const u = T.MathUtils.smoothstep(b.age - start, 0, 22)
-      if (u < 1)
-        for (const { node, p, q, s } of poses) {
-          node.position.lerp(p, 1 - u)
-          node.quaternion.slerp(q, 1 - u)
-          node.scale.lerp(s, 1 - u)
-        }
-    } else start = -1000
-    tick = b.age
-    phase = b.phase
-    act = b.act
-    previous = b
-    if (tick - start >= 22 || still || start < 0)
-      for (const { node, p, q, s } of poses) {
-        p.copy(node.position)
-        q.copy(node.quaternion)
-        s.copy(node.scale)
-      }
-  }
-}
-
 // Protect the low corners of the cuffs when the chassis twists. Correct in
 // arena space, then take that displacement back through the parent's rotation.
 export function stops(core: T.Object3D, head: T.Object3D, wings: T.Object3D[], level: Level) {

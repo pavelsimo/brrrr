@@ -86,7 +86,7 @@ GPU=1 node art/previews.mjs
 
 [Runway guideways](src/runway.ts) follow the two outer seams so they leave the warning lanes clear. [Breakaway panels](src/breakaway-deck.ts) follow the same collapse front as the simulation. Keep reduced motion and the original warning times intact when changing the collapse.
 
-[Guardian fittings](src/guardian-kit.ts) attach to the head and fist joints before batching. Surge’s hammer parry awards the existing Thread Block. Riptide’s two fronts share one opening at the center valve. A charged release there can score once, including in Overdrive. Run `node --test tests/counterplay.test.ts` when changing the timing.
+[Guardian rigs](src/guardian-kit.ts) are built at course preparation time. [Joint baking](src/guardian-bake.ts) merges the trim on each articulated part and stores the individual piece centres for the defeat animation. Surge’s hammer parry awards the existing Thread Block. Riptide’s two fronts share one opening at the center valve. A charged release there can score once, including in Overdrive. Run `node --test tests/counterplay.test.ts` when changing the timing.
 
 ## Shaping a crossing
 
@@ -169,7 +169,7 @@ A boss fight has three acts. `boss.act` is 1 for the signature fight, 2 for the 
 
 [Overclock](src/overclock.ts) handles the purple branch from the entry collider at `mask0` to the landing at `join1`. Tesla uses a shallow S, Volta a high outside wall, Fermi three timed jumps and Pascal two raised shelves. The other courses use a carve, sweep, slalom or rollers. [Kernel](src/kernel.ts) places Dropouts on sweeps, slaloms and Volta’s wall ride. Ada’s [Binary Stars](src/orbit.ts) offset the second orbit by half a turn plus one jump to line up the transfer. Pascal’s [sky crane](src/crane.ts) starts swinging on contact. Starting the swing or recovering from a fall clears cached lift predictions. The [halfpipe mesh](src/overclock-view.ts) samples the same centerline, floor and four boost strips that drive movement. Steering and jumps work at 120 Hz. Fermi measures jumps from the lit keys by distance so a missed boost leaves the next crest playable. Only a landing triggers its three downslope strips. Each strip pays once per run, even after recovery. [Overclock tests](tests/overclock.test.ts) cover all twelve courses, wall jumps, recovery and the Hopper transfer.
 
-[boss.ts](src/boss.ts) runs one fight per block. The twelve fights use different collision and timing rules. [boss-view.ts](src/boss-view.ts) reads the same trajectories and attack phases as the simulation to animate the Blender parts, moving targets and danger zones. [dome.ts](src/dome.ts) renders the arena and the final reduction from 32 partial sums to one. The reduction preserves the number of threads delivered. [Kernel tests](tests/kernel.test.ts) exercise the forks, dome lock, each boss and the reduction.
+[boss.ts](src/boss.ts) runs one fight per block. The twelve fights use different collision and timing rules. [boss-view.ts](src/boss-view.ts) reads the same trajectories and attack phases as the simulation to animate the guardian joints, moving targets and danger zones. [dome.ts](src/dome.ts) renders the arena and the final reduction from 32 partial sums to one. The reduction preserves the number of threads delivered. [Kernel tests](tests/kernel.test.ts) exercise the forks, dome lock, each boss and the reduction.
 
 [Counterplay](src/counterplay.ts) schedules at most one marked shot per opening during Signature. Floor bursts run only while the boss rests. The simulation, cues and renderer share the same tested footprint and contact tick. A fresh Gather press opens a 48-tick window, including against a flywheel. An amber rally cue extends it to 54 ticks. A miss locks the next press for 32 ticks after the window closes. [Counterstrike](src/counterstrike.ts) traces a distant hit back to the guardian. The objective registers at `lastHit` and the visor reacts when `contactAge` reaches zero. Keep the health display, strike sound and reduction synchronized with contact.
 
@@ -248,6 +248,28 @@ Run `node tests/pilot/hesitation.ts` for the slower companion check. It tries th
 
 For alternate routes and dock choices, use the [full input logs](tests/pilot/routes.json) with [recording tests](tests/recordings.test.ts).
 
+## City enemies
+
+[City-Enemies.blend](art/City-Enemies.blend) contains one collection per city. The 78 designs include 69 course models, six additional arena summons and three more interceptor airframes. Each design has a parent empty for moving the whole model. Select the child meshes to inspect the pivots. Linked copies show the deployed turret legs, lamps and flight wings. The game places these copies at runtime.
+
+[city_enemies.py](art/city_enemies.py), [enemy_forms.py](art/enemy_forms.py) and [enemy_kit.py](art/enemy_kit.py) generate the meshes using game coordinates (+Y up, +Z toward the player). Regenerating overwrites the Blender file and runtime asset. Save hand edits separately. With Blender 5.3 on the path, run
+
+```sh
+npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/city_enemies.py
+node --test tests/city-enemies.test.ts
+```
+
+The exporter writes the local joints before laying out the Blender gallery. [Enemy models](src/enemy-models.ts) bakes each joint's material slots into one mesh. Keep the city, role and joint names intact and preserve the finish prefix on each material. The patrols and ground enemies swap geometry on course changes. Turrets and swarms select a range in their shared batches. Each arena summon uses a rig from its own city. [Flight](src/airborne.ts) reuses the squad airframes on solo routes and builds a separate pair of gate sentries per city.
+
+Mirage shares the 96 original parts of [Guardians.blend](art/Guardians.blend) with trailer scene 19. [The exporter](art/warden.py) centers the rig and preserves the named mounts. [The game](src/mirage-guardian.ts) batches the pieces, applies the trailer’s red eye treatment and animates the pupils separately. Rebuild and compare the mounts with the archive using
+
+```sh
+npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/warden.py
+node --test tests/guardian-gesture.test.ts
+```
+
+Run `OUT=test-results/cast node tests/cast.mjs` to replay the twelve input logs and capture the lineup, silhouettes, flight and three combat acts. Append course IDs for a subset. Set `REEL=1` for 30 fps replay sequences or `MOTION=1` for individual enemy clips. In those clips, a stationary runner triggers the regular state machines. Arena-only variants are staged on a course spawn. Use `LOW=1 REDUCED=1 PORTRAIT=1 WIDTH=432` to check the reduced presentation. Set `SIGNALS=1` for 30 fps close views of the first fence cycle and replay clips of charge warnings, pulse routes, Prismfang and the opening arena pattern wherever present. Set `ROOT` to a separate checkout to compare the same inputs and framing.
+
 ## Asset inventory
 
 | Runtime files | Source and terms |
@@ -255,9 +277,11 @@ For alternate routes and dock choices, use the [full input logs](tests/pilot/rou
 | `public/shop.glb`, `public/shop/*.png` | Four crystal cuts and four robot accessories modeled and rendered with Baku and Blender 5.3 in [Shop.blend](art/Shop.blend). The game uses mesh names, local origins and face colors baked into vertex colors. |
 | `public/headgear.glb`, `public/shop/*.png` | Ten additional accessories and their thumbnails. Run `blender -b art/Shop.blend --python-exit-code 1 -P art/headgear.py` from the repository root. The script reuses the showroom lights and compresses the meshes with gltfpack. |
 | `public/mirage.glb` | [Mirage.blend](art/Mirage.blend) stages the vault and all three forms. [mirage.py](art/mirage.py) builds the scene and exports its reusable parts. |
-| `public/guardians.glb` | Guardian rigs including Mirage, modeled with Baku and Blender 5.3 in [Guardians.blend](art/Guardians.blend). |
+| `public/warden.glb` | Mirage’s head and both wings, exported separately from the other guardians. |
+| `public/guardians.glb` | Historical rigs from [Guardians.blend](art/Guardians.blend). The live cast uses [the first six builders](src/founders.ts) and [the last six builders](src/headliners.ts). The historical file is excluded from offline installation. |
 | `public/firehawk.glb` | Articulated raptor for the Ampere chase. Generated with [firehawk.py](art/firehawk.py) and compressed with Meshopt. |
-| `public/enemies.glb` | Six enemies modeled with Baku and Blender 5.3 in [Malware.blend](art/Malware.blend). |
+| `public/city-enemies.glb.gz` | [City enemies](#city-enemies) for the twelve courses, packed with Meshopt and gzip. |
+| `public/enemies.glb` | [Malware.blend](art/Malware.blend) supplies the packets and arena cores. |
 | `public/lane.glb` | Thread 07 model. The editable scene is [Lane-07.blend](art/Lane-07.blend). The client normalizes orientation and foot height. |
 | `public/copper.glb` | Tesla’s reusable heat sink, capacitor and memory tower. See [Tesla’s Copper Crossing](#teslas-copper-crossing). |
 | `public/silicon.glb` | Instanced course hardware, oscillator hands and press ram. See [Course machinery](#course-machinery). |

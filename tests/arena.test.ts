@@ -331,3 +331,37 @@ test('Kernel Panic keeps all three core rings above the HUD from either end of t
     }
   }
 })
+
+test('the first overview tick eases in without cutting away from the guardian', () => {
+  for (const level of levels) {
+    const g = duel(level, 0, -1)
+    const b = g.boss
+    b.act = 2
+    b.panic = new Panic(level)
+    b.age = b.actAt = 100
+    const player = new Vector3(g.p.x, g.p.y, -g.p.z)
+    const camera = new PerspectiveCamera(49, 16 / 9, 0.08, 160)
+    battleCamera(camera, player, g, true, false, 1 / 60)
+    const pitch = camera.rotation.x
+    b.age++
+    battleCamera(camera, player, g, false, false, 1 / 60)
+    assert.ok(Math.abs(camera.rotation.x - pitch) < 0.03, level)
+  }
+})
+
+test('portrait framing keeps the pilot on screen at both sides of the dome', () => {
+  for (const level of levels) {
+    for (const x of [-12, 12]) {
+      const g = duel(level, x, 1)
+      g.boss.age = 101
+      const pilot = new Vector3(g.p.x, g.p.y, -g.p.z)
+      for (const still of [false, true]) {
+        const camera = new PerspectiveCamera(76, 390 / 844, 0.08, 160)
+        battleCamera(camera, pilot, g, true, still, 1 / 60, true)
+        camera.updateMatrixWorld()
+        const v = pilot.clone().project(camera)
+        assert.ok(Math.abs(v.x) < 0.8 && Math.abs(v.y) < 0.8, level + ' ' + v.toArray())
+      }
+    }
+  }
+})

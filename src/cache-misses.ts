@@ -1,4 +1,6 @@
+import { optics, wingBeat } from './threat-motion.ts'
 import * as T from 'three'
+import type { Level } from './levels.ts'
 import { ArmourBatch } from './armour-batch.ts'
 import { HZ } from './course.ts'
 import { diveTicks, diveWindup, type Foe } from './foes.ts'
@@ -81,6 +83,7 @@ function formUp(g: Game, f: Foe, at: T.Vector3, age: number, reduced: boolean) {
 // body and two hinged parts. The snapper has a tracking eye as well.
 export class CacheMisses {
   private rig: ArmourBatch
+  private variants: Map<Level, number>
   private flyers = 0
   private eyes = new T.InstancedMesh(
     new T.BoxGeometry(0.255, 0.159, 0.04),
@@ -99,7 +102,13 @@ export class CacheMisses {
   private rotation = new T.Euler(0, 0, 0, 'YXZ')
   private batches: T.InstancedMesh[]
 
-  constructor(root: T.Group, parts: T.BufferGeometry[], material: T.Material) {
+  constructor(
+    root: T.Group,
+    parts: T.BufferGeometry[],
+    material: T.Material,
+    variants = new Map<Level, number>(),
+  ) {
+    this.variants = variants
     this.rig = new ArmourBatch(root, parts, material, capacity * 4)
     this.batches = [this.eyes, this.signals]
     for (const mesh of this.batches) {
@@ -235,14 +244,19 @@ export class CacheMisses {
         path.set(mark.x - at.x, floor + 0.14 - at.y, -mark.z - at.z)
         part
           .makeBasis(right, up, path)
-          .scale(scale.set(0.065, 1, 1))
+          .scale(scale.set(0.11, 1, 1))
           .setPosition(at)
         this.cue(1, locked, alpha)
       }
     }
     pose.makeRotationFromEuler(rotation.set(pitch, yaw, bank, 'YXZ'))
     pose.scale(scale.set(size * (1 - squash * 0.55), size * (1 + squash), size)).setPosition(at)
-    this.rig.place(rank * 2, pose)
+    const city = this.variants.get(g.level)
+    const shape = city ?? rank * 2
+    const snapper = city === undefined && rank === 1
+    const [gap, liftY, wide, tall, tilt] = optics[g.level]
+    const visor = city !== undefined ? 0.614 : captain ? 0.605 : 0.556
+    this.rig.place(shape, pose)
 
     const jets = diving && !f.dead && !low && !reduced && plunge > 0 && pull < 1
     if (jets) {
@@ -255,7 +269,7 @@ export class CacheMisses {
       path.multiplyScalar(Math.min(age, 17)).clampLength(0, captain ? 5 : 3)
     }
     const blink = reduced ? 0 : Math.pow(Math.max(0, Math.cos(phase * 0.36)), 110)
-    if (rank === 1 && !f.dead) {
+    if (snapper && !f.dead) {
       part.makeScale(1 + 0.18 * lean, (1 - 0.55 * lean) * (1 - blink * 0.84), 1)
       part.setPosition(-0.078 * Math.tanh(p.x - g.p.x) * (1 - lean), 0.09, 0.509)
       this.rig.place(6, part.premultiply(pose))
@@ -271,7 +285,7 @@ export class CacheMisses {
           .setPosition(this.nozzle)
         this.cue(2, captain ? 0.52 : rank === 1 ? 0.89 : -1, 1 - pull)
       }
-      if (rank === 1) {
+      if (snapper) {
         // Wind the jaws open, hold them there and snip just before contact.
         const open = f.dead
           ? 0.05 + 0.98 * ease(hit, 0.035, 0.117) + 0.25 * Math.sin(hit * 37)
@@ -288,17 +302,22 @@ export class CacheMisses {
           : f.dead
             ? 1.22 - 1.07 * ease(hit, 0.018, 0.109)
             : 0.51 - 0.4 * cock + 0.74 * lean
-        const lift = captain
+        let lift = captain
           ? flap
           : f.dead
             ? -0.5 * Math.sin(hit * 23)
             : 0.23 * bob - 0.24 * lean + 0.39 * cock
+        if (city !== undefined && !reduced && !f.dead) {
+          const beat = wingBeat(g.level, phase, s)
+          const sail = g.level === 'blackwell' ? beat : beat * (1 - lean)
+          lift += sail - (captain ? 0.38 + 0.18 * bob : 0.23 * bob) * (1 - lean)
+        }
         part.makeRotationY(s === 1 ? sweep : Math.PI - sweep)
         part.multiply(this.temp.makeRotationZ(lift))
         part.setPosition(s * (captain ? 0.52 : 0.417), captain ? 0.15 : 0, -0.023).premultiply(pose)
       }
-      this.rig.place(rank * 2 + 1, part)
-      if (rank === 1) {
+      this.rig.place(shape + 1, part)
+      if (snapper) {
         if (!f.dead) continue
         part.makeRotationZ(s * 0.79).scale(scale.set(1.81, 0.64, 1))
         part.setPosition(0, 0.09, 0.514)
@@ -307,8 +326,10 @@ export class CacheMisses {
         continue
       }
       if (!captain && !f.dead) {
-        part.makeRotationZ(s * (0.255 + lean * 0.21)).scale(scale.set(1.45, 0.62 - blink * 0.43, 1))
-        part.setPosition(s * 0.185, -0.024, 0.556).premultiply(pose)
+        part
+          .makeRotationZ(s * lerp(tilt, 0.51, lean))
+          .scale(scale.set(wide, lerp(tall * 0.84, 0.65, lean) * (1 - blink * 0.75), 1))
+        part.setPosition(s * gap, liftY, visor).premultiply(pose)
         this.eyes.setMatrixAt(this.eyes.count, part)
         this.eyes.setColorAt(this.eyes.count++, this.color.setRGB(2.4, 0.71, 1.41))
         continue
@@ -317,7 +338,9 @@ export class CacheMisses {
       if (captain) {
         const curl = 0.61 + 0.23 * cock + 0.11 * bob
         part.makeRotationZ(s * curl).premultiply(this.temp.makeRotationX(-0.49 - 0.8 * lean))
-        part.setPosition(0.115 * s, 0.477, 0.195).premultiply(pose)
+        part
+          .setPosition(0.115 * s, city !== undefined && g.level === 'pascal' ? 0.301 : 0.477, 0.195)
+          .premultiply(pose)
         this.temp
           .makeScale(1.43, 0.43, 2)
           .setPosition(0.171 * s, 0, 0)
@@ -333,10 +356,10 @@ export class CacheMisses {
       }
       this.color.setRGB(2.4, captain ? 1.37 : 0.57 + lean * 0.89, 0.06)
       for (let i = 0; i < (f.dead ? 2 : 1); i++) {
-        const angle = f.dead ? (i ? -0.8 : 0.8) : s * lerp(0.2, 0.52, lean)
-        const height = f.dead ? 0.49 : 1.13 - 0.36 * lean - 0.83 * blink * (1 - lean)
-        part.makeRotationZ(angle).scale(scale.set(f.dead ? 0.89 : 1, height, 1))
-        part.setPosition(s * 0.215, -0.008, captain ? 0.605 : 0.556).premultiply(pose)
+        const angle = f.dead ? (i ? -0.8 : 0.8) : s * lerp(tilt, 0.56, lean)
+        const height = f.dead ? 0.49 : lerp(tall * (1 - 0.79 * blink), 0.72, lean)
+        part.makeRotationZ(angle).scale(scale.set(f.dead ? 0.89 : wide, height, 1))
+        part.setPosition(s * gap, liftY, visor).premultiply(pose)
         this.eyes.setMatrixAt(this.eyes.count, part)
         this.eyes.setColorAt(this.eyes.count++, this.color)
       }

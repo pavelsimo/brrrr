@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Level } from './levels.ts'
 import { ArmourBatch } from './armour-batch.ts'
 import { HZ } from './course.ts'
 import { packetReturnSpeed, packetVelocity, reload, type Foe } from './foes.ts'
@@ -7,6 +8,16 @@ import { cannonSignals } from './threat-signals.ts'
 
 const { smoothstep: ease, lerp } = T.MathUtils
 const sides = [-1, 1]
+// Footprint of the rail bogies, skates, pedals, spoilers and outriggers.
+// The two ends of each leg still meet the boot and carriage pivots.
+const stance: Partial<Record<Level, [number, number]>> = {
+  hopper: [0.77, 0.91],
+  kepler: [0.96, 1.1],
+  fermi: [0.82, 0.81],
+  rubin: [1.12, 0.77],
+  pascal: [0.91, 1.13],
+}
+const square = [1, 1]
 const sightStart = reload - 74
 const part = new T.Matrix4(),
   joint = new T.Matrix4()
@@ -117,6 +128,35 @@ export class Gun {
       (1 - brace) * bob * 0.049 + this.side * alarm * 0.29,
       'YXZ',
     )
+    // A surveillance head indexes mechanically. The plants and loading
+    // cranes sway from their mounts. Settle before the sight comes on.
+    if (!reduced && !f.dead) {
+      const idle = (1 - track) * (1 - alarm)
+      switch (g.level) {
+        case 'volta':
+          head.rotation.z += 0.27 * bob * idle + 0.15 * kick
+          head.rotation.x -= 0.12 * Math.cos(tick * 0.053 + f.spec.x) * idle
+          break
+        case 'rubin':
+          head.rotation.y += 0.21 * Math.tanh(bob * 6) * idle
+          head.rotation.z += 0.18 * Math.sin(shot < 32 ? shot * 0.55 : 0) * kick
+          break
+        case 'fermi':
+          head.rotation.x -= 0.18 * idle * Math.abs(bob)
+          head.rotation.z += this.side * 0.23 * kick
+          break
+        case 'hopper':
+        case 'maxwell':
+          head.rotation.z += idle * (g.level === 'maxwell' ? 0.19 * bob : 0.095 * Math.sign(bob) * bob ** 2)
+          break
+        case 'turing':
+          head.rotation.z += 0.31 * Math.tanh(bob * 4) * idle
+          break
+        case 'kepler':
+          head.rotation.x += 0.13 * idle * bob
+          break
+      }
+    }
     // Slide along the bore, not world Z. The shot leaves at y = 1.3,
     // independent of the size of the model.
     const slide = 1.17 + 0.55 * ready - pull * 1.18 - kick * 0.31 - 0.37 * alarm
@@ -132,15 +172,27 @@ export class Gun {
 // radiator lamps. The entire gun pool uses a single opaque batch.
 export class Scoreboards {
   private batch: ArmourBatch
+  private offset = 0
+  private level?: Level
+  private variants: Map<Level, number>
   readonly signals: ReturnType<typeof cannonSignals>
 
-  constructor(root: T.Group, parts: T.BufferGeometry[], material: T.Material, capacity: number) {
+  constructor(
+    root: T.Group,
+    parts: T.BufferGeometry[],
+    material: T.Material,
+    capacity: number,
+    variants = new Map<Level, number>(),
+  ) {
+    this.variants = variants
     this.batch = new ArmourBatch(root, parts, material, 18 * capacity)
     this.signals = cannonSignals(2 * capacity)
     root.add(this.signals)
   }
 
-  begin() {
+  begin(level?: Level) {
+    this.level = level
+    this.offset = level ? (this.variants.get(level) ?? 0) : 0
     this.batch.begin()
     this.signals.count = 0
   }
@@ -169,13 +221,14 @@ export class Scoreboards {
     const batch = this.batch
     const height = 0.92 + gun.wake * 0.55 - 0.63 * brace + 0.16 * kick + 0.22 * alarm
     part.makeScale(1, height, 1).premultiply(mount)
-    batch.place(0, part)
+    batch.place(this.offset, part)
 
     // An ambush guard can scuttle after a runner who has passed it.
     // Diagonal feet lift together, opposite feet push off the deck.
     const moving = gun.stepX !== 0 || gun.stepZ !== 0
     const swing = moving ? Math.sin(gun.stride) * 6 : 0
     const bounce = moving ? Math.cos(gun.stride) * 0.23 : 0
+    const [across, along] = (this.level && stance[this.level]) ?? square
     // Stamp the feet in two beats, then hold them still through recoil.
     for (const s of sides) {
       const start = gun.side === s ? 31 : 48
@@ -184,8 +237,8 @@ export class Scoreboards {
       for (const d of sides) {
         const stride = swing * s * d
         const lift = stamp + Math.max(0, bounce * s * d)
-        const x = s * (0.635 + 0.56 * step) + stride * gun.stepX
-        const z = d * (0.511 + 0.29 * step) + stride * gun.stepZ
+        const x = s * across * (0.635 + 0.56 * step) + stride * gun.stepX
+        const z = d * along * (0.511 + 0.29 * step) + stride * gun.stepZ
         const dx = x - 0.27 * s,
           dz = z - 0.174 * d,
           dy = 0.355 + lift - 0.617 * height
@@ -193,24 +246,32 @@ export class Scoreboards {
         part.multiply(joint.makeRotationZ(Math.atan2(dy, Math.hypot(dx, dz))))
         part.scale(scale.set(Math.hypot(dx, dy, dz), 1, 1))
         part.setPosition(0.27 * s, 0.617 * height, 0.174 * d).premultiply(mount)
-        batch.place(1, part)
+        batch.place(this.offset + 1, part)
         part.makeRotationY(Math.atan2(-z, x)).setPosition(x, lift, z).premultiply(mount)
-        batch.place(2, part)
+        batch.place(this.offset + 2, part)
       }
     }
 
     const slide = 1.37 - 0.615 * draw - 0.26 * alarm
     part.makeTranslation(0, 0, -slide).premultiply(aim)
-    batch.place(3, part)
-    batch.place(4, aim)
+    batch.place(this.offset + 3, part)
+    batch.place(this.offset + 4, aim)
     if (!dead) {
-      const size = lerp(0.51 + 0.23 * gun.wake + 0.38 * draw - 0.4 * kick, 0.36, alarm)
-      const roll = reduced ? 0.785 : 0.785 + 1.57 * ease(windup, 41, 143)
+      let size = lerp(0.51 + 0.23 * gun.wake + 0.38 * draw - 0.4 * kick, 0.36, alarm)
+      let roll = reduced ? 0.785 : 0.785 + 1.57 * ease(windup, 41, 143)
+      if (!reduced && this.level === 'rubin') {
+        // Two short focus pulls and a final, still lock.
+        size *=
+          1 -
+          0.26 * Math.sin(Math.PI * ease(windup, 48, 85)) -
+          0.18 * Math.sin(Math.PI * ease(windup, 85, 112))
+        roll = 0.785 * Math.round(roll / 0.785)
+      }
       part
         .makeRotationZ(roll)
         .scale(scale.set(size, size, 1))
         .premultiply(aim)
-      batch.place(5, part)
+      batch.place(this.offset + 5, part)
     }
 
     // Open from the outsides in. Each lamp lights on its mechanical stop.
@@ -224,11 +285,42 @@ export class Scoreboards {
       // the barrel separates. A stomp instead flattens the whole fan.
       const flop = reduced ? 0 : ease(gun.knocked, 8 + row * 4, 25 + row * 4)
       const fan = Math.max(opening, falling, alarm) * (1 - flop)
-      const angle = 1.13 - 0.453 * row + alarm * fan * 0.2
+      const level = this.level
       const flick = reduced ? 0 : 0.21 * Math.sin(Math.PI * fan) + 0.32 * kick
-      part.makeRotationZ(-s * angle).multiply(joint.makeRotationX(-1.39 + (1.55 - row * 0.22) * fan + flick))
-      part.setPosition(s * (0.603 - row * 0.155), 0.212 + row * 0.153, -slide - 0.18).premultiply(aim)
-      batch.place(!dead && gun.alarm < 0.5 && (age >= stop || shot < 4) ? 7 : 6, part)
+      if (level === 'tesla' || level === 'ampere' || level === 'fermi' || level === 'pascal') {
+        // Vertical mechanisms. The organ keys jump off their stops, the
+        // lift ratchets up one floor at a time, the forge pistons compress.
+        let rise = fan
+        if (!reduced) {
+          if (level === 'fermi') rise += 0.24 * Math.sin(fan * Math.PI) + kick * 0.16
+          if (level === 'pascal') rise = Math.round(fan * 4) / 4
+          if (level === 'ampere') rise -= 0.26 * kick
+        }
+        part.makeRotationX(level === 'tesla' ? -1.28 * (1 - fan) + flick : -0.33 * (1 - fan) + 0.4 * flick)
+        part.scale(scale.set(1, (0.73 + 0.21 * row) * (0.41 + 0.59 * rise), 1))
+        part.setPosition(s * (0.89 - 0.34 * row), 0.29, -slide - 0.2)
+      } else if (level === 'volta' || level === 'ada' || level === 'turing' || level === 'kepler') {
+        // Articulate each petal around its root. The mirror facets turn
+        // edge-on while the blossom folds back into a tight bud.
+        const angle = 1.97 - 0.795 * row + alarm * fan * 0.2
+        let lift = -1.39 + (1.54 - 0.1 * row) * fan + flick
+        if (level === 'ada') lift = -0.95 + fan + 0.5 * flick
+        if (level === 'kepler') lift = -0.82 + 0.77 * fan - 0.2 * kick
+        part.makeRotationZ(-s * angle).multiply(joint.makeRotationX(lift))
+        if (level === 'turing' || level === 'ada')
+          part.multiply(joint.makeRotationY(s * (1 - fan) * (level === 'ada' ? 1.25 : 0.85)))
+        part.setPosition(s * 0.55 * Math.sin(angle), 0.55 * Math.cos(angle), -slide)
+      } else {
+        // Signal arms, traffic shutters and a folding deck crane.
+        const swing = level === 'rubin' ? ease(fan, 0.61, 0.92) : fan
+        const angle = 0.82 - 0.32 * row + (level === 'hopper' ? 0.45 * (1 - swing) : 0)
+        part
+          .makeRotationZ(-s * angle)
+          .multiply(joint.makeRotationX(-1.27 + (1.42 - 0.11 * row) * swing + flick))
+        part.setPosition(s * (0.69 - 0.24 * row), 0.32 + 0.105 * row, -slide - 0.17)
+      }
+      part.premultiply(aim)
+      batch.place(this.offset + (!dead && gun.alarm < 0.5 && (age >= stop || shot < 4) ? 7 : 6), part)
     }
     if (dead || gun.alarm > 0) return
 

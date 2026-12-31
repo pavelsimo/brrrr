@@ -514,6 +514,11 @@ export function driveWall(
   const opening = reduced ? 0 : Math.sin(entry * Math.PI)
   const bite = reduced ? 0 : Math.max(strike, 1 - entry, Math.pow(0.5 + 0.5 * Math.sin(t * 5.7), 3) * entry)
   const bob = 0.12 + 0.08 * Math.sin(t * 3)
+  // The upper plate buckles first. The jaw chatters once as the two
+  // rows of rollers slip past each other on a successful bite.
+  const recoil = reduced ? 0 : strike * Math.sin((g.tick - g.chase.caught) * 0.51)
+  head.rotation.z = 0.016 * recoil
+  jaw.position.x = 0.13 * recoil
   head.position.y = bob + opening * 0.43 - bite * 0.19
   jaw.position.y = bob - opening * 0.62 + bite * (0.45 + 0.19 * pressure)
   parts.get('wall_fanL')!.rotation.z = -t * 3.2

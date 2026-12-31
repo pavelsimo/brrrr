@@ -1,3 +1,4 @@
+import { linkMaterial } from './energy.ts'
 import { railArt } from './rail-view.ts'
 import { dockArt, fanArt, fanColor } from './dock-view.ts'
 import { dockLights, dockRadius } from './dock-routes.ts'
@@ -366,20 +367,27 @@ export class Hardware {
     for (const q of c.beams ?? []) {
       const frame = add(root, new T.Group(), q.x, q.y, -q.z)
       const lamp = bright(0x56ffcf)
-      const beam = add(frame, new T.Group())
-      const red = bright(0xff1746, 2)
+      // Fixed rails and pilasters describe the same 1.05 m clearance as
+      // the live field. Never draw the field while a crossing is safe.
       for (const sign of [-1, 1]) {
         const x = (sign * q.width) / 2
         box(frame, black, 0.68, 1.82, 0.86, x, 0.85, 0, 0.14)
         box(frame, steel, 0.74, 0.83, 0.9, x, 0.8, 0, 0.11)
         for (let i = 0; i < 3; i++) box(frame, lamp, 0.49, 0.12, 0.09, x, 0.54 + i * 0.26, 0.46)
         box(frame, lamp, 0.53, 0.19, 0.67, x, 1.69)
-        box(beam, red, q.width, 0.11, 0.13, 0, 0.74 + sign * 0.19)
+        const port = x - sign * 0.35
+        box(frame, black, 0.24, 0.81, 0.61, port, 0.74, 0, 0.086)
+        for (const y of [0.51, 0.74, 0.97])
+          box(frame, lamp, 0.17, 0.109, 0.46, port - sign * 0.12, y, 0, 0.041)
+        for (const slope of [-1, 1])
+          box(frame, steel, 0.26, 0.56, 0.63, x + sign * 0.29, 0.96 + slope * 0.47, 0, 0.051).rotation.z =
+            sign * slope * 0.41
       }
-      box(beam, bright(0xffc7aa, 1.7), q.width, 0.08, 0.1, 0, 0.74)
+
       for (let j = 0; j < q.width; j++) box(frame, lamp, 0.6, 0.04, 0.12, j - q.width / 2 + 0.5, 0.05)
       batch(frame)
-      batch(beam)
+      const beam = add(frame, new T.Mesh(new T.PlaneGeometry(1, 1.02), linkMaterial('fence')), 0, 0.74)
+      beam.scale.x = q.width
       this.ticks.push((g) => {
         const tripped = g.encounters.hazards.tripped.has(q)
         beam.visible = !tripped && live(q, g.tick)

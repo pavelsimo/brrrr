@@ -1,3 +1,4 @@
+import { castSound } from './cast-sound.ts'
 import type { Game, Signal } from './sim.ts'
 import { courses, type Level } from './levels.ts'
 import { airBuffer, raceAudio } from './race-audio.ts'
@@ -44,6 +45,7 @@ export class Audio {
   private musicVolume = 0.8
   private fxVolume = 1
   private variation = 0
+  private lastVoice = -Infinity
   volumes(overall: number, music: number, effects: number) {
     this.volume = overall / 100
     this.musicVolume = music / 100
@@ -339,6 +341,17 @@ export class Audio {
     const pitch = (degree: number) => chime(this.track ?? this.level ?? 'tesla', degree, this.level)
     if (!this.ctx || this.muted) return
     const t = this.ctx.currentTime
+    // One accent per burst, even if a single Warp Pop clears a swarm.
+    if (
+      this.level &&
+      (type === 'dome' ||
+        type === 'defeat' ||
+        (t - this.lastVoice > 0.086 &&
+          (type === 'snatch' || type === 'smash' || type === 'packet' || type === 'warning')))
+    ) {
+      this.lastVoice = t
+      castSound(this, this.level, type, t)
+    }
     const variation = 1 + 0.035 * Math.sin(++this.variation * 2.4)
     if (type === 'land' || type === 'jump' || type === 'spring' || type === 'rail')
       this.tone(

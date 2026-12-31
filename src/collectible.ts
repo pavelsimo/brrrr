@@ -108,22 +108,27 @@ export function gemstone() {
   const material = new T.MeshBasicMaterial({ vertexColors: true })
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'varying vec3 facet;\n' +
+      'varying vec3 facet; varying float heightOnCut;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nfacet=normalMatrix*normal;',
+        '#include <begin_vertex>\nfacet=normalMatrix*normal; heightOnCut=position.y;',
       )
     shader.fragmentShader =
-      'varying vec3 facet;\n' +
+      'varying vec3 facet; varying float heightOnCut;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
       vec3 n=normalize(facet);
       float rim=pow(max(0.,1.-abs(n.z)),2.);
-      float spark=pow(max(0.,dot(n,normalize(vec3(-.43,.57,.72)))),48.);
-      diffuseColor.rgb*=1.24+.88*rim;
-      diffuseColor.rgb+=vec3(.62,.86,1.)*(1.56*spark+.15*rim);
+      float light=dot(n,normalize(vec3(-.65,.42,.64)));
+      float flash=pow(max(0.,dot(n,normalize(vec3(-.43,.57,.72)))),32.);
+      // Reflect the lower facets back through the belt of the stone.
+      float belt=1.-smoothstep(.012,.065,abs(heightOnCut-.2));
+      float bounce=max(0.,dot(n,normalize(vec3(.58,-.73,.54))));
+      diffuseColor.rgb*=.57+max(0.,light)+.85*bounce+1.15*rim;
+      diffuseColor.rgb+=vec3(.57,.84,1.)*(.23*rim+.26*pow(bounce,9.));
+      diffuseColor.rgb+=vec3(1.,.94,.86)*(1.43*flash+.52*belt);
       `,
       )
   }
