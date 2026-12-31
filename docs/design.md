@@ -13,6 +13,12 @@ The best moment in BRRRR is landing all 32 threads on a strip that looked too sm
 3. **One decision at a time.** A course can have a lot of variety. At any given moment the player should know which choice matters. Avoid asking them to read a pickup, choose a fork and learn an enemy counter on the same approach.
 4. **Give each city a skill worth remembering.** Introduce it safely, offer a faster way to use it, then bring it back under pressure. The boss should feel familiar before 08 says a word.
 
+## Give the last stretch a job
+
+Decide what the player should carry into the lift. On Ampere, the last forge lets the crew ram a line of guards before they face Surge. On Kepler, the payoff is speed. The final bank sweeps farther than the first and runs straight onto the lift approach. Leave that turn free of pickups that demand a new input.
+
+Choose a crew power when it changes the route or gives the player a useful break. On Hopper the bridge trades two pier rings for a direct crossing. On Fermi the runners collect rings while the player takes a breath between two drum patterns. Try the section without the power and check that the other path is still worth taking.
+
 ## Give each jump a clear purpose
 
 A player approaching a gap should be able to point to the landing and say what pressing Jump will do. Give each takeoff spot one special move. Keep ordinary jumps available from clear ground. An SM dock records a race choice and can stand on its own without a launcher.

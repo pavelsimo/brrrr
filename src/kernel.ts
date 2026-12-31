@@ -230,6 +230,10 @@ export function extend(level: Level, course: Course) {
     hub('join' + id)
   }
   perform(acts[level][1])
+  const district = districts(level, layout, { x, y, z })
+  z = district.z
+  y = district.y
+  perform(acts[level][2] ?? [])
   cityRoutes(level, terrain, rings)
   if (level === 'tesla') {
     // The fast branch flies over interleave. Both routes meet at burstEnd.
@@ -328,9 +332,6 @@ export function extend(level: Level, course: Course) {
       rings.push({ x: q.x, z: q.z + dz, y: q.y + 1 })
     }
   }
-  const district = districts(level, layout, { x, y, z })
-  z = district.z
-  y = district.y
   const elevator = rect('elevator', x, z + 15, y, 18, 16)
   const arena = disc('dome', x, z + 20, y + liftHeight, deckRadius)
   const finish = arena.z + 24

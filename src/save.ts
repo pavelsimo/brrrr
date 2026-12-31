@@ -1,3 +1,4 @@
+import { HZ } from './course.ts'
 import { Wallet } from './crystals.ts'
 import { medals, tflops } from './medals.ts'
 import { docks, betterGrid, readGrid, type GridRun } from './grid.ts'
@@ -90,7 +91,23 @@ function refitTunnel(level: Level, trace: number[], version = 1) {
 
 // A short cut can leave the finish at exactly the old coordinates. Only
 // display ghosts recorded on this geometry. Keep every legacy score.
-const courseRevision = 3
+const courseRevision = 4
+// Time medals used to be inferred from the fastest run. Keep medals earned
+// on the long courses even after a new run replaces the previous record.
+const longCoursePace: Record<Level, number> = {
+  tesla: 175,
+  hopper: 160,
+  volta: 160,
+  ampere: 160,
+  kepler: 135,
+  rubin: 220,
+  fermi: 150,
+  maxwell: 240,
+  pascal: 175,
+  turing: 290,
+  blackwell: 195,
+  ada: 215,
+}
 const previousLayout = new WeakSet<Run>()
 export function decode(raw: string | null, level?: Level): Run | undefined {
   if (!raw) return
@@ -212,8 +229,11 @@ export class Storage {
   fastest: Partial<Record<Level, number>> = {}
   chains: Partial<Record<Level, number>> = {}
   full = new Set<Level>()
+  private priorTimeMedals = new Set<Level>()
   goals(level: Level) {
-    return medals(level, this.fastest[level], this.full.has(level) ? 32 : 0, this.chains[level])
+    const goals = medals(level, this.fastest[level], this.full.has(level) ? 32 : 0, this.chains[level])
+    if (this.priorTimeMedals.has(level)) goals.find((goal) => goal.icon === 'Time')!.earned = true
+    return goals
   }
   plans: Partial<Record<Level, string>> = {}
   trio?: GridRun
@@ -343,6 +363,15 @@ export class Storage {
           this.full.add(level)
         const ticks = Number(localStorage.getItem('brrrr.fastest.' + layout(level)))
         this.fastest[level] = Number.isSafeInteger(ticks) && ticks > 0 ? ticks : this.records[level]?.ticks
+        const prior = localStorage.getItem('brrrr.longTime.' + layout(level))
+        if (
+          prior === 'true' ||
+          (prior === null &&
+            bestRun &&
+            previousLayout.has(bestRun) &&
+            this.fastest[level]! < longCoursePace[level] * HZ)
+        )
+          this.priorTimeMedals.add(level)
         const best = this.records[level]
         const score = this.number('brrrr.score.' + layout(level))
         if (score || best)
@@ -443,6 +472,8 @@ export class Storage {
       this.full.add(this.level)
       this.write('brrrr.full.' + layout(this.level), true)
     }
+    if (this.best && previousLayout.has(this.best))
+      this.write('brrrr.longTime.' + suffix, this.priorTimeMedals.has(level))
     if (r.ticks < (this.fastest[this.level] ?? Infinity)) {
       this.fastest[this.level] = r.ticks
       this.write('brrrr.fastest.' + layout(this.level), r.ticks)

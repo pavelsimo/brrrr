@@ -55,7 +55,9 @@ test('one continuous steering line brings a full warp down all five walls', () =
     assert.equal(g.lanes, 32)
   }
   assert.equal(g.ground, 'dispatch')
-  for (const s of g.course.slides!) assert.ok(floors.has(s.id))
+  const opening = g.course.slides!.filter((s) => s.end < g.p.z)
+  assert.equal(opening.length, 5)
+  for (const s of opening) assert.ok(floors.has(s.id))
 })
 
 test('Maxwell rewards a well-timed run and resets a mistimed crossing on the departure dock', () => {

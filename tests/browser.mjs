@@ -789,12 +789,8 @@ try {
       assert.equal(best.lanes, 32)
       assert.ok(best.trace.length > 500)
       const score = await page.locator('#best').textContent()
-      // The stack and tunnel take the bridges. The rail jumps the side piers.
-      const expected = {
-        rail: tflops('hopper', ticks('rail'), 32, 25, 15),
-        pads: tflops('hopper', ticks('pads'), 32, 29, 16),
-        tunnel: tflops('hopper', ticks('tunnel'), 32, 35, 17),
-      }[name]
+      // The rail's pier jumps earn the highest score across the three openings.
+      const expected = tflops('hopper', ticks('rail'), 32, 18, 9)
       assert.equal(score.replace(/\D/g, ''), String(expected))
       assert.equal(
         await page.locator('#verdict').textContent(),
@@ -875,14 +871,6 @@ try {
         assert.ok(await page.locator('#effect').isVisible())
         assert.equal(await page.locator('#powerName').textContent(), 'Ring Runners')
       },
-      [marker('volta', 'buildBridge') + 18]: async () => {
-        assert.equal(await page.locator('#powerName').textContent(), 'Tile Bridge')
-        assert.match(await page.locator('#powerHint').textContent(), /Cross the cyan tiles/)
-      },
-      [marker('volta', 'beamCharge') + 18]: async () => {
-        assert.equal(await page.locator('#powerName').textContent(), 'Reduction Beam')
-        assert.match(await page.locator('#powerTime').textContent(), /^\d+%$/)
-      },
       [marker('volta', 'tunnel') + 19]: async () => {
         assert.match(await page.locator('#rushCue').innerText(), /LEFT/i)
         assert.match(await page.locator('#rushNext').innerText(), /LEFT/i)
@@ -898,6 +886,10 @@ try {
     let ampereTheme
     const pursuit = marker('ampere', 'chase')
     await clear('ampere', {
+      [marker('ampere', 'buildBridge') + 18]: async () => {
+        assert.equal(await page.locator('#powerName').textContent(), 'Tile Bridge')
+        assert.match(await page.locator('#powerHint').textContent(), /Cross the cyan tiles/)
+      },
       [pursuit - HZ]: async () => {
         ampereTheme = await fingerprint()
         assert.ok(ampereTheme)
@@ -913,6 +905,10 @@ try {
     })
     await page.keyboard.press('-')
     await clear('blackwell', {
+      [marker('blackwell', 'beamCharge') + 18]: async () => {
+        assert.equal(await page.locator('#powerName').textContent(), 'Reduction Beam')
+        assert.match(await page.locator('#powerTime').textContent(), /^\d+%$/)
+      },
       [marker('blackwell', 'tunnel')]: async () => {
         // W held from the runway auto-levels at side gates. Re-press
         // inside the tunnel to climb to the pilot's first boost packet.
@@ -943,10 +939,11 @@ try {
     console.log('Finale', await gridResult())
     assert.match(await page.locator('#delivered').innerText(), /96.*96/)
     assert.equal(await page.locator('#blocks .on').count(), 96)
-    assert.equal(await page.locator('#bestChain').textContent(), '33')
+    assert.equal(await page.locator('#bestChain').textContent(), '18')
     await click('showDetails')
-    assert.equal(await page.locator('#earned .goalChain.earned small').textContent(), 'Collected')
-    assert.ok(await page.locator('#earned .goalChain .pinCheck').isVisible())
+    assert.equal(await page.locator('#earned .goalChain.earned small').textContent(), 'Prior run')
+    assert.ok(await page.locator('#earned .goalChain.prior .pinCheck').isHidden())
+    assert.ok(await page.locator('#earned .goalWarp .pinCheck').isVisible())
     assert.equal(await gridResult(), '96 / 96 threads Grid time ' + elapsed(Math.max(duo, ticks('core'))))
     assert.equal(
       await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.blackwell.acts1.trio')).lanes),

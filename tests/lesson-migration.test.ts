@@ -1,5 +1,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { HZ } from '../src/course.ts'
+import { sampleInterval } from '../src/sim.ts'
 import { revealTicks } from '../src/chase.ts'
 import { courses, levels } from '../src/levels.ts'
 import { decode, Storage } from '../src/save.ts'
@@ -388,6 +390,28 @@ for (const [level, offset] of [
     assert.ok(reload.full.has(level))
   })
 }
+
+test('a shorter course keeps earned time medals without awarding the old target on new runs', (t) => {
+  const values = saves(t)
+  for (const prior of [159, 160]) {
+    values.clear()
+    const old = {
+      ticks: 160 * HZ,
+      lanes: 32,
+      trace: Array((3 * 160 * HZ) / sampleInterval).fill(0),
+      courseRevision: 3,
+    }
+    values.set('brrrr.warp.best.hopper.acts1', JSON.stringify(old))
+    values.set('brrrr.fastest.hopper.acts1', JSON.stringify(prior * HZ))
+    const storage = new Storage()
+    assert.equal(storage.goals('hopper')[2].earned, prior < 160)
+    assert.equal(storage.ghost, undefined)
+    storage.submit({ ticks: 110 * HZ, lanes: 8, trace: [] })
+    const reload = new Storage()
+    assert.equal(reload.fastest.hopper, 110 * HZ)
+    assert.equal(reload.goals('hopper')[2].earned, prior < 160)
+  }
+})
 
 test('layout 25 clears retain their timing with explicit brake taps when charging again', (t) => {
   const values = saves(t)

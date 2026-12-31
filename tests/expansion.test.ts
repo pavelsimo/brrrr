@@ -37,7 +37,7 @@ test('Kepler shows the first bend and the ravine takeoff without an attack', () 
         return b.kind
       }),
   )
-  assert.deepEqual(patrols, [[], ['dropout'], [], ['collector'], ['dropout']])
+  assert.deepEqual(patrols, [[], ['dropout'], [], ['collector'], ['dropout'], [], []])
 })
 
 test('Maxwell patrols stay on the moving freight platforms throughout the crossing', () => {

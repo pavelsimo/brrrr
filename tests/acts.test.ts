@@ -75,8 +75,11 @@ for (const level of levels) {
     assert.ok(g.finished)
     assert.equal(g.tick, ticks)
     assert.equal(g.lanes, lanes)
-    // The gold time is always one that a real run has reached.
-    assert.ok(ticks <= targets[level][0] * HZ)
+    // A real run can earn both the time and chain medals.
+    assert.ok(ticks < targets[level][0] * HZ)
+    assert.ok(chain.best >= targets[level][1])
+    const used = { runners: 'runners', bridge: 'buildBridge', beam: 'beamFire' }
+    for (const pad of g.course.district.stations) assert.ok(seen.has(used[pad.kind]), pad.kind)
     for (const type of ['ambush', 'sync']) assert.equal(seen.has(type), false, type)
     for (const type of ['dome', 'panic', 'overdrive', 'clear']) assert.ok(seen.has(type), type)
     if (g.course.chases.length) assert.ok(seen.has('chase') && seen.has('outrun'))

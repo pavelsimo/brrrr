@@ -43,21 +43,21 @@ const a = (kind: Act['kind'], tier: Act['tier'] = 1, flip = false, ...foes: FoeK
   flip,
   foes,
 })
-// [before the last section, after it]. Every course gets its own order,
-// its own mix of enemies and one headline idea it returns to.
-export const acts: Record<Level, [Act[], Act[]]> = {
-  tesla: [[], [a('ringRun'), a('chase'), a('socketRun')]],
+// Stage acts before the final city section, before the district and (optionally)
+// after the district. Keep the last chase close to the lift when it closes the run.
+export const acts: Record<Level, [Act[], Act[], Act[]?]> = {
+  tesla: [[], [a('ringRun')], [a('chase'), a('socketRun')]],
   hopper: [[a('train')], [a('highRail')]],
   volta: [[], [a('garden')]],
   ampere: [[a('press')], [a('chase', 2)]],
   kepler: [[], []],
-  rubin: [[], [a('highRail', 2), a('chase', 2, true)]],
+  rubin: [[], [a('highRail', 2)], [a('chase', 2, true)]],
   fermi: [[a('banks', 2)], [a('cadence')]],
-  maxwell: [[], [a('chase', 3)]],
+  maxwell: [[], [], [a('chase', 3)]],
   pascal: [[], [a('summit')]],
-  turing: [[a('predicate', 3)], [a('chase', 3, true)]],
+  turing: [[a('predicate', 3)], [], [a('chase', 3, true)]],
   blackwell: [[], [a('chase', 3)]],
-  ada: [[], [a('reflections', 3), a('chase', 3)]],
+  ada: [[], [a('reflections', 3)], [a('chase', 3)]],
 }
 
 // Lay out one act from the centre of the last hub. Returns the distance to

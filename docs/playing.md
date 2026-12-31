@@ -396,12 +396,20 @@ On Volta, hold **up and left** through all four packets and release for the flow
 A floating diamond marks a ready power-up. Step inside the glowing circle beneath it to collect it. Jumping over the pad leaves it ready.
 
 - A **green lightning bolt** gives you a **Warp Boost** for 1.55 seconds. Line up with the straight before you step on the pad.
-- A **pink face** turns you into a giant **Thread Block** for four seconds. On **Ampere**, ram the moving fist on the practice deck. The forge resets if you fall before the hit. Look for the same face in Surge’s arena and on the long straights lined with enemies.
+- A **pink face** turns you into a giant **Thread Block** for four seconds. On **Ampere**, ram the moving fist on the practice deck. The forge resets if you fall before the hit. Look for the same face on the straight after Tile Bridge and in Surge’s arena.
 - **Cyan steps** mark **Tile Bridge**. Tap **Gather** and your crew builds eight tiles across the gap. If you’re already gathered, construction starts on pickup. Take your time. You can wait before building and stop halfway across. A fall puts you back before the ready pad. You can also jump across the two side piers to pick up their rings.
 - **Orange arrows pointing apart** mark **Ring Runners**. Stay on the middle road while up to eight threads fly out, grab rings and return. Each ring wakes threads and pays credits just once. The runners finish their trips as you leave the fork.
 - **Yellow arrows pointing together** mark **Reduction Beam**. Line up with the pack and tap **Gather**. Your crew spins up for a moment, then fires straight ahead. You can steer during the spin. The pad recharges two seconds after the shot. You can also slip down either side or fight the group yourself.
 
-Each city has at least two of each crew pad on the way to the boss lift. Watch for the second fork on Pascal, where runners climb to the high lanes, and Blackwell, where they dive below the roadway.
+**Where to find crew pads**
+
+| Power | Cities |
+| --- | --- |
+| Tile Bridge | Hopper, Ampere, Maxwell, Pascal, Turing, Ada Lovelace |
+| Ring Runners | Tesla, Volta, Fermi, Pascal, Blackwell, Ada Lovelace |
+| Reduction Beam | Tesla, Rubin, Maxwell, Turing, Blackwell |
+
+On Pascal, watch the runners climb to the high lanes. On Blackwell, steer right for the speed pad while the runners dive below the road. Kepler leaves both hands free for the icy turns.
 
 The names borrow from [Modal’s GPU glossary](https://modal.com/gpu-glossary/device-software). A [warp](https://modal.com/gpu-glossary/device-software/warp) moves together, a [thread block](https://modal.com/gpu-glossary/device-software/thread-block) groups threads, and a [kernel](https://modal.com/gpu-glossary/device-software/kernel) is a function that runs on a GPU.
 
@@ -416,12 +424,12 @@ The names borrow from [Modal’s GPU glossary](https://modal.com/gpu-glossary/de
 ## Course routes
 
 1. **Tesla · Burst boulevard**. Learn Gather on the narrow landing. After the branch, stay tight around the copper bend and release as the road flares. For two extra rings, jump left to the outside contacts. Outrun the Memory Wall and practice charging the socket.
-2. **Hopper · Switchyard**. Ride the rail to 02 or take the pads to 06. Hold forward to launch to 04. Later, board the express and try the clock shortcut.
-3. **Volta · Coil gardens**. Hold left in NVLink and release for the last ring. At the garden, run onto the coil to the right. Follow the charge through four rows of flowers. The lower path catches a miss.
+2. **Hopper · Switchyard**. Ride the rail to 02 or take the pads to 06. Hold forward to launch to 04. Later, board the express and try the clock shortcut. Build a bridge or jump the two piers on the left. Follow the rings to catch each fast belt.
+3. **Volta · Coil gardens**. Hold left in NVLink and release for the last ring. At the garden, run onto the coil to the right. Follow the charge through four rows of flowers. The lower path catches a miss. After Ring Runners, jump to either flower, land in the middle and choose again.
 4. **Ampere · Memory channel**. Watch the orange carriers. Step on the pink forge on the right and run at the fist. At the presses, follow each stroke or release a Pop while a row is flush. For a rescue, run over the mint switch on the left of the first row and the right of the second. Each switch locks four plates level and wakes up to three friends.
-5. **Kepler · Glacier run**. Steer through all five walls without jumping. Choose either dock on the first split. Gather through the Collector’s bend or jump across the two left floes.
+5. **Kepler · Glacier run**. Steer through the first five walls without jumping. Choose either dock on the first split. Gather through the Collector’s bend or jump across the two left floes. Near the end, jump across the cracking ice between two long banked turns.
 6. **Rubin · Switchback skyline**. Lean into a motor for speed. From the ridge, stay on the descent to the valley or jump right to the sign, the passing roof and the far sign. Later, cross the three trains.
-7. **Fermi · Bank organ**. Strike the drum to raise the next keys. Follow the bright pulse up the pipes. At the final keyboard, follow the eight notes on foot or vault to the downbeat.
+7. **Fermi · Bank organ**. Strike the drum to raise the next keys. Follow the bright pulse up the pipes. At the keyboard, follow the eight notes on foot or vault to the downbeat. Play five drums on the way to Ring Runners and three on the way out.
 8. **Maxwell · Freight frenzy**. Follow the mint seams between moving water blocks. Dive through three NVLink doors and climb through two. At the cranes, wait for the decks to align, run across all three loads and pass the Collector on its right.
 9. **Pascal · Skyline lift**. Climb twelve pistons in groups of three. At 3, 6 and 9 stand on the inner shoe and jump near the top to skip the next floor. The center gives a normal jump.
 10. **Turing · Pulse cascade**. Run onto the folding spines after the chutes. Gather through the middle while the sides close. Jump at the broken lips. In NVLink, let two rotating openings come to you.

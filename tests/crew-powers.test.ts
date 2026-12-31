@@ -9,30 +9,32 @@ import { briefing } from '../src/briefing.ts'
 import { frames } from './routes.ts'
 import routes from './pilot/routes.json' with { type: 'json' }
 
-test('every course triples the start-to-gate distance and teaches each crew power at least twice', () => {
-  const oldGates = {
-    tesla: 689.05,
-    hopper: 569,
-    volta: 643,
-    ampere: 667.425,
-    kepler: 496,
-    rubin: 802.625,
-    fermi: 602.6,
-    maxwell: 898.2,
-    pascal: 588,
-    turing: 1152.2,
-    blackwell: 748.2,
-    ada: 784.2,
+test('each start-to-gate distance is halved and crew powers vary across the campaign', () => {
+  const previousFinish = {
+    tesla: 2145.05,
+    hopper: 1801,
+    volta: 1987,
+    ampere: 2011.425,
+    kepler: 1616,
+    rubin: 2482.625,
+    fermi: 1834.6,
+    maxwell: 2802.2,
+    pascal: 1820,
+    turing: 3504.2,
+    blackwell: 2316.2,
+    ada: 2464.2,
   }
   const plans = new Set<string>()
+  const powers = new Set<CrewKind>()
   for (const level of levels) {
     const g = new Game(level),
       c = g.course
-    assert.ok(c.finish - g.p.z >= 3 * (oldGates[level] - g.p.z), level)
-    const { sectors, stations } = c.district
-    plans.add(sectors.map((s) => s.kind).join(','))
-    for (const kind of ['bridge', 'runners', 'beam'])
-      assert.ok(stations.filter((s) => s.kind === kind).length >= 2, level + ' ' + kind)
+    assert.ok(Math.abs(2 * (c.finish - g.p.z) - (previousFinish[level] - g.p.z)) < 0.001, level)
+    const { stations } = c.district
+    const kinds = stations.map((s) => s.kind)
+    plans.add(kinds.join(','))
+    assert.equal(new Set(kinds).size, kinds.length, level)
+    for (const kind of kinds) powers.add(kind)
     for (const s of stations) {
       const deck = c.terrain.find((q) => q.id === s.deck)!
       assert.ok(on(s, deck, 0))
@@ -48,7 +50,8 @@ test('every course triples the start-to-gate distance and teaches each crew powe
       }
     }
   }
-  assert.equal(plans.size, levels.length)
+  assert.ok(plans.size >= 7)
+  assert.deepEqual(powers, new Set(['bridge', 'runners', 'beam']))
 })
 
 test('a straight run can cross each bridge with one tap and collect both side lanes at each runner pad', () => {
@@ -78,6 +81,62 @@ test('a straight run can cross each bridge with one tap and collect both side la
   }
 })
 
+test('a centered shot from a standing start reaches every guard in the gallery', () => {
+  for (const level of levels) {
+    const g = new Game(level)
+    const pad = g.course.district.stations.find((s) => s.kind === 'beam')
+    if (!pad) continue
+    g.tick = HZ
+    g.ground = pad.deck
+    g.p = { x: pad.x, y: pad.y, z: pad.z }
+    const pack = g.encounters.foes.list.filter((f) => f.spec.z > pad.z && f.spec.z < pad.end)
+    for (let i = 0; i <= spinTicks + shotTicks; i++) g.step({ gather: true })
+    assert.ok(pack.length && pack.every((foe) => foe.dead), level)
+  }
+})
+
+test('each pier route lets a full crew skip the pad at base speed and full flow', () => {
+  for (const level of levels) {
+    for (const flow of [0, 1]) {
+      const g = new Game(level)
+      const sector = g.course.district.sectors.find((s) => s.kind === 'bridge')
+      if (!sector) continue
+      const piers = g.course.terrain.filter((s) => s.id.startsWith(sector.id + 'Pier'))
+      const start = g.course.terrain.find((s) => s.z === sector.z && g.course.checkpoints.includes(s.id))!
+      g.tick = HZ
+      g.lanes = g.awake = 32
+      g.flow = flow
+      g.v.z = 12.2 + flow * 4.2
+      g.p = { x: start.x, y: start.y, z: start.z }
+      g.land(start)
+      const jumps = [flow ? 33 : 36, 46, 57]
+      const visited = new Set<string>()
+      for (let i = 0; i < 10 * HZ && !g.recoveries && g.ground !== sector.id; i++) {
+        const d = g.p.z - start.z
+        const target = d < 41 ? piers[0] : d < 59 ? piers[1] : start
+        const dx = target.x - g.p.x - (g.v.x * Math.abs(g.v.x)) / 88
+        const jump = d >= jumps[0] && !!g.ground
+        if (jump) jumps.shift()
+        g.step({
+          z: 1,
+          x: Math.abs(dx) < 0.36 ? 0 : Math.sign(dx),
+          gather: d > 28 && d < 65,
+          jump,
+          jumpHeld: true,
+        })
+        visited.add(g.ground)
+        assert.equal(g.crew.tiles.length, 0)
+      }
+      assert.equal(g.ground, sector.id, level)
+      assert.ok(
+        piers.every((pier) => visited.has(pier.id)),
+        level,
+      )
+      assert.equal(g.lanes, 32, level)
+    }
+  }
+})
+
 test('both shoulders of every beam encounter can be run without a shot, stomp or jump', () => {
   for (const level of levels) {
     for (const pad of new Game(level).course.district.stations) {
@@ -97,7 +156,7 @@ test('both shoulders of every beam encounter can be run without a shot, stomp or
 })
 
 function atPad(kind: CrewKind, lanes = 32) {
-  const g = new Game('tesla')
+  const g = new Game(kind === 'bridge' ? 'hopper' : 'tesla')
   const s = g.course.district.stations.find((s) => s.kind === kind)!
   g.tick = HZ
   g.lanes = g.awake = lanes
@@ -115,7 +174,7 @@ test('the bridge waits for Gather, stays under a stopped player and resets at th
   assert.equal(g.crew.tiles.length, 0)
   g.step({ gather: true })
   assert.equal(g.crew.tiles.length, tileCount)
-  assert.equal(new Game('tesla').tops.filter((d) => d.id.startsWith('span')).length, 0)
+  assert.equal(new Game(g.level).tops.filter((d) => d.id.startsWith('span')).length, 0)
   for (let i = 0; i < 3 * HZ && g.p.z < s.z + 19; i++) g.step({ z: 1 })
   for (let i = 0; i < 10 * HZ; i++) g.step()
   assert.match(g.ground, /^span/)
@@ -145,7 +204,7 @@ test('walking away, missing the pad and falling without using it all leave a rou
   assert.equal(g.crew.tiles.length, tileCount)
 })
 
-test('Hopper can finish by jumping both pairs of piers without building either bridge', () => {
+test('Hopper can finish by jumping both piers without building the bridge', () => {
   const g = new Game('hopper')
   const piers = new Set<string>()
   for (const i of frames(routes.rail)) {
@@ -153,7 +212,7 @@ test('Hopper can finish by jumping both pairs of piers without building either b
     if (g.ground.includes('Pier')) piers.add(g.ground)
     assert.equal(g.crew.tiles.length, 0)
   }
-  assert.equal(piers.size, 4)
+  assert.equal(piers.size, 2)
   assert.equal(g.recoveries, 0)
   assert.ok(g.finished)
 })
