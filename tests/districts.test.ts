@@ -65,7 +65,7 @@ test('every Adventure stop has its course machinery inside the socket and below 
 
 test('shop pads clear the highway and remain reachable by flying straight east', async () => {
   const board = await load('cluster/fabric')
-  const bridges = board.children.filter((node) => node.name.startsWith('InfiniBand_'))
+  const bridges = board.children.filter((node) => node.name.startsWith('NVLink_'))
   assert.equal(bridges.length, cities.length)
   const v = new Vector3()
   for (const shop of shops) {

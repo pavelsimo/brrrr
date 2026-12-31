@@ -1,44 +1,37 @@
 import * as T from 'three'
+import { target } from './boss-signals.ts'
+import { powerBadge, powerColors } from './power-badge.ts'
 import { add, batch, black, box, bright, copper, halo, hoop, steel, tau } from './geometry.ts'
 import {
+  aperture,
+  gateFor,
   passage,
   bank,
   center,
   edge,
-  openings,
   packetRadius,
   radius,
-  type Gate,
   type Tunnel,
 } from './tunnel.ts'
+import { linkArchitecture } from './link-architecture.ts'
+import { portPanel } from './link-gates.ts'
 import { conduitMaterial } from './conduit.ts'
 import type { Game } from './sim.ts'
 
 const guide = bright(0x71ffbf, 1.6)
 const electrode = bright(0xff682e, 1.65)
-const amber = bright(0xff9612, 1.8)
-const hot = bright(0xffeb9b, 1.85)
 
-// A bundle of four words in a rotating socket. Once aligned, let the
-// packet close up before its hot core can obscure the pilot's silhouette.
+// Face the same round socket into the tunnel. Keep the four cells upright
+// while the contacts turn, then open the center as the pilot lines up.
 function packetArt(root: T.Group, tube: Tunnel) {
   const socket = add(root, new T.Group())
-  const ring = bright(0xff9f14, 1.5)
-  hoop(socket, black, 1.45, 0.2, 0, false)
-  hoop(socket, ring, 1.45, 0.092, 0, false).position.z = 0.153
-  for (let i = 0; i < 4; i++) {
-    const a = (i * tau) / 4
-    box(socket, hot, 0.3, 0.59, 0.34, Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0.12).rotation.z = a
-  }
-  batch(socket)
-  const data = add(socket, new T.Group())
-  box(data, copper, 1.38, 1.38, 0.45, 0, 0, 0, 0.22)
-  box(data, amber, 1.24, 1.24, 0.49, 0, 0, 0, 0.16)
-  for (const x of [-0.26, 0.26])
-    for (const y of [-0.26, 0.26]) box(data, hot, 0.4, 0.4, 0.16, x, y, 0.25, 0.07)
-  batch(data)
-  const light = halo(socket, 0xff8f09, 6, 0.8, 0, 0, 0.3)
-  const rim = hoop(root, bright(0xffc241, 1.6), 1, 0.021, 0, false)
+  const color = powerColors.packet
+  const dial = add(socket, new T.Group())
+  dial.rotation.x = Math.PI / 2
+  const ring = target(dial, packetRadius, color.ring, true)
+  const data = add(socket, powerBadge('packet'), 0, 0, 0.38)
+  const light = halo(socket, color.glow, 6, 0.8, 0, 0, 0.3)
+  const rim = hoop(root, bright(color.ring, 1.6), 1, 0.021, 0, false)
   // The tracking reticle extends past a chamfered corner. Draw it over
   // the ribs, then let the pilot occlude it as it collapses on pickup.
   rim.material.transparent = true
@@ -47,7 +40,7 @@ function packetArt(root: T.Group, tube: Tunnel) {
   const { entry } = tube
   return (g: Game, t: number) => {
     const run = g.tunnel
-    const wall = run && tube.walls[run.next]
+    const wall = run && gateFor(run)
     socket.visible = rim.visible = false
     if (!wall || !run) return
     const { x, y, z } = wall.packet
@@ -72,11 +65,10 @@ function packetArt(root: T.Group, tube: Tunnel) {
     const lock = 1 - T.MathUtils.smoothstep(offset, packetRadius * 0.6, packetRadius)
     const focus = lock * (1 - T.MathUtils.smoothstep(ahead, 1.5, 9.5))
     socket.position.set(axis.x - entry.x + x, axis.y - root.position.y + y, entry.z - z)
-    socket.rotation.z = t * 1.8
-    data.rotation.z = tau / 8 - socket.rotation.z + 0.11 * Math.sin(t * 7)
-    data.scale.setScalar(Math.max(0.01, 1 - focus))
-    ring.color.setHex(0xffa014).multiplyScalar(1.62 - 1.33 * focus)
-    light.material.opacity = 0.56 * (1 - focus)
+    ring(true, 0, 0, t * 1.35, 0, false, 0, color.ring, 1 - 0.8 * focus)
+    data.rotation.y = 0.24 * Math.sin(t * 3)
+    data.scale.setScalar(Math.max(0.01, 1.24 * (1 - focus)))
+    light.material.opacity = 0.46 * (1 - focus)
     rim.visible = focus > 0
     rim.material.depthTest = false
     rim.material.opacity = T.MathUtils.smoothstep(focus, 0.12, 0.78)
@@ -152,7 +144,7 @@ function flightLine(root: T.Group, tube: Tunnel) {
   const { entry } = tube
   return (g: Game, t: number) => {
     const run = g.tunnel
-    const wall = run && tube.walls[run.next]
+    const wall = run && gateFor(run)
     line.visible = false
     if (!run || !wall || !t) {
       last = -1
@@ -161,9 +153,9 @@ function flightLine(root: T.Group, tube: Tunnel) {
     const origin = center(tube, g.p.z)
     const dx = g.p.x - origin.x,
       dy = g.p.y + 0.8 - origin.y
-    const routing = wall.express && dx * wall.packet.x > 1 && dy * wall.packet.y > 1
-    const packet = routing || run.packet === run.next ? wall.packet : undefined
-    const dir = openings[wall.opening]
+    const routing = dx * wall.packet.x > 1 && dy * wall.packet.y > 1
+    const packet = routing && (wall.express || run.packet === run.next) ? wall.packet : undefined
+    const dir = aperture(wall)
     const length = (packet?.z ?? wall.z) - g.p.z
     if (length < 0.35) return
     line.visible = true
@@ -178,8 +170,8 @@ function flightLine(root: T.Group, tube: Tunnel) {
     thrust = reset ? 0 : thrust + (power - thrust) * (1 - Math.exp(-dt * (power > thrust ? 23 : 9)))
     uniforms.power.value = thrust
     previous.copy(path[wake])
-    const vx = (packet?.x ?? dir.x * bank) - dx,
-      vy = (packet?.y ?? dir.y * bank) - dy
+    const vx = (packet?.x ?? dir.x) - dx,
+      vy = (packet?.y ?? dir.y) - dy
     const lead = T.MathUtils.clamp((Math.abs(vx) - Math.abs(vy)) / bank, -1, 1)
     for (let i = 0; i <= steps; i++) {
       const u = i / steps
@@ -222,11 +214,11 @@ function stream(root: T.Group, tube: Tunnel) {
   const { entry } = tube
   return (g: Game, t: number) => {
     const run = g.tunnel
-    const wall = run && tube.walls[run.next]
+    const wall = run && gateFor(run)
     trail.visible = !!run && !!wall && (run.loaded || run.packet === run.next)
     if (!trail.visible || !run || !wall) return
-    const dir = openings[wall.opening]
-    const target = run.loaded ? { x: dir.x * bank, y: dir.y * bank, z: wall.z } : wall.packet
+    const dir = aperture(wall)
+    const target = run.loaded ? { x: dir.x, y: dir.y, z: wall.z } : wall.packet
     const origin = center(tube, g.p.z)
     const dx = g.p.x - origin.x,
       dy = g.p.y + 0.8 - origin.y
@@ -305,55 +297,30 @@ function transferArt(root: T.Group, tube: Tunnel) {
 
 // Anchor the filaments to both banks of contacts. Smaller branches peel
 // away from each bolt and meet it again. The boundary never moves.
-function gateMaterial(fabric: boolean) {
+function gateMaterial() {
   return new T.ShaderMaterial({
-    defines: fabric ? { FABRIC: 1 } : {},
     uniforms: { time: { value: 0 }, pilot: { value: new T.Vector3() } },
     transparent: true,
     // Use the gate depth for haze, even with distant scenery behind the arcs.
     depthWrite: true,
     vertexShader: `
       varying vec2 coord;
-      varying vec2 plate;
       uniform vec3 pilot;
       varying vec3 relative;
       void main(){
         coord = uv;
-        plate = position.xy;
         relative = (modelMatrix * vec4(position,1.)).xyz - pilot;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
     fragmentShader: `
       varying vec2 coord;
-      varying vec2 plate;
       varying vec3 relative;
       uniform float time;
       float zig(float x, float t) {
         float a = floor(x);
         return mix(sin(a * 2.71 + t), sin((a+1.) * 2.71 + t), fract(x));
       }
-      float strip(float offset, float width, float pixel){
-        return 1.-smoothstep(width-pixel,width+pixel,abs(offset));
-      }
       void main(){
-        #ifdef FABRIC
-        vec2 p=plate;
-        float aa=clamp(.52*max(fwidth(p.x),fwidth(p.y)),.004,.15);
-        vec3 steel=vec3(.055,.092,.144);
-        vec3 warning=vec3(1.55,.114,.012);
-        vec3 light;
-        // A rack of ceramic switch modules with inset status lamps.
-        vec2 tile=vec2(p.x*.97,p.y*1.94);
-        vec2 q=fract(tile)-.5;
-        float seam=min(.47-abs(q.x),.45-abs(q.y));
-        float status=step(.4,fract(floor(tile.x)*.31+floor(tile.y)*.23));
-        float led=strip(q.x+.26,.094,aa)*strip(q.y,.076,aa*2.);
-        float face=smoothstep(-aa,aa,seam);
-        light=steel*(.08+face*(.46+.22*status+.36*q.y));
-        light+=vec3(.22,.36,.51)*strip(seam-.02,.02,aa)*step(0.,q.y);
-        light+=warning*led*(.1+.74*status);
-        gl_FragColor=vec4(light,1.);
-        #else
         float x = coord.x;
         float y = coord.y * 5.;
         float row = floor(y);
@@ -371,7 +338,6 @@ function gateMaterial(fabric: boolean) {
         vec3 light = vec3(.042,.015,.011) + glow*vec3(.74,.076,.006);
         light += vec3(2.6,1.68,.82)*(arc + fork*.44) + vec3(1.3,.15,.013)*rim;
         gl_FragColor = vec4(light, min(1.,.75 + glow + rim));
-        #endif
         // After crossing, clear the pilot's sightline first. Let the
         // edges of the field sweep past instead of cutting the whole view.
         if (relative.z >= 0.) {
@@ -440,67 +406,21 @@ function barrier(field: T.ShaderMaterial, trim: T.Material) {
   return panel
 }
 
-// Cut real holes in the electrical field. The bezel, arrow and collision
-// check all use the same local center and radius, even on a diagonal.
-function switchPanel(wall: Gate, field: T.Material, trim: T.Material, gold: T.Material) {
-  const panel = new T.Group()
-  const face = fieldFace(inset)
-  function port(x: number, y: number, r: number, lamp: T.Material, arrow: T.Material) {
-    const hole = new T.Path()
-    hole.absarc(x, y, r, 0, tau, true)
-    face.holes.push(hole)
-    const angle = Math.atan2(-x, y)
-    hoop(panel, steel, r + 0.24, 0.22, y, false).position.set(x, y, 0.06)
-    hoop(panel, black, r + 0.16, 0.18, y, false).position.set(x, y, 0.14)
-    hoop(panel, lamp, r + 0.08, 0.092, y, false).position.set(x, y, 0.29)
-    for (let i = 0; i < 12; i++) {
-      const a = (i * tau) / 12
-      box(
-        panel,
-        arrow,
-        0.36,
-        0.1,
-        0.12,
-        x - Math.sin(a) * (r + 0.25),
-        y + Math.cos(a) * (r + 0.25),
-        0.34,
-      ).rotation.z = a
-    }
-    for (const sign of [-1, 1]) {
-      const dx = sign * r * 0.26
-      const tx = x + dx * Math.cos(angle),
-        ty = y + dx * Math.sin(angle)
-      box(panel, black, r * 0.68 + 0.18, 0.38, 0.12, tx, ty, 0.16).rotation.z = angle - sign * 0.62
-      box(panel, arrow, r * 0.68, 0.21, 0.1, tx, ty, 0.28).rotation.z = angle - sign * 0.62
-    }
-  }
-  const dir = openings[wall.opening]
-  port(dir.x * bank, dir.y * bank, wall.portRadius, trim, guide)
-  if (wall.express) port(wall.packet.x, wall.packet.y, packetRadius, gold, hot)
-  batch(panel)
-  const geometry = new T.ShapeGeometry(face, 32)
-  // Shape UVs are metres. Keep the lightning at the same spacing as
-  // the five rows on a half gate, including the last two Turing gates.
-  const uv = geometry.attributes.uv
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, uv.getX(i) / (2 * inset) + 0.5, (uv.getY(i) - inset) / (radius + edge))
-  add(panel, new T.Mesh(geometry, field))
-  return panel
-}
-
 export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
   const { entry, walls, end } = tube
-  const fabric = tube.name === 'InfiniBand'
-  const forge = level === 'maxwell'
-  const spiral = level === 'turing'
+  const fabric = tube.kind === 'orbit'
+  const forge = tube.kind === 'freight'
+  const spiral = tube.kind === 'iris'
   const housing = add(root, new T.Group(), entry.x, entry.y + radius, -entry.z)
   const length = end - entry.z
+  const architecture = linkArchitecture(housing, tube)
   const bus = conduitMaterial(tube, level)
   // The casing pass uses this material to identify the lens geometry.
   const lens = bright(0xffffff)
   const shell = add(housing, new T.Group())
   const width = 2 * radius * Math.tan(Math.PI / 8)
   for (let side = 0; side < 8; side++) {
+    if (!spiral && !(forge && side >= 3 && side <= 5)) continue
     const angle = (side * tau) / 8
     function strip(
       material: T.Material,
@@ -527,22 +447,19 @@ export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
       mesh.rotation.z = angle
       return mesh
     }
-    // Volta runs through an open induction cage. Expose the city skyline
-    // between the windings while retaining the outer conductors.
-    const window = level === 'volta' && side !== 4 && side % 2 === 0
-    if (!window) strip(black, width + 0.3, 0.4, length, 0, radius + 0.28, length / 2)
+    strip(black, width + 0.3, 0.4, length, 0, radius + 0.28, length / 2)
     // Insulated external bus bars frame the bends during the flyover.
     for (const sign of [-1, 1]) {
       strip(steel, 0.62, 0.32, length, sign * 1.65, radius + 0.54, length / 2)
       strip(lens, 0.19, 0.1, length, sign * 1.65, radius + 0.74, length / 2)
     }
-    if (!window) strip(bus, width - 0.22, 0.12, length, 0, radius, length / 2)
+    strip(bus, width - 0.22, 0.12, length, 0, radius, length / 2)
     for (let z = 0; z < length; z += 6) {
       const rim = z % 24 === 0
       strip(rim ? copper : black, width + 0.1, 0.45, 0.56, 0, radius - 0.05, z)
       strip(lens, width - 0.22, 0.1, 0.17, 0, radius - 0.29, z)
       if (forge && side % 2) {
-        // Recessed hazard stripes on the four chamfered freight girders.
+        // Recessed hazard stripes on the sides of the coolant channel.
         for (const step of [-1, 0, 1])
           strip(lens, 1.35, 0.08, 0.36, 0, radius - 0.16, z + 3 + step * 1.24).rotateY(
             side % 4 === 1 ? 0.52 : -0.52,
@@ -551,13 +468,6 @@ export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
       if (rim) {
         strip(copper, width + 0.92, 0.63, 1.8, 0, radius + 0.74, z)
         strip(lens, width + 1, 0.2, 0.51, 0, radius + 1.1, z)
-        if (level === 'volta' && z > 0) {
-          // Paired copper windings on either side of the live coil.
-          for (const sign of [-1, 1]) {
-            strip(copper, width, 0.5, 0.35, 0, radius - 0.12, z + sign * 0.86)
-            strip(lens, width - 0.3, 0.1, 0.09, 0, radius - 0.38, z + sign * 0.86)
-          }
-        }
       }
     }
   }
@@ -589,7 +499,7 @@ export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
       )
     }
   }
-  const field = gateMaterial(fabric)
+  const field = gateMaterial()
   const gold = bright(0xff9f14)
   const trim = bright(0x19d8b4)
   const prototype = walls.every((w) => w.portRadius) ? undefined : barrier(field, trim)
@@ -599,12 +509,14 @@ export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
   const animateTransfer = transferArt(housing, tube)
   const panels = walls.map((wall) => {
     const axis = center(tube, wall.z)
-    const panel = wall.portRadius ? switchPanel(wall, field, trim, gold) : prototype!.clone()
+    const panel = wall.portRadius ? new T.Group() : prototype!.clone()
+    const animate = wall.portRadius ? portPanel(panel, wall, trim, gold) : undefined
     if (!wall.portRadius) {
-      const { x, y } = openings[wall.opening]
+      const { x, y } = aperture(wall)
       panel.rotation.z = Math.atan2(-x, y)
     }
-    return add(housing, panel, axis.x - entry.x, axis.y - housing.position.y, entry.z - wall.z)
+    add(housing, panel, axis.x - entry.x, axis.y - housing.position.y, entry.z - wall.z)
+    return { panel, animate }
   })
   function update(g: Game, t: number) {
     field.uniforms.time.value = t
@@ -615,7 +527,8 @@ export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
     bus.uniforms.burst.value = t && run ? run.boost : 0
     bus.uniforms.pilot.value = g.p.z - entry.z
     bus.uniforms.formation.value.set(g.p.x - entry.x, g.p.y + 0.8 - housing.position.y, entry.z - g.p.z)
-    const wall = run && walls[run.next]
+    const wall = run && gateFor(run)
+    architecture?.(g.p.z - entry.z, t)
     animatePacket?.(g, t)
     animateLine(g, t)
     animateStream?.(g, t)
@@ -624,12 +537,17 @@ export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
     gold.color.setHex(0xff9f14).multiplyScalar(port === 'gold' ? 2.8 : 1)
     const ready = port === 'mint'
     trim.color.setHex(ready ? 0x65ffbf : 0x19d8b4).multiplyScalar(ready ? 1.75 : 1)
-    panels.forEach((p, i) => {
+    panels.forEach(({ panel, animate }, i) => {
       const distance = walls[i].z - g.p.z
-      const passed = !!t && !!run && i === run.next - 1 && distance > -4
-      p.visible = passed || (distance > 0 && distance < 48 && i === (run?.next ?? 0))
-      if (p.visible)
-        for (const part of p.children)
+      const next = run?.next ?? 0
+      const passed = !!t && !!run && i === next - 1 && distance > -4 && !walls[i].portRadius
+      const ahead = forge ? 2 : spiral ? 1 : 0
+      panel.visible =
+        passed || (distance > 0 && distance < (forge ? 101 : 65) && i >= next && i <= next + ahead)
+      if (!panel.visible) return
+      animate?.(g.p.z, t, i === next && wall ? wall : walls[i])
+      if (!walls[i].portRadius)
+        for (const part of panel.children)
           part.visible = !passed || (part instanceof T.Mesh && part.material === field)
     })
   }

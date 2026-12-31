@@ -226,7 +226,7 @@ export function clusterMap(
     highlight()
     const id = levels[selected]
     const locked = !dock.shop && !storage.canPlay(id)
-    const name = dock.shop ? 'Crystal shop' : number(selected) + ' · ' + courses[id].name
+    const name = dock.shop ? 'Warp shop' : number(selected) + ' · ' + courses[id].name
     const bearing = Math.round((Math.atan2(dock.z - p.z, dock.x - p.x) * 4) / Math.PI)
     const direction = '→↘↓↙←↖↑↗'[(bearing + 8) % 8]
     panel.style.setProperty('--chip', dock.shop ? '#ffcd52' : districtAccent(id))
@@ -240,7 +240,7 @@ export function clusterMap(
       locked
         ? 'Clear ' + courses[levels[selected - 1]].name + ' to unlock'
         : dock.shop
-          ? 'Trade crystals for upgrades and looks'
+          ? 'Trade credits for upgrades and looks'
           : inRun
             ? 'Starting a course ends this run.'
             : courses[id].title,
@@ -316,7 +316,7 @@ export function clusterMap(
         's · ' +
         (storage.scores[id] ?? 0).toLocaleString() +
         ' TFLOPS'
-    crossing.textContent = (Math.abs(i - from) > 1 ? 'Flying to ' : 'InfiniBand  /  ') + course.name
+    crossing.textContent = (Math.abs(i - from) > 1 ? 'Flying to ' : 'NVLink  /  ') + course.name
     tag.classList.toggle('locked', locked)
     deploy.hidden = deploy.disabled = locked
     const action = i < storage.adventureClears ? 'Replay' : 'Play'

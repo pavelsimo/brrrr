@@ -5,7 +5,7 @@ import type { Level } from '../src/levels.ts'
 import * as routes from './routes.ts'
 
 // Play from spawn. Follow the reference controls up to a turnoff so
-// patrols, moving decks and expiring powers keep their real timing.
+// patrols, moving decks and speed strips keep their real timing.
 function branch(level: Level, turn: number | readonly [string, number, number], inputs: string) {
   const g = new Game(level)
   const script = routes[level === 'hopper' ? 'rail' : level]
@@ -34,24 +34,23 @@ function branch(level: Level, turn: number | readonly [string, number, number], 
   return { g, events, contacts }
 }
 
-test('Hopper runs the right bend and spends the clone on the lock', () => {
-  const { g, events } = branch('hopper', 1265, '55 wd,80 w,73 wd,76 w,99 wa,50 w')
+test('Hopper runs the right bend to sync without jumping', () => {
+  const { g, events } = branch('hopper', 1265, '55 wd,80 w,73 wdg,39 wg,75 wag,30 wa,42 w')
   assert.equal(g.ground, 'sync')
   assert.equal(g.lanes, 32)
   assert.ok(!events.includes('jump'))
   assert.deepEqual(
-    events.filter((e) => ['cache', 'clone', 'unlock'].includes(e)),
-    ['cache', 'clone', 'unlock'],
+    events.filter((e) => ['cache', 'warpPop'].includes(e)),
+    ['cache', 'warpPop'],
   )
-  assert.ok(!g.clone)
 })
 
-test('Volta runs the gardens and breaks through to the upper coil', () => {
-  const { g, events } = branch('volta', 1368, '139 wa,30 w,32 wa,130 w,65 wd,36 wdj,60 w')
+test('Volta runs the gardens to the upper coil', () => {
+  const { g, events } = branch('volta', 1368, '139 wa,30 w,32 wag,110 wg,55 wd,36 wdj,60 w')
   assert.equal(g.dock, '12')
   assert.equal(g.ground, 'sync')
   assert.equal(g.lanes, 32)
-  assert.ok(events.includes('mega') && events.includes('unlock'))
+  assert.ok(events.includes('warpPop'))
   assert.equal(events.filter((e) => e === 'jump').length, 1)
 })
 
@@ -59,7 +58,7 @@ test('Ampere chains three Warp Boosts down the low road and rejoins the bridge',
   const { g, events } = branch(
     'ampere',
     0,
-    '64 w,70 wa,40 waj,48 wgb,70 w,15 wa,18 w,20 wa,103 w,26 wd,39 w,29 wd,112 w,28 wdj,40 wg',
+    '64 w,70 wa,40 waj,48 wgb,70 w,15 wa,27 w,20 wa,106 w,23 wd,52 w,26 wd,83 w,28 wdj,55 wg',
   )
   assert.equal(g.dock, '21')
   assert.equal(g.ground, 'bridge2')
@@ -68,21 +67,30 @@ test('Ampere chains three Warp Boosts down the low road and rejoins the bridge',
   assert.equal(events.filter((e) => e === 'jump').length, 2)
 })
 
-test('Blackwell can gather past the Collector and ram both locks on the stairs', () => {
-  const { g, events } = branch(
-    'blackwell',
-    ['bus', 891, 1.1],
-    '42 wag,98 wa,15 w,39 wa,90 w,69 wd,79 w,65 wdj,26 w',
-  )
+test('Blackwell can gather past the Collector and chain two Pops on the stairs', () => {
+  const { g, events } = branch('blackwell', ['bus', 891, 1.1], '140 wag,15 w,36 wag,86 wg,30 wd,83 wdj,19 wg')
   assert.equal(g.ground, 'merge')
-  assert.equal(events.filter((e) => e === 'unlock').length, 2)
+  assert.equal(events.filter((e) => e === 'warpPop').length, 2)
   assert.equal(events.filter((e) => e === 'jump').length, 1)
 })
 
-test('Kepler can bank left for Thread Block and drive through a crossing and a shutter', () => {
-  const { g, events } = branch('kepler', 426, '32 wa,112 wd,19 w,35 wd,33 w')
-  assert.equal(g.ground, 'slide2')
-  assert.ok(events.includes('mega') && events.includes('smash') && events.includes('shield'))
+test('Kepler can carve all five ice bends without jumping or losing a thread', () => {
+  const { g, events, contacts } = branch(
+    'kepler',
+    0,
+    '108 w,12 wa,12 w,24 wa,12 w,36 wa,12 w,12 wg,12 wag,36 wg,12 wdg,24 wg,12 wdg,24 wg,' +
+      '12 wd,12 w,12 wd,12 w,12 wd,24 w,12 wd,36 w,24 wd,12 w,36 wd,12 w,24 wd,12 wdg,120 wg,' +
+      '72 w,24 wa,12 w,144 wa,12 wag,84 wg,48 w,12 wb,132 wdb,12 wb,108 wab,48 wag,108 wg,' +
+      '72 w,12 wa,12 w,12 wa,48 w,120 wd,23 wa',
+  )
+  assert.equal(g.ground, 'dispatch')
+  assert.equal(g.dock, '41')
+  assert.equal(g.lanes, 32)
+  assert.ok(!events.includes('jump'))
+  assert.deepEqual(
+    [...contacts].filter((s) => s.startsWith('slide')),
+    ['slide1', 'slide2', 'slide3', 'slide4', 'slide5'],
+  )
 })
 
 test('Maxwell can cross aligned ferries without jumping', () => {
@@ -152,20 +160,20 @@ test('Turing can take either outside rim instead of jumping to a pulse', () => {
   }
 })
 
-test('Both Rubin rooftops open the lock, but only the west dock keeps armour for the sweeper', () => {
+test('Both Rubin rooftops reach the valley rail with no armor', () => {
   for (const [dock, inputs] of [
     ['81', '80 waj,104 w,80 wdj,157 w'],
-    ['82', '80 wdj,108 w,80 waj,157 w'],
+    ['82', '80 wdjg,108 wg,80 wajg,157 wg'],
   ] as const) {
     const { g, events } = branch('rubin', 626, inputs)
     assert.equal(g.dock, dock)
-    assert.ok(events.includes('unlock'))
-    assert.equal(g.armored, dock === '81')
+    assert.ok(!events.includes('snatch'))
+    assert.ok(!g.armored)
     assert.equal(g.link?.to.id, 'valley')
   }
 })
 
-test('Maxwell can leave the fourth ferry early and catch Thread Block above the last crossing', () => {
+test('Maxwell can blast the Collector and take the spring from the fourth ferry to NVLink', () => {
   const { g, events, contacts } = branch(
     'maxwell',
     0,
@@ -173,12 +181,13 @@ test('Maxwell can leave the fourth ferry early and catch Thread Block above the 
   )
   assert.ok(g.tunnel)
   assert.ok(contacts.has('ferry3') && !contacts.has('ferry4'))
-  // The east dock clears the first two patrols. Ride the fourth ferry
-  // onto the spring, then pick up Thread Block to double the exit ring.
+  // Charge on the first ferry and release as the second crosses it.
+  // Ride the fourth ferry onto the spring, missing the fifth entirely.
   assert.deepEqual(
-    events.filter((e) => ['salvo', 'smash', 'zap', 'spring', 'mega'].includes(e)),
-    ['salvo', 'smash', 'smash', 'zap', 'spring', 'mega'],
+    events.filter((e) => ['smash', 'warpPop', 'spring', 'tunnel'].includes(e)),
+    ['smash', 'warpPop', 'spring', 'tunnel'],
   )
+  assert.equal(g.dock, '52')
+  assert.equal(g.lanes, 28)
   assert.equal(events.filter((e) => e === 'jump').length, 4)
-  assert.equal(g.lanes, 32)
 })

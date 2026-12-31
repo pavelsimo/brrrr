@@ -2,7 +2,7 @@ import type { Surface } from './course.ts'
 import type { Level } from './levels.ts'
 
 // A roof has a machine family and one of three access covers. Keep the
-// moving and disappearing tiles, launchers and shield pickups solid.
+// moving and disappearing tiles, launchers and boost strips solid.
 const copper = 1,
   coolant = 2,
   signal = 3

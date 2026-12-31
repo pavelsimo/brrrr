@@ -12,52 +12,61 @@ export function display(code: string, keys: Settings['keys']) {
 
 function gameTips(game: Game) {
   const { course } = game
-  const flight =
-    course.tunnel?.name === 'InfiniBand'
-      ? 'Steer through either InfiniBand port. Mint is wide. Hold two directions for a gold speed boost. Two gold ports fill shared memory.'
-      : 'In NVLink, aim for mint. Hold both directions for diagonal gates. For a boost, fly diagonally into gold, then tap Jump (Boost on touchscreens) before the gate. Two peer copies fill shared memory.'
+  const flight = {
+    helix: 'Hold left along the rising copper coil. Release to fly through the center of the last ring.',
+    freight: 'Dive under the freight. Hold down through three doors and up through the last two.',
+    iris: 'Aim for mint. Steer down, release for two gates, then climb. Finish down-right, then up-left.',
+    orbit:
+      'Hold one direction for mint or two for gold. Gold bends your next approach. Look for the new mint port. Two gold ports fill shared memory.',
+  }
   const tips = [
     ...course.tips,
     'Warp Shuffle once per jump. Stay spread, steer sideways, hold Brake and tap Jump. On touch, steer lightly to brake.',
     'Hold Gather until the ring turns gold. Release to blast nearby bots and boost your speed!',
     'Gather for five seconds and one thread slips away every second. Spread to cool down and rescue them.',
-    'Collect crystals inside the gold rings. Open the shop to upgrade your magnet or dress up your crew.',
-    'Each gold ring wakes four threads. Earn TFLOPS from speed, full warp, Clean Chains and Warp Pops.',
+    'Gold rings wake four threads and bank shop credits. At 32 threads, rings keep your speed up.',
     'Stomp bots for a bounce. A side hit blows them up and costs up to four threads. Gather to dodge purple Collectors.',
-    'Collect a gold shield or gather on amber lanes to protect four threads on narrow landings.',
+    'Gather at SM docks or on amber lanes to protect four threads on narrow landings.',
     'The grid clock stops when everyone finishes. Take a different dock from 08 to avoid the recharge delay.',
     'Click 08’s route at the starting line to switch between saved routes.',
   ]
-  tips.splice(
-    game.glide || game.glideHint ? 0 : 2,
-    0,
-    'Jump while gathered on a wing pad. Spread for gold and gather for mint. Jump again to roll through the drones.',
-  )
-  if (course.powers.length)
+  if (game.paths.length)
     tips.splice(
-      game.encounters.effect ? 0 : 2,
+      game.glide || game.glideHint ? 0 : 2,
       0,
-      'One power at a time. Green arrows boost speed. A purple shield blocks hits. Breaking a lock spends the shield.',
-      'The pink Thread Block turns you into a giant and doubles ring rewards. The yellow Kernel Strike automatically fires at bots.',
+      'Jump while gathered on a wing pad. Spread for gold and gather for mint. Jump again to roll through the drones.',
     )
-  if (course.tunnel) tips.splice(game.tunnel ? 0 : 1, 0, flight)
+  if (Object.values(game.encounters.strips).some((strip) => strip.kind === 'cache'))
+    tips.push('Step on the round pad under a green bolt for a Warp Boost.')
+  if (game.level === 'ampere')
+    tips.push('Step on the pink forge to form a Thread Block and ram through obstacles.')
+  if (course.tunnel) {
+    const index = game.tunnel ? 0 : 1
+    tips.splice(index, 0, 'NVLink · ' + flight[course.tunnel.kind])
+    if (course.tunnel.kind !== 'orbit')
+      tips.splice(
+        index + 1,
+        0,
+        'For a boost, fly diagonally into gold, then tap Jump (Boost on touchscreens) before the gate. Two peer copies fill shared memory.',
+      )
+  }
   if (course.beams?.length)
     tips.push(
       'Jump red beams or cross when the posts glow green. Amber means the beam is about to switch on.',
     )
-  if (course.locks.length)
-    tips.push('Stomp either yellow robot to break a Mutex. Jump over hot red vents to avoid slowing down.')
+  if (course.heat.length) tips.push('Jump over hot red vents to avoid slowing down.')
   tips.splice(
     game.boss.active ? 0 : tips.length,
     0,
     game.boss.spec.tip,
     'Tap Gather when the red circle turns amber to parry a volley. Your guard absorbs the next hit. Spread before the next parry.',
   )
-  tips.splice(
-    game.branch ? 0 : tips.length,
-    0,
-    'Gather to fit the narrow mint track. On purple, steer up the walls of the Overclock halfpipe. Ride the gold strips for speed and jump to cut across a bend.',
-  )
+  if (game.halfpipe.enabled)
+    tips.splice(
+      game.branch ? 0 : tips.length,
+      0,
+      'Gather to fit the narrow mint track. On purple, steer up the walls of the Overclock halfpipe. Ride the gold strips for speed and jump to cut across a bend.',
+    )
   if (game.hopper)
     tips.splice(
       game.split ? 0 : 3,

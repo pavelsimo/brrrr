@@ -133,8 +133,8 @@
         </button>
       </div>
       <div class="actions">
-        <button id="wallet" class="panel" aria-label="Crystal shop" title="Crystal shop">
-          <img src="./shop/Azure.png" alt="" /><span data-balance></span><b id="payout" hidden></b>
+        <button id="wallet" class="panel" aria-label="Warp shop" title="Warp shop">
+          <img src="./shop/ring.svg" alt="" /><span data-balance></span><b id="payout" hidden></b>
         </button>
         <div class="panel clock">
           <span class="pace">
@@ -151,18 +151,25 @@
         </button>
       </div>
     </header>
-    <aside id="comms" aria-label="Teammate">
-      <div id="tracker" class="panel">
-        <div class="gridtitle"><strong>GRID</strong><span id="gridBest">2 BLOCKS</span></div>
-        <div class="track"><b id="lead">07</b><span id="playerStatus"></span></div>
-        <div class="meter"><i id="playerProgress"></i></div>
-        <div class="track"><b id="partner"></b><span id="status"></span></div>
-        <div class="meter"><i id="progress"></i></div>
-        <div id="reserve" hidden>
-          <div class="track"><b id="third"></b><span id="thirdStatus"></span></div>
-          <div class="meter"><i id="thirdProgress"></i></div>
+    <aside id="comms" aria-label="Grid standings">
+      <div id="tracker" hidden>
+        <div class="track" id="lead">
+          <b>07</b><span class="dock" id="playerDock">You</span>
+          <span class="rail"><i id="playerProgress"></i></span>
+          <span class="tally" id="playerStatus"></span>
+          <span id="gridBest"></span>
         </div>
-        <button id="plan" hidden></button>
+        <div class="track" id="partner">
+          <b>08</b><span class="dock" id="partnerDock"></span>
+          <span class="rail"><i id="progress"></i></span>
+          <span class="tally" id="status"></span>
+          <button id="plan" hidden></button>
+        </div>
+        <div class="track" id="reserve" hidden>
+          <b>09</b><span class="dock" id="third"></span>
+          <span class="rail"><i id="thirdProgress"></i></span>
+          <span class="tally" id="thirdStatus"></span>
+        </div>
       </div>
     </aside>
     <div id="split" hidden></div>
@@ -365,7 +372,7 @@
               <button id="titleSettings" class="tutorialButton">
                 <svg><use href="#gear" /></svg>Settings
               </button>
-              <button id="titleShop" class="tutorialButton"><img src="./shop/Azure.png" alt="" />Shop</button>
+              <button id="titleShop" class="tutorialButton"><img src="./shop/ring.svg" alt="" />Shop</button>
               <div class="titlePair">
                 <button id="watchIntro" class="tutorialButton">
                   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -440,7 +447,7 @@
         </div>
         <div id="pauseExtras">
           <button id="pauseShop">
-            <img src="./shop/Azure.png" alt="" />Shop <span data-balance></span> crystals
+            <img src="./shop/ring.svg" alt="" />Shop <span data-balance></span> credits
           </button>
           <div id="tips" role="group" aria-label="Game tips">
             <div class="tipBar">
@@ -558,7 +565,7 @@
               <svg><use href="#tiles" /></svg><span>Courses</span>
             </button>
             <button id="resultShop">
-              <img src="./shop/Azure.png" alt="" />Shop <span id="runGems"></span>
+              <img src="./shop/ring.svg" alt="" />Shop <span id="runCredits"></span>
             </button>
             <button id="showDetails" aria-expanded="false" aria-controls="runDetails">
               <svg><use href="#chart" /></svg><span>Run details</span>
@@ -570,41 +577,91 @@
     <dialog id="shop" class="screen" aria-labelledby="shopTitle">
       <div class="shopBody">
         <div class="shopBar">
-          <h1 id="shopTitle">Crystal <em>Shop</em></h1>
-          <div class="funds"><img src="./shop/Azure.png" alt="Crystals" /><span data-balance></span></div>
-          <button id="closeShop" aria-label="Close shop" title="Close (Esc)" autofocus>
+          <svg class="shopChip" viewBox="0 0 52 52" aria-hidden="true">
+            <path
+              d="M16 3v6m10-6v6m10-6v6m-20 34v6m10-6v6m10-6v6M3 16h6m-6 10h6m-6 10h6m34-20h6m-6 10h6m-6 10h6"
+            />
+            <path d="M9 10h29l5 5v27H9z" />
+            <path
+              stroke="none"
+              fill="currentColor"
+              d="M15 33l6-14h5l-6 14zm7 0 6-14h5l-6 14zm7 0 6-14h4l-6 14z"
+            />
+          </svg>
+          <h1 id="shopTitle">Warp <em>Shop</em></h1>
+          <div class="shopBus" aria-hidden="true"></div>
+          <div class="funds"><img src="./shop/ring.svg" alt="Credits" /><span data-balance></span></div>
+          <button id="closeShop" aria-label="Close shop" title="Close (Esc)">
             <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
           </button>
         </div>
         <div class="shopGrid">
           <div class="showroom">
-            <div class="showcase">
-              <div class="scanner" aria-hidden="true"></div>
-              <canvas id="crew" width="600" height="420" aria-label="Outfit preview for 07 and 08"></canvas>
+            <div class="shopStage">
+              <div class="turntable">
+                <div id="trailPreview" aria-hidden="true"></div>
+                <canvas id="crew" width="600" height="420" aria-label="Outfit preview"></canvas>
+                <button id="turnLeft" aria-label="Rotate left" title="Rotate left">
+                  <svg viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-2" /></svg>
+                </button>
+                <button id="turnRight" aria-label="Rotate right" title="Rotate right">
+                  <svg viewBox="0 0 24 24"><path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12h2" /></svg>
+                </button>
+              </div>
             </div>
-            <div id="gemKey" aria-label="Crystal values"></div>
-            <p>Collect crystals inside gold rings.</p>
+            <div id="crewTabs" role="group" aria-label="Change outfit for">
+              <button id="you">
+                <svg viewBox="0 0 24 24">
+                  <rect x="3" y="6" width="18" height="14" rx="5" />
+                  <path d="M9 12v2m6-2v2m-3-8V3" />
+                </svg>
+                You · 07
+              </button>
+              <button id="friends">
+                <svg viewBox="0 0 24 24">
+                  <rect x="2" y="8" width="14" height="12" rx="4" />
+                  <path d="M6.5 13v2m5-2v2M10 5h8q4 0 4 4v5q0 3-3 3" />
+                </svg>
+                Friends
+              </button>
+            </div>
+            <div id="ringReward" hidden></div>
           </div>
           <div class="shopItems">
-            <div id="crewTabs" role="group" aria-label="Change outfit for">
-              <button id="you">You · 07</button>
-              <button id="friends">Friends</button>
+            <div id="shopTabs" role="group" aria-label="Shop categories">
+              <button id="outfitTab" aria-controls="looks" autofocus>
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6l-5 2H8zM21 12H9q-2 0-2 2t2 2h12" />
+                </svg>
+                Outfits
+              </button>
+              <button id="trailTab" aria-controls="trails">
+                <svg viewBox="0 0 24 24"><path d="M2 19Q3 6 21 5M6 20Q7 11 21 10M11 20Q12 16 21 15" /></svg>
+                Trails
+              </button>
+              <button id="upgradeTab" aria-controls="upgrades">
+                <svg viewBox="0 0 24 24">
+                  <rect x="5" y="5" width="14" height="14" rx="2" />
+                  <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 13l3-3 3 3" />
+                </svg>
+                Upgrades
+              </button>
             </div>
-            <div id="looks" role="group" aria-label="Outfits"></div>
+            <div id="looks" class="products" role="group" aria-label="Outfits"></div>
+            <div id="trails" class="products" role="group" aria-label="Exhaust trails" hidden></div>
+            <div id="upgrades" hidden></div>
             <div class="outfitAction">
               <div><strong id="lookName"></strong><small id="lookNote"></small></div>
-              <button id="equip" class="launch"></button>
+              <button id="equip"></button>
             </div>
-            <h2>Upgrades</h2>
-            <div id="upgrades"></div>
-            <p id="shopNotice" role="status"></p>
           </div>
         </div>
+        <div id="shopNotice" role="status"></div>
       </div>
     </dialog>
     <dialog id="courses" class="screen" aria-labelledby="pickerTitle">
       <div id="cluster" tabindex="-1" hidden>
-        <div id="fabric" role="group" aria-label="InfiniBand route">
+        <div id="fabric" role="group" aria-label="NVLink route">
           <canvas id="skyline" aria-hidden="true"></canvas>
           <div id="mapLoading" role="status"><span class="loading">Flying to the cluster</span></div>
         </div>

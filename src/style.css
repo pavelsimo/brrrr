@@ -364,33 +364,12 @@ kbd {
   z-index: 2;
   pointer-events: none;
 }
-#tracker {
-  display: block;
-  width: 174px;
-  height: auto;
-  padding: 8px 13px;
-  font-size: 13px;
-  border-radius: 10px;
-}
-#tracker > div:first-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-#tracker b {
-  color: #65eeff;
-}
 .meter {
   height: 4px;
   margin-top: 6px;
   border-radius: 4px;
   background: #a4e2ff33;
   overflow: hidden;
-}
-#progress {
-  display: block;
-  background: #65eeff;
-  height: 100%;
 }
 #effect {
   left: auto;
@@ -417,72 +396,146 @@ kbd {
     padding: 0;
     font-size: 18px;
   }
-  #tracker {
-    width: 133px;
-    font-size: 11px;
-  }
 }
+
+/* Share the scale even when a finish time replaces one runner's count. */
 #tracker {
-  width: 190px;
-  padding: 10px 14px;
-}
-.gridtitle {
-  font: 700 16px/1 var(--display);
-  letter-spacing: 0.08em;
-}
-.gridtitle span {
-  font: 600 10px 'Space Grotesk';
-  color: #adc3da;
-  letter-spacing: 0.08em;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 4px 0.45em;
+  width: clamp(150px, 15vw, 188px);
+  max-width: 100%;
+  font: 700 clamp(14px, 1.25vw, 16px)/1 var(--display);
+  white-space: nowrap;
 }
 .track {
+  --runner: #65eeff;
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding-right: 0.38em;
+  text-shadow: 0 1px 3px #010619;
+}
+#lead {
+  --runner: var(--orange);
+}
+#reserve {
+  --runner: #b0ff52;
+}
+.track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #041025eb, #041025cf 80%, #041025b0);
+  box-shadow: 0 2px 4px #01061955;
+  transform: skew(-9deg);
+}
+.track b {
+  width: 1.65em;
+  text-align: center;
+  background: var(--runner);
+  color: #06112a;
+  font: 900 italic 1.1em/1.1 var(--display);
+  text-shadow: none;
+  transform: skew(-9deg);
+}
+.track .dock {
+  text-transform: uppercase;
+  font-size: 0.9em;
+}
+.track .rail {
+  height: 4px;
+  background: #abcaff57;
+  transform: skew(-14deg);
+}
+.rail i {
+  display: block;
+  position: relative;
+  height: 100%;
+  background: var(--runner);
+}
+.rail i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 9px;
+  background: var(--runner);
+  box-shadow: 0 0 5px var(--runner);
+}
+.tally,
+#gridBest {
+  justify-self: end;
+  font-size: 0.9em;
+}
+.tally.count {
+  display: grid;
+  grid-template-columns: 0.62em 1em;
+  gap: 0.22em;
+  text-align: center;
+  align-items: center;
+  font: italic 900 1.1em/1 var(--display);
+}
+.tally.count::before {
+  content: '';
+  aspect-ratio: 1;
+  background: var(--runner);
+  transform: skew(-9deg);
+  --cells: black 0 calc(100% / 3 - 1px), transparent 0 calc(100% / 3);
+  mask: repeating-linear-gradient(90deg, var(--cells)), repeating-linear-gradient(var(--cells));
+  mask-composite: intersect;
+}
+#gridBest,
+body:not(.running) .tally {
+  grid-column: 3 / -1;
+}
+.running #gridBest,
+body:not(.running) .track .rail,
+body:not(.running) #playerStatus,
+#partner:has(#plan:not([hidden])) :is(.dock, .tally) {
+  display: none;
+}
+#plan {
+  grid-column: 2 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  margin-top: 8px;
-}
-#tracker #lead {
-  color: var(--orange);
-}
-#playerProgress {
-  display: block;
-  height: 100%;
-  background: var(--orange);
-}
-#plan {
-  display: block;
-  width: 100%;
+  background: none;
+  padding: 0;
+  border: 0;
   pointer-events: auto;
   font: inherit;
-  font-size: 12px;
-  padding: 6px;
-  margin-top: 10px;
-  background: #1a435c;
-  border-color: #42f1ff66;
-  color: #85f8ff;
-  border-radius: 6px;
 }
 #plan:disabled {
   cursor: default;
+  color: inherit;
+  filter: none;
 }
-@media (max-width: 760px) {
-  #tracker {
-    width: 144px;
-    padding: 8px;
+#plan:enabled::after {
+  content: '⇄';
+  color: var(--runner);
+}
+#plan:enabled {
+  min-height: 28px;
+}
+#plan:enabled::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+#partner:has(#plan:enabled:not([hidden]))::before {
+  background: #081c37;
+  border: 1px solid var(--runner);
+}
+@media (pointer: coarse) {
+  #plan:enabled {
+    min-height: 44px;
   }
-  .track,
-  #plan {
-    font-size: 10px;
-  }
-}
-#tracker #third {
-  color: #b0ff52;
-}
-#thirdProgress {
-  display: block;
-  height: 100%;
-  background: #b0ff52;
 }
 #result.entering,
 #result.entering::backdrop {
@@ -1048,17 +1101,21 @@ body:has(#boss:not([hidden])) .location {
   --slot: 0;
   --power: #c9ff36;
 }
-#effect [data-power='clone'] {
-  --slot: 1;
-  --power: #cea6ff;
-}
 #effect [data-power='mega'] {
-  --slot: 2;
+  --slot: 0.25;
   --power: #ff93eb;
 }
-#effect [data-power='salvo'] {
-  --slot: 3;
-  --power: #ffed58;
+#effect [data-power='bridge'] {
+  --slot: 0.5;
+  --power: #48ffdb;
+}
+#effect [data-power='runners'] {
+  --slot: 0.75;
+  --power: #ff9a54;
+}
+#effect [data-power='beam'] {
+  --slot: 1;
+  --power: #ffe863;
 }
 #effect > div::before {
   content: '';
@@ -1066,7 +1123,7 @@ body:has(#boss:not([hidden])) .location {
   width: 1.45em;
   height: 1.45em;
   background: var(--power);
-  mask: url('./powers.svg') calc(100% * var(--slot) / 3) center / 400% 100% no-repeat;
+  mask: url('./powers.svg') calc(100% * var(--slot)) center / 500% 100% no-repeat;
 }
 @media (max-width: 650px) {
   #effect > div {

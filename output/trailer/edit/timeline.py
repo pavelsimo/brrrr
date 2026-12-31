@@ -5,8 +5,8 @@ gold = "#ffbd42"
 mint = "#56fff0"
 rose = "#ff87cb"
 ice = "#82deff"
-# First 60 fps pictures at or after the 120 Hz pickup ticks in the Rubin tape.
-wake_frames = [(tick - 204 + 1) // 2 for tick in (235, 291, 324, 401, 457, 490, 521)]
+# Locked to the seven pickup sounds in the continuous mix (part 05).
+wake_frames = [16, 44, 60, 99, 127, 143, 159]
 # Frame offsets use the 60 fps delivery clock, including the 24 fps film.
 parts = [
     ("01-rush-hour", [("blackout", 0, 1500)], []),
@@ -26,7 +26,7 @@ parts = [
     ("07-ada-rail", [("bank", 0, 189)], []),
     (
         "08-thread-the-needle",
-        [("volt", 46, 235)],
+        [("coolant", 0, 118), ("volt", 8, 117)],
         [],
     ),
     (
@@ -37,48 +37,42 @@ parts = [
                 0,
                 108,
                 "top",
-                "SYNCTHREADS BARRIER",
-                "No escape until they fall",
-                rose,
+                "SYNC BARRIER",
+                "Clear the ambush",
+                mint,
             )
         ],
     ),
     (
         "10-warp-pop",
-        # Continuous Blackwell run. Only ticks 6647–6704 play at half speed.
-        [
-            ("guards", 108, 45),
-            ("clash", 0, 38, 2),
-            ("clash", 76, 58),
-            ("clash", 134, 41, 2),
-        ],
+        # Continuous Blackwell run. Change camera at frame 45 and hit at 91.
+        [("guards", 108, 45), ("clash", 0, 137)],
         [(0, 89, "bottom", "WARP POP", "Unleash all 32 threads", gold)],
     ),
     (
         "11-warp-split",
-        [("rise", 2, 233)],
+        [("rise", 0, 233)],
         [(1, 163, "bottom", "WARP SPLIT", "Steer both halves at once", mint)],
     ),
     (
         "12-overclock",
-        [("blast", 9, 150)],
+        [("blast", 0, 150)],
         [(0, 116, "top", "OVERCLOCK", "", gold)],
     ),
-    ("13-backflip", [("close", 0, 144)], []),
-    ("14-rail-jump", [("rubin", 25, 96, 2)], []),
-    ("15-glider", [("arc", 28, 154, 2)], []),
-    ("16-firehawk", [("get2fire", 0, 104), ("arcfire", 1, 198)], []),
-    # Cut on the first gauntlet's recoil. Keep each tick of Deadlock's
-    # dive and the eye stomp for a half-speed replay on the 60 fps timeline.
+    ("13-backflip", [("blast", 150, 144)], []),
+    ("14-takeoff", [("arc", 0, 96)], []),
+    # Carry the roll all the way to the Firehawk downbeat at 97.900s.
+    ("15-glider", [("arc", 96, 154)], []),
+    ("16-firehawk", [("get2fire", 0, 104), ("arcfire", 0, 198)], []),
     (
-        "17-surge",
-        [("surge", 0, 95, 2), ("surge", 190, 32)],
-        [(4, 107, "bottom", "SURGE", "Break the gauntlet", mint)],
+        "17-swarm",
+        [("swarm", 0, 127)],
+        [(4, 107, "bottom", "SWARM", "Smash through the drones", mint)],
     ),
     (
-        "18-deadlock",
-        [("deadlock", 0, 208)],
-        [(3, 100, "bottom", "DEADLOCK", "Stomp the eye", gold)],
+        "18-surge",
+        [("surge", 0, 208)],
+        [(3, 100, "bottom", "SURGE", "Go giant and smash both fists", gold)],
     ),
     (
         "19-mirage",

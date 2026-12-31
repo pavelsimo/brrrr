@@ -110,7 +110,7 @@ for (const [level, pursuer, shot, launch, land, count] of [
       [32, null],
       [1, null],
       [1, 'mega'],
-      [16, 'clone'],
+      [16, 'mega'],
     ] as const) {
       for (let i = 0; i < 80; i++) g.step()
       assert.ok(g.chase.destroyedZ > run.z - 11 && g.chase.destroyedZ < g.p.z)
@@ -237,7 +237,7 @@ for (const [level, pursuer, shot, launch, land, count] of [
       g.chase.step(g)
       assert.ok(!g.encounters.hazards.tripped.has(q))
       if (protectedRun) {
-        g.encounters.effect = 'clone'
+        g.encounters.effect = 'mega'
         g.encounters.until = g.tick + HZ
       }
       const contacts = []

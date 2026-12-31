@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { revealTicks } from '../src/chase.ts'
 import { courses, levels } from '../src/levels.ts'
-import { Storage } from '../src/save.ts'
+import { decode, Storage } from '../src/save.ts'
 import { Demonstration, readLesson, Student } from '../src/student.ts'
 import { frames } from './routes.ts'
 import routes from './pilot/routes.json' with { type: 'json' }
@@ -62,8 +62,8 @@ test('NVLink ghosts keep steering offsets on the new bends and only move once', 
   // Each ghost is steering up at the midpoint. The spawn sample must stay put.
   for (const [level, z, x, y, newX, newY] of [
     ['volta', 13300, 0, 1645, 0, 3045],
-    ['maxwell', 18700, -300, 945, 500, 2245],
-    ['turing', 28200, -200, 2345, 1200, 2345],
+    ['maxwell', 18700, -300, 945, 200, 245],
+    ['turing', 28200, -200, 2345, 900, 2345],
   ] as const) {
     const key = 'brrrr.warp.best.' + level + '.acts1'
     const original = JSON.stringify({ ticks: 16, lanes: 28, trace: [0, 0, 0, x, z, y] })
@@ -76,6 +76,21 @@ test('NVLink ghosts keep steering offsets on the new bends and only move once', 
     const improved = { ...moved, lanes: 32 }
     assert.ok(storage.submit(improved))
     assert.deepEqual(new Storage().records[level], improved)
+  }
+})
+
+test('version two ghosts follow the new sightlines and the map rename never moves an orbital ghost', () => {
+  for (const [level, z, x, y, newX, newY] of [
+    ['volta', 13300, 0, 3045, 0, 3045],
+    ['maxwell', 18700, 500, 2245, 200, 245],
+    ['turing', 28200, 1200, 2345, 900, 2345],
+    ['blackwell', 21700, 0, 4000, 0, 4000],
+  ] as const) {
+    const raw = { ticks: 8, lanes: 32, trace: [x, z, y] }
+    const trace = [newX, z, newY]
+    assert.deepEqual(decode(JSON.stringify({ ...raw, nvlink: 2 }), level)?.trace, trace)
+    assert.deepEqual(decode(JSON.stringify({ ...raw, trace, nvlink: 3 }), level)?.trace, trace)
+    if (level === 'blackwell') assert.deepEqual(decode(JSON.stringify(raw), level), raw)
   }
 })
 
@@ -99,10 +114,34 @@ test('a legacy demonstration and its SM copy validate once and retain their gene
   assert.equal(new Storage().paths.hopper.get('02')?.passed, true)
 })
 
+const oldSplit = routes.splitRun.replace('96 a,1 dgb,50 dg,45,36 wt', '161 a,1 dgb,74 dg,143,36 wt')
+
+test('08 retimes the old Warp Split controls without dropping the rest of the race', (t) => {
+  const values = saves(t)
+  assert.notEqual(oldSplit, routes.splitRun)
+  const saved = { ...legacy(oldSplit, '02'), layout: 50 }
+  values.set(hopper, JSON.stringify(saved))
+  const plan = new Storage().plan!
+  assert.ok(plan.passed)
+  assert.equal(plan.version, saved.version)
+  assert.equal(plan.ticks, frames(routes.splitRun).length)
+  assert.equal(plan.lanes, 32)
+  assert.deepEqual(plan.chunks.slice(-10), saved.chunks.slice(-10))
+  const student = new Student('hopper', plan)
+  let hits = 0
+  for (let i = 0; i < plan.ticks; i++) {
+    student.step()
+    if (student.game.split) hits = student.game.split.hits
+  }
+  assert.equal(hits, 3)
+  assert.ok(student.game.finished)
+  assert.deepEqual(new Storage().plan, plan)
+})
+
 test('moving the split pad rechecks the old approach and keeps a working Hopper lesson', (t) => {
   const values = saves(t)
-  // The gates and finish keep their timing. Only the approach from sprint changed.
-  const left = routes.splitRun.replace('49 wdg,35 wg,1 gj,161 a', '61 wag,53 wg,1 gj,131 a')
+  const left = oldSplit.replace('49 wdg,35 wg,1 gj,161 a', '61 wag,53 wg,1 gj,131 a')
+  assert.notEqual(left, oldSplit)
   const split = { ...legacy(left, '02'), layout: 33 }
   const other = { ...legacy(rail, '02'), layout: 33 }
   values.set(hopper, JSON.stringify(split))
@@ -149,8 +188,10 @@ test('an obsolete preferred route falls back to a passing SM and cannot run as r
   const model = 'brrrr.student.blackwell.acts1'
   values.set(model, JSON.stringify(legacy('100 w', '32')))
   values.set(model + '.32', values.get(model)!)
-  // The old layout went straight into the first dodge without the clear approach.
-  values.set(model + '.31', JSON.stringify(legacy(blackwell.replace(`,${revealTicks},`, ','), '31')))
+  // Layout 27 had separate brakes but went straight into the first dodge.
+  const approach = blackwell.replace(',372 wt,', `,${372 - revealTicks} wt,`)
+  assert.equal(frames(blackwell).length - frames(approach).length, revealTicks)
+  values.set(model + '.31', JSON.stringify({ ...legacy(approach, '31'), layout: 27 }))
   values.set('brrrr.plan.blackwell.acts1', JSON.stringify('32'))
   for (const storage of [new Storage(), new Storage()]) {
     storage.level = 'blackwell'
@@ -241,7 +282,7 @@ test('unselected courses do not replay legacy lessons on startup', (t) => {
   assert.ok(step.mock.callCount() > 0)
 })
 
-test('a stale tab keeps better records, Adventure clears and earned crystals', (t) => {
+test('a stale tab keeps better records, Adventure clears and earned credits', (t) => {
   saves(t)
   const first = new Storage(),
     stale = new Storage()
@@ -257,12 +298,12 @@ test('a stale tab keeps better records, Adventure clears and earned crystals', (
   first.submitGrid(grid(8))
   first.level = 'hopper'
   first.submit(fast)
-  const initial = first.wallet.earn(1)
+  const initial = first.wallet.earn(5)
   first.saveWallet()
   assert.equal(stale.submit({ ...fast, ticks: 16, trace: [0, 0, 0, 325, 21000, 1750] }), false)
   assert.equal(stale.submitGrid(grid(16)), false)
   stale.refreshWallet()
-  const extra = stale.wallet.earn(0)
+  const extra = stale.wallet.earn(6)
   stale.saveWallet()
   const saved = new Storage()
   saved.level = 'tesla'

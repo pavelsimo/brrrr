@@ -2,20 +2,20 @@ import { HZ } from './course.ts'
 import type { Level } from './levels.ts'
 
 // Gold medal time target (seconds) and Clean Chain target per course.
-// Runs last 60–120 seconds: long set pieces, then a three-act guardian.
+// Includes all three guardian acts. Allow recovery over the reference clears.
 export const targets: Record<Level, [number, number]> = {
-  tesla: [80, 18],
-  hopper: [76, 20],
-  volta: [84, 20],
-  ampere: [92, 20],
-  kepler: [78, 20],
-  rubin: [88, 18],
-  fermi: [80, 20],
-  maxwell: [94, 24],
-  pascal: [120, 22],
-  turing: [112, 26],
-  blackwell: [106, 26],
-  ada: [96, 24],
+  tesla: [175, 18],
+  hopper: [160, 20],
+  volta: [160, 20],
+  ampere: [160, 20],
+  kepler: [135, 20],
+  rubin: [220, 18],
+  fermi: [150, 20],
+  maxwell: [240, 24],
+  pascal: [175, 22],
+  turing: [290, 26],
+  blackwell: [195, 26],
+  ada: [215, 24],
 }
 
 export function paceTarget(level: Level) {

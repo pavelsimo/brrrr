@@ -191,6 +191,27 @@ def decoded(src, first, count, stride=1):
         assert dec.wait() == 0
 
 
+def pictures(shots):
+    # Both NVLink gates burst at the splice. Carry the outgoing sparks
+    # across the first six incoming frames, with 07 centred in both cameras.
+    if [shot[0] for shot in shots] == ["coolant", "volt"]:
+        (src, first, count), incoming = shots
+        tail = []
+        for n, im in enumerate(decoded(src, first, count + 6)):
+            if n < count:
+                yield im
+            else:
+                tail.append(im)
+        for n, im in enumerate(decoded(*incoming)):
+            if n < len(tail):
+                t = ease((n + 1) / (len(tail) + 1))
+                im = cv.addWeighted(tail[n], math.sqrt(1 - t), im, math.sqrt(t), 0)
+            yield im
+        return
+    for shot in shots:
+        yield from decoded(*shot)
+
+
 def render(i):
     name, shots, cues = parts[i]
     print("Rendering", name, flush=True)
@@ -238,8 +259,29 @@ def render(i):
         if not source.exists():
             source = Path("../../../public/blackout.mp4")
         _, first, count = shots[0]
+        # Keep Blackout's radio captions in its lower matte. Replace only
+        # the active picture where we have native 60 fps animation.
+        inputs = ["-ss", first / 60, "-i", source]
+        filters = ["-vf", "fps=60"]
+        if first in (0, 3510):
+            clips = [
+                ("rush60", 0, 540), ("catch60", 0, 588), ("hijack60", 0, 372)
+            ] if first == 0 else [
+                ("array", 0, 210), ("iris", 0, 90), ("bore", 5, 150), ("map60", 0, 120)
+            ]
+            graph = "[0:v]fps=60[film];"
+            for j, (clip, offset, frames) in enumerate(clips, 1):
+                inputs += ["-i", f"sources/{clip}.mp4"]
+                graph += (
+                    f"[{j}:v]trim=start_frame={offset}:end_frame={offset + frames},"
+                    f"setpts=PTS-STARTPTS,setsar=1,crop=1920:920:0:80[v{j}];"
+                )
+            graph += "".join(f"[v{j + 1}]" for j in range(len(clips)))
+            graph += f"concat=n={len(clips)}:v=1:a=0,fps=60[pic];"
+            graph += "[film][pic]overlay=0:80:eof_action=pass:repeatlast=0"
+            filters = ["-filter_complex", graph]
         run(
-            "-ss", first / 60, "-i", source, "-an", "-vf", "fps=60",
+            *inputs, "-an", *filters,
             "-frames:v", count, "-pix_fmt", "yuv420p",
             "-colorspace", "bt709", "-color_primaries", "bt709",
             "-color_trc", "bt709", *enc, file,
@@ -273,11 +315,8 @@ def render(i):
         str(file),
     ]
     with sp.Popen(cmd, stdin=sp.PIPE) as encoder:
-        n = 0
-        for shot in shots:
-            for im in decoded(*shot):
-                encoder.stdin.write(polish(im, i, n))
-                n += 1
+        for n, im in enumerate(pictures(shots)):
+            encoder.stdin.write(polish(im, i, n))
         encoder.stdin.close()
         assert encoder.wait() == 0
     mux(i, file)

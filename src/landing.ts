@@ -2,7 +2,7 @@ import { spanAt } from './contours.ts'
 import { HZ, gravity, jump, on, roofs, speed, tileSpeed, type Point, type Surface } from './course.ts'
 import { orbitStep } from './orbit.ts'
 import { maxSwingStep } from './crane.ts'
-import type { Power } from './levels.ts'
+import type { Drive } from './track.ts'
 
 const dt = 1 / HZ
 // Seconds a full jump stays up before coming down on a deck this much higher.
@@ -20,7 +20,7 @@ export function fold(tight: number, gathering: boolean) {
   return approach(tight, gathering ? 1 : 0, dt * 6.8)
 }
 
-export function runningSpeed(effect: Power['kind'] | null, brake: number, flow = 0, popBoost = 0) {
+export function runningSpeed(effect: Drive | null, brake: number, flow = 0, popBoost = 0) {
   const base = speed + flow * 4.2 + popBoost * 4.6
   const pace = effect === 'cache' ? Math.max(20, base + 3.5) : base
   return Math.max(5.5, pace - 5.8 * brake)
@@ -133,6 +133,22 @@ export function contact(
       if (s.y > before.y + 0.3 || s.y < before.y - 0.02 || (hit && s.y <= hit.y)) continue
       if (on(p, s, 0.08)) hit = s
     }
+  // An unaligned die has a steel riser. Keep feet on the recessed
+  // plate until the next edge meets it, or let a jump clear the riser.
+  if (grounded && lift >= 0 && lifts[lift].id.startsWith('stamp')) {
+    const here = lifts[lift]
+    const lip = here.z + here.d! / 2
+    if (p.z > lip - 0.08 && (!hit || hit === here)) {
+      const ledge = tops.find(
+        (s) => s.w && Math.abs(s.z - s.d! / 2 - lip) < 0.01 && s.y > here.y + 0.3 && on(p, s, 0.08),
+      )
+      if (ledge) {
+        p.z = lip - 0.08
+        v.z = 0
+        hit = here
+      }
+    }
+  }
   // Pascal's tall decks have solid sides. Resolve the top first so a
   // legitimate landing at the lip still wins over a side collision.
   if (!hit && pascal) {

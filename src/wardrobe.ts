@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { halo } from './geometry.ts'
-import { outfits, type Outfit } from './crystals.ts'
+import { outfits, type Crew, type Outfit } from './crystals.ts'
 
 const accessory = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.18, roughness: 0.31 })
 
@@ -27,6 +27,7 @@ function dresser(robot: T.Group, kit: T.Group, pilot = false) {
             ? outfits[look].shell
             : outfits[look].accent,
       )
+    return hat.visible ? hat.position.y + (hat.geometry.boundingBox?.max.y ?? 1.1) * hat.scale.y : 0
   }
 }
 
@@ -59,12 +60,6 @@ export function wardrobe(
     if (part instanceof T.Mesh && part.geometry.attributes.position.usage === T.DynamicDrawUsage)
       part.geometry = part.geometry.clone()
   })
-  hero.position.set(-0.74, -0.14, 0)
-  hero.rotation.set(0, 0.42, 0)
-  hero.scale.setScalar(1.05)
-  friend.position.set(1.13, -0.39, -0.1)
-  friend.rotation.y = -0.33
-  friend.scale.setScalar(0.97)
   // Shop renders bypass the race bloom pass. Give the LEDs a small,
   // local pool of light without another full-screen pass.
   for (const sign of [-1, 1]) {
@@ -97,13 +92,45 @@ export function wardrobe(
     }
   }
 
-  // Draw only on selection changes, reusing the game's WebGL context.
-  const target = new T.WebGLRenderTarget(600, 420, { samples: 4 })
+  // Draw on demand, reusing the game's WebGL context.
+  const width = renderer.domElement.width > 1100 ? 1000 : 600
+  const target = new T.WebGLRenderTarget(width, width * 0.7, { samples: 4 })
   target.texture.colorSpace = T.SRGBColorSpace
   const pixels = new Uint8Array(target.width * target.height * 4)
   function preview(canvas: HTMLCanvasElement, you: Outfit, friends: Outfit) {
+    hero.visible = friend.visible = true
+    hero.position.set(-0.74, -0.14, 0)
+    hero.rotation.set(0, 0.42, 0)
+    hero.scale.setScalar(1.05)
+    friend.position.set(1.13, -0.39, -0.1)
+    friend.rotation.y = -0.33
+    friend.scale.setScalar(0.97)
     showYou(you)
     showFriends(friends)
+    draw(canvas)
+  }
+  function inspect(canvas: HTMLCanvasElement, who: Crew, look: Outfit, angle: number, flying: boolean) {
+    hero.visible = who === 'you'
+    friend.visible = !hero.visible
+    if (hero.visible) {
+      const height = showYou(look)
+      hero.position.set(flying ? 0.78 : 0, -0.12, 0)
+      hero.rotation.set(0, flying ? 1.07 : angle, flying ? -0.17 : 0)
+      // Allow for the tilted camera as the widest crests turn past it.
+      hero.scale.setScalar(flying ? 0.94 : Math.min(1.19, 1.75 / (height + 0.1)))
+    } else {
+      showFriends(look)
+      friend.position.set(0, -0.98, 0)
+      friend.rotation.y = angle
+      friend.scale.setScalar(1.24)
+    }
+    draw(canvas)
+  }
+  function draw(canvas: HTMLCanvasElement) {
+    if (canvas.width !== target.width || canvas.height !== target.height) {
+      canvas.width = target.width
+      canvas.height = target.height
+    }
     const previous = renderer.getRenderTarget()
     const alpha = renderer.getClearAlpha()
     renderer.setRenderTarget(target)
@@ -115,5 +142,5 @@ export function wardrobe(
     const ctx = canvas.getContext('2d')!
     ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), target.width, target.height), 0, 0)
   }
-  return { wear, preview, hats }
+  return { wear, preview, inspect, hats }
 }

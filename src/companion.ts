@@ -34,9 +34,9 @@ const bosses: Record<Level, [string, string, string]> = {
     'Gather to catch. Spread to fire!',
   ],
   ampere: [
-    'Take pink and ram the fists!',
+    'Step on pink and ram the fists!',
     'Parry the hammer to forge a block!',
-    'Grab pink. Sprint into a fist!',
+    'Use the forge. Sprint into a fist!',
   ],
   blackwell: [
     'Lure the beam to a gold tower!',
@@ -94,7 +94,7 @@ function tactic(g: Game, direct: boolean) {
   if (g.hopper && b.hits === 2)
     return direct ? 'Chase the dive. Jump the wave!' : 'The eye lands across the deck!'
   if (g.level === 'ampere' && b.hits === 2)
-    return direct ? 'Grab pink and ram the visor!' : 'The visor’s down. Our turn!'
+    return direct ? 'Use the forge and ram the visor!' : 'The visor’s down. Our turn!'
   if (g.level === 'rubin' && b.hits === 1)
     return direct ? 'Stay down. Gather through mint!' : 'That mint hoop is much lower!'
   if (b.crossfire) return direct ? 'Jump where the waves cross!' : 'Warp Pop at the center valve!'
@@ -105,7 +105,7 @@ function tactic(g: Game, direct: boolean) {
 const panics: Record<Style, string> = {
   wave: 'It called for backup! Clear them out!',
   stampede: 'Let that bull hit the cores for us!',
-  relay: 'Grab the crystals! Jump for the high ones.',
+  relay: 'Grab the Tensor Cores! Jump for gold!',
   breakpoints: 'Stomp or Warp Pop when it turns mint!',
 }
 
@@ -213,10 +213,9 @@ export class Companion {
           if (!this.seen.has(key)) {
             let line = panics[this.style]
             if (g.hammer && this.style === 'wave') line = 'Gather till gold. Spread for a hammer!'
-            if (g.level === 'volta') line = 'Dodge the guards! Grab the crystals!'
+            if (g.level === 'volta') line = 'Dodge the guards! Grab the Tensor Cores!'
             if (g.level === 'ampere') line = 'Warp Pop the guards and the mint core!'
-            if (g.level === 'fermi' && this.style === 'relay')
-              line = 'Dodge the charge! Jump through the crystal!'
+            if (g.level === 'fermi' && this.style === 'relay') line = 'Sidestep! Jump for the Tensor Core!'
             this.say(g, key, line)
           }
         } else if (panic.style === 'wave' && g.tick >= this.until) this.enemy(g)
@@ -250,8 +249,7 @@ export class Companion {
     for (const { type } of g.events) {
       if (this.seen.has(type)) continue
       let line = reactions[type]
-      if (type === 'exit' && g.course.tunnel?.name === 'InfiniBand')
-        line = 'InfiniBand! Beat you to the switch!'
+      if (type === 'exit' && g.course.tunnel?.kind === 'orbit') line = 'NVLink! Beat you to the last switch!'
       if (type === 'wake' && g.lanes === 32) line = 'All 32! Now that’s a warp.'
       if (type === 'dock' && g.shared) line = 'Shared memory! Four saves in the bank.'
       if (line) {
@@ -275,7 +273,7 @@ export class Companion {
         'Spread before we lose a thread!',
         (g) => g.drainingCoherence && g.coherence.stage === 'critical',
       )
-    else if (!this.seen.has('fork') && g.ground === 'dispatch')
+    else if (g.halfpipe.enabled && !this.seen.has('fork') && g.ground === 'dispatch')
       this.say(
         g,
         'fork',

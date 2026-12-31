@@ -130,7 +130,7 @@ function traffic() {
 
 // Service markings ride on the geometry, so their perspective follows the
 // camera during a crossing. Use the same type as Free Play.
-function signs(scene: T.Scene, view: View) {
+function signs(scene: T.Scene) {
   function sign(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
     const sheet = document.createElement('canvas')
     sheet.width = 512
@@ -148,8 +148,8 @@ function signs(scene: T.Scene, view: View) {
   }
   const route = sign(4.07, 1.08, (ctx) => {
     ctx.fillStyle = '#9ffaff'
-    ctx.font = 'italic 900 91px "Barlow Condensed"'
-    ctx.fillText('INFINIBAND', 17, 111, 327)
+    ctx.font = 'italic 900 109px "Barlow Condensed"'
+    ctx.fillText('NVLINK', 26, 117, 327)
     for (let i = 0; i < 3; i++) {
       const x = 357 + i * 46
       ctx.fillStyle = ['#1b778f', '#46d2ed', '#c1ffff'][i]
@@ -253,7 +253,7 @@ function signs(scene: T.Scene, view: View) {
   scene.remove(route)
   const brass = metal(0xf69330)
   const neon = bright(gold, 2)
-  const gems = shops.map((dock) => {
+  const shopRings = shops.map((dock) => {
     const pad = new T.Group()
     pad.position.set(dock.x, dock.y, dock.z)
     drum(pad, black, 1.65, 8, -4.5, 12)
@@ -261,12 +261,8 @@ function signs(scene: T.Scene, view: View) {
     drum(pad, steel, 2.84, 0.5, -0.18, 12)
     hoop(pad, neon, 2.59, 0.09, 0.1)
     hoop(pad, neon, 1.71, 0.08, -1.37)
-    hoop(pad, brass, 1.98, 0.18, 2.05, false)
-    hoop(pad, neon, 1.82, 0.05, 2.05, false)
-    const gem = view.relay.clone()
-    gem.position.set(0, 2.12, 0)
-    pad.add(gem)
-    halo(pad, 0x33cfff, 5, 0.7, 0, 2, 0)
+    const ring = hoop(pad, neon, 1.82, 0.15, 2.05, false)
+    halo(pad, gold, 5, 0.44, 0, 2, 0)
     const label = sign(4.5, 1.4, (ctx) => {
       ctx.fillStyle = '#ffcd52'
       ctx.font = 'italic 900 126px "Barlow Condensed"'
@@ -279,9 +275,9 @@ function signs(scene: T.Scene, view: View) {
     label.rotation.x = -0.52
     pad.add(label)
     scene.add(pad)
-    return gem
+    return ring
   })
-  return { gems, billboards }
+  return { shopRings, billboards }
 }
 
 function squad(view: View, scene: T.Scene) {
@@ -348,7 +344,7 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
   const rim = new T.DirectionalLight(0x8abaff, 1.78)
   rim.position.set(8, 5, 14)
   scene.add(sun, sun.target, rim, new T.HemisphereLight(0xbedeff, 0x5377dc, 1.35))
-  const { gems, billboards } = signs(scene, view)
+  const { shopRings, billboards } = signs(scene)
   const crew = squad(view, scene)
   const signal = bright(gold, 1.8)
   const landing = hoop(scene, signal, 3.8, 0.075)
@@ -411,7 +407,7 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
     }
     // The overhead service trays run through the free camera's airspace.
     for (const gantry of gantries) gantry.visible = !pilot
-    for (const gem of gems) gem.rotation.y = elapsed * 1.65
+    for (const ring of shopRings) ring.rotation.y = elapsed * 1.65
     landing.visible = !!pilot
     if (pilot) {
       const dock = pilot.nearest

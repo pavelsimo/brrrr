@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs'
 import { Mesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { Wallet, gems, prices, outfits, styles } from '../src/crystals.ts'
+import { Wallet, ringCredits, prices, outfits, styles, trails, trailNames } from '../src/crystals.ts'
 import { levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
 
-test('every course pays all four tiers, once per site even with a full pack', () => {
+test('every course pays the same credits for every ring, once per site even with a full pack', () => {
   for (const level of levels) {
     const g = new Game(level)
     const wallet = new Wallet()
@@ -18,10 +18,13 @@ test('every course pays all four tiers, once per site even with a full pack', ()
       g.after()
       g.after()
     }
-    const rewards = g.events.filter((e) => e.type === 'crystal')
+    const rewards = g.events.filter((e) => e.type === 'credits')
     assert.equal(rewards.length, g.course.rings.length, level)
-    assert.deepEqual(new Set(rewards.map((e) => wallet.earn(e.value))), new Set([2, 5, 10, 20]))
+    assert.deepEqual(new Set(rewards.map((e) => wallet.earn(e.value))), new Set([ringCredits]))
     assert.equal(g.lanes, 32)
+    assert.equal(g.taken.size, g.rings.length)
+    assert.equal(g.flow, 0.5)
+    assert.equal(g.events.filter((e) => e.type === 'ring').length, g.rings.length)
   }
 })
 
@@ -29,20 +32,20 @@ test('magnet collects early without taking the ring or changing the wake reward'
   const g = new Game('tesla')
   g.p.z = 2
   g.after()
-  assert.equal(g.crystals.size, 0)
+  assert.equal(g.banked.size, 0)
   g.magnet = 1
   g.after()
-  assert.equal(g.crystals.size, 1)
+  assert.equal(g.banked.size, 1)
   assert.equal(g.taken.size, 0)
   assert.equal(g.lanes, 4)
   g.p.z = 4
   g.after()
   assert.equal(g.taken.size, 1)
   assert.equal(g.lanes, 8)
-  assert.equal(g.events.filter((e) => e.type === 'crystal').length, 1)
+  assert.equal(g.events.filter((e) => e.type === 'credits').length, 1)
 })
 
-test('Kepler gather targets pay crystals once on a successful break', () => {
+test('Kepler gather targets pay credits once on a successful break', () => {
   const g = new Game('kepler')
   g.tick = 1
   g.p = { ...g.breakers.targets[0].base }
@@ -52,8 +55,8 @@ test('Kepler gather targets pay crystals once on a successful break', () => {
   g.breakers.update(g)
   g.breakers.update(g)
   assert.deepEqual(
-    g.events.filter((e) => e.type === 'crystal'),
-    [{ type: 'crystal', value: 0 }],
+    g.events.filter((e) => e.type === 'credits'),
+    [{ type: 'credits', value: ringCredits }],
   )
 })
 
@@ -61,7 +64,7 @@ test('outfits unlock for both groups and save independently', () => {
   const wallet = new Wallet()
   assert.ok(wallet.equip('friends', 'Wings'))
   assert.ok(!wallet.equip('you', 'Kitty'))
-  wallet.earn(2)
+  wallet.earn(10)
   assert.ok(wallet.equip('you', 'Kitty'))
   assert.equal(wallet.balance, 0)
   const saved = Wallet.load(JSON.stringify(wallet))
@@ -73,7 +76,34 @@ test('outfits unlock for both groups and save independently', () => {
   assert.equal(saved.balance, 0)
 })
 
-test('upgrades respect balance, level caps, and boost every color after loading', () => {
+test('old saves keep the adaptive exhaust and can add trails independently of crew outfits', () => {
+  const wallet = Wallet.load(JSON.stringify({ balance: 10, you: 'Wings', friends: 'Classic' }))
+  assert.equal(wallet.trail, 'Adaptive')
+  for (const trail of trailNames) {
+    const { price } = trails[trail]
+    if (!price) continue
+    wallet.balance = price - 1
+    assert.ok(!wallet.equipTrail(trail))
+    assert.equal(wallet.balance, price - 1)
+    wallet.balance++
+    assert.ok(wallet.equipTrail(trail))
+    const saved = Wallet.load(JSON.stringify(wallet))
+    assert.equal(saved.balance, 0)
+    assert.equal(saved.trail, trail)
+    assert.ok(saved.equipTrail('Adaptive'))
+    assert.ok(saved.equipTrail(trail))
+    assert.equal(saved.balance, 0)
+    assert.equal(saved.you, 'Wings')
+    assert.equal(saved.friends, 'Classic')
+  }
+  const invalid = Wallet.load(
+    JSON.stringify({ trail: 'Plasma', ownedTrails: ['fake', 'Coolant', 'Coolant'] }),
+  )
+  assert.equal(invalid.trail, 'Adaptive')
+  assert.deepEqual(invalid.ownedTrails, ['Adaptive', 'Coolant'])
+})
+
+test('upgrades respect balance, level caps, and boost rewards after loading', () => {
   const wallet = new Wallet()
   assert.ok(!wallet.upgrade('magnet'))
   wallet.balance = [...prices.bonus, ...prices.magnet].reduce((a, b) => a + b, 0)
@@ -88,7 +118,7 @@ test('upgrades respect balance, level caps, and boost every color after loading'
   const saved = Wallet.load(JSON.stringify(wallet))
   assert.equal(saved.magnet, 3)
   assert.equal(saved.balance, wallet.balance)
-  gems.forEach((g, i) => assert.equal(saved.earn(i), g.value + 3))
+  assert.equal(saved.earn(ringCredits), ringCredits + 3)
 })
 
 test('the original outfits and upgrades still fit a campaign budget', () => {
@@ -117,7 +147,7 @@ test('the extended catalog offers long-term goals and charges once per look', ()
     assert.equal(saved.balance, 0)
     total += price
   }
-  // Reference clears with both upgrades maxed average about 334 crystals.
+  // Reference clears with both upgrades maxed average about 334 credits.
   assert.ok(total / 334 >= 350 && total / 334 <= 450)
 })
 

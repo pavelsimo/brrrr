@@ -72,10 +72,10 @@ const chicane = bend.map((x, i) =>
 export const highway = [
   rect('bus', x, 48.2, 13.79, 11, 15.6),
   rect('link', x, 63, 14.7, 3.1, 9),
-  rect('link2', x, 74, 15.6, 3.1, 9),
+  rect('link2', x, 75.25, 15.6, 3.1, 11.5),
   // Leave a jump at the fork, then meet sync flush on the return.
   rect('west', x - 8, 60.25, 14.3, 9, 5.5),
-  rect('west2', x - 11, 69, 15, 10, 9),
+  rect('west2', x - 11, 68.7, 15, 10, 8.4),
   rect('west3', x - 8, 78, 15.6, 9, 6),
   ...chicane,
   rect('sync', x, 87, 15.6, 15, 12),
@@ -85,7 +85,7 @@ export const highway = [
   rect('east', x + 10, 121, 18, 8, 8),
   rect('east2', x + 7, 128.75, 18.8, 10, 5.5),
   rect('merge', x, 139, 19.5, 14, 12),
-  rect('sprint', x, 158, 19.5, 10, 15),
+  rect('sprint', x, 160.25, 19.5, 10, 19.5),
   rect('port', x, 178, 19.5, 14, 16),
 ]
 export const finishZ = 180

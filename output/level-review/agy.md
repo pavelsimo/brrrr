@@ -24,7 +24,7 @@ Agy would also try fewer late set pieces, three or four landmark chases across t
 8. **Maxwell.** Keep moving freight, the furnace tunnel and firewall jumps. Both furnace routes give giant form. Differentiate their rewards or drop the duplicate. Remove a convoy, narrow turret decks, extra slides and the final chase before touching the ferry timing.
 9. **Pascal.** The rising piston and high eye repeat the same skill especially well. Keep the optional coils and summit. Test a continuous climb without the slide fork, disappearing platforms or uphill conveyor interlude. Keep a single arena challenge in the middle.
 10. **Turing.** Keep the narrowing and widening landings, corkscrew and slide alternate. Move the giant away from pulse landings where it protects an over-wide pack. Give the real moth a tell timed to the familiar pulse. Try dropping the late branch, cage and chase.
-11. **Blackwell.** Keep the tower routes, InfiniBand switches, dock goal and beam baiting. Cut the uphill conveyors and one of the two late deck rules. Let the player practice drawing fire to a tower before Blackout.
+11. **Blackwell.** Keep the tower routes, NVLink switches, dock goal and beam baiting. Cut the uphill conveyors and one of the two late deck rules. Let the player practice drawing fire to a tower before Blackout.
 12. **Ada Lovelace.** Keep prism routing, midair switching, the inverted height choice and Mirage’s gold and mint pattern. Reduce the shield supply. Test a direct transition from the last prisms to the arena without the cage, uphill conveyors and chase.
 
 ## Questions Agy would test

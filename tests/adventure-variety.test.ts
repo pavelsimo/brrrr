@@ -97,12 +97,10 @@ test('Hopper split gates and both flight paths clear the bank through touchdown'
     }
 })
 
-test('Ampere carriers and ferries let the gathered pack run and jump freely', () => {
+test('Ampere carriers let the gathered pack run and jump freely', () => {
   for (const [from, to] of [
     ['carrier', 'sync'],
     ['carrier3', 'merge'],
-    ['k0xf0', 'k0xf1'],
-    ['k0xf5', 'hub0'],
   ]) {
     const g = new Game('ampere')
     g.tick = 1
@@ -120,7 +118,7 @@ test('Ampere carriers and ferries let the gathered pack run and jump freely', ()
   }
 })
 
-test('rolling through a wide stunt span awards a crystal once and preserves the next drone dive', () => {
+test('rolling through a wide stunt span awards credits once and preserves the next drone dive', () => {
   const g = new Game('hopper')
   for (const first of [true, false]) {
     const path = g.paths[0]
@@ -138,7 +136,7 @@ test('rolling through a wide stunt span awards a crystal once and preserves the 
       })
       if (g.events.some((e) => e.type === 'stunt')) {
         count++
-        assert.ok(g.events.some((e) => e.type === 'crystal' && e.value === 2))
+        assert.ok(g.events.some((e) => e.type === 'credits' && e.value === 10))
       }
     }
     assert.equal(count, first ? 1 : 0)

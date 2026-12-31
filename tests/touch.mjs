@@ -49,7 +49,7 @@ try {
   await send('touchMove', await point('#fabric', 1, 0.65))
   for (let i = 0; i < 11; i++) await tick()
   await send('touchEnd')
-  assert.equal(await page.locator('#clusterTitle').textContent(), 'Crystal shop')
+  assert.equal(await page.locator('#clusterTitle').textContent(), 'Warp shop')
   await tap('#mapToggle')
   await tap('#fly')
   assert.ok(await page.locator('#mapOptions').isHidden())

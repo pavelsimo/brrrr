@@ -9,13 +9,13 @@ const hooks: Record<Level, string> = {
   ada: 'Jump from a prism. Gather for mint on the left or spread for gold on the right.',
   rubin: 'Ride four PCIe rails between rooftops. Choose a dock before the first drop.',
   hopper: 'Ride the PCIe Rail, climb the HBM Stack or dive into the L2 Bypass.',
-  volta: 'Launch off a copper coil into NVLink. Dodge four gates.',
+  volta: 'Hold the rising NVLink coil, then release through its center.',
   ampere: 'Jump between moving carriers and dodge sliding blocks on the bridges.',
-  blackwell: 'Race through InfiniBand. Two different docks unlock 09.',
+  blackwell: 'Fly the NVLink switches. Two different docks unlock 09.',
   kepler: 'Dodge patrols on the five slides of the Shader Pipeline.',
-  maxwell: 'Ride water blocks and thread the round NVLink ports.',
+  maxwell: 'Dive under freight. Hold one depth through three doors.',
   pascal: 'Time your climb past moving blocks and pulsing beams.',
-  turing: 'Six slides, shrinking pads and diagonal NVLink gates.',
+  turing: 'Ride shrinking pads and predict the rotating NVLink gates.',
 }
 const el = (id: string) => document.getElementById(id)!
 const list = el('list'),

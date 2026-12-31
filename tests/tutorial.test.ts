@@ -199,11 +199,7 @@ test('clearing the practice lane leaves the Hopper race intact', () => {
     const guided = g === practice
     assert.equal(g.breakers.targets.length === 0, guided)
     assert.equal(g.encounters.bots.length === 0, guided)
-    assert.equal(g.encounters.items.length === 0, guided)
-    assert.equal(
-      g.encounters.hazards.locks.every((lock) => lock.broken),
-      guided,
-    )
+    assert.equal(Object.keys(g.encounters.strips).length === 0, guided)
   }
 })
 

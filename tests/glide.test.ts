@@ -55,13 +55,12 @@ for (const level of levels) {
   })
 }
 
-test('Tesla points right from the first burst and launches directly with Gather still active', () => {
+test('Tesla gives an ordinary jump on the bus even with Gather held', () => {
   const g = new Game('tesla')
   for (const input of frames('113 w,55 wja,67 w,151 wjg')) g.step(input)
   assert.equal(g.ground, 'bus')
-  assert.match(g.glideHint!, /Blue wings →/)
-  for (const input of frames('28 dg,1 djg')) g.step(input)
-  assert.equal(g.glide?.path.to.id, 'dispatch')
+  g.step({ jump: true, gather: true })
+  assert.ok(g.v.y > 0 && !g.ride && !g.glide)
 })
 
 test('long crossings have time for paired attacks, several turns and a separate landing roll', () => {
@@ -90,12 +89,12 @@ test('long crossings have time for paired attacks, several turns and a separate 
       assert.equal(g.lanes, g.awake)
     }
   }
-  assert.deepEqual(long, ['tesla', 'volta', 'maxwell', 'pascal', 'turing', 'ada'])
+  assert.deepEqual(long, ['maxwell', 'pascal'])
 })
 
 test('an incoming drone costs a thread on contact, but banking clear or rolling avoids it', () => {
   for (const action of ['contact', 'dodge', 'roll']) {
-    const g = new Game('tesla')
+    const g = new Game('maxwell')
     const flight = launch(g)
     const drone = flight.drones[0]
     while (!drone.passed && g.tick < 2 * HZ) {
@@ -109,7 +108,7 @@ test('an incoming drone costs a thread on contact, but banking clear or rolling 
 })
 
 test('gathered shots travel to the target, and a retry cannot score the same drone twice', () => {
-  const g = new Game('tesla')
+  const g = new Game('maxwell')
   for (let attempt = 0; attempt < 2; attempt++) {
     const flight = launch(g)
     const drone = flight.drones[0]
@@ -125,17 +124,15 @@ test('gathered shots travel to the target, and a retry cannot score the same dro
   }
 })
 
-test('wrong wing shape misses even with correct steering. A late roll opens the landing independently', () => {
+test('wrong wing shape misses even with correct steering. A late roll clears the landing patrol', () => {
   const g = new Game()
   const run = launch(g)
-  const lock = g.encounters.hazards.locks.find((q) => q.z === 136)!
   while (g.glide) {
     const gate = run.gates[run.next]
     g.step(gate ? { x: Math.sign(gate.bank), gather: !gate.fold } : { jump: run.roll < 0 })
   }
   assert.equal(run.hits, 0)
   assert.ok(run.impact > run.roll)
-  assert.ok(lock.broken)
   assert.ok(g.encounters.bots.find((b) => b.spec.z === 139)?.dead)
   assert.equal(g.shared, 4)
   assert.equal(g.ground, 'merge')

@@ -39,6 +39,51 @@ test('the first Helix jump prompt leaves time for a short hop from either end of
       }
 })
 
+test('Helix accepts a quick Gather before the mint hoop, on the rim or at its centre', () => {
+  for (const press of [145, 184, 190]) {
+    const g = arena('rubin', -3)
+    const b = g.boss
+    b.hits = 1
+    b.phase = 140
+    g.lanes = g.awake = 32
+    assert.equal(b.cue(g).action, 'Gather to return')
+    // At z = -3 the leading edge arrives at 184 and the centre at 190.
+    while (b.hits === 1 && !b.attempts && b.phase < 190) {
+      g.step({ gather: b.phase + 1 === press })
+      if (press === 145 && b.phase === 180) {
+        assert.equal(g.tight, 0)
+        assert.equal(b.cue(g).action, 'Return ready')
+      }
+    }
+    assert.equal(b.hits, 2, 'press at ' + press)
+    assert.ok(b.contactAge < 0)
+    assert.equal(g.lanes, 32)
+    let strikes = 0
+    for (let i = 0; i <= b.replyTicks; i++) {
+      g.step()
+      strikes += g.events.filter((e) => e.type === 'strike').length
+    }
+    assert.equal(strikes, 1)
+  }
+})
+
+test('the wider mint rim helps both sides without widening the penalty or accepting stale taps', () => {
+  for (const side of [-1, 1]) {
+    for (const offset of [0, 2.2, 2.5]) {
+      for (const press of [125, 185]) {
+        const g = arena('rubin', -3, side * offset)
+        const b = g.boss
+        b.hits = 1
+        b.phase = 120
+        g.lanes = g.awake = 32
+        for (let t = 121; t <= 199; t++) g.step({ gather: t === press })
+        assert.equal(b.hits, offset < 2.5 && press === 185 ? 2 : 1)
+        assert.equal(g.lanes, offset === 0 && press === 125 ? 30 : 32)
+      }
+    }
+  }
+})
+
 test('one thread can finish each socket sequence using ordinary controls after a missed volley', () => {
   for (const level of ['tesla', 'fermi', 'ada'] as const)
     for (const act of [1, 3] as const) {

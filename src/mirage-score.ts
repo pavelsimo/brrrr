@@ -1,5 +1,6 @@
 import type { Game } from './sim.ts'
 import { wave } from './mirage.ts'
+import { volleyParryTicks } from './counterplay.ts'
 
 export const beat = 60 / 144
 const section = 32 * beat
@@ -21,7 +22,7 @@ export function warning(game: Game) {
     if (wave(b, b.crossed).age === -48) return { pan: 0, speed: 1 + 0.05 * b.crossed }
     return
   }
-  const shot = b.volley.find((s) => s.land - b.phase === 48)
+  const shot = b.volley.find((s) => s.land - b.phase === volleyParryTicks)
   if (shot) return { pan: Math.max(-0.8, Math.min(0.8, (shot.fromX || shot.x) / 9)), speed: 1 }
 }
 // Use the game's normal codec fallback and cancellation signal for every

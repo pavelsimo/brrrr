@@ -11,7 +11,8 @@ test('different runs can complete the set even if throughput is lower', () => {
   storage.submit(run, chain)
   const earned = () => storage.goals('hopper').map((m) => m.earned)
   assert.deepEqual(earned(), [false, true, false])
-  assert.equal(storage.submit({ ...run, ticks: (pace + 20) * HZ, lanes: 32 }, 5), false)
+  // Keep the 32-lane run slower per thread as course lengths change.
+  assert.equal(storage.submit({ ...run, ticks: Math.ceil(pace * 1.25) * HZ, lanes: 32 }, 5), false)
   assert.deepEqual(earned(), [true, true, false])
   storage.submit({ ...run, ticks: pace * HZ - 1 }, 3)
   assert.deepEqual(earned(), [true, true, true])

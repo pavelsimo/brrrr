@@ -74,7 +74,8 @@ export function workstations(game: Game) {
   return stations
 }
 
-// The molten channel continues under the pipeline and the breakaway runway.
+// The molten channel continues under the press and the breakaway runway.
+// The final caster ends before the lift so its arm clears the arena rim.
 export const pours = [
   [19.4, 1.56, 61],
   [13.7, 5.4, 127],
@@ -85,8 +86,5 @@ export const pours = [
   [-18, 6, 467],
   [16, 5.3, 537],
   [-16, 4.2, 586],
-  [17.6, 3.8, 631],
-  [-18, 3, 683],
-  [18, 4, 744],
-  [-18, 3.7, 798],
+  [17.6, 3.8, 608],
 ]

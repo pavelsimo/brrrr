@@ -27,50 +27,32 @@ test('Kepler accelerates without forward input, Gather preserves slide speed, an
   assert.equal(fast.p.y, fast.course.terrain[0].y)
 })
 
-test('Kepler patrols build from single crossings to pairs, end with a drone swarm, and leave the takeoffs clear', () => {
+test('Kepler shows the first bend and the ravine takeoff without an attack', () => {
   const { slides, enemies } = new Game('kepler').course
-  const crossings = slides!.map((s) => {
-    const bots = enemies.filter((b) => b.z > s.z && b.z <= s.end)
-    for (const bot of bots) {
-      assert.equal(bot.kind, 'dropout')
-      assert.ok(bot.z < s.end - runout)
-    }
-    return bots.length
-  })
-  assert.deepEqual(crossings, [1, 1, 2, 2, 1])
-  assert.equal(enemies.filter((b) => b.kind === 'collector').length, 2)
-  const last = slides!.at(-1)!
-  const swarm = new Game('kepler').course.foes.find((f) => f.z > last.z && f.z <= last.end)
-  assert.equal(swarm?.kind, 'miss')
-})
-
-test('a direct hit on the first Kepler slide costs four lanes once while sliding', () => {
-  const g = new Game('kepler')
-  let hits = 0
-  for (const action of frames('220 w')) {
-    const before = g.lanes
-    g.step(action)
-    if (g.events.some((e) => e.type === 'hit')) {
-      assert.equal(g.ground, 'slide1')
-      assert.equal(g.lanes, before - 4)
-      hits++
-    }
-  }
-  assert.equal(hits, 1)
+  const patrols = slides!.map((s) =>
+    enemies
+      .filter((b) => b.z > s.z && b.z <= s.end)
+      .map((b) => {
+        assert.ok(b.z < s.end - runout)
+        return b.kind
+      }),
+  )
+  assert.deepEqual(patrols, [[], ['dropout'], [], ['collector'], ['dropout']])
 })
 
 test('Maxwell patrols stay on the moving freight platforms throughout the crossing', () => {
   const g = new Game('maxwell')
   const riders = g.encounters.bots.filter((b) => b.spec.platform)
-  assert.equal(riders.length, 5)
+  assert.equal(riders.length, 3)
   for (const wave of g.breakers.targets.filter((q) => q.lift >= 0))
     assert.ok(!riders.some((bot) => bot.spec.platform === g.lifts[wave.lift].id))
   for (let t = 1; t <= HZ * 6; t++) {
     g.step({ z: t === 1 ? 1 : 0 })
     for (const bot of riders) {
       const ferry = g.lifts.find((s) => s.id === bot.spec.platform)!
-      assert.ok(Math.abs(bot.p.x - ferry.x) <= bot.spec.range + 0.001)
-      assert.equal(bot.p.z, ferry.z)
+      assert.ok(Math.abs(bot.p.x - ferry.x - bot.spec.x) <= bot.spec.range + 0.001)
+      assert.ok(Math.abs(bot.p.z - ferry.z) < ferry.d! / 2 - 1.5)
+      assert.ok(Math.abs(bot.p.x - ferry.x) < ferry.w! / 2 - 1.2)
     }
   }
 })

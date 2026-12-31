@@ -52,7 +52,12 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       const joins = [0.95, 2.7, 5.1, 7.4, 8, 6.25, 3.75, 1.3]
       for (let i = 0; i < 7; i++) {
         const s = deck('eastBend' + i)
-        line(s.id, [joins[i] - s.x, i ? 8.8 : 4.8], [0, i === 0 ? 5.8 : 6.4], [joins[i + 1] - s.x, 8.8])
+        line(
+          s.id,
+          [joins[i] - s.x, i ? 8.8 : 4.8],
+          [0, i === 0 ? 5.8 : 6.4],
+          [joins[i + 1] - s.x, i === 6 ? 6.2 : 8.8],
+        )
       }
       line('link', [0, 3.1], [-0.3, 3.7], [0, 3.1], [-0.3, 3.7], [0, 3.1])
       line('link2', [0, 3.1], [0.3, 3.7], [0, 3.1])
@@ -96,9 +101,11 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       break
     case 'kepler':
       line('runway', [0, 11], [0, 12], [0, 9])
-      line('spillLip', [0.55, 3.5], [0, 4.6], [0, 4.6], [0.6, 3.4])
-      line('spillShoe', [0, 3.6], [0, 4], [0.6, 2.8])
-      for (const id of ['bank1', 'bank2', 'bank3']) line(id, [0, 5.8], [0, 6.46], [0, 6.46])
+      line('spillLip', [-0.2, 3.5], [-0.75, 4.6], [-0.75, 4.6], [0.6, 3.4])
+      line('spillShoe', [0.2, 3.6], [0, 4], [0.6, 2.8])
+      line('bank2', [0, 8], [0.5, 9], [0, 8])
+      line('bank1', [0, 8], [0, 9], [0, 8])
+      line('bank3', [0.75, 8], [1.25, 9], [0.75, 8])
       line('iceRun', [0, 12], [0, 13], [0, 6])
       line('iceLip', [0, 6], [0, 9], [0, 5.5])
       line('iceShelf', [0, 6], [0, 11.8], [0, 12])
@@ -113,10 +120,9 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       // Step off the descending rail onto three staggered light boxes.
       // The last roof feeds the lower deck from the outside of the turn.
       prize(rect('signA', 11, 101, 15.2, 6, 8))
-      prize(rect('signB', 14, 113, 10.4, 5, 8))
+      rings.push({ x: 13, z: 113, y: 11.4 })
       prize(rect('signC', 9, 124, 5.4, 4.8, 7.8))
       line('signA', [-1.3, 4], [0, 6], [1, 4])
-      line('signB', [0, 4], [0.85, 5], [-1.25, 4])
       line('signC', [1, 4], [0, 4.8], [-1.8, 3.6])
       line('roof', [0, 9], [0, 15], [0, 14])
       line('west', [1, 7], [0, 10], [-1, 6])
@@ -149,7 +155,7 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       line('catwalk', [0, 3.8], [-1.7, 3.6], [0.4, 3.6])
       line('escape', [-1.6, 3.6], [0, 6], [1, 5])
       line('smelter', [0, 7], [-2.5, 6.4], [-3.8, 6], [-1, 7], [0, 8])
-      line('foundry', [0, 10], [2.5, 8], [4.3, 6.8], [2.5, 8], [0, 10])
+      line('foundry', [0, 10], [1.5, 9.5], [2.4, 9.6], [1.5, 9.5], [0, 10])
       break
     case 'pascal':
       for (const [i, side] of [

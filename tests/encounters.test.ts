@@ -11,7 +11,7 @@ test('checkpoint centres are safe throughout a full patrol sweep, even with no p
     const e = g.encounters
     // Hunters give a respawn a second of quiet instead. See acts.test.ts.
     e.foes.list = []
-    for (const index of e.items.keys()) e.used.add(index)
+    for (const id of Object.keys(e.strips)) e.used.add(id)
     for (const id of g.course.checkpoints) {
       const deck = g.course.terrain.find((s) => s.id === id)!
       g.p = { ...deck }
@@ -105,7 +105,7 @@ test('a fleeing Collector spills its catch on impact without a second loss or a 
     { type: 'snatch', value: 4 },
     { type: 'hit', value: 0 },
   ])
-  // A late weapon hit can't pay out the same cargo again.
+  // A late smash can't pay out the same cargo again.
   g.encounters.smash(g, bot)
   assert.ok(bot.dead)
   assert.equal(bot.caught, 0)
@@ -119,17 +119,16 @@ test('a fleeing Collector spills its catch on impact without a second loss or a 
   assert.equal(g.loose.length, 0)
 })
 
-test('Warp Shield pulses and smashes the bot without spending the shield', () => {
+test('Shared Memory protects a landing but does not smash a bot', () => {
   const g = new Game('volta')
   const bot = g.encounters.bots[0]
-  g.encounters.activate(g, 'clone')
+  g.shared = 4
   g.p = { ...bot.p }
   g.encounters.touch(g, g.p.y)
-  assert.ok(bot.dead && !bot.crashed)
-  assert.equal(g.lanes, 4)
-  assert.equal(g.encounters.smashed, 1)
-  assert.equal(g.encounters.hazards.shieldHit, g.tick)
-  assert.ok(g.clone)
+  assert.ok(bot.crashed)
+  assert.equal(g.lanes, 1)
+  assert.equal(g.shared, 4)
+  assert.equal(g.encounters.smashed, 0)
 })
 
 test('a pulse launch brushes the Fermi patrol once and still lands on the octave', () => {

@@ -1,43 +1,34 @@
+import { stageCity, type CityAct } from './city-machines.ts'
 import { shape } from './contours.ts'
-import { HZ, rect, type Point, type Surface } from './course.ts'
+import { HZ, disc, rect, type Point, type Surface } from './course.ts'
 import { revealTicks, type ChaseSpec } from './chase.ts'
 import type { FoeKind, FoeSpec, SyncSpec } from './foes.ts'
 import type { Mech } from './machinery.ts'
-import type { Level, Power } from './levels.ts'
+import type { Level } from './levels.ts'
 import type { finale } from './finale.ts'
 
 // Long-form set pieces. Each one turns a GPU idea into something to do.
 // tier raises the pressure, flip mirrors the layout.
 export type Act = {
   kind:
+    | CityAct
     | 'socketRun'
     | 'ringRun'
     | 'highRail'
-    | 'coilRun'
-    | 'organ'
-    | 'freight'
     | 'summit'
-    | 'pipeline'
     | 'banks'
     | 'cache'
-    | 'iceCache'
     | 'predicate'
     | 'chase'
     | 'ambush'
     | 'cage'
-    | 'roofline'
-    | 'branch'
-    | 'registers'
-    | 'prisms'
-    | 'ferries'
   tier?: 1 | 2 | 3
   flip?: boolean
   foes?: FoeKind[]
 }
-type Layout = ReturnType<typeof finale> & {
+export type Layout = ReturnType<typeof finale> & {
   terrain: Surface[]
   railLinks: [string, string, number][]
-  powers: Power[]
   rings: Point[]
   beams: (Point & { width: number; phase: number })[]
   foes: FoeSpec[]
@@ -56,56 +47,17 @@ const a = (kind: Act['kind'], tier: Act['tier'] = 1, flip = false, ...foes: FoeK
 // its own mix of enemies and one headline idea it returns to.
 export const acts: Record<Level, [Act[], Act[]]> = {
   tesla: [[], [a('ringRun'), a('chase'), a('socketRun')]],
-  hopper: [
-    [a('cache'), a('ambush', 1, false, 'leak', 'interrupt')],
-    [a('registers'), a('highRail', 1)],
-  ],
-  volta: [
-    [a('banks', 1, true), a('ambush', 1, false, 'scoreboard', 'scoreboard')],
-    [a('cache', 2, true), a('cage', 1, false, 'interrupt', 'leak'), a('coilRun')],
-  ],
-  ampere: [
-    [a('ferries'), a('ambush', 2, false, 'conflict', 'miss')],
-    [a('pipeline', 3, true), a('cage', 1, true, 'miss', 'interrupt'), a('chase', 2)],
-  ],
-  kepler: [
-    [a('branch', 2, true), a('ambush', 2, false, 'miss', 'interrupt', 'miss')],
-    [a('predicate'), a('cage', 1, false, 'leak', 'divergence'), a('iceCache', 3)],
-  ],
-  rubin: [
-    [a('roofline'), a('ambush', 2, false, 'scoreboard', 'interrupt', 'scoreboard')],
-    [a('highRail', 2), a('chase', 2, true)],
-  ],
-  fermi: [
-    [a('banks', 2), a('ambush', 2, false, 'divergence', 'interrupt')],
-    [a('predicate', 2, true), a('organ', 3, true)],
-  ],
-  maxwell: [
-    [a('registers', 2, true), a('ambush', 2, false, 'leak', 'scoreboard', 'leak')],
-    [a('freight'), a('cage', 2, true, 'interrupt', 'conflict'), a('chase', 3)],
-  ],
-  pascal: [
-    [a('roofline', 2, true), a('ambush', 3, false, 'conflict', 'scoreboard', 'miss')],
-    [a('cache', 3), a('cage', 2, false, 'miss', 'leak'), a('summit')],
-  ],
-  turing: [
-    [a('predicate', 3), a('ambush', 3, false, 'divergence', 'scoreboard', 'miss')],
-    [a('branch', 3), a('cage', 2, true, 'divergence', 'miss'), a('chase', 3, true)],
-  ],
-  blackwell: [
-    [a('roofline', 3), a('ambush', 3, false, 'conflict', 'interrupt', 'leak', 'interrupt')],
-    [a('predicate', 3, true), a('banks', 3), a('cage', 3, false, 'conflict', 'miss'), a('chase', 3)],
-  ],
-  ada: [
-    [a('cache', 3, true), a('ambush', 3, false, 'divergence', 'leak', 'miss', 'interrupt')],
-    [
-      a('registers', 3),
-      a('prisms', 3),
-      a('cage', 3, true, 'leak', 'conflict'),
-      a('roofline', 3),
-      a('chase', 3),
-    ],
-  ],
+  hopper: [[a('train')], [a('highRail')]],
+  volta: [[], [a('garden')]],
+  ampere: [[a('press')], [a('chase', 2)]],
+  kepler: [[], []],
+  rubin: [[], [a('highRail', 2), a('chase', 2, true)]],
+  fermi: [[a('banks', 2)], [a('cadence')]],
+  maxwell: [[], [a('chase', 3)]],
+  pascal: [[], [a('summit')]],
+  turing: [[a('predicate', 3)], [a('chase', 3, true)]],
+  blackwell: [[], [a('chase', 3)]],
+  ada: [[], [a('reflections', 3), a('chase', 3)]],
 }
 
 // Lay out one act from the centre of the last hub. Returns the distance to
@@ -116,7 +68,7 @@ export function stageAct(
   o: Point,
   tag: string,
   level: Level,
-) {
+): { length: number; rise: number } {
   const s = flip ? -1 : 1
   let count = 0
   const at = (x: number, z: number, y = 0) => ({ x: o.x + s * x, z: o.z + z, y: o.y + y })
@@ -148,29 +100,7 @@ export function stageAct(
         [s * 1.4, width + 2.8],
         [0, width],
       ])
-    } else if (kind === 'coilRun') {
-      shape(deck, [
-        [0, width],
-        [0, width + 2],
-        [0, width + 2.8],
-        [0, width],
-      ])
-    } else if (kind === 'prisms') {
-      shape(
-        deck,
-        [
-          [0, width],
-          [Math.sign(x) * 1.6, width + 2.6],
-          [0, width],
-        ],
-        true,
-      )
-    } else if (
-      kind === 'iceCache' ||
-      (kind === 'predicate' && level !== 'blackwell') ||
-      kind === 'banks' ||
-      kind === 'freight'
-    ) {
+    } else if ((kind === 'predicate' && level !== 'blackwell') || kind === 'banks') {
       shape(
         deck,
         [
@@ -179,18 +109,6 @@ export function stageAct(
           [0, width],
         ],
         kind === 'predicate',
-      )
-    } else if (kind === 'branch' && start > 8) {
-      // A fattened fighting line bows away from the fast cache landings.
-      const bow = (level === 'turing' ? 2.8 : 2) * Math.sign(q.x)
-      shape(
-        deck,
-        [
-          [0, width],
-          [bow, width + 2 * Math.abs(bow)],
-          [0, width],
-        ],
-        level === 'turing',
       )
     } else if (kind === 'ambush' && width === 8) {
       shape(deck, [
@@ -211,27 +129,6 @@ export function stageAct(
         ],
         level === 'ada' || level === 'turing',
       )
-    } else if (kind === 'roofline' && level !== 'rubin') {
-      shape(
-        deck,
-        [
-          [0, width],
-          [s * 1.7, width + 3.4],
-          [0, width],
-        ],
-        level === 'ada' || level === 'pascal',
-      )
-    } else if (kind === 'registers' && end - start > 14) {
-      const offset = x > 0 || (x === 0 && level === 'hopper') ? 1.2 : -1.2
-      shape(
-        deck,
-        [
-          [0, width],
-          [offset, width + 2.4],
-          [0, width],
-        ],
-        level !== 'hopper',
-      )
     }
     c.terrain.push(deck)
     return deck
@@ -239,21 +136,18 @@ export function stageAct(
   // Long stretches save the run partway through.
   const save = (deck: Surface) => c.checkpoints.push(deck.id)
   const ring = (x: number, z: number, y = 0) => c.rings.push(at(x, z, y + 1))
-  const item = (k: Power['kind'], x: number, z: number, y = 0) =>
-    c.powers.push({ kind: k, ...at(x, z, y + 1) })
   const foe = (k: FoeKind, x: number, z: number, y = 0, extra: Partial<FoeSpec> = {}) =>
     c.foes.push({ kind: k, ...at(x, z, y), ...extra })
   const block = (x: number, z: number, range = 0, y = 0) => c.blockers.push({ ...at(x, z, y), range })
   const beam = (x: number, z: number, width: number, phase: number, y = 0) =>
     c.beams.push({ ...at(x, z, y), width, phase })
-  function ferry(x: number, z: number, width: number, depth: number, range: number, phase: number, y = 0) {
-    const q = at(x, z, y)
-    const deck = rect(tag + 'f' + count++, q.x, q.z, q.y, width, depth)
-    deck.travel = { center: deck.x, range }
-    c.moving.push((t) => ({ ...deck, x: deck.x + s * range * Math.sin((t / HZ) * 1.5 + phase) }))
-  }
-
   switch (kind) {
+    case 'train':
+    case 'garden':
+    case 'press':
+    case 'reflections':
+    case 'cadence':
+      return stageCity(kind, c, o, tag)
     case 'socketRun': {
       // The chase camera has time to settle before the first live socket.
       road(0, 8, 40, 14)
@@ -262,17 +156,34 @@ export function stageAct(
       return { length: 48, rise: 0 }
     }
     case 'ringRun': {
-      // A slalom up two staircases. Follow the rings to charge for the wall.
+      // One flowing copper trace. Every seam has the same width and
+      // tangent on both sides. Stay tight through the waist, Pop on exit.
+      const xs = [0, -4, -7, -3, 3, 7, 0]
+      const widths = [14, 12, 10, 5, 5, 13, 16]
       for (let i = 0; i < 6; i++) {
-        const x = [-3, -7, -4, 2, 7, 3][i],
-          z = 10 + i * 14,
-          y = 1.2 * (i + 1)
-        const step = road(x, z, z + 11, 10, y)
-        if (i === 2) save(step)
-        for (const offset of [2, 5, 8]) ring(x, z + offset, y)
-        if (i === 1 || i === 4) block(x + 2, z + 6, 1.3, y)
+        const x = (xs[i] + xs[i + 1]) / 2
+        const z = 8 + i * 14
+        const step = road(x, z, z + 14, 14)
+        shape(step, [
+          [xs[i] - x, widths[i]],
+          [0, (widths[i] + widths[i + 1]) / 2],
+          [xs[i + 1] - x, widths[i + 1]],
+        ])
+        if (i === 1) save(step)
+        for (const t of [0.25, 0.75]) ring(xs[i] * (1 - t) + xs[i + 1] * t, z + 14 * t)
       }
-      return { length: 100, rise: 7.2 }
+      // Two contacts outside the bend trade a charged breakthrough for
+      // deliberate landings. The gap down the centre stays fully runnable.
+      for (const [i, x, z] of [
+        [0, -8.6, 58],
+        [1, -5.7, 68],
+      ]) {
+        const p = at(x, z)
+        c.terrain.push(disc('contact' + i, p.x, p.z, p.y, 3.55))
+        ring(x, z)
+      }
+      foe('conflict', 6.1, 81, 0, { span: 1.35 })
+      return { length: 100, rise: 0 }
     }
     case 'highRail': {
       const first = road(0, 8, 19, 12)
@@ -290,45 +201,6 @@ export function stageAct(
       } else beam(0, 106, 13, 35, 15)
       return { length: 119, rise: last.y - o.y }
     }
-    case 'coilRun': {
-      for (let i = 0; i < 3; i++) {
-        const z = 10 + i * 30,
-          x = [-3, 5, -2][i],
-          y = i * 4
-        const pad = road(x, z, z + 7, 10, y)
-        c.pads.push(pad.id)
-        ring(x, z + 10, y + 6)
-        const top = road(x, z + 18, z + 28, 12, y + 4)
-        if (i === 1) save(top)
-        ring(x, z + 23, y + 4)
-      }
-      return { length: 107, rise: 12 }
-    }
-    case 'organ': {
-      for (let i = 0; i < 8; i++) {
-        const x = 6 * Math.sin((i * Math.PI) / 4),
-          z = 10 + i * 11,
-          y = 1.05 * i
-        const key = road(x, z, z + 9, 10, y)
-        if (i === 4) save(key)
-        ring(x, z + 4, y)
-        if (i % 3 === 2) beam(x, z + 5, 9, i * 60, y)
-      }
-      return { length: 106, rise: 7.35 }
-    }
-    case 'freight': {
-      for (let i = 0; i < 5; i++) {
-        const x = [4, 7, 2, -5, -4][i],
-          z = 17 + i * 17,
-          y = i * 1.35
-        if (i === 2) save(road(x, z - 7, z + 7, 14, y))
-        else ferry(x, z, 11, 14, 3.8, i * 1.7, y)
-        ring(x, z, y)
-      }
-      item('mega', 2, 46, 2.7)
-      c.locks.push(at(2, 54, 2.7))
-      return { length: 102, rise: 5.4 }
-    }
     case 'summit': {
       for (let i = 0; i < 5; i++) {
         const x = 4 * Math.sin((i * Math.PI) / 2),
@@ -341,43 +213,6 @@ export function stageAct(
       }
       return { length: 88, rise: 5.5 }
     }
-    // Ada's second prism reverses the height advantage. Take the high
-    // path for extra rings or go low to pick up the shield.
-    case 'prisms': {
-      for (let i = 0; i < 2; i++) {
-        const z = 48 * i
-        const rise = 4 * i
-        for (const side of [-1, 1]) {
-          const high = (i === 0) === side < 0
-          const y = rise + (high ? 6 : 2.5)
-          road(side * 6, z + 20, z + 37, high ? 7 : 10, y)
-          ring(side * 6, z + 27, y)
-          if (high) {
-            ring(side * 6, z + 33, y)
-            foe('divergence', side * 6, z + 35, y, { span: 1 })
-          } else item('clone', side * 6, z + 30, y)
-        }
-        if (!i) save(road(0, 40, 56, 16, 4))
-      }
-      return { length: 96, rise: 8 }
-    }
-    // CUDA streams. The fast lane swaps sides, and it isn't always empty.
-    case 'pipeline': {
-      const fast = 6 + tier
-      for (let i = 0; i < 3; i++) {
-        const z = 11 + i * 24
-        const side = i % 2 ? 1 : -1
-        road(side * 3.1, z, z + 20, 6.2, 0, { kind: 'belt', x: 0, z: fast })
-        road(-side * 3.1, z, z + 20, 6.2, 0, { kind: 'belt', x: 0, z: -3 - tier })
-        ring(side * 3.1, z + 7)
-        if (tier > 1 && i) foe('interrupt', side * 3.1, z + 17)
-        if (tier > 2) block(-side * 3.1, z + 11, 1.6)
-      }
-      foe(tier > 2 ? 'conflict' : 'leak', 3.1, 28, 0, { span: 2 })
-      item('cache', -3.1, 13)
-      return { length: 91, rise: 0 }
-    }
-    // Bank conflict. Two accesses to one bank can't share a cycle.
     case 'banks': {
       let z = 9.5
       // Leave a 1.8-unit gap on Volta so neither bank can catch a straight run.
@@ -399,24 +234,21 @@ export function stageAct(
         if (i === 3) {
           save(road(0, z, z + 16, 11))
           if (tier > 1) foe(tier > 2 ? 'divergence' : 'interrupt', 0, z + 14, 0, { span: 1.8 })
-          item(tier > 1 ? 'clone' : 'cache', 0, z + 3)
           z += 17.6
         }
       }
       return { length: z + 7.5, rise: 0 }
     }
     // An LRU cache. Every line is evicted a moment after its first use.
-    case 'iceCache':
     case 'cache': {
-      // Match the stride of a full-speed diagonal hop on Kepler.
-      const stride = kind === 'iceCache' ? 10.5 : 8
+      const stride = 8
       const depth = stride - 2
       const lanes = [0, -4.6, 0, 4.6, 0, -4.6, 0, 4.6, 0]
       const w = tier > 2 ? 4.8 : 5.6
       lanes.forEach((x, i) => {
         const z = 10 + i * stride
         if (i === 4) save(road(x, z, z + depth, w + 1.4))
-        else road(x, z, z + depth, w, 0, { kind: 'cache', ice: kind === 'iceCache' })
+        else road(x, z, z + depth, w, 0, { kind: 'cache' })
         // A second line on some rows lets a wide warp cut the corner.
         if (i % 2 && tier < 3) road(-x, z, z + depth, w, 0, { kind: 'cache' })
         // Volta connects alternate pairs along the outside. A runner
@@ -538,85 +370,8 @@ export function stageAct(
       })
       ring(narrow ? -2 : -7, 18)
       ring(narrow ? 2 : 7, 18)
-      item('clone', narrow ? 0 : flip ? 8 : -8, 15)
       c.syncs.push({ id: tag, ...at(0, 47), width: 22 })
       return { length: 56, rise: 0 }
-    }
-    // The roofline model. Climb the bandwidth slope against the current,
-    // then sprint along the flat compute roof.
-    case 'roofline': {
-      for (let i = 0; i < 5; i++) {
-        const z = 9.5 + i * 9.5
-        const x = i % 2 ? 1.2 : -1.2
-        road(x, z, z + 8.6, 10, 1.6 * (i + 1), { kind: 'belt', x: 0, z: -1 - tier })
-        if (i % 2) ring(x, z + 4, 1.6 * (i + 1))
-        if (tier > 1 && i === 2) foe('leak', -1.8, z + 6, 4.8)
-      }
-      save(road(0, 58, 82, 13, 8))
-      road(0, 85.5, 110, 13, 8, { kind: 'belt', x: 0, z: 5 })
-      item('cache', 0, 60, 8)
-      foe('interrupt', -3.5, 78, 8)
-      if (tier > 1) foe('interrupt', 3.5, 80, 8)
-      beam(0, 76, 12, 30, 8)
-      foe(tier > 2 ? 'conflict' : 'scoreboard', 0, 106, 8, { span: 4 })
-      if (tier > 2) beam(0, 95, 12, 170, 8)
-      ring(4, 66, 8)
-      ring(-4, 92, 8)
-      return { length: 118, rise: 8 }
-    }
-    // Warp divergence. One side fights, the other keeps its footing.
-    case 'branch': {
-      road(0, 8, 14, 15)
-      road(-5.2, 14, 46, 7.4)
-      const rise = level === 'turing' ? 1.65 : 0.6
-      road(-5.2, 50, 82, 7.4, rise)
-      foe('divergence', -5.2, 30, 0, { span: 1.1 })
-      foe(tier > 1 ? 'conflict' : 'interrupt', -5.2, 62, rise, { span: 1.6 })
-      if (tier > 2) foe('scoreboard', -5.2, 79, rise)
-      item('mega', -5.2, 53, rise)
-      ring(-5.2, 40)
-      ring(-5.2, 72, rise)
-      for (let i = 0; i < 8; i++) {
-        const z = 16.5 + i * 8.2
-        road(5.4 + (i % 2 ? 1.6 : -0.6), z, z + 6, 5, 0.05 * i, { kind: 'cache', ice: level === 'kepler' })
-      }
-      // Keep the outside trail's tiers, then fill two inside landings.
-      for (const i of [1, 3, 5, 7, 2, 4]) ring(i % 2 ? 7 : 4.8, 19.5 + i * 8.2, 0.05 * i)
-      item('cache', 4.8, 19)
-      return { length: 92, rise: 0 }
-    }
-    // Register pressure. Not enough room for everyone, and turrets watching.
-    case 'registers': {
-      const w = 4.6 - 0.4 * tier
-      road(0, 8, 27, w)
-      save(road(-3, 30.5, 49, w))
-      road(3, 52.5, 71, w)
-      ring(0, 18)
-      ring(-3, 40)
-      ring(3, 62)
-      item('clone', 0, 10)
-      road(10, 33, 39, 6)
-      foe('scoreboard', 10, 36)
-      if (tier > 1) {
-        road(-9.5, 64, 70, 6)
-        foe('scoreboard', -9.5, 67)
-      }
-      foe('divergence', 0, 24, 0, { span: 0.8 })
-      if (tier > 2) foe('interrupt', 3, 69)
-      return { length: 82, rise: 0 }
-    }
-    // Little's law. Keep enough in flight and the line never stalls.
-    case 'ferries': {
-      const range = 2 + tier * 0.7
-      for (let i = 0; i < 6; i++) {
-        const z = 14.5 + i * 11.6
-        ferry(i % 2 ? 1.5 : -1.5, z, 7.6, 8.8, range, i * 1.15)
-        if (i % 2) ring(1.5, z)
-      }
-      foe('miss', 0, 49)
-      if (tier > 2) foe('miss', 0, 73)
-      item('cache', 0, 5)
-      return { length: 88, rise: 0 }
     }
   }
 }

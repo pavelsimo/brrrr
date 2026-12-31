@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checkpointSlab, liftApronDepth } from '../src/arena.ts'
+import { spanAt } from '../src/contours.ts'
 import { HZ, on, type Surface } from '../src/course.ts'
 import { courses, levels } from '../src/levels.ts'
 import { Game } from '../src/sim.ts'
@@ -14,6 +15,32 @@ test('course decks can share an edge without cutting into each other', () => {
     const fixed = course.terrain.filter((s) => s !== course.elevator && s !== course.arena)
     const decks = fixed.filter((s) => s.w)
     function check(deck: Surface, other: Surface) {
+      // A lower catch floor may be intentionally below a playable roof.
+      if (Math.abs(deck.y - other.y) >= 3) return
+      if (deck.w && other.w && (deck.contour || other.contour)) {
+        const first = Math.max(deck.z - deck.d! / 2, other.z - other.d! / 2)
+        const end = Math.min(deck.z + deck.d! / 2, other.z + other.d! / 2)
+        if (end <= first + 1e-6) return
+        for (let i = 0; i <= 64; i++) {
+          const z = first + ((end - first) * i) / 64
+          const a = deck.contour ? spanAt(deck, z) : deck
+          const b = other.contour ? spanAt(other, z) : other
+          assert.ok(
+            Math.abs(a.x - b.x) >= (a.w! + b.w!) / 2 - 1e-6,
+            level + ' ' + deck.id + ' overlaps ' + other.id,
+          )
+        }
+        return
+      }
+      if (!deck.w) {
+        if (deck.r <= 0 || (other.r <= 0 && !other.w)) return
+        if (other.w) return check(other, deck)
+        assert.ok(
+          Math.hypot(deck.x - other.x, deck.z - other.z) >= deck.r + other.r - 1e-6,
+          level + ' ' + deck.id + ' overlaps ' + other.id,
+        )
+        return
+      }
       const overlap = other.w
         ? Math.abs(deck.x - other.x) < (deck.w! + other.w) / 2 - 1e-6 &&
           Math.abs(deck.z - other.z) < (deck.d! + other.d!) / 2 - 1e-6

@@ -42,6 +42,7 @@ for (const level of levels) {
         g.tight = 0
         break
       case 'ram':
+        if (level === 'ampere') g.encounters.activate(g, 'mega')
         g.v.z = 12
         break
       case 'lock':

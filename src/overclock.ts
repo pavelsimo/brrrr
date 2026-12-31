@@ -69,6 +69,7 @@ const routes = {
 // The mesh, wheel contact and boost strips all use the same local coordinates.
 // d runs forward from the fork, x measures distance across the curved floor.
 export class Overclock {
+  readonly enabled: boolean
   readonly entry: Surface
   readonly exit: Surface
   readonly start: number
@@ -95,11 +96,13 @@ export class Overclock {
   constructor(g: { level: Level; course: { terrain: Surface[] } }) {
     this.level = g.level
     this.route = routes[g.level]
-    this.entry = g.course.terrain.find((s) => s.id === 'mask0')!
+    const entry = g.course.terrain.find((s) => s.id === 'mask0')
+    this.enabled = !!entry
+    this.entry = entry ?? g.course.terrain.find((s) => s.id === 'dispatch')!
     this.exit = g.course.terrain.find((s) => s.id === 'join1')!
     this.start = this.entry.z - this.entry.d! / 2
     this.side = Math.sign(this.entry.x - this.exit.x)
-    this.strips = this.boosts()
+    this.strips = this.enabled ? this.boosts() : []
   }
   private boosts() {
     const first = this.style === 'slalom' ? -this.side : this.side
@@ -148,6 +151,7 @@ export class Overclock {
   }
   // Reserve the entire bend under a scenery mesh, including the lit rails.
   edge(side: number, z: number, halfDepth: number) {
+    if (!this.enabled) return 0
     const d = z - this.start
     let edge = 0
     const end = Math.min(this.lip, Math.ceil(d + halfDepth))
@@ -196,10 +200,11 @@ export class Overclock {
   // Keep the banks alongside mint until the camera passes under the bend.
   // On Warp Split the rising track would obscure the twin gate cues.
   inView(g: Game) {
-    return !g.split && (g.p.z - this.start < 35 || !!g.overclock)
+    return this.enabled && !g.split && (g.p.z - this.start < 35 || !!g.overclock)
   }
   // Did a jump cross the road's surface anywhere before the ramp?
   catches(from: Point, to: Point) {
+    if (!this.enabled) return false
     const height = (p: Point) => {
       const d = p.z - this.start
       const x = p.x - this.center(d)
@@ -349,7 +354,7 @@ export class Overclock {
       if (!this.paid.has(i)) {
         this.paid.add(i)
         g.wake(2)
-        g.emit('crystal', i === 1 || i === 2 ? 1 : 0)
+        g.emit('credits', i === 1 || i === 2 ? 5 : 2)
         g.emit('strip', this.hits.size)
       }
     }

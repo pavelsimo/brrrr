@@ -16,14 +16,16 @@ test('the casting line marks both sides of each jump, including the opposing car
   const links = transferLinks('ampere', terrain, initial)
   assert.ok(links.every((link) => !link.walk))
   const jumps = links.map(({ from, to }) => from(initial).id + ' → ' + to(initial).id)
-  assert.deepEqual(jumps.filter((jump) => jump.includes('carrier')).sort(), [
+  assert.deepEqual(jumps.sort(), [
     'bank → carrier',
     'bus → carrier2',
     'carrier → sync',
     'carrier2 → carrier3',
     'carrier3 → merge',
   ])
-  assert.equal(links.length, 12)
+  // The press strokes are vertical. Their illuminated edges have a
+  // separate cue and do not inherit sideways carrier jump arrows.
+  assert.equal(initial.filter((s) => s.id.startsWith('stamp')).length, 8)
   const pair = links.find(({ from }) => from(initial).id === 'carrier2')!
   assert.ok(overlap(pair.from(initial), pair.to(initial)))
   const apart = lifts(99)
@@ -37,6 +39,10 @@ test('Maxwell only lights contiguous loads and clips each strip to both moving d
     initial.filter((s) => mount('maxwell', s) === 'waterBlock').map((s) => s.id),
     Array.from({ length: 10 }, (_, i) => 'ferry' + i),
   )
+  assert.deepEqual(
+    initial.filter((s) => mount('maxwell', s) === 'suspended').map((s) => s.id),
+    ['load0', 'load1', 'load2'],
+  )
   const links = transferLinks('maxwell', terrain, initial)
   assert.deepEqual(
     links.map(({ from, to }) => [from(initial).id, to(initial).id]),
@@ -45,6 +51,8 @@ test('Maxwell only lights contiguous loads and clips each strip to both moving d
       ['ferry2', 'ferry3'],
       ['ferry6', 'ferry7'],
       ['ferry8', 'ferry9'],
+      ['load0', 'load1'],
+      ['load1', 'load2'],
     ],
   )
   let lit = 0,
@@ -54,7 +62,8 @@ test('Maxwell only lights contiguous loads and clips each strip to both moving d
     for (const { from, to, walk } of links) {
       const a = from(current),
         b = to(current)
-      assert.ok(walk && a.y === b.y && a.z + a.d! / 2 === b.z - b.d! / 2)
+      // Suspended loads divide a 32 m crossing into exact thirds.
+      assert.ok(walk && a.y === b.y && Math.abs(a.z + a.d! / 2 - (b.z - b.d! / 2)) < 1e-10)
       const shared = overlap(a, b)
       if (!shared) {
         dark++

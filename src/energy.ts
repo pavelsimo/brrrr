@@ -155,8 +155,8 @@ export function crystalMaterial(color: T.Color) {
   })
 }
 
-// The plate, inset symbol and four edge lights are baked into the same
-// draw. Sweep a highlight across the bevels, leaving the glyph filled in.
+// The diamond, symbol and four edge lights are baked into the same draw.
+// Sweep a highlight across the bevels while the symbol stays lit.
 export function powerEnamel(color: T.Color) {
   return new T.ShaderMaterial({
     uniforms: { ink: { value: color }, seconds: signalTime },
@@ -176,18 +176,17 @@ export function powerEnamel(color: T.Color) {
         vec3 n=normalize(face);
         float d=abs(p.x)+abs(p.y);
         float edge=smoothstep(.72,.81,d);
-        float glyph=smoothstep(.246,.26,local.z);
+        float symbol=smoothstep(.34,.38,local.z);
         float stripe=abs(p.x-.55*p.y+1.6-3.4*fract(.53*seconds));
         float shine=1.-smoothstep(.0,.21,stripe);
         float bright=pow(max(0.,dot(n,normalize(vec3(-.6,.6,.54)))),5.);
         float corner=pow(max(0.,cos(4.5*(p.x+p.y*.63)-seconds*6.)),5.);
         float cut=step(abs(p.x),abs(p.y));
         float inset=1.-smoothstep(.008,.04,abs(d-.665));
-        vec3 glass=vec3(.003,.005,.021)+ink*(.004+.013*cut+.055*inset);
+        vec3 glass=vec3(.022,.002,.115)+ink*(.34+.42*p.y+.16*cut+.47*inset+.22*shine);
         vec3 rim=ink*(.81+.48*p.y+.45*bright+.43*corner);
         rim+=vec3(.83,.96,1.)*(.54*shine+.57*corner+.18*bright);
-        // Keep the glyph at its original contrast even under a white glint.
-        gl_FragColor=vec4(mix(mix(glass,ink,glyph),rim,edge),1.);
+        gl_FragColor=vec4(mix(mix(glass,rim,edge),ink+vec3(.45,.27,.54),symbol),1.);
         #include <colorspace_fragment>
       }`,
   })

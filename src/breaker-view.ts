@@ -1,6 +1,5 @@
 import { target as socketMarker } from './boss-signals.ts'
 import { socketCharge, socketRadius } from './boss.ts'
-import { crystalTier, gems as crystals } from './crystals.ts'
 import * as T from 'three'
 import { HZ } from './course.ts'
 import type { Breaker, Counter } from './breakers.ts'
@@ -128,7 +127,6 @@ function moth(crowned: boolean) {
   return g
 }
 
-const crystalColors = crystals.map(({ color }) => metal(color, 0.17, 0.23))
 function crystal() {
   const g = new T.Group()
   for (const side of [-1, 0, 1]) {
@@ -324,12 +322,6 @@ function animate(model: ReturnType<typeof build>, target: Breaker, g: Game, redu
   }
   if (kind === 'crystal') {
     body.rotation.y = Math.sin(phase * 0.53) * 0.42
-    const tier = crystalTier(target.index)
-    for (const part of body.children) {
-      if (part instanceof T.Mesh && (part.material === blue || crystalColors.includes(part.material)))
-        part.material = crystalColors[tier]
-      if (part instanceof T.Sprite) part.material.color.setHex(crystals[tier].color)
-    }
   }
   if (kind === 'crown') {
     for (const [i, moth] of [body, ...decoys].entries()) {

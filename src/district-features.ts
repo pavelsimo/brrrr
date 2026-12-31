@@ -35,10 +35,10 @@ function arc(
 export function exchange(g: T.Group) {
   for (const [x, y, z] of [
     [-3.38, 15, 80],
-    [-3.38, 19.5, 160],
-    [-3.38, 19.5, 262],
+    // Keep the bottom of the clock above the camera on the jump to Warp Split.
+    [-3.38, 26, 160],
+    // The airborne Overclock exit needs the entire sightline to the train.
     [-3.38, 19.5, 461],
-    [-3.38, 26.5, 642],
   ]) {
     for (let i = 0; i < 3; i++) {
       const dz = z - 11 * i
@@ -347,7 +347,7 @@ export function fittings(g: T.Group, game: Game) {
       pipes(g, x, y, z)
   }
   if (level === 'ada') {
-    for (const id of ['sky', 'flare', 'blue', 'spillway', 'hub1', 'hub3', 'hub5']) {
+    for (const id of ['sky', 'flare', 'blue', 'spillway', 'join1', 'hub0', 'hub1']) {
       const s = c.terrain.find((q) => q.id === id)!
       prismGate(g, 0, s.y, s.z)
     }

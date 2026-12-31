@@ -61,13 +61,17 @@ const prefs = 'brrrr.warp.settings',
 
 // Old ghosts recorded world coordinates. Translate only the bent stretch,
 // keeping the steering offset, sample times and progress splits intact.
-function refitTunnel(level: Level, trace: number[]) {
+function refitTunnel(level: Level, trace: number[], version = 1) {
   const tube = courses[level].tunnel
-  if (!tube || tube.name !== 'NVLink') return
+  if (!tube || tube.kind === 'orbit' || version >= 3 || (version === 2 && tube.kind === 'helix')) return
   const previous = {
     ...tube,
     bend(u: number) {
       const arc = Math.sin(Math.PI * u) ** 2
+      if (version === 2) {
+        if (level === 'maxwell') return { x: 8 * arc, y: 9 * arc - 11 * Math.sin(2 * Math.PI * u) ** 2 }
+        return { x: -8 * arc * Math.sin(3 * Math.PI * u), y: -12 * arc * Math.cos(3 * Math.PI * u) }
+      }
       const weave = arc * Math.sin(2 * Math.PI * u)
       if (level === 'volta') return { x: 8 * weave, y: 2 * arc }
       if (level === 'maxwell') return { x: -8.5 * weave, y: -4 * arc }
@@ -84,15 +88,10 @@ function refitTunnel(level: Level, trace: number[]) {
   }
 }
 
-// The replacements share the old slides' finish and height range.
-const crossings: Partial<Record<Level, string>> = {
-  rubin: 'maglev',
-  fermi: 'drums',
-  maxwell: 'express',
-  pascal: 'crane',
-  ada: 'orbit',
-}
-const retiredSlides = new WeakSet<Run>()
+// A short cut can leave the finish at exactly the old coordinates. Only
+// display ghosts recorded on this geometry. Keep every legacy score.
+const courseRevision = 3
+const previousLayout = new WeakSet<Run>()
 export function decode(raw: string | null, level?: Level): Run | undefined {
   if (!raw) return
   let r
@@ -113,9 +112,8 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
     r.trace.every(Number.isFinite)
   ) {
     const run = { ticks: r.ticks, lanes: r.lanes, trace: r.trace }
-    if (level && !r.nvlink) refitTunnel(level, run.trace)
-    const crossing = level && crossings[level]
-    if (crossing && !r[crossing]) retiredSlides.add(run)
+    if (level) refitTunnel(level, run.trace, r.nvlink)
+    if (level && r.courseRevision !== courseRevision) previousLayout.add(run)
     return run
   }
 }
@@ -125,12 +123,12 @@ const layout = (level: Level) => level + '.acts1'
 const recordKey = (level: Level) => key + '.' + layout(level)
 // Split slides, timed arenas and chase runways moved the finish. Keep earlier records for medals and
 // progression, but race a trace that actually reaches the new gate.
-const forkKey = (level: Level) => recordKey(level) + '.' + (crossings[level] ?? 'spillway')
+const forkKey = (level: Level) => recordKey(level) + '.city2'
 // Ampere's finish stayed put. Even a jumping slider never reached the
 // height of the second bounce. Check each immutable ghost only once.
 const crossedCoils = new WeakMap<Run, boolean>()
 function previousRoute(level: Level, run: Run) {
-  if (retiredSlides.has(run)) return true
+  if (previousLayout.has(run)) return true
   if (level === 'ampere') {
     if (!crossedCoils.has(run)) {
       const coil = courses.ampere.terrain.find((s) => s.id === 'ampCatch')!
@@ -142,12 +140,7 @@ function previousRoute(level: Level, run: Run) {
     }
     if (!crossedCoils.get(run)) return true
   }
-  return (
-    Math.abs(run.trace.at(-2)! - courses[level].finish * 100) > 1000 &&
-    (courses[level].chases.length > 0 ||
-      courses[level].checkpoints.includes('spillway') ||
-      courses[level].syncs.some((s) => s.duration))
-  )
+  return Math.abs(run.trace.at(-2)! - courses[level].finish * 100) > 1000
 }
 const modelKey = (level: Level) => 'brrrr.student.' + layout(level)
 const trioKey = 'brrrr.grid.' + layout('blackwell') + '.trio'
@@ -468,11 +461,10 @@ export class Storage {
     this.records[this.level] = r
     this.clearAdventure(level)
     try {
-      const crossing = crossings[level]
       const record = {
         ...r,
-        ...(crossing && { [crossing]: true }),
-        ...(courses[level].tunnel?.name === 'NVLink' && { nvlink: 2 }),
+        courseRevision,
+        ...(courses[level].tunnel && { nvlink: 3 }),
       }
       window.localStorage.setItem(recordKey(this.level), JSON.stringify(record))
     } catch {

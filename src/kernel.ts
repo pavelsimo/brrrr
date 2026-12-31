@@ -1,7 +1,9 @@
+import { strips } from './track.ts'
+import { districts } from './districts.ts'
+import { crossingAt } from './crossings.ts'
 import { cityRoutes, finishRoute } from './city-routes.ts'
 import { deckRadius, liftHeight } from './arena.ts'
 import { boarding, swing } from './crane.ts'
-import { memoryShields } from './memory-shield.ts'
 import { cones, disc, HZ, rect, railAt, railLink } from './course.ts'
 import { Overclock } from './overclock.ts'
 import { satellite, starZ, drop, orbitRadius } from './orbit.ts'
@@ -9,7 +11,7 @@ import { finale, build } from './finale.ts'
 import type { Course, Level } from './levels.ts'
 import { acts, stageAct, type Act } from './acts.ts'
 import type { ChaseSpec } from './chase.ts'
-import type { FoeKind, FoeSpec, SyncSpec } from './foes.ts'
+import type { FoeSpec, SyncSpec } from './foes.ts'
 
 // Each section includes its exit checkpoint. The next one starts there.
 const programs = {
@@ -29,28 +31,10 @@ const programs = {
 
 export type FinaleSection = Exclude<(typeof programs)[Level][number], 'forkL' | 'forkR' | 'drop'>
 
-// One of the old patrols on each course gives way to its headline enemy, so
-// the opening already hints at what waits in the ambush rooms.
-const vanguard: Record<Level, FoeKind> = {
-  tesla: 'interrupt',
-  hopper: 'leak',
-  volta: 'scoreboard',
-  ampere: 'interrupt',
-  kepler: 'miss',
-  rubin: 'interrupt',
-  fermi: 'miss',
-  maxwell: 'leak',
-  pascal: 'scoreboard',
-  turing: 'miss',
-  blackwell: 'interrupt',
-  ada: 'miss',
-}
-
 export function extend(level: Level, course: Course) {
   const start = course.terrain.find((s) => s.id === 'port')!
   const terrain = course.terrain.map((s) => (s === start ? { ...s, id: 'dispatch' } : s))
   const checkpoints = [...course.checkpoints, 'dispatch']
-  const powers = [...course.powers]
   const rings = [...course.rings]
   const beams = [...(course.beams ?? [])]
   const links = [...(course.railLinks ?? [])]
@@ -58,25 +42,9 @@ export function extend(level: Level, course: Course) {
   const foes: FoeSpec[] = [...(course.foes ?? [])]
   const syncs: SyncSpec[] = [...(course.syncs ?? [])]
   const chases: ChaseSpec[] = [...(course.chases ?? [])]
-  // Never on top of a respawn point, or in the range of a Kernel Strike.
-  const decks = terrain.filter((s) => checkpoints.includes(s.id))
-  // Tesla keeps its gentle first patrol.
-  const patrol = extra.enemies.findLastIndex(
-    (e) =>
-      level !== 'tesla' &&
-      !e.platform &&
-      e.kind === 'dropout' &&
-      decks.every((s) => Math.hypot(s.x - e.x, s.z - e.z) > 8) &&
-      powers.every((p) => p.kind !== 'salvo' || p.z > e.z || p.z < e.z - 45),
-  )
-  if (patrol >= 0) {
-    const [{ x, y, z }] = extra.enemies.splice(patrol, 1)
-    foes.push({ kind: vanguard[level], x, y, z })
-  }
   const layout = {
     ...extra,
     terrain,
-    powers,
     beams,
     railLinks: links,
     rings,
@@ -95,10 +63,11 @@ export function extend(level: Level, course: Course) {
   }
   const extraPulses: NonNullable<Course['pulses']> = {}
   let act = 0
+  let crossing: string | undefined
   const perform = (list: readonly Act[]) => {
     for (const next of list) {
       const tag = 'k' + act + 'x'
-      if (next.kind === 'prisms') {
+      if (next.kind === 'reflections') {
         extraPulses[checkpoints.at(-1)!] = { gather: tag + '0', spread: tag + '1' }
         extraPulses[tag + '2'] = { gather: tag + '3', spread: tag + '4' }
       }
@@ -122,7 +91,6 @@ export function extend(level: Level, course: Course) {
           y: h,
         })
       }
-      if (second) powers.push({ kind: 'clone', x: x + 10.7, z: center, y: h })
     }
     rings.push({ x, z: z + 34, y: y + 1.6 })
     z += 68
@@ -147,7 +115,6 @@ export function extend(level: Level, course: Course) {
       [-3.2, 46, 0],
     ])
       rings.push({ x: x + dx, z: z + dz, y: y + dy })
-    powers.push({ kind: 'clone', x: x + 5.5, z: z + 37, y: y + 8 })
     z += 56
     y -= 5
     hub('spillway')
@@ -174,7 +141,6 @@ export function extend(level: Level, course: Course) {
       [5, 52, -4],
     ])
       rings.push({ x: x + dx, z: z + dz, y: y + dy })
-    powers.push({ kind: 'clone', x: x - 10, z: z + 32, y: y - 1 })
     z += 64
     y -= 5
     hub('spillway')
@@ -195,10 +161,9 @@ export function extend(level: Level, course: Course) {
     const kick = pad('kick', 0, 30, 3, 54)
     rings.push({ x, z: kick.z, y: kick.y + 1 })
     const left = pad('snareL', -6.6, 44, 5, 195)
-    const right = pad('snareR', 6.6, 44, 5, 235)
+    pad('snareR', 6.6, 44, 5, 235)
     rings.push({ x: x - 3, z: z + 38, y }, { x: left.x, z: left.z, y: left.y + 1 })
     rings.push({ x: x - 5, z: z + 51, y: y - 2 })
-    powers.push({ kind: 'clone', x: right.x, z: right.z, y: right.y + 1 })
     z += 60
     y -= 5
     hub('spillway')
@@ -211,18 +176,25 @@ export function extend(level: Level, course: Course) {
       terrain.push(rect(side < 0 ? 'dockL' : 'dockR', x + side * 6.5, z + 44, y - 5, 9, 12))
       rings.push({ x: x + side * 5, z: z + 32, y })
     }
-    powers.push({ kind: 'clone', x: x - 5, z: z + 46, y: y - 4 })
     rings.push({ x: x + 5, z: z + 38, y: y + 1.5 })
     for (const dz of [44, 47, 50]) rings.push({ x: x + 5, z: z + dz, y: y - 4 })
     z += 58
     y -= 5
     hub('spillway')
   }
+  // A named departure keeps the rail, launch pad, signs and checkpoint
+  // together even when the previous act disappears.
   const last = programs[level].length - 1
   for (const [i, section] of programs[level].entries()) {
     // The Overclock ramp lands on the second hub, so acts start after it.
     if (i === last) {
       perform(acts[level][0])
+      if (['ampere', 'rubin', 'fermi', 'maxwell', 'pascal', 'ada'].includes(level)) {
+        const departure = checkpoints.at(-1)!
+        // The crossing's first hub used to follow two mandatory acts.
+        // Store the actual departure on the layout for the camera and signs.
+        crossing = departure
+      }
       if (level === 'ampere') doubleBounce()
       else if (level === 'rubin') maglevCrossing()
       else if (level === 'fermi') drumBreak()
@@ -231,12 +203,16 @@ export function extend(level: Level, course: Course) {
         z += 66
         y -= 5
         hub('spillway')
-        powers.push({ kind: 'clone', x: x - 5, z: z - 2, y: y + 1 })
       } else if (level === 'pascal') craneCrossing()
       else if (level === 'ada') binaryStars()
     }
     const id = String(i)
     if (section === 'forkL' || section === 'forkR') {
+      if (crossingAt(level, layout, { x, y, z })) {
+        z += 48
+        hub('join' + id)
+        continue
+      }
       const side = section === 'forkL' ? -1 : 1
       const glider = level === 'fermi' || level === 'maxwell'
       terrain.push(
@@ -244,8 +220,6 @@ export function extend(level: Level, course: Course) {
         rect('mask' + id, x - side * (glider ? 2.5 : 1.5), z + 15, y, glider ? 10.4 : 12.4, 14),
         rect('uniform' + id, x + side * (glider ? 6 : 7), z + 24, y, glider ? 5.6 : 4.6, 32),
       )
-      // Tesla's mint branch rewards a clean landing with shared memory.
-      if (level !== 'tesla') powers.push({ kind: 'clone', x: x + side * 6.2, z: z + 8, y: y + 1 })
     } else if (section === 'drop') {
       y -= 18
       links.push([checkpoints.at(-1)!, 'join' + id, -10])
@@ -271,18 +245,19 @@ export function extend(level: Level, course: Course) {
         hopOffset,
       })
     }
-    patrol('dispatch', 3.8, 3.2, 1.35, 122)
     patrol('interleave', -3.2, -0.5, 1.45)
-    patrol('burstEnd', 3.15, 1.6, 1.48, 30)
-    patrol('k0x0', -3.25, 1, 1.14, 156)
-    patrol('k0x3', 3.7, 0, 1.04)
+    patrol('k0x0', 2.8, 2, 0.65, 156)
     const lane = terrain.find((q) => q.id === 'k2x0')!
     foes.push({ kind: 'interrupt', x: lane.x + 2.3, y: lane.y, z: lane.z + 13 })
+  }
+  if (level === 'pascal') {
+    const beam = terrain.find((s) => s.id === 'beam')!
+    foes.push({ kind: 'leak', x: beam.x + 2.2, y: beam.y, z: beam.z - 2, span: 0.75 })
   }
   // Patrol the valley under the strips. Use the same positions and
   // swept shell collision as regular Dropouts, including jump clears.
   const pipe = new Overclock({ level, course: { terrain } })
-  if (pipe.style === 'slalom' || pipe.style === 'sweep' || pipe.style === 'wall') {
+  if (pipe.enabled && (pipe.style === 'slalom' || pipe.style === 'sweep' || pipe.style === 'wall')) {
     for (const d of pipe.style === 'slalom' ? [22, 44] : [32]) {
       extra.enemies.push({
         kind: 'dropout',
@@ -335,24 +310,27 @@ export function extend(level: Level, course: Course) {
       if (deck.mech.phase === 0) rings.push({ x: deck.x, z: deck.z, y: deck.y + 1 })
     }
   }
-  // Side routes carry their own crystal trail, even with a full warp.
+  // Side routes carry their own ring trail, even with a full warp.
   const prizes: Partial<Record<Level, string[]>> = {
     hopper: cones.map((s) => s.id),
-    rubin: ['needle', 'crossbar', 'spire', 'elbow', 'throat'],
-    pascal: ['hoist', 'hoist2', 'landingB'],
-    turing: ['overtake', 'pass'],
+    rubin: ['needle', 'crossbar', 'spire', 'elbow'],
+    pascal: ['hoist', 'landingB'],
     blackwell: ['eclipse'],
+    turing: ['pass'],
     ada: ['jade'],
   }
   for (const id of prizes[level] ?? []) {
     const q = deckOf(id)
     const offsets = q.r || q.d! < 7 ? [0] : [-3, 0, 3]
+    const strip = strips[level][id]
     for (const dz of offsets) {
-      const z = q.z + dz
-      if (powers.every((p) => Math.abs(p.y - q.y - 1) > 3 || Math.hypot(p.x - q.x, p.z - z) >= 3))
-        rings.push({ x: q.x, z, y: q.y + 1 })
+      if (strip && Math.hypot(strip.x, strip.z - dz) < 3) continue
+      rings.push({ x: q.x, z: q.z + dz, y: q.y + 1 })
     }
   }
+  const district = districts(level, layout, { x, y, z })
+  z = district.z
+  y = district.y
   const elevator = rect('elevator', x, z + 15, y, 18, 16)
   const arena = disc('dome', x, z + 20, y + liftHeight, deckRadius)
   const finish = arena.z + 24
@@ -364,21 +342,20 @@ export function extend(level: Level, course: Course) {
   const exitRadius = Math.min(...port.contour!.stations.map(([dx, w]) => w / 2 - Math.abs(dx))) - 0.6
   return {
     ...course,
+    district,
+    crossing,
     pulses,
     slides: extra.slides.length ? extra.slides : undefined,
     enemies: extra.enemies,
-    locks: extra.locks,
     lifts: extra.lifts,
     pads: extra.pads,
     blockers: extra.blockers,
     heat: extra.heat,
     rails,
     terrain,
-    shields: memoryShields(level, terrain),
     arena,
     elevator,
     checkpoints,
-    powers,
     rings,
     beams,
     foes,

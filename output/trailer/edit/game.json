@@ -1,17 +1,205 @@
 {
-  "deadlock": ["hopper", 7390, 7597, 1, 1, 0.5, 0, 1],
-  "surge": ["ampere", 6342, 6908, 1, 1, 0.5, 0, 1],
-  "getsting": ["rubin", 5849, 6457],
-  "venom": ["rubin", 6128, 6452],
-  "teeth": ["tesla", 4078, 4262],
-  "sting": ["rubin", 6050, 6650, 1.015, 1.04],
-  "wall": ["tesla", 2893, 3281, 1.01, 1.05],
-  "gather": ["volta", 4194, 4438],
-  "bank": ["ada", 837, 1213],
-  "spring": ["volta", 6706, 7082],
-  "volt": ["volta", 496, 1296],
-  "recruits": ["rubin", 204, 562],
-  "launch": ["tesla", 0, 456, 1, 1.03],
-  "guards": ["blackwell", 6265, 6569],
-  "clash": ["blackwell", 6571, 6865, 1, 1, 0.5, 0, 1]
+  "recruits": {
+    "level": "tesla",
+    "run": true,
+    "takes": [
+      [
+        [0, 30],
+        [16, 77, "wake"],
+        [44, 146, "wake"],
+        [60, 213, "wake"],
+        [99, 278, "wake"],
+        [127, 340, "wake"],
+        [143, 402, "wake"],
+        [159, 465, "wake"],
+        [179, 512]
+      ]
+    ],
+    "checkpoint": "join2"
+  },
+  "gather": {
+    "level": "fermi",
+    "takes": [
+      [
+        [0, 1802],
+        [28, 1866, "jump"],
+        [72, 1940, "coalesce"],
+        [122, 2000]
+      ]
+    ],
+    "run": true
+  },
+  "bank": {
+    "level": "ada",
+    "run": true,
+    "takes": [
+      [
+        [0, 3069],
+        [24, 3123, "rail"],
+        [51, 3156, "ring"],
+        [79, 3206, "ring"],
+        [103, 3236, "ring"],
+        [127, 3273],
+        [188, 3359]
+      ]
+    ]
+  },
+  "coolant": {
+    "level": "maxwell",
+    "run": true,
+    "takes": [
+      [
+        [0, 1078],
+        [36, 1175],
+        [42, 1191, "tunnel"],
+        [82, 1301, "pickup"],
+        [118, 1401, "dodge"],
+        [125, 1416]
+      ]
+    ]
+  },
+  "volt": {
+    "level": "volta",
+    "takes": [
+      [
+        [0, 895],
+        [8, 911, "dodge"],
+        [33, 970, "pickup"],
+        [64, 1041, "dodge"],
+        [89, 1096, "pickup"],
+        [117, 1167, "dodge"],
+        [124, 1183]
+      ]
+    ]
+  },
+  "guards": {
+    "level": "blackwell",
+    "run": true,
+    "takes": [
+      [
+        [0, 241],
+        [12, 268, "coalesce"],
+        [34, 314, "popReady"],
+        [46, 338, "jump"],
+        [88, 429, "land"],
+        [104, 459, "ring"],
+        [152, 578]
+      ]
+    ],
+    "checkpoint": "join1"
+  },
+  "clash": {
+    "level": "blackwell",
+    "run": true,
+    "takes": [
+      [
+        [0, 582, "ambush"],
+        [21, 661, "jump"],
+        [32, 710],
+        [46, 738, "warpPop"],
+        [86, 772],
+        [136, 860]
+      ]
+    ],
+    "checkpoint": "join1"
+  },
+  "rise": {
+    "level": "hopper",
+    "route": "splitRun",
+    "takes": [
+      [
+        [0, 2371],
+        [23, 2401, "warpSplit"],
+        [89, 2497, "jet"],
+        [127, 2548, "jet"],
+        [164, 2592, "jet"],
+        [211, 2625, "ring"],
+        [217, 2630, "rejoin"],
+        [232, 2645]
+      ]
+    ]
+  },
+  "blast": {
+    "level": "volta",
+    "takes": [
+      [
+        [0, 2146],
+        [3, 2152, "strip"],
+        [42, 2233, "strip"],
+        [66, 2276, "strip"],
+        [132, 2376, "strip"],
+        [144, 2399, "launchRamp"],
+        [151, 2407],
+        [200, 2429],
+        [245, 2451],
+        [284, 2484, "ring"],
+        [287, 2487, "rejoin"],
+        [293, 2494]
+      ]
+    ],
+    "run": true
+  },
+  "arc": {
+    "level": "hopper",
+    "route": "wings",
+    "takes": [
+      [
+        [0, 1713, "glide"],
+        [89, 1844, "jet"],
+        [108, 1872, "smash"],
+        [143, 1921, "jet"],
+        [199, 1998, "jet"],
+        [200, 1999, "roll"],
+        [210, 2015, "smash"],
+        [249, 2056]
+      ]
+    ]
+  },
+  "get2fire": {
+    "level": "ampere",
+    "takes": [
+      [
+        [0, 3472],
+        [103, 3678]
+      ]
+    ]
+  },
+  "arcfire": {
+    "level": "ampere",
+    "takes": [
+      [
+        [0, 3821],
+        [14, 3849, "firestrike"],
+        [92, 4005, "firestrike"],
+        [171, 4162, "firestrike"],
+        [197, 4214]
+      ]
+    ]
+  },
+  "swarm": {
+    "level": "turing",
+    "takes": [
+      [
+        [0, 6490],
+        [54, 6591, "ring"],
+        [82, 6661, "land"],
+        [95, 6695, "smash"],
+        [113, 6730, "smash"],
+        [126, 6751, "smash"]
+      ]
+    ]
+  },
+  "surge": {
+    "level": "ampere",
+    "takes": [
+      [
+        [0, 15140, "dome"],
+        [40, 15181, "mega"],
+        [85, 15228, "evade"],
+        [102, 15257, "strike"],
+        [157, 15401, "strike"],
+        [207, 15457]
+      ]
+    ]
+  }
 }

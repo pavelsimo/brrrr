@@ -19,7 +19,9 @@ export function pickupRings(coins: T.Group[]) {
   ]
   const rim = new T.LatheGeometry(
     profile.map(([r, y]) => new T.Vector2(r, y)),
-    64,
+    16,
+    0.032,
+    Math.PI / 2 - 0.064,
   )
   rim.rotateX(Math.PI / 2)
   const brass = metal(0xffaf29, 0.79, 0.188)
@@ -76,61 +78,47 @@ export function pickupRings(coins: T.Group[]) {
       }
     `,
   })
-  // Share one stream of visible transforms between the brass and the
-  // glints. The original poses also drive the reflections on the deck.
-  const rings = new T.InstancedMesh(rim, brass, coins.length)
+  // All four quarters share a single draw. On contact they fan out to
+  // the four corners where the crew appears. Glints stay on intact rings.
+  const rings = new T.InstancedMesh(rim, brass, coins.length * 4)
   const glints = new T.InstancedMesh(new T.PlaneGeometry(0.86, 0.86), gleam, coins.length)
-  glints.instanceMatrix = rings.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  rings.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  glints.instanceMatrix.setUsage(T.DynamicDrawUsage)
   rings.frustumCulled = glints.frustumCulled = false
   const root = new T.Group()
   root.add(rings, glints)
   const bounds = new T.Sphere()
-  function update(frustum: T.Frustum) {
-    let count = 0
-    for (const coin of coins) {
-      if (!coin.visible) continue
-      // Include the outer corner of the glint as it enters the shot.
-      bounds.set(coin.position, 1.21 * coin.scale.x)
+  const pose = new T.Matrix4()
+  const size = new T.Vector3()
+  const splitAt = new Map<number, number>()
+  function update(frustum: T.Frustum, time: number) {
+    rings.count = glints.count = 0
+    for (const [i, coin] of coins.entries()) {
+      const start = splitAt.get(i)
+      const u = start === undefined ? 0 : (time - start) / 0.24
+      if (u >= 1 || u < 0) splitAt.delete(i)
+      const splitting = splitAt.has(i)
+      if (!coin.visible && !splitting) continue
+      bounds.set(coin.position, splitting ? 2 : 1.21 * coin.scale.x)
       if (!frustum.intersectsSphere(bounds)) continue
       coin.updateMatrix()
-      rings.setMatrixAt(count++, coin.matrix)
+      if (!splitting) glints.setMatrixAt(glints.count++, coin.matrix)
+      for (let k = 0; k < 4; k++) {
+        const angle = (k * Math.PI) / 2
+        pose.makeRotationZ(angle)
+        if (splitting) {
+          const side = k < 2 ? 1 : -1
+          const up = k === 1 || k === 2 ? 1 : -1
+          const out = 1 - (1 - u) ** 2
+          pose.scale(size.setScalar(1 - u * u))
+          pose.setPosition(side * 0.86 * out, (0.46 + up * 0.38) * out, 0)
+        }
+        rings.setMatrixAt(rings.count++, pose.premultiply(coin.matrix))
+      }
     }
-    root.visible = count > 0
-    glints.count = rings.count = count
-    if (count) rings.instanceMatrix.needsUpdate = true
+    root.visible = rings.count > 0
+    if (rings.count) rings.instanceMatrix.needsUpdate = true
+    if (glints.count) glints.instanceMatrix.needsUpdate = true
   }
-  return { root, update }
-}
-
-// Preserve the cut and hue baked into the GLB and catch the studio strips
-// independently on every facet as the crystal spins.
-export function gemstone() {
-  const material = new T.MeshBasicMaterial({ vertexColors: true })
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      'varying vec3 facet; varying float heightOnCut;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nfacet=normalMatrix*normal; heightOnCut=position.y;',
-      )
-    shader.fragmentShader =
-      'varying vec3 facet; varying float heightOnCut;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      vec3 n=normalize(facet);
-      float rim=pow(max(0.,1.-abs(n.z)),2.);
-      float light=dot(n,normalize(vec3(-.65,.42,.64)));
-      float flash=pow(max(0.,dot(n,normalize(vec3(-.43,.57,.72)))),32.);
-      // Reflect the lower facets back through the belt of the stone.
-      float belt=1.-smoothstep(.012,.065,abs(heightOnCut-.2));
-      float bounce=max(0.,dot(n,normalize(vec3(.58,-.73,.54))));
-      diffuseColor.rgb*=.57+max(0.,light)+.85*bounce+1.15*rim;
-      diffuseColor.rgb+=vec3(.57,.84,1.)*(.23*rim+.26*pow(bounce,9.));
-      diffuseColor.rgb+=vec3(1.,.94,.86)*(1.43*flash+.52*belt);
-      `,
-      )
-  }
-  return material
+  return { root, update, splitAt }
 }

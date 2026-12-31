@@ -1,16 +1,19 @@
 import { HZ } from '../src/course.ts'
 import { powerUpTicks } from '../src/boss.ts'
 import { levels } from '../src/levels.ts'
+import { tflops } from '../src/medals.ts'
+import { Game } from '../src/sim.ts'
 import { chromium, firefox } from 'playwright'
 import { preview } from 'vite'
 import { readdir, stat, writeFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { frames } from './routes.ts'
-import { encode } from './pilot/tape.ts'
+import { decode, encode } from './pilot/tape.ts'
 import routes from './pilot/routes.json' with { type: 'json' }
 import clears from './pilot/clears.json' with { type: 'json' }
 const all = await readdir('dist', { recursive: true })
-assert.ok(!all.some((x) => x !== 'blackout.mp4' && /^(art|docs)\/|\.(blend|wav|pdf|mp4)$/i.test(x)))
+assert.deepEqual(all.filter((x) => x.endsWith('.mp4')).sort(), ['blackout.mp4', 'mirage.mp4'])
+assert.ok(!all.some((x) => /^(art|docs)\/|\.(blend|wav|pdf)$/i.test(x)))
 for (const file of ['hopper.glb', 'lane.glb']) assert.ok((await stat('dist/' + file)).size > 500000)
 const server = await preview({ preview: { host: '127.0.0.1', port: 4317 } })
 const ff = process.env.BROWSER === 'firefox'
@@ -104,7 +107,6 @@ try {
     ),
     false,
   )
-  assert.ok(all.includes('blackout.mp4'))
   assert.ok(all.includes('warp-split.glb'))
   assert.ok(all.includes('copper.glb'))
   assert.ok(all.includes('carriers.glb'))
@@ -151,7 +153,7 @@ try {
       await page.keyboard.up('d')
       await page.keyboard.press('t')
       assert.ok(await page.locator('#courses:modal').isVisible())
-      assert.equal(await page.locator('#clusterTitle').textContent(), 'Crystal shop')
+      assert.equal(await page.locator('#clusterTitle').textContent(), 'Warp shop')
       await page.keyboard.press('Enter')
       assert.ok(await page.locator('#shop:modal').isVisible())
       await page.keyboard.press('Escape')
@@ -562,6 +564,16 @@ try {
     await click('settingsBack')
     await click('resume')
   }
+  // Sample the HUD on either side of the actual handoff. A different
+  // approach or a faster connection can shift these moments by seconds.
+  const marker = (name, type) => {
+    const game = new Game(name)
+    for (const input of decode(clears[name].tape)) {
+      game.step(input)
+      if (game.events.some((event) => event.type === type)) return game.tick
+    }
+    assert.fail(name + ' never reached ' + type)
+  }
   async function replay(target, tape, name, inspect = {}) {
     const { keyboard } = target
     const keys = { w: 'w', a: 'a', s: 's', d: 'd', h: 'Space', g: 'Shift', b: 'b' }
@@ -598,6 +610,7 @@ try {
           },
           { n, capture },
         )
+        if (checks[0] === tick) await inspect[checks.shift()]()
         // The boss reveal consumes wall time but no tape inputs. Keep
         // the current keys down for the full duration, even mid-block.
         if (charging) {
@@ -612,7 +625,6 @@ try {
         }
         if (bytes)
           await writeFile('test-results/' + name + tick + '.jpg', Buffer.from(bytes.split(',')[1], 'base64'))
-        if (checks[0] === tick) await inspect[checks.shift()]()
       }
     }
     assert.deepEqual(checks, [], name)
@@ -730,6 +742,8 @@ try {
       return page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)
     }
     const route = (name) => encode(frames(routes[name]))
+    const ticks = (name) => frames(routes[name]).length
+    const elapsed = (n) => (n / HZ).toFixed(2) + 's'
     const clear = async (name, inspect) => {
       await replay(page, clears[name].tape, name, inspect)
       const model = await lesson(name)
@@ -742,8 +756,8 @@ try {
     for (const [name, dock] of Object.entries({ rail: '', pads: '.06', tunnel: '.04' })) {
       await replay(page, route(name), name)
       assert.ok(await page.locator('#summary').isVisible())
-      assert.equal(await page.locator('#earned .earned').count(), 2)
-      assert.equal(await page.locator('#earned .fresh').count(), name === 'rail' ? 2 : 0)
+      assert.equal(await page.locator('#earned .earned').count(), 3)
+      assert.equal(await page.locator('#earned .fresh').count(), name === 'rail' ? 3 : 0)
       assert.equal(await page.locator('#runDetails').isVisible(), false)
       assert.equal(await page.locator('#delivery').isVisible(), name !== 'rail')
       assert.ok(await page.locator('#rank').isVisible())
@@ -761,19 +775,27 @@ try {
       assert.ok(await page.locator('#earned').isVisible())
       assert.match(await page.locator('#math').innerText(), /32 threads delivered/)
       if (name === 'pads') {
-        assert.equal(await gridResult(), '64 / 64 threads Grid time 71.69s')
+        assert.equal(await gridResult(), '64 / 64 threads Grid time ' + elapsed(ticks('pads')))
         assert.ok(await page.locator('#blocks strong').first().isVisible())
         assert.deepEqual(await page.locator('#blocks span small').allTextContents(), ['Dock 06', 'Dock 02'])
         assert.match(await page.locator('#blocks').textContent(), /HBM Stack.*PCIe Rail/)
         assert.match(await page.locator('#gridNote').textContent(), /Parallel delivery/)
-        assert.match(await page.locator('#gridNote').textContent(), /08 won by 0\.32s/)
+        assert.equal(
+          await page.locator('#gridNote').textContent(),
+          '08 won by ' + elapsed(ticks('pads') - ticks('rail')) + ' · Parallel delivery',
+        )
       }
       const best = await read()
       assert.equal(best.lanes, 32)
       assert.ok(best.trace.length > 500)
       const score = await page.locator('#best').textContent()
-      // The widened freight bend keeps the rail route's chain at 18.
-      assert.equal(score.replace(/\D/g, ''), '14180')
+      // The stack and tunnel take the bridges. The rail jumps the side piers.
+      const expected = {
+        rail: tflops('hopper', ticks('rail'), 32, 25, 15),
+        pads: tflops('hopper', ticks('pads'), 32, 29, 16),
+        tunnel: tflops('hopper', ticks('tunnel'), 32, 35, 17),
+      }[name]
+      assert.equal(score.replace(/\D/g, ''), String(expected))
       assert.equal(
         await page.locator('#verdict').textContent(),
         name === 'rail' ? 'Course clear!' : 'Grid clear!',
@@ -791,14 +813,16 @@ try {
       await page.keyboard.press('f')
       await page.keyboard.press('ArrowRight')
       assert.equal(await selected(), 'Hopper')
-      assert.equal(await page.locator('#medalTotal').textContent(), '2 / 36')
-      assert.equal(await page.locator('#list .current .earned').count(), 2)
+      assert.equal(await page.locator('#medalTotal').textContent(), '3 / 36')
+      assert.equal(await page.locator('#list .current .earned').count(), 3)
       await page.keyboard.press('Enter')
       await advance(1)
       assert.deepEqual(await read(), best)
       assert.equal(await page.locator('#best').innerText(), score)
     }
     const plan = page.locator('#plan')
+    assert.ok(await page.locator('#gridBest').isVisible())
+    assert.match(await page.locator('#gridBest').textContent(), /Grid best/)
     for (const sm of ['06', '04', '02']) {
       await click('plan')
       await advance(2)
@@ -806,15 +830,37 @@ try {
     }
     await replay(page, route('splitRun'), 'warp-split', {
       2480: async () => {
+        assert.ok(await plan.isHidden())
+        assert.ok(await page.locator('#gridBest').isHidden())
+        assert.equal(await page.locator('#tracker .rail:visible').count(), 2)
+        assert.ok((await page.locator('#tracker').boundingBox()).height <= 48)
+        assert.equal(await page.locator('#playerStatus').getAttribute('aria-label'), '32 threads')
         assert.equal(await page.locator('#state').textContent(), 'Warp Split')
         assert.equal(await page.locator('#grid .gold').count(), 16)
         assert.match(await page.locator('#rushCue').textContent(), /Left.*Spread/)
+        assert.match(await page.locator('#rushNext').textContent(), /→ Gather/)
+      },
+      2524: async () => {
+        assert.match(await page.locator('#rushCue').textContent(), /Right.*Gather/)
+        assert.match(await page.locator('#rushNext').textContent(), /Center Spread/)
+      },
+      2580: async () => {
+        assert.match(await page.locator('#rushCue').textContent(), /Center.*Spread/)
+        assert.ok(await page.locator('#rushNext').isHidden())
+      },
+      2610: async () => {
+        assert.equal(await page.locator('#rushCue').textContent(), 'Full boost!')
+        assert.equal(await page.locator('#speed').textContent(), '380')
       },
     })
     assert.match(await page.locator('#stats').textContent(), /perfect gathers/)
-    assert.match(await page.locator('#gridNote').textContent(), /You won by 1\.81s/)
+    assert.ok(
+      (await page.locator('#gridNote').textContent()).startsWith(
+        'You won by ' + elapsed(ticks('rail') - ticks('splitRun')),
+      ),
+    )
     assert.equal(await page.locator('#earned .earned').count(), 3)
-    assert.equal(await page.locator('#earned .fresh').count(), 1)
+    assert.equal(await page.locator('#earned .fresh').count(), 0)
     await page.keyboard.press('r')
     await replay(page, route('wings'), 'wings', {
       1844: async () => {
@@ -825,9 +871,21 @@ try {
     })
     await page.keyboard.press('3')
     await clear('volta', {
-      588: async () => {
+      [marker('volta', 'runners') + 18]: async () => {
+        assert.ok(await page.locator('#effect').isVisible())
+        assert.equal(await page.locator('#powerName').textContent(), 'Ring Runners')
+      },
+      [marker('volta', 'buildBridge') + 18]: async () => {
+        assert.equal(await page.locator('#powerName').textContent(), 'Tile Bridge')
+        assert.match(await page.locator('#powerHint').textContent(), /Cross the cyan tiles/)
+      },
+      [marker('volta', 'beamCharge') + 18]: async () => {
+        assert.equal(await page.locator('#powerName').textContent(), 'Reduction Beam')
+        assert.match(await page.locator('#powerTime').textContent(), /^\d+%$/)
+      },
+      [marker('volta', 'tunnel') + 19]: async () => {
         assert.match(await page.locator('#rushCue').innerText(), /LEFT/i)
-        assert.match(await page.locator('#rushNext').innerText(), /UP/i)
+        assert.match(await page.locator('#rushNext').innerText(), /LEFT/i)
         const entry = await timer()
         await page.keyboard.press('Escape')
         await advance(120)
@@ -838,23 +896,24 @@ try {
     assert.ok(await page.locator('#rush').isHidden())
     await click('next')
     let ampereTheme
+    const pursuit = marker('ampere', 'chase')
     await clear('ampere', {
-      4500: async () => {
+      [pursuit - HZ]: async () => {
         ampereTheme = await fingerprint()
         assert.ok(ampereTheme)
       },
-      4900: async () => {
+      [pursuit + HZ]: async () => {
         assert.ok(await page.locator('#wall').isVisible())
         assert.notEqual(await fingerprint(), ampereTheme)
       },
-      6100: async () => {
+      [marker('ampere', 'outrun') + HZ]: async () => {
         assert.ok(await page.locator('#wall').isHidden())
         assert.equal(await fingerprint(), ampereTheme)
       },
     })
     await page.keyboard.press('-')
     await clear('blackwell', {
-      1432: async () => {
+      [marker('blackwell', 'tunnel')]: async () => {
         // W held from the runway auto-levels at side gates. Re-press
         // inside the tunnel to climb to the pilot's first boost packet.
         await page.keyboard.up('w')
@@ -867,22 +926,28 @@ try {
     await lesson('blackwell', '.32')
     assert.ok(await page.locator('#highlight').isVisible())
     assert.match(await page.locator('#highlight').textContent(), /09 unlocked/)
-    assert.equal(await gridResult(), '64 / 64 threads Grid time 89.53s')
+    const duo = Math.max(clears.blackwell.ticks, ticks('right'))
+    assert.equal(await gridResult(), '64 / 64 threads Grid time ' + elapsed(duo))
     await page.reload()
     await loaded()
     await page.keyboard.press('f')
     await page.keyboard.press('-')
     await advance(1)
     assert.ok(await page.locator('#reserve').isVisible())
-    await replay(page, route('core'), 'core')
+    await replay(page, route('core'), 'core', {
+      120: async () => {
+        assert.equal(await page.locator('#tracker .rail:visible').count(), 3)
+        assert.ok((await page.locator('#tracker').boundingBox()).height <= 72)
+      },
+    })
     console.log('Finale', await gridResult())
     assert.match(await page.locator('#delivered').innerText(), /96.*96/)
     assert.equal(await page.locator('#blocks .on').count(), 96)
-    assert.equal(await page.locator('#bestChain').textContent(), '17')
+    assert.equal(await page.locator('#bestChain').textContent(), '33')
     await click('showDetails')
-    assert.equal(await page.locator('#earned .goalChain.prior small').innerText(), 'PRIOR RUN')
-    assert.ok(await page.locator('#earned .goalChain .pinCheck').isHidden())
-    assert.equal(await gridResult(), '96 / 96 threads Grid time 89.53s')
+    assert.equal(await page.locator('#earned .goalChain.earned small').textContent(), 'Collected')
+    assert.ok(await page.locator('#earned .goalChain .pinCheck').isVisible())
+    assert.equal(await gridResult(), '96 / 96 threads Grid time ' + elapsed(Math.max(duo, ticks('core'))))
     assert.equal(
       await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.blackwell.acts1.trio')).lanes),
       96,
@@ -912,8 +977,9 @@ try {
     const times = await page
       .locator('#blocks strong')
       .evaluateAll((rows) => rows.map((r) => r.firstChild.textContent))
-    assert.deepEqual(times, ['77.79s', '77.79s'])
-    assert.match(await page.locator('#gridClock').textContent(), /79\.29s/)
+    const solo = clears.volta.ticks
+    assert.deepEqual(times, [elapsed(solo), elapsed(solo)])
+    assert.equal(await page.locator('#gridClock').textContent(), 'Grid time ' + elapsed(solo + 180))
     assert.equal(
       await page.evaluate(() => JSON.parse(localStorage.getItem('brrrr.grid.volta.acts1')).ticks),
       (await lesson('volta')).ticks + 180, // Tied at the same dock, plus one full recharge.
@@ -1122,7 +1188,34 @@ try {
     const { keyboard } = finale
     await keyboard.press('f')
     await keyboard.press('=')
-    await replay(finale, clears.ada.tape, 'mirage')
+    // Use normal motion for the lift and film only. The rest of the tape
+    // needs reduced motion for a one-to-one mapping from frames to inputs.
+    const toggleMotion = async () => {
+      await keyboard.press('Escape')
+      for (const id of ['settings', 'reduced', 'settingsBack', 'resume'])
+        await finale.locator('#' + id).evaluate((b) => b.click())
+    }
+    await replay(finale, clears.ada.tape, 'mirage', {
+      [marker('ada', 'elevator') - 1]: toggleMotion,
+      [marker('ada', 'dome')]: async () => {
+        const video = finale.locator('#prologue:modal video')
+        assert.match(await video.getAttribute('src'), /mirage\.mp4$/)
+        await finale.waitForFunction(() => document.querySelector('#prologue video').currentTime > 0, null, {
+          polling: 50,
+        })
+        const dock = await finale.locator('#time').textContent()
+        await finale.evaluate(() => window.advance(360))
+        assert.equal(await finale.locator('#time').textContent(), dock)
+        assert.deepEqual(await finale.evaluate(() => window.stems), [])
+        await keyboard.press('m')
+        assert.ok(await video.evaluate((v) => v.muted))
+        await keyboard.press('m')
+        await keyboard.press('Space')
+        assert.ok(await video.isHidden())
+        assert.equal(await finale.evaluate(() => localStorage.getItem('brrrr.prologue.blackout')), null)
+        await toggleMotion()
+      },
+    })
     const stems = await finale.evaluate(() => window.stems)
     assert.equal(stems.length, 15)
     for (let act = 0; act < 3; act++) {
@@ -1145,11 +1238,24 @@ try {
   }
   // The smoke browser has an isolated save. Buy once, then equip on the
   // whole crew after a reload and render the instanced hats in a race.
-  await page.evaluate(() => localStorage.setItem('brrrr.crystals', JSON.stringify({ balance: 35000 })))
+  await page.evaluate(() => localStorage.setItem('brrrr.crystals', JSON.stringify({ balance: 36245 })))
   await page.reload()
   await loaded()
   await click('more')
   await click('titleShop')
+  const pose = () => page.locator('#crew').evaluate((canvas) => canvas.toDataURL())
+  const front = await pose()
+  await click('turnRight')
+  assert.notEqual(await pose(), front)
+  await click('trailTab')
+  await click('trailSpectrum')
+  assert.equal(await page.locator('#shop [data-balance]').textContent(), '36,245')
+  await click('equip')
+  assert.equal(await page.locator('#shop [data-balance]').textContent(), '35,045')
+  await click('upgradeTab')
+  await page.locator('#upgradebonus button').evaluate((b) => b.click())
+  assert.match(await page.locator('#ringReward').textContent(), /\+7 credits per ring/)
+  await click('outfitTab')
   await page.locator('#lookCrown').focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
@@ -1163,6 +1269,10 @@ try {
   await click('more')
   await click('titleShop')
   assert.equal(await page.locator('#lookName').textContent(), 'Zenith')
+  await click('trailTab')
+  assert.equal(await page.locator('#lookName').textContent(), 'Spectrum')
+  assert.ok(await page.locator('#equip').isDisabled())
+  await click('outfitTab')
   await click('friends')
   await click('lookPhoenix')
   assert.ok(await page.locator('#equip').isDisabled())

@@ -1,8 +1,10 @@
+import { trackPad } from './track-view.ts'
 import { crystal as cutCrystal, crystalMaterial } from './energy.ts'
 import { foldMoth } from './turing-guardian.ts'
 import { cores } from './panic.ts'
 import { arenaRadius } from './arena.ts'
 import { parryTicks } from './counterplay.ts'
+import { helixHoop } from './helix-hoop.ts'
 import { flywheelView } from './flywheel-view.ts'
 import { counterplayArt } from './counterplay-view.ts'
 import {
@@ -36,6 +38,7 @@ import {
   tau,
 } from './geometry.ts'
 import {
+  boltRadius,
   valveRadius,
   socketRadius,
   socketCharge,
@@ -83,25 +86,15 @@ export function encounterArt(
   const level = game.level
   let alignSight: (() => void) | undefined
   let afterPose: ((g: Game, time: number, reduced: boolean) => void) | undefined
-  const marker = (parent: T.Group, material: T.Material, r: number) => {
-    const g = add(parent, new T.Group())
-    hoop(g, material, r, 0.072)
-    for (let i = 0; i < 4; i++) {
-      const a = (i * tau) / 4
-      box(g, material, 0.15, 0.09, 0.7, r * Math.sin(a), 0, r * Math.cos(a)).rotation.y = a
-    }
-    batch(g)
-    return g
-  }
   function build(): Update {
     switch (level) {
       case 'tesla':
       case 'fermi':
       case 'ada': {
-        const mark = target(parts, socketRadius, mint)
+        const mark = target(parts, socketRadius, mint, true)
         const light = bright(gold, 1.5)
         const piano = level === 'fermi'
-        const floor = piano ? add(parts, new T.Group()) : marker(parts, light, socketRadius)
+        const floor = add(parts, new T.Group())
         if (piano) {
           box(floor, black, 3.8, 0.14, 4.7, 0, -0.08, 0)
           box(floor, light, 3.55, 0.09, 4.44, 0, 0, 0)
@@ -123,19 +116,19 @@ export function encounterArt(
           const visible = !b.defeated && !b.switching
           const ready = visible && !b.resting && !b.sealed && !b.prismCharging
           light.color.setHex(color).multiplyScalar(ready ? 1.5 : 0.25)
-          floor.visible = visible && b.lift < 0.13
+          floor.visible = piano && visible && b.lift < 0.13
           floor.position.set(x, 0.17 + b.elevation(x, z), -z)
-          floor.rotation.y = piano || reduced ? 0 : time * 0.65
           const fill = level === 'tesla' ? b.chargeTicks / socketCharge : b.phase / b.prismDeadline
           mark(
-            !piano && ready && b.lift < 0.13,
+            !piano && visible && b.lift < 0.13 && !b.prismCharging,
             x,
             -z,
             reduced ? 0 : time,
-            fill,
+            ready ? fill : 0,
             false,
             0.16 + b.elevation(x, z),
             color,
+            ready ? 1 : 0.38,
           )
           prism.visible = glow.visible = ready && level === 'ada'
           prism.position.set(x, b.elevation(x, z) + (high ? 2.45 : 0.68), -z)
@@ -146,67 +139,9 @@ export function encounterArt(
           jewel.setHex(color).multiplyScalar(2.15)
         }
       }
-      case 'rubin': {
-        const aperture = add(parts, new T.Group())
-        const ring = add(aperture, new T.Group())
-        const light = bright(gold, 1.52)
-        hoop(ring, copper, 1.98, 0.17, 0, false)
-        hoop(ring, light, 1.8, 0.114, 0, false)
-        hoop(ring, light, 2.1, 0.053, 0, false)
-        for (let i = 0; i < 8; i++) {
-          const a = (tau * i) / 8
-          box(ring, steel, 0.48, 0.51, 0.48, 1.99 * Math.sin(a), 1.99 * Math.cos(a), 0, 0.085).rotation.z = -a
-          box(ring, light, 0.26, 0.38, 0.095, 1.99 * Math.sin(a), 1.99 * Math.cos(a), 0.25).rotation.z = -a
-        }
-        batch(ring)
-        // Draw the hoop through the rotors and jaw when they pass in front of
-        // it. The player has to read it before deciding to jump or gather.
-        const through = new T.MeshBasicMaterial({
-          color: gold,
-          transparent: true,
-          opacity: 0.94,
-          depthFunc: T.GreaterDepth,
-          depthWrite: false,
-          fog: false,
-        })
-        const trace = hoop(ring, through, 1.92, 0.17, 0, false)
-        trace.castShadow = trace.receiveShadow = false
-        trace.renderOrder = 6
-        const guide = lane(parts, gold, 1.8)
-        const footprint = target(parts, 1.8, gold)
-        const burst = impact(parts, mint)
-        const from = new T.Vector3()
-        let castFrom = 0,
-          progress = 0
-        alignSight = () => {
-          if (!ring.visible || !parts.visible || progress >= 1) return
-          const hand = wings[castFrom]
-          hand.updateMatrix()
-          from.set(0, 0, 0.92).applyMatrix4(hand.matrix).applyMatrix4(core.matrix)
-          aperture.position.lerp(from, 1 - progress)
-        }
-        return (g, time, reduced) => {
-          const b = g.boss
-          const { x, z, high } = b.hoop
-          const tint = high ? gold : mint
-          const ready = Math.abs(g.p.x - b.center.x - x) < 1.8
-          const cast = smooth((b.phase - 63) / 27)
-          ring.visible = b.phase > 0
-          guide(ring.visible, x, -z, reduced ? 0 : time, ready, tint)
-          footprint(ring.visible, x, -z, reduced ? 0 : time, clamp(b.phase / 90), false, 0.15, tint)
-          light.color.setHex(tint).multiplyScalar(1.62)
-          through.color.copy(light.color)
-          const height = (high ? 2.95 : 1.45) + b.elevation(x, z)
-          aperture.position.set(x, height, -z)
-          ring.rotation.z = time * (high ? 1 : -1) * 1.57
-          // Keep the opening as wide as the scoring lane while the rim spins.
-          aperture.scale.y = high ? 1 : 0.62
-          ring.scale.setScalar(reduced ? 1 : 0.76 + 0.24 * cast)
-          burst(x, height, -7, reduced ? 1 : (b.phase - 90) / 25, 2.2)
-          castFrom = x < 0 ? 0 : 1
-          progress = reduced ? 1 : T.MathUtils.smoothstep(b.phase, 57, 90)
-        }
-      }
+      case 'rubin':
+        afterPose = helixHoop(parts, core, wings)
+        return () => {}
       case 'hopper': {
         const wave = shockwave(parts)
         const diveArt = add(parts, new T.Group())
@@ -480,9 +415,9 @@ export function encounterArt(
           orbit.rotation.set(i * 0.85, i * 1.12, i * 0.45)
         }
         const light = halo(orb, 0x24cdff, 6.6, 0.95)
-        const path = lane(parts, 0x43caff, 1.9)
+        const path = lane(parts, 0x43caff, boltRadius)
         const bend = boltGuide(parts)
-        const ring = target(parts, 1.9, 0x43caff)
+        const ring = target(parts, boltRadius, 0x43caff, true)
         const bolts = wings.map(() => arc(parts, 0x42ebff))
         const source = new T.Vector3()
         const trail = add(parts, new T.InstancedMesh(new T.IcosahedronGeometry(0.66, 0), spark, 9))
@@ -526,14 +461,15 @@ export function encounterArt(
           const tint = returning || held ? gold : 0x43caff
           const incoming = b.phase > 0 && !held && !returning
           orb.visible = incoming || held || returning
-          const railAligned = Math.abs(g.p.x - b.center.x - b.boltLane) < 1.9
+          const railAligned = Math.abs(g.p.x - b.center.x - b.boltLane) < boltRadius
+          const armed = railAligned && b.catchReady(g)
           path(
             incoming,
             b.boltLane,
             Math.max(-q.z, b.hits ? 1 : -7),
             reduced ? 0 : time,
             railAligned,
-            railAligned && g.tight > 0.55 ? mint : 0x43caff,
+            armed ? mint : 0x43caff,
           )
           bend(incoming && b.hits > 0 && q.z > -1, b, q.z, reduced ? 0 : time)
           ring(
@@ -544,7 +480,7 @@ export function encounterArt(
             held ? 1 - overload : clamp(b.phase / 72),
             overload > 0.68,
             0.16,
-            overload > 0.68 ? 0xff1d45 : tint,
+            overload > 0.68 ? 0xff1d45 : !held && armed ? mint : tint,
           )
           const flight = (p: T.Vector3, f: number) => {
             const v = clamp(f)
@@ -583,20 +519,14 @@ export function encounterArt(
         }
       }
       case 'ampere': {
-        const pink = bright(0xf961ff, 1.75)
-        const pickup = add(parts, new T.Group())
-        box(pickup, pink, 1.6, 1.6, 0.57, 0, 0, 0, 0.12).rotation.z = Math.PI / 4
-        box(pickup, black, 1.1, 0.72, 0.28, 0, 0, 0.28, 0.13)
-        for (const s of [-1, 1]) box(pickup, pink, 0.15, 0.33, 0.13, s * 0.23, 0, 0.43)
-        halo(pickup, 0xff38ff, 6, 0.78)
-        batch(pickup)
+        const { pad: forge, power } = trackPad('mega', reactor.radius)
+        add(parts, forge)
         const marks = fists.map(() => target(parts, 2.1, mint))
         const head = core.getObjectByName('ampereHead')!
         const shadow = wings.map(() => contactShadow(parts, 4.3, 4.8))
         const coils = wings.map(() => arc(parts, 0xff8a0a))
         const socket = new T.Vector3(),
           elbow = new T.Vector3()
-        const power = target(parts, 1.65, 0xff67f5)
         const groundHit = impact(parts, 0xff8c1a)
         const muzzle = new T.Vector3(),
           hitSpot = new T.Vector3()
@@ -604,11 +534,10 @@ export function encounterArt(
         const vents = wings.map(() => halo(parts, 0xff6937, 3.8, 0.78))
         return (g, time, reduced) => {
           const b = g.boss
-          pickup.visible = !g.mega && !b.switching && !b.defeated
+          forge.visible = b.forgeReady(g)
           const height = b.elevation(reactor.x, reactor.z)
-          pickup.position.set(reactor.x, 1.4 + height + 0.22 * Math.sin(time * 5), -reactor.z)
-          pickup.rotation.y = 0.33 * Math.sin(time * 3)
-          power(pickup.visible, reactor.x, -reactor.z, reduced ? 0 : time * 2, 0, false, 0.145 + height)
+          forge.position.set(reactor.x, 0.1 + height, -reactor.z)
+          power(forge.visible, reduced ? 0 : time, g.p.x - b.center.x, g.p.z - b.center.z)
           const age = b.age - b.lastHit
           const scan = Math.atan2(g.p.x - b.center.x, 13)
           const side = Math.sign(b.impact.x)

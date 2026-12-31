@@ -22,7 +22,7 @@ export type Loose = Spot & { origin: Point; count: number; tick: number; until: 
 
 // Leave space for the full sweep, even if the shutter is on its way out.
 function clear(g: Game, p: Spot) {
-  const { locks, heat, tripped } = g.encounters.hazards
+  const { heat, tripped } = g.encounters.hazards
   const run = g.chase.active
   // The next strike can land while the crew is steering toward the rescue.
   if (run) {
@@ -32,7 +32,6 @@ function clear(g: Game, p: Spot) {
   const overlaps = (q: Point, width: number, y = q.y, x = q.x) =>
     Math.abs(p.y - y) < 2 && Math.abs(p.z - q.z) < 3 && Math.abs(p.x - x) < width + 2
   return (
-    !locks.some((q) => !q.broken && overlaps(q, 3.15 * q.scale)) &&
     !heat.some((q) => overlaps(q, 5.67 * q.scale)) &&
     !g.course.blockers?.some(
       (q) => !tripped.has(q) && overlaps(q, q.range + 1.06, blockerY(q, g), blockerCenter(q, g)),
@@ -67,7 +66,7 @@ function spot(g: Game): Spot | undefined {
   let best: Spot | undefined
   let nearest = Infinity
   for (const s of g.terrain) {
-    if (s.id === 'dome' || s.id === 'elevator' || s === g.halfpipe.entry) continue
+    if (s.id === 'dome' || s.id === 'elevator' || (g.halfpipe.enabled && s === g.halfpipe.entry)) continue
     if ((s.id === 'vent' && p.y >= -1) || s.y - p.y > 3.5 || p.y - s.y > 5) continue
     const depth = s.d ? s.d / 2 : s.r
     if (s.z + depth < p.z - 2 || s.z - depth > Math.min(limit, p.z + 16)) continue

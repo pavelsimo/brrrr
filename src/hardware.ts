@@ -1,11 +1,12 @@
+import { trackArt } from './track-view.ts'
+import { crewArt } from './crew-view.ts'
 import { linkMaterial } from './energy.ts'
 import { railArt } from './rail-view.ts'
-import { dockArt, fanArt, fanColor } from './dock-view.ts'
 import { dockLights, dockRadius } from './dock-routes.ts'
 import { pulseArt } from './pulse-view.ts'
+import { cityMachinesView } from './city-machines-view.ts'
 import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
-import { shieldArt } from './memory-shield-view.ts'
 import { bankMarkers } from './bank-view.ts'
 import { overclockArt } from './overclock-view.ts'
 import { express } from './freight.ts'
@@ -15,7 +16,7 @@ import { mirageScreens } from './mirage-screens.ts'
 import { gridView } from './grid-view.ts'
 import { buildTunnel } from './tunnel-view.ts'
 import * as T from 'three'
-import { add, box, black, steel, copper, metal, bright, halo, shade, batch, hoop, tau } from './geometry.ts'
+import { add, box, black, steel, metal, bright, halo, shade, batch, hoop, tau } from './geometry.ts'
 import { docks, hopperRoutes, recharge } from './grid.ts'
 import { heatCycle, hot, beamPhase, blockerCenter, blockerX, blockerY, live } from './hazards.ts'
 import { HZ, railAt, cones, deck } from './course.ts'
@@ -23,8 +24,7 @@ import type { Game } from './sim.ts'
 import type { Student } from './student.ts'
 
 const cyan = bright(0x49faff, 1.4),
-  orange = bright(0xff9827, 1.6),
-  gold = metal(0xffaf20, 0.23, 0.27)
+  orange = bright(0xff9827, 1.6)
 const flame = bright(0xff3611, 2.1)
 // Share signs across cached courses. Keep the lettering in the same display
 // face as the race HUD, with a solid backing for contrast against the sky.
@@ -67,78 +67,6 @@ function plaque(g: T.Group, text: string, width: number, color: string, x: numbe
   return add(g, new T.Mesh(new T.PlaneGeometry(width, (width * 144) / 512), material), x, y, z)
 }
 
-function lock(g: T.Group, index: number) {
-  // The two casings share geometry. Keep their pivots at the centers of mass
-  // so the impact sends each one cartwheeling away from the split.
-  const body = new T.Group()
-  box(body, gold, 2.94, 1.63, 1.68, 0, 0, 0, 0.29)
-  box(body, black, 2.58, 0.72, 0.23, 0, 0.13, 0.83, 0.15)
-  for (const n of [-1, 1]) {
-    box(body, flame, 0.69, 0.15, 0.12, n * 0.55, 0.12, 1, 0.05).rotation.z = n * 0.45
-    box(body, black, 0.79, 0.43, 1.32, n * 0.82, -0.77, 0, 0.09)
-    box(body, orange, 0.66, 0.05, 0.06, n * 0.82, -0.8, 0.69)
-  }
-  for (let i = -2; i <= 2; i++) box(body, steel, 0.24, 0.31, 0.06, i * 0.47, -0.51, 0.87).rotation.z = 0.36
-  batch(body)
-  const halves = [-1, 1].map((s) => ({
-    s,
-    shell: add(g, body.clone(), s * 1.52, 1),
-    hook: hoop(g, copper, 0.56, 0.14, 1.83, false),
-  }))
-  const latch = add(g, new T.Group())
-  box(latch, black, 0.78, 0.62, 0.44, 0, 0, 0, 0.08)
-  box(latch, orange, 0.15, 0.31, 0.07, 0, 0, 0.25)
-  const sparks = add(g, new T.InstancedMesh(new T.BoxGeometry(), orange, 24))
-  sparks.frustumCulled = false
-  const transform = new T.Object3D()
-  const flash = halo(g, 0xffb52a, 6, 0, 0, 1.3, 1)
-  let resting = false
-  return (game: Game, _: unknown, time: number) => {
-    const { impact, z, broken } = game.encounters.hazards.locks[index]
-    const age = impact ? (game.tick - impact.tick) / HZ : 0
-    g.visible = impact ? !!time && age < 0.68 : !broken && Math.abs(game.p.z - z) < 80
-    if (!g.visible || (!impact && resting)) return
-    resting = !impact
-    const hit = impact?.x ?? 0
-    const t = age
-    const size = 1 - T.MathUtils.smoothstep(t, 0.42, 0.68)
-    for (const { s, shell, hook } of halves) {
-      const impulse = s * hit
-      shell.position.set(
-        s * (1.52 + t * (10 + impulse)),
-        1 + t * (8 + 0.65 * impulse - 17 * t),
-        -t * (5 + impulse),
-      )
-      shell.rotation.set(-4 * t, s * 3 * t, -s * t * (7 + impulse))
-      shell.scale.setScalar(size)
-      hook.position.set(s * (1.52 + 6 * t), 1.83 + t * (11 + s - 19 * t), -t * (6 + s))
-      hook.rotation.set(10 * t, s * 8 * t, 0)
-      hook.scale.setScalar(size)
-    }
-    latch.position.set((hit > 0 ? -7 : 7) * t, 1.12 + t * (13 - 21 * t), 0.87 - 9 * t)
-    latch.rotation.set(15 * t, 6 * t, 10 * t)
-    latch.scale.setScalar(size)
-    flash.visible = !!impact && t < 0.14
-    flash.position.x = hit
-    flash.material.opacity = 0.96 * (1 - t / 0.14)
-    sparks.visible = !!impact && t < 0.36
-    if (!sparks.visible) return
-    const fade = 1 - t / 0.36
-    for (let i = 0; i < sparks.count; i++) {
-      const a = (i * tau) / sparks.count
-      const speed = 9 + ((i * 7) % 11)
-      const vx = Math.cos(a) * speed,
-        vy = Math.sin(a) * speed + 5
-      transform.position.set(hit + t * vx, 1.28 + t * (vy - 16 * t), 1 - t * (3 + (i % 7)))
-      transform.rotation.z = Math.atan2(vy - 32 * t, vx)
-      transform.scale.set(0.13 + 0.86 * fade, 0.1 * fade, 0.1 * fade)
-      transform.updateMatrix()
-      sparks.setMatrixAt(i, transform.matrix)
-    }
-    sparks.instanceMatrix.needsUpdate = true
-  }
-}
-
 function blocker(contrast: boolean) {
   const block = new T.Group()
   const red = bright(contrast ? 0xffe471 : 0xff284f, 1.65)
@@ -163,7 +91,6 @@ export class Hardware {
   tunnelShell?: T.Group
   grid: ReturnType<typeof gridView>
   ticks: ((g: Game, b: Student | undefined, t: number, third?: Student) => void)[] = []
-  private fans: ReturnType<typeof dockArt>[] = []
   private freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
   atmosphere: ReturnType<typeof horizon>
@@ -180,26 +107,31 @@ export class Hardware {
     this.atmosphere = horizon(root, c, game.level)
     if (mirage) this.ticks.push(mirageScreens(root))
     if (c.pulses) this.ticks.push(pulseArt(root, game, plaque))
+    const machines = cityMachinesView(root, game)
+    if (machines) this.ticks.push(machines)
     if (game.level === 'rubin') this.freight = express(root)
     circuit(root, game, fitted)
+    this.ticks.push(trackArt(root, game))
+    this.ticks.push(crewArt(root))
     if (game.hopper) {
       const railGroup = add(root, new T.Group())
       for (const rail of c.rails) railArt(railGroup, rail)
       batch(railGroup, 'course')
     }
-    for (const [id, point] of c.shields) this.ticks.push(shieldArt(root, id, point))
     if (game.banks.size) this.ticks.push(bankMarkers(root, game))
-    const mint = c.terrain.find((s) => s.id === 'uniform0')!
-    const pipe = game.halfpipe
-    this.ticks.push(overclockArt(root, pipe, game.hopper ? mint.x : undefined))
-    const fork = add(root, new T.Group(), 0, mint.y + 3.4, -pipe.start - 2)
-    plaque(fork, 'OVERCLOCK', 5.2, '#ec94ff', pipe.entry.x, 0, 0)
-    plaque(fork, 'UNIFORM', 3.75, '#63ffdf', mint.x, 0, 0)
-    this.ticks.push((g) => {
-      const remaining = pipe.start - g.p.z
-      fork.visible = remaining > 0 && remaining < 28 && !g.split
-      fork.scale.y = T.MathUtils.smoothstep(remaining, 0, 3)
-    })
+    const mint = c.terrain.find((s) => s.id === 'uniform0')
+    if (mint) {
+      const pipe = game.halfpipe
+      this.ticks.push(overclockArt(root, pipe, game.hopper ? mint.x : undefined))
+      const fork = add(root, new T.Group(), 0, mint.y + 3.4, -pipe.start - 2)
+      plaque(fork, 'OVERCLOCK', 5.2, '#ec94ff', pipe.entry.x, 0, 0)
+      plaque(fork, 'UNIFORM', 3.75, '#63ffdf', mint.x, 0, 0)
+      this.ticks.push((g) => {
+        const remaining = pipe.start - g.p.z
+        fork.visible = remaining > 0 && remaining < 28 && !g.split
+        fork.scale.y = T.MathUtils.smoothstep(remaining, 0, 3)
+      })
+    }
     if (game.splitRoute) {
       const { pad } = game.splitRoute
       const update = splitArt(root, game.splitRoute, splitDeck)
@@ -262,24 +194,13 @@ export class Hardware {
       } else if (to.y > from.y)
         plaque(root, '▲ ' + String(to.y), 6, '#7effe2', to.x, to.y - 3.85, -to.z + to.d! / 2 + 0.1)
     }
-    for (const lift of game.updrafts) {
-      this.fans.push(dockArt(root, lift))
-      const { fan } = lift
-      if (lift.onDock) continue // The SM dock carries its own sign.
-      const label = plaque(root, 'SPREAD ↑', 4.65, '#83ffff', fan.x, fan.y + 2.85, -fan.z - 2.6)
-      this.ticks.push((g) => {
-        const distance = fan.z - g.p.z
-        label.visible = distance < 38 && distance > 1 && g.p.y < lift.roof.y
-      })
-    }
     for (const [index, d] of docks[game.level].entries()) {
       const s = c.terrain.find((q) => q.id === d.surface)!
-      const fan = game.updrafts.some((lift) => lift.onDock && lift.deck === s)
-      const color = fan ? fanColor : c.color
+      const color = c.color
       const g = add(root, new T.Group(), s.x, s.y, -s.z)
       const radius = dockRadius(s)
       const ring = bright(color, 1.35)
-      const lights = !fan && dockLights(game, s)
+      const lights = dockLights(game, s)
       const rot = new T.Group(),
         burst = new T.Group()
       if (lights) {
@@ -305,7 +226,6 @@ export class Hardware {
             Math.max(0.45, radius - 0.91) * Math.cos(a),
           ).rotation.y = a
         }
-        if (fan) fanArt(rot)
         batch(rot)
         for (let i = 0; i < 18; i++) {
           const a = (i / 18) * tau
@@ -320,7 +240,6 @@ export class Hardware {
         }
       }
       batch(g)
-      const label = fan ? plaque(g, 'SPREAD ↑', 4.65, '#83ffff', 0, 2.85, -3.4) : undefined
       const sign = plaque(g, 'SM ' + d.id, d.id === '33' ? 3.3 : 4.1, '#fff6b8', 0, 3.55, -1.62)
       const marker = plaque(g, '08', 1.65, '#53faff', 0, 4.53, -1.62)
       const extra = plaque(g, '09', 1.65, '#afff4b', 0, 4.53, -1.62)
@@ -350,12 +269,11 @@ export class Hardware {
         // The large numbers on Hopper's towers already mark the routes.
         // Reserve overhead dock IDs for races, where 08/09 pick a dock.
         const distance = s.z - player.p.z
-        if (label) label.visible = distance < 38 && distance > 1 && !b?.racing && !third?.racing
         sign.visible =
           !!(b?.racing || third?.racing) && distance < 38 && distance > (c.pulses?.[s.id] ? 7 : -1)
         g.visible = player.p.z < s.z + 14
         if (!glow) return
-        rot.rotation.y = t * (fan ? 5 : 2)
+        rot.rotation.y = t * 2
         // A short rim pulse acknowledges docking without crossing the next jump cue.
         const pulse = Math.min(1, ago / (0.32 * HZ))
         burst.visible = pulse < 1
@@ -425,12 +343,6 @@ export class Hardware {
         })
       }
     }
-    game.encounters.hazards.locks.forEach((q, i) => {
-      const m = add(root, new T.Group(), q.x, q.y, -q.z)
-      m.scale.x = q.scale
-      this.ticks.push(lock(m, i))
-      contact(m, 7, 3.5)
-    })
     game.encounters.hazards.heat.forEach((q) => {
       const g = add(root, new T.Group(), q.x, q.y, -q.z)
       g.scale.x = q.scale
@@ -459,7 +371,6 @@ export class Hardware {
     this.combat(game, reduced ? 0 : (game.tick + game.boss.introAge) / HZ, preview, reduced)
     this.grid.rack.visible = preview || game.p.z > game.course.finish - 92
     const t = reduced ? 0 : game.tick / HZ
-    for (const fan of this.fans) fan(game, t, preview)
     for (const tick of this.ticks) tick(game, student, t, third)
   }
 }

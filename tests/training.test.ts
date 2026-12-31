@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { capacity } from '../src/coherence.ts'
-import { HZ, speed } from '../src/course.ts'
+import { HZ } from '../src/course.ts'
 import { Game } from '../src/sim.ts'
 import { Storage } from '../src/save.ts'
 import { Student, Demonstration, Policy, readLesson, train } from '../src/student.ts'
@@ -201,32 +200,13 @@ test('Dropout contact costs up to four lanes once, leaving the player alive', ()
   g.encounters.touch(g, g.p.y)
   assert.equal(g.lanes, 5)
 })
-test('Warp Shield protects for four seconds without changing charge or speed', () => {
-  const g = new Game('volta')
-  const e = g.encounters
-  const shield = e.items.find((p) => p.kind === 'clone')!
-  g.p = { ...shield, y: shield.y - 1 }
-  g.ground = 'bus'
-  e.touch(g, g.p.y)
-  assert.equal(e.effect, 'clone')
-  g.coherence.remaining = capacity - 3
-  g.v.z = speed
-  g.step({ z: 1, gather: true })
-  assert.equal(g.v.z, speed)
-  assert.equal(g.coherence.remaining, capacity - 4)
-  g.tick = 4 * HZ
-  e.advance(g.tick)
-  e.touch(g, g.p.y)
-  assert.equal(e.effect, null)
-  g.step({ z: 1, gather: true })
-  assert.equal(g.v.z, speed)
-  assert.equal(g.coherence.remaining, capacity - 5)
-})
 test('Thread Block protects the entire team and smashes on contact for four seconds', () => {
   const g = new Game('ampere'),
     e = g.encounters
-  g.p = { ...e.items[0] }
-  e.touch(g, g.p.y)
+  const deck = g.course.terrain.find((s) => s.id === 'forge')!
+  const strip = e.strips.forge
+  g.p = { x: deck.x + strip.x, z: deck.z + strip.z, y: deck.y }
+  e.cross(g, deck)
   assert.ok(g.mega)
   g.checkFormation(() => false)
   g.p = { ...e.bots[1].p }

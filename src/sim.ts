@@ -1,6 +1,8 @@
-import { pickups } from './pickups.ts'
-import { updrafts, type Updraft } from './dock-routes.ts'
-import { crystalTier } from './crystals.ts'
+import { strips } from './track.ts'
+import { CrewPowers } from './crew-powers.ts'
+import { CityMachines, flowerRow, isFlower, onShoe, shoeReady } from './city-machines.ts'
+import { pistonBase } from './expansion.ts'
+import { ringCredits } from './crystals.ts'
 import { planPulse, refract, rideSample, type Ride } from './pulse.ts'
 import { inBlast, popRadius } from './foes.ts'
 import { Coherence } from './coherence.ts'
@@ -9,7 +11,6 @@ import { solid } from './machinery.ts'
 import { approach, fold, runningSpeed, steer, move, contact, NearestRim } from './landing.ts'
 import { splitRoute, WarpSplit, onSplitPad } from './warp-split.ts'
 import { flightPaths, padUnder, takeOff, type Glide, type FlightPath } from './glide.ts'
-import { shieldReach } from './memory-shield.ts'
 import { fallCost, landingCap, regroup, scatter, type Loose } from './rescue.ts'
 import { Breakers } from './breakers.ts'
 import { banks } from './banking.ts'
@@ -68,6 +69,11 @@ const dt = 1 / HZ
 const forecastTicks = 2 * HZ
 const decayFlow = (flow: number, slow: boolean) => Math.max(0, flow - (slow ? 0.55 : 0.04) * dt)
 const popBoost = (remaining: number) => Math.max(0, Math.min(1, remaining / (0.8 * HZ)))
+// Full rings restore cruising speed after braking without pushing a fast
+// crew past the landing they already lined up.
+function ringFlow(flow: number, lanes: number) {
+  return lanes < 32 ? Math.min(1, flow + 0.1) : Math.max(flow, Math.min(0.5, flow + 0.1))
+}
 function wakeCount(awake: number, amount: number, revive: number) {
   const fresh = Math.min(32 - awake, amount)
   return fresh + Math.min(amount - fresh, revive)
@@ -127,7 +133,11 @@ export function ghostAt(r: Run, tick: number): Point | undefined {
 function railSample(link: Rail, p: Point, ground = '') {
   const start = link.path[0]
   if (p.z < start.z || p.z > link.path.at(-1)!.z - 1) return
-  if (ground === link.from.id && Math.abs(p.x - start.x) < 2.2) return start
+  if (ground) {
+    // Landing on an adjacent roof must not rewind the player to a rail
+    // mouth. Only the striped last metre is a grounded entrance.
+    return ground === link.from.id && p.z <= start.z + 1 && Math.abs(p.x - start.x) < 2.2 ? start : undefined
+  }
   // railLink samples are uniformly spaced along Z. Preserve the first
   // matching point on bends and include both boundary samples.
   const last = link.path.length - 1
@@ -158,9 +168,7 @@ export class Game {
   gathering = false
   practicingFormation = false
   get autoGather() {
-    const ride = this.ride
-    const landing = ride?.kind === 'downdraft' && ride.start + ride.duration - this.tick <= 20
-    return !!this.chase.active || !!this.tunnel || this.rail >= 0 || this.railExit || !!landing
+    return !!this.chase.active || !!this.tunnel || this.rail >= 0 || this.railExit
   }
   get drainingCoherence() {
     return this.gathering && !this.autoGather && !this.ascending
@@ -175,6 +183,8 @@ export class Game {
   // The last fresh Gather. A tap just before contact turns an attack.
   tapAt = -999
   readonly chase = new Chase()
+  readonly crew = new CrewPowers()
+  machines = new CityMachines()
   // When each cache line was first used.
   touched = new Map<string, number>()
   private solid(s: Surface) {
@@ -230,12 +240,6 @@ export class Game {
   level: Level
   course: (typeof courses)[Level]
   rings: Point[]
-  readonly updrafts: Updraft[]
-  get updraft() {
-    return this.updrafts.find(
-      (u) => this.ground === u.deck.id || this.ground === u.roof.id || u.lifting(this),
-    )
-  }
   boss: Boss
   liftAge = 0
   get ascending() {
@@ -257,7 +261,6 @@ export class Game {
     this.touchdown = { surface, x: p.x - surface.x, z: p.z - surface.z, vx: v.x, vz: v.z, tight }
   }
   bonuses = new Set<number>()
-  shieldsTaken = new Map<string, number>()
   perfectGathers = 0
   shuffles = 0
   private takeoff = -Infinity
@@ -266,7 +269,12 @@ export class Game {
   // instead of repeatedly damping velocity until the jump collapses.
   private trimJump(v: Point, tick: number) {
     // The orbital transfer is timed to one full arc, even on a tap.
-    if (this.lastGround.startsWith('orbit')) return
+    if (this.level === 'ada' && this.lastGround.startsWith('orbit')) return
+    // Letting go early on a lit shoe lands on the intervening floor.
+    if (this.machines.vault === this.takeoff && this.jumpReleased && tick - this.takeoff >= 6) {
+      v.y = Math.min(v.y, 17.45)
+      return
+    }
     if (this.jumpReleased && Number.isFinite(this.takeoff) && tick - this.takeoff >= 6)
       // Preserve the assisted first dock, HBM stacks and timed boss counters.
       v.y = Math.min(
@@ -277,6 +285,9 @@ export class Game {
       )
   }
   private coil = ''
+  get canopyRow() {
+    return isFlower(this.coil) ? flowerRow(this.coil) : -1
+  }
   get bounce() {
     return this.coil === 'ampLaunch' ? 1 : this.coil === 'ampCatch' ? 2 : 0
   }
@@ -346,13 +357,12 @@ export class Game {
   constructor(level: Level = 'hopper', { bossIntro = false } = {}) {
     this.level = level
     this.course = courses[level]
-    this.updrafts = updrafts(level, this.course)
     this.rings = [...this.course.rings]
     this.halfpipe = new Overclock(this)
     if (this.hopper) this.banks.set(undefined, banks())
     for (const link of this.course.rails) this.banks.set(link, banks(link))
     this.boss = new Boss(level, this.course.arena, bossIntro)
-    this.encounters = new Encounters(this.course)
+    this.encounters = new Encounters(this.course, { ...strips[level], ...this.course.district.strips })
     this.lifts = this.course.lifts(0)
     this.breakers = new Breakers(this)
     if (this.hopper) this.splitRoute = splitRoute(this)
@@ -371,7 +381,7 @@ export class Game {
     return !this.glide && !this.split && this.encounters.effect === 'mega'
   }
   taken = new Set<number>()
-  crystals = new Map<number, number>()
+  banked = new Map<number, number>()
   magnet = 0
   events: Signal[] = []
   fallen: (Point & { tick: number; lane?: number })[] = []
@@ -388,15 +398,11 @@ export class Game {
   ride?: Ride
   bankKeys = 0
   hold = 0
-  get clone() {
-    return !this.glide && !this.split && this.encounters.effect === 'clone'
-  }
   get armored() {
     return this.mega
   }
   private startRide(ride: Ride) {
     this.ride = ride
-    if (ride.kind === 'updraft') this.v.x = this.v.z = 0
     this.ground = ''
     this.coyote = this.buffer = this.flight = this.hold = 0
     this.emit(ride.kind)
@@ -404,7 +410,10 @@ export class Game {
   // An assisted jump still covers the full distance in course space.
   rideStep() {
     const ride = this.ride!
-    if (ride.prism) refract(this, ride)
+    if (ride.prism && refract(this, ride) && this.level === 'ada') {
+      this.machines.hands[ride.to.id] = this.tick
+      this.forecastLifts.length = 0
+    }
     const { to, kind, start, duration } = ride
     const u = (this.tick - start) / duration
     const before = this.p
@@ -417,11 +426,9 @@ export class Game {
         this.brake = 1
         this.tight = 1
       }
-      if (kind === 'updraft') this.emit('roof')
-      if (kind === 'downdraft' && this.course.slides?.some((s) => s.id === to.id)) this.emit('slide')
       this.land(to)
       this.v.x = 0
-      this.v.z = kind === 'updraft' ? 0 : speed
+      this.v.z = speed
     }
     this.after(before)
   }
@@ -433,7 +440,7 @@ export class Game {
     return this.chase.remaining ?? this.course.terrain
   }
   get tops() {
-    return [...this.terrain.filter((s) => this.solid(s)), ...this.moving, ...this.lifts]
+    return [...this.terrain.filter((s) => this.solid(s)), ...this.crew.tiles, ...this.moving, ...this.lifts]
   }
   get below() {
     if (this.boss.lift) return this.boss.support(this.p)
@@ -474,10 +481,23 @@ export class Game {
   // Pascal's lifts can be almost level or a full storey apart. Estimate
   // the next lip near the apex and give a forward climb just enough lift.
   private climbSpeed() {
-    if (this.level !== 'pascal' || this.steering.z < 0.4) return jump
+    if (this.level !== 'pascal') return jump
+    if (this.lastGround.startsWith('girder')) {
+      const i = Number(this.lastGround.slice(6))
+      const next = this.liftsAt(this.tick + 64)[i + 1]
+      return Math.max(jump, Math.sqrt(2 * gravity * Math.max(0, next.y - this.p.y + 0.7)))
+    }
+    if (this.steering.z < 0.4) return jump
     const from = /^(piston|ledge)([0-9]+)$/.exec(this.lastGround)
     if (!from) return jump
     const i = Number(from[2])
+    if (from[1] === 'piston' && i >= 3 && i % 3 === 0) {
+      const piston = this.lifts[i]
+      if (shoeReady(piston, pistonBase(i)) && onShoe(piston, this.p, i)) {
+        this.machines.vault = this.tick
+        return 29
+      }
+    }
     const next =
       from[1] === 'piston' && i % 3 === 2
         ? this.course.terrain.find((s) => s.id === (i === 11 ? 'dispatch' : 'ledge' + i))
@@ -497,14 +517,14 @@ export class Game {
       speed = Math.max(speed, this.iceExit)
     // The coils supply forward momentum even on a diagonal. Only the
     // lateral aim changes, both here and in the held-input landing preview.
-    if (this.bounce) {
+    if (this.bounce || isFlower(this.coil)) {
       const turn = Math.max(-1, Math.min(1, this.steering.x * Math.SQRT2))
       v.x = approach(v.x, turn * 11, dt * 70)
       return
     }
     // A disc supplies the forward impulse. Lateral steering still works
     // during the transfer, and the landing preview uses the same rule.
-    if (Number.isFinite(this.takeoff) && this.lastGround.startsWith('orbit')) {
+    if (this.level === 'ada' && Number.isFinite(this.takeoff) && this.lastGround.startsWith('orbit')) {
       v.x = approach(v.x, this.steering.x * 10, dt * 48)
       return
     }
@@ -515,12 +535,21 @@ export class Game {
     const z = pad.z - p.z + dir.z * 0.5
     steer(v, { x, z }, Math.min(5, Math.max(8.5, speed) / Math.hypot(x, z)))
   }
-  // Keep the boost pickup active, but delay the extra air speed until
+  // Delay extra air speed from a previous strip until
   // the second drum fires. Apply the same rule to the landing preview.
-  private airSpeed(effect: typeof this.encounters.effect, brake: number, flow: number, pop: number) {
+  private airSpeed(
+    effect: typeof this.encounters.effect,
+    brake: number,
+    flow: number,
+    pop: number,
+    tick = this.tick,
+  ) {
     const paired =
       (this.level === 'volta' && this.coil === 'coilC') || this.coil === 'winch' || this.coil === 'hoist'
-    return runningSpeed(paired && effect === 'cache' ? null : effect, brake, flow, pop)
+    return (
+      runningSpeed(paired && effect === 'cache' ? null : effect, brake, flow, pop) +
+      7 * Math.max(0, Math.min(1, (this.slingUntil - tick) / HZ))
+    )
   }
   // The HUD and the world marker can read the same forecast every frame.
   // Coil arcs start with a short ballistic section before air steering returns.
@@ -575,7 +604,7 @@ export class Game {
       if (n > this.flight) {
         this.trimJump(v, tick)
         const power = tick < this.encounters.until ? this.encounters.effect : null
-        this.steerAir(p, v, this.airSpeed(power, brake, flow, popBoost(this.warpPopUntil - tick)))
+        this.steerAir(p, v, this.airSpeed(power, brake, flow, popBoost(this.warpPopUntil - tick), tick))
       }
       // No rooftop walls or shuffles in the dome. The rim still clamps
       // each step, including the first dive against the far wall.
@@ -610,15 +639,15 @@ export class Game {
     this.craneAt = tick
     this.forecastLifts.length = 0
   }
-  // Between crane triggers, platform motion is independent of steering.
+  // Between machine triggers, platform motion is independent of steering.
   // Overlapping forecasts can share those samples, even if the player
   // changes direction. Bound the cache to one prediction window per game.
   private forecastLifts: { tick: number; decks: Surface[] }[] = []
-  private liftsAt(tick: number) {
+  liftsAt(tick: number) {
     const index = tick % forecastTicks
     let sample = this.forecastLifts[index]
     if (sample?.tick !== tick) {
-      sample = { tick, decks: this.course.lifts(tick, this.craneAt) }
+      sample = { tick, decks: this.course.lifts(tick, this.craneAt, this.machines) }
       this.forecastLifts[index] = sample
     }
     return sample.decks
@@ -634,21 +663,14 @@ export class Game {
       lifts = this.lifts
     const reach = 2 * Math.max(18, Math.abs(v.z))
     const near = (s: Surface) => Math.abs(s.z - p.z) <= reach + (s.d ? s.d / 2 : s.r) + 1
-    const nearby = this.terrain.filter(near)
+    const nearby = this.terrain.filter(near).concat(this.crew.tiles.filter(near))
     const mechs = nearby.filter((s) => s.mech)
     const tops = nearby.filter((s) => !s.mech)
     const fixed = tops.length
     const moving = lifts.some(near)
     let { effect, until } = this.encounters
-    const items = this.encounters.items.filter(
-      (q, i) => !this.encounters.used.has(i) && Math.abs(q.z - p.z) <= reach + 1.35,
-    )
     const rings = this.rings.filter(
-      (q, i) =>
-        this.lanes < 32 &&
-        !this.taken.has(i) &&
-        Math.abs(q.z - p.z) <= reach + 1.65 &&
-        !this.chase.destroyed(q.z),
+      (q, i) => !this.taken.has(i) && Math.abs(q.z - p.z) <= reach + 1.65 && !this.chase.destroyed(q.z),
     )
     let lanes = this.lanes,
       awake = this.awake
@@ -661,7 +683,7 @@ export class Game {
       this.trimJump(v, tick)
       flow = decayFlow(flow, this.braking)
       if (n > this.flight)
-        this.steerAir(p, v, this.airSpeed(effect, brake, flow, popBoost(this.warpPopUntil - tick)))
+        this.steerAir(p, v, this.airSpeed(effect, brake, flow, popBoost(this.warpPopUntil - tick), tick))
       before.x = p.x
       before.y = p.y
       before.z = p.z
@@ -709,22 +731,13 @@ export class Game {
       }
       if (v.y <= 0) for (const s of tops) rim.visit(p, s)
       if (this.fell(p)) break
-      // Pickups replace the active effect after collision, just as in touch().
-      for (let i = 0; i < items.length; i++) {
-        const q = items[i]
-        if (Math.abs(p.y + 0.8 - q.y) > 1.85 || dist(p, q) > 1.35) continue
-        effect = q.kind
-        until = tick + pickups[q.kind].ticks
-        items.splice(i--, 1)
-      }
       // A ring can add both speed and exposed lanes before touchdown.
-      for (let i = 0; i < rings.length && lanes < 32; i++) {
+      for (let i = 0; i < rings.length; i++) {
         const q = rings[i]
         if (Math.abs(p.y + 0.9 - q.y) > 2 || dist(p, q) > 1.65) continue
-        const amount = effect === 'mega' ? 8 : 4
-        lanes = Math.min(32, lanes + wakeCount(awake, amount, amount / 4))
-        awake = Math.min(32, awake + amount)
-        flow = Math.min(1, flow + 0.1)
+        flow = ringFlow(flow, lanes)
+        lanes = Math.min(32, lanes + wakeCount(awake, 4, 1))
+        awake = Math.min(32, awake + 4)
         rings.splice(i--, 1)
       }
     }
@@ -739,10 +752,12 @@ export class Game {
   recoveries = 0
   recover(lost = 0, target = this.anchor) {
     this.recoveries++
-    if (this.craneAt !== undefined) {
-      this.setCraneStart()
-      this.lifts = this.course.lifts(this.tick)
-    }
+    this.crew.reset()
+    this.machines = new CityMachines()
+    // A restart on the chord stage cannot strike the drum behind it.
+    if (this.level === 'fermi' && target.id === 'chord') this.machines.drums[1] = this.tick
+    this.setCraneStart()
+    this.lifts = this.course.lifts(this.tick, undefined, this.machines)
     this.moving = this.hopper ? tiles(this.tick) : []
     const { tripped } = this.encounters.hazards
     for (const q of tripped) if (q.z >= target.z - 2) tripped.delete(q)
@@ -774,10 +789,12 @@ export class Game {
     this.shuffle = undefined
     this.footing = Infinity
     this.breakers.reset()
+    if (this.level === 'ampere' && this.breakers.targets[0].hit < 0) this.encounters.used.delete('forge')
     this.encounters.foes.calm(this)
     this.touched.clear()
     this.chase.reset()
     this.hold = 0
+    this.slingUntil = 0
     this.flow = Math.max(0, this.flow - 0.5)
     this.warpPopUntil = 0
     this.shockwave = undefined
@@ -814,6 +831,7 @@ export class Game {
   join(amount: number) {
     const n = Math.min(32 - this.lanes, amount)
     this.lanes += n
+    if (n && this.lanes === 32) this.emit('fullWarp')
     return n
   }
   checkFormation(supports: (x: number) => boolean) {
@@ -845,6 +863,7 @@ export class Game {
   // hands. No rail snapping or automatic recovery at the outer edges.
   private fallWarned = false
   private iceExit = 0
+  slingUntil = 0
   descend(s: Slide, steer: number) {
     const { p, v } = this
     const before = { ...p }
@@ -859,9 +878,15 @@ export class Game {
     p.y = floor.y
     v.y = 0
     this.coyote = 12
-    if (p.z > s.end || !on(p, floor)) {
+    if (p.z > s.end) {
+      // Finish the last centimetres on the dock in this same physics
+      // step. Keep the steering velocity and register the race choice.
+      const exit = this.tops.find((q) => Math.abs(q.y - floor.y) < 0.001 && on(p, q, 0))
+      if (exit) this.land(exit)
+      else this.ground = ''
+    } else if (!on(p, floor)) {
       this.ground = ''
-      if (p.z <= s.end) this.coyote = 3
+      this.coyote = 3
     }
     this.encounters.touch(this, before)
     this.after()
@@ -918,21 +943,11 @@ export class Game {
       // Freeze the impact before the speed boost moves 07 away from it.
       this.shockwave = { ...this.p, radius: this.blastRadius }
       this.flow = Math.min(1, this.flow + 0.34)
-      // Outward shockwave knocks out nearby Dropouts and pops Mutex locks at full warp.
       for (const bot of this.encounters.bots) {
         if (!inBlast(this, bot, this.shockwave.radius)) continue
         this.encounters.smash(this, bot)
       }
       this.encounters.foes.pop(this, this.shockwave.radius)
-      if (this.lanes === 32) {
-        for (const q of this.encounters.hazards.locks) {
-          if (q.broken || dist(this.p, q) > 4.2 || Math.abs(this.p.y - q.y) > 2.2) continue
-          q.broken = true
-          q.impact = { tick: this.tick, x: this.p.x - q.x }
-          this.encounters.smashed += 2
-          this.emit('unlock')
-        }
-      }
       this.emit('warpPop', this.warpPops)
     } else if (thermal === 'warning') {
       this.emit('heatWarning')
@@ -952,13 +967,14 @@ export class Game {
     this.flow = decayFlow(this.flow, this.braking || (!!this.ground && Math.hypot(dir.x, dir.z) < 0.2))
     if (this.hopper) this.moving = tiles(this.tick)
     else this.moving.length = 0
-    const liftRoute = this.updraft
-    if (liftRoute?.solid(this)) this.moving.push(liftRoute.roof)
     const old = this.lifts
     const predicted = this.forecastLifts[this.tick % forecastTicks]
-    this.lifts = predicted?.tick === this.tick ? predicted.decks : this.course.lifts(this.tick, this.craneAt)
+    this.lifts =
+      predicted?.tick === this.tick
+        ? predicted.decks
+        : this.course.lifts(this.tick, this.craneAt, this.machines)
     this.encounters.advance(this.tick, this.lifts)
-    this.encounters.resolveFireball(this)
+    this.crew.step(this)
     if (this.ascending) {
       this.p.y = this.course.elevator.y + liftHeight * liftTravel(++this.liftAge)
       if (this.liftAge === liftTicks) {
@@ -1021,8 +1037,6 @@ export class Game {
       return
     }
     const jumping = !!(i.jump || this.buffer)
-    const departure = this.updraft?.departure(this, jumping)
-    if (departure) return this.startRide(departure)
     if (jumping) {
       const ride = planPulse(this)
       if (ride) return this.startRide(ride)
@@ -1121,6 +1135,15 @@ export class Game {
       this.coyote = 12
       this.lastGround = this.ground
     }
+    // Aim through the waist of the gold orbit. A clean tangent carries
+    // through the next two sockets, including the airborne preview.
+    if (this.level === 'blackwell' && this.ground === 'sling' && v.z > 8) {
+      const sling = this.course.terrain.find((s) => s.id === 'sling')!
+      if (p.z < sling.z && p.z + v.z * dt >= sling.z && Math.abs(p.x - (sling.x - 5.6)) <= 1.55) {
+        this.slingUntil = this.tick + 3 * HZ
+        this.emit('dodge', 1)
+      }
+    }
     if (this.ground === 'deck') {
       const a = spin * dt,
         x = p.x,
@@ -1144,9 +1167,9 @@ export class Game {
         this.stackTarget = undefined
       this.trimJump(v, this.tick)
       this.steerAir(p, v, target)
-    } else if (this.ground.startsWith('orbit')) {
+    } else if (this.level === 'ada' && this.ground.startsWith('orbit')) {
       const disc = this.lifts[lift]
-      // Stay latched while orbiting. Lean out for the shield, or let
+      // Stay latched while orbiting. Lean out on the rim, or let
       // go to return to the center of the disc before a transfer.
       v.x = (disc.x + dir.x * 3.2 - p.x) * 9
       v.z = this.buffer ? 14.5 : (disc.z - p.z) * 9
@@ -1329,7 +1352,24 @@ export class Game {
     }
     p.y = this.footing = s.y
     v.y = 0
-    const enteringStrip = this.ground !== s.id && !!s.w && s.w < 6.5 && !s.mech && (s.d ?? 0) >= 13
+    const enteringStrip =
+      this.ground !== s.id &&
+      !!s.w &&
+      (s.w < 6.5 || (this.level === 'tesla' && s.id === 'k0x3')) &&
+      !s.mech &&
+      (s.d ?? 0) >= 13
+    // Evaluate a closing leaf once, at the marked centre line. A runner
+    // who gathered on entry may release as soon as the seam is behind.
+    const pinched =
+      this.level === 'turing' &&
+      s.full &&
+      s.d! >= 15 &&
+      this.ground === s.id &&
+      p.z >= s.z &&
+      p.z - v.z * dt < s.z
+    if (this.ground !== s.id && this.machines.strike(this, s.id)) this.forecastLifts.length = 0
+    if ((s.id === 'stamp0' || s.id === 'stamp4') && this.machines.latch(this, s))
+      this.forecastLifts.length = 0
     this.ground = s.id
     if (s.id === 'skyCrane' && this.craneAt === undefined) this.setCraneStart(this.tick)
     if (s.id === 'elevator') {
@@ -1356,7 +1396,6 @@ export class Game {
         this.emit('dock', Number(this.dock))
       }
     }
-    if (this.level === 'fermi' && /^k3x[0-7]$/.test(s.id) && impact) this.emit('note', Number(s.id.slice(-1)))
     if (this.level === 'fermi' && s.id.startsWith('bank')) {
       const key = Number(s.id.slice(4))
       const bit = 1 << key
@@ -1370,9 +1409,14 @@ export class Game {
         }
       }
     }
+    this.encounters.cross(this, s)
+    this.crew.cross(this, s)
     if (this.course.pads.includes(s.id)) {
-      if (this.level === 'volta' && this.tight > 0.72) this.encounters.activate(this, 'mega')
-      if (s.id === 'ampLaunch' || s.id === 'ampCatch') {
+      if (isFlower(s.id)) {
+        v.x = 0
+        v.z = 13.25
+        this.launch(boost)
+      } else if (s.id === 'ampLaunch' || s.id === 'ampCatch') {
         v.x = 0
         v.z = 16
         this.launch(20)
@@ -1392,7 +1436,7 @@ export class Game {
       this.launch(34.5)
       return
     }
-    if (s === this.halfpipe.entry) {
+    if (this.halfpipe.enabled && s === this.halfpipe.entry) {
       this.branch = s
       this.halfpipe.enter(this)
       return
@@ -1400,7 +1444,7 @@ export class Game {
       this.branch = undefined
       this.emit('rejoin')
     }
-    if ((impact || enteringStrip) && s.id !== 'dome') {
+    if ((impact || (enteringStrip && !s.full) || pinched) && s.id !== 'dome') {
       // Each row follows 07 over the lip. Test its lateral clearance at the
       // landing line so a back row isn't penalized for arriving a beat later.
       this.checkFormation((x) => this.fits(s, x))
@@ -1414,15 +1458,6 @@ export class Game {
       this.anchor = { ...s }
       this.emit('checkpoint')
     }
-    // The landing resolves first. Only the visible shield grants protection.
-    const shield = this.course.shields.get(s.id)
-    if (shield && !this.shieldsTaken.has(s.id) && dist(shield, p) <= shieldReach) {
-      this.shieldsTaken.set(s.id, this.tick)
-      this.shared = 4
-      this.emit('memoryShield', 4)
-    }
-    const updraft = this.updraft?.contact(this)
-    if (updraft) this.startRide(updraft)
   }
   // Dormant threads wake first. Gates and boost strips revive lost threads with
   // whatever is left over. A ring lies on the way, so it only revives one.
@@ -1432,6 +1467,17 @@ export class Game {
     this.awake = Math.min(32, this.awake + amount)
     this.flow = Math.min(1, this.flow + 0.1)
     this.emit('wake', n)
+  }
+  collectRing(n: number, creditsOnly = false) {
+    if (!this.banked.has(n)) {
+      this.banked.set(n, this.tick)
+      this.emit('credits', ringCredits)
+    }
+    if (creditsOnly || this.taken.has(n)) return
+    this.taken.add(n)
+    if (this.lanes === 32) this.flow = ringFlow(this.flow, this.lanes)
+    else this.wake(4, 1)
+    this.events.push({ type: 'ring', value: n, source: this.rings[n] })
   }
   // Guided motion bypasses deck hazards and pickups, but still crosses patrols.
   after(guidedFrom?: Point) {
@@ -1449,21 +1495,14 @@ export class Game {
       if (this.lanes === 32 || scatter(this, this.overheatedThreads)) this.overheatedThreads = 0
     }
     regroup(this)
-    // A magnet can pull the gem out of a ring. Keep thread collection
+    // A magnet banks credits early. Keep thread collection
     // independent so upgrades never change recorded routes or race times.
     this.rings.forEach((q, n) => {
       const dz = Math.abs(q.z - this.p.z)
       const reach = 1.65 + this.magnet
       if (dz > reach || Math.abs(this.p.y + 0.9 - q.y) > 2 || this.chase.destroyed(q.z)) return
       const distance = dist(q, this.p)
-      if (distance <= reach && !this.crystals.has(n)) {
-        this.crystals.set(n, this.tick)
-        this.emit('crystal', crystalTier(n))
-      }
-      if (distance <= 1.65 && this.lanes < 32 && !this.taken.has(n)) {
-        this.taken.add(n)
-        this.wake(this.mega ? 8 : 4, this.mega ? 2 : 1)
-      }
+      if (distance <= reach) this.collectRing(n, distance > 1.65)
     })
     this.breakers.update(this)
     if (!this.boss.entered) this.chase.step(this)

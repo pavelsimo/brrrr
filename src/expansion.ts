@@ -1,35 +1,24 @@
+import { foldWidth } from './crossings.ts'
 import { HZ, disc, rect, type Surface } from './course.ts'
-import type { Course, EnemySpec, Power } from './levels.ts'
+import type { Course, EnemySpec } from './levels.ts'
 import { chute, section, slideDrop, type Slide } from './slides.ts'
 
 const ring = (x: number, z: number, y: number) => ({ x, z, y: y + 1 })
-const item = (kind: Power['kind'], x: number, z: number, y: number): Power => ({ kind, ...ring(x, z, y) })
 const fork = (z: number, y: number) => [rect('west', -5, z, y, 9.5, 11), rect('east', 5, z, y, 9.5, 11)]
 const end = (z: number, y: number) => rect('port', 0, z - 2, y, 16, 16)
 
-function glacierPatrols(slides: Slide[], terrain: Surface[]): EnemySpec[] {
-  // Distances from each entrance. Keep the gold jump zones clear.
-  const crossings = [[15], [16], [8, 24], [9, 22], [9, 24]]
+function glacierPatrols(slides: Slide[]): EnemySpec[] {
+  // The inside of the last bend is the tempting line. The outside
+  // stays clear through a full patrol, including the two bank exits.
   const enemies: EnemySpec[] = []
-  for (const [i, slide] of slides.entries()) {
-    for (const offset of crossings[i]) {
-      const { x, y, z } = section(slide, slide.z + offset)
-      enemies.push({ kind: 'dropout', x, y, z, range: slide.width / 2 - 1.1 })
-    }
-  }
-  // Leave the checkpoint and pickup safe down the middle.
-  for (const [id, side] of [
-    ['bank1', 1],
-    ['bank3', -1],
-  ] as const) {
-    const bank = terrain.find((s) => s.id === id)!
-    enemies.push({
-      kind: 'collector',
-      x: bank.x + side * (bank.w! / 2 - 1.15),
-      y: bank.y,
-      z: bank.z + 2.8,
-      range: 0.55,
-    })
+  for (const [i, offset, side] of [
+    [1, 18, 1],
+    [3, 17, -1],
+    [4, 25, 1],
+  ]) {
+    const s = slides[i]
+    const { x, y, z } = section(s, s.z + offset)
+    enemies.push({ kind: i === 3 ? 'collector' : 'dropout', x: x + side * 2.15, y, z, range: 0.65 })
   }
   return enemies
 }
@@ -57,10 +46,9 @@ function descent(pulse: boolean): Course {
   )
   if (!pulse) slides.forEach((s, i) => (s.bank = [-2.6, 3.2, -3.6, 4.2, -3.9][i]))
   const terrain = [rect('runway', 0, 1, height, 12, 14)]
-  const finish = slides.at(-1)!.end + (pulse ? 27 : 14)
+  const finish = slides.at(-1)!.end + (pulse ? 27 : 10)
   const rings = [ring(0, 4, height)]
   const checkpoints: string[] = [],
-    powers: Power[] = [],
     pads: Surface[] = []
   for (const [i, s] of slides.entries()) {
     const x = s.endX,
@@ -71,7 +59,13 @@ function descent(pulse: boolean): Course {
       rings.push(ring(p.x, p.z, p.y))
     }
     const last = i === slides.length - 1
-    if (pulse) pads.push({ ...rect('pulse' + i, x, s.end + 9, y, 12, 10), full: { w: 12, d: 10 } })
+    if (pulse) {
+      // The first leaf runs directly to the docks. Later, the outside
+      // cuts flank two true jump landings. The other bridges stay joined.
+      const leap = i === 1 || i === 4
+      const d = leap ? 10 : i === 0 ? 19 : last ? 17 : 15
+      pads.push({ ...rect('pulse' + i, x, s.end + (leap ? 9 : d / 2), y, 12, d), full: { w: 12, d } })
+    }
     if (pulse && (i === 1 || i === 4)) {
       // Take the outside edge of the gold strip. The return stays
       // clear of the pulse even when the centre deck is fully open.
@@ -81,20 +75,23 @@ function descent(pulse: boolean): Course {
         rect('cut' + i, x + side * 8, s.end + 9, y, 3.2, 10.8),
         rect('cutOut' + i, x + side * 5, s.end + 14.7, y, 8, 0.6),
       )
-      powers.push(item('cache', x + side * 7.5, s.end + 5.5, y))
       rings.push(ring(x + side * 2.7, s.end, y), ring(x + side * 5.5, s.end + 15, y))
     }
     if (i === 0) {
       const z = slides[1].z - 3
-      terrain.push(...fork(z - 8.5, y), rect('join', 0, z, y, 19, 6))
+      const docks = fork(z - 8.5, y)
+      if (!pulse)
+        for (const dock of docks) {
+          dock.d = 15
+          dock.z -= 2
+        }
+      terrain.push(...docks, rect('join', 0, z, y, 19, 6))
       checkpoints.push('west', 'east', 'join')
-      powers.push(item('clone', 5, z - 8.5, y))
     } else if (!last) {
       const id = 'bank' + i
-      // Kepler's banks only fit a gathered pack. Turing already has pads.
-      terrain.push(rect(id, x, slides[i + 1].z - 6, y, pulse ? 13 : 6.5, 12))
+      const d = pulse ? 12 : 15
+      terrain.push(rect(id, x, slides[i + 1].z - d / 2, y, pulse ? 13 : 8, d))
       checkpoints.push(id)
-      if (i === 1 && !pulse) powers.push(item('salvo', x, slides[i + 1].z - 7, y))
     }
   }
   // Turing uses a slalom. Kepler has moving patrols instead, with a
@@ -125,19 +122,6 @@ function descent(pulse: boolean): Course {
       rect('spillShoe', -11.25, 199, 5, 4, 10),
     )
     rings.push(ring(-10, 162, 10), ring(-9.4, 166.5, 12), ring(-9.6, 173.5, 8), ring(-11.2, 185, 6.5))
-    powers.push(item('clone', -10.6, 198, 5))
-    // Bank left for armour or stay on the ring line and thread the shutters.
-    for (const [i, distance] of [
-      [1, 11.5],
-      [3, 10],
-      [4, 7.5],
-    ]) {
-      const s = slides[i]
-      const entry = section(s, s.z + 5)
-      const exit = section(s, s.end - distance)
-      powers.push(item('mega', entry.x - 2.7, entry.z, entry.y))
-      blockers.push({ x: exit.x - 1.15, y: exit.y, z: exit.z, range: 1.1 })
-    }
   }
   terrain.push(end(finish, 0))
   return {
@@ -153,31 +137,30 @@ function descent(pulse: boolean): Course {
     color: pulse ? 0xff609c : 0x58faff,
     tips: pulse
       ? [
-          'Jump from the gold stripes to the expanding pads, then jump again to a solid bank.',
+          'Run onto the folding bridges. Gather before the edges close. Jump from gold when you see a gap.',
           'Watch for rings on the outer edge. Run along that rim for a speed boost past the moving pad.',
         ]
       : [
-          'Jump from gold. At the fourth bend, ride the right wall or jump left across the two ice floes.',
-          'Spread on the left fan to rise to the roof. Gather or take the right dock to stay low.',
+          'Follow the banked ice through all five bends. Jump left across the floes to cut the fourth.',
+          'Both docks lead straight downhill. Lean into the next turn before the blue arrows.',
         ],
     slides,
     blockers,
     terrain,
     checkpoints,
-    powers,
     rings,
     finish,
     lifts: (t) =>
       pads.map((s, i) => {
+        if (i !== 1 && i !== 4) return { ...s, w: foldWidth(t, i * 2.35) }
         const u = 0.5 + 0.5 * Math.cos((t / HZ) * (1.85 + i * 0.13) + i * 2.35)
         // The outer leaves linger at full and folded extension.
         const open = i % 2 ? u * u * (3 - 2 * u) : u
         return { ...s, w: 3.2 + 8.8 * open, d: 5.8 + 4.2 * open }
       }),
     gates: [],
-    enemies: pulse ? [] : glacierPatrols(slides, terrain),
+    enemies: pulse ? [] : glacierPatrols(slides),
     heat: [],
-    locks: [],
     pads: [],
   }
 }
@@ -199,14 +182,14 @@ function convoy(): Course {
   const enemies: EnemySpec[] = []
   // The opening pair is a chain shot. After that, alternate between
   // patrols and clear decks, leaving the two coolant jumps unobstructed.
-  for (const i of [0, 1, 4, 7, 9]) {
+  for (const i of [1, 7]) {
     const [, z, y] = layout[i]
     enemies.push({
-      kind: i === 1 || i === 9 ? 'collector' : 'dropout',
-      x: 0,
-      z,
+      kind: i === 1 ? 'collector' : 'dropout',
+      x: i === 1 ? -2.7 : 2.8,
+      z: z + 1.6,
       y,
-      range: 2.55,
+      range: 0.85,
       platform: 'ferry' + i,
     })
   }
@@ -268,10 +251,8 @@ function convoy(): Course {
       ring(4, 152, 8),
     ],
     enemies,
-    powers: [item('salvo', 5, 25, 1), item('mega', 1.3, 95.3, 10), item('clone', 4, 143, 8)],
     gates: [],
     heat: [],
-    locks: [],
   }
 }
 
@@ -284,14 +265,20 @@ function ascent(): Course {
   // Lead into the glider's first left bank. Walkers can still collect it.
   const rings = [ring(0, 6, 0), ring(-6.25, 24, 2.4), ring(5, 21, 1)]
   const towers: Surface[] = [],
-    pads: string[] = [],
-    powers: Power[] = []
+    pads: string[] = []
   const offsets = [-2, 0, 3, 4, 1, -2, -4, -1, 2, 4, 1, 0]
   for (let i = 0; i < 12; i++) {
     const x = offsets[i],
       z = 33 + i * 11 + Math.floor(i / 3) * 12,
       y = pistonBase(i)
     towers.push(rect('piston' + i, x, z, y, [11.6, 11, 11][i % 3], 9.5))
+    // At half stroke the outer edge meets a fixed girder. Step onto it
+    // early for a wider timing window or stay aboard for a two-floor leap.
+    if (i > 0 && i % 3 === 0) {
+      const girder = rect('girder' + i, x + Math.sign(x) * 8.7, z + 4, y + 2.55, 5.8, 15)
+      terrain.push(girder)
+      rings.push(ring(girder.x, z + 5.5, girder.y))
+    }
     // Bank round the outside of each stack. A coil gains a storey in
     // roughly twelve forward units. Steer back in on the third bounce.
     const side = i % 6 < 3 ? 1 : -1
@@ -304,7 +291,6 @@ function ascent(): Course {
       terrain.push(rect(id, x, z + 11.5, y + 5, 15, 12))
       checkpoints.push(id)
       rings.push(ring(x, z + 10.5, y + 5), ring(x, z + 15.5, y + 5))
-      powers.push(item('clone', x + 3.8, z + 14, y + 5))
     }
   }
   const last = towers.at(-1)!,
@@ -329,7 +315,6 @@ function ascent(): Course {
       'Steer inward on the third bounce. The next set of coils starts on the opposite side.',
     ],
     terrain,
-    powers,
     rings,
     finish,
     beams: [
@@ -337,10 +322,7 @@ function ascent(): Course {
       { x: 2, z: 152, y: pistonBase(8) + 5, width: 14, phase: 15 },
     ],
     blockers: [
-      ...[2, 10].map((piston) => {
-        const { x, y, z, w } = towers[piston]
-        return { piston, x, y, z: z + 2, range: w! / 2 - 1.1 }
-      }),
+      { piston: 2, x: towers[2].x, y: towers[2].y, z: towers[2].z + 2, range: towers[2].w! / 2 - 1.1 },
       { x: 0, z: finish - 7, y: last.y + 5, range: 6 },
     ],
     checkpoints,
@@ -348,7 +330,6 @@ function ascent(): Course {
     gates: [],
     enemies: [],
     pads,
-    locks: [],
     lifts: (t) =>
       towers.map((p, i) => {
         // Within each stack, the next lift follows about one jump behind.

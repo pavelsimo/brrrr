@@ -393,7 +393,7 @@ def bridge(i):
         box(x, y, -5.4, 1.35, 1.98, 0.59, silver, 0.16)
         for side in (-1, 1):
             box(x + 0.33 * side, y - 0.59, -4.88, 0.073, 0.11, z + 3.64, copper)
-    flush(f"InfiniBand_{i + 1:02d}")
+    flush(f"NVLink_{i + 1:02d}")
 
 
 def hub(i, x, y, z):

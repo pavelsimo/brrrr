@@ -46,7 +46,7 @@ export const tunnel =
   '10,1 w,6,1 j,70,42 aw,9 a,11,1 w,1,1 a,20,1 a,4,1 j,70,' +
   chase
 export const volta =
-  '120 w,95 wj,44 w,100 wj,35 wgb,116 w,78 wgb,220 a,150 w,150 d,150 s,110 w,16 wgb,65 w,62 wj,36 wgb,15 w,62 wj,36 wgb,15 w,62 wj,36 wgb,15 w,70 wj,285 w,99 wj,69 w,132 wj,97 w,46 wd,45 w,46 wa,88 w,70 wgb,105 w,46 wd,45 w,46 wa,195 w,54 wdj,107 w,85 waj,21 w,52 wd,62 w,30 wa,189 w,1 wj,106 w,1 wj,222 w,1 wj,48 w,26 wgb,77 w,1 wj,48 w,26 wgb,85 w,1 wj,179 w,1 waj,48 wa,22 wagb,22 wgb,87 w,1 waj,11 wa,37 w,44 wgb,92 w,1 wdj,64 wd,134 w,1 waj,1 wa,47 w,57 wgb,61 w,1 waj,48 w,57 wgb,55 w,1 waj,211 w,180 w,' +
+  '120 w,95 wj,44 w,100 wj,35 wgb,116 w,78 wgb,520 a,150,110 w,16 wgb,65 w,62 wj,36 wgb,15 w,62 wj,36 wgb,15 w,62 wj,36 wgb,15 w,70 wj,285 w,99 wj,69 w,132 wj,97 w,46 wd,45 w,46 wa,88 w,70 wgb,105 w,46 wd,45 w,46 wa,195 w,54 wdj,107 w,85 waj,21 w,52 wd,62 w,30 wa,189 w,1 wj,106 w,1 wj,222 w,1 wj,48 w,26 wgb,77 w,1 wj,48 w,26 wgb,85 w,1 wj,179 w,1 waj,48 wa,22 wagb,22 wgb,87 w,1 waj,11 wa,37 w,44 wgb,92 w,1 wdj,64 wd,134 w,1 waj,1 wa,47 w,57 wgb,61 w,1 waj,48 w,57 wgb,55 w,1 waj,211 w,180 w,' +
   '63 aw,31 wgb,87 gb,15,86 d,2 dgb,94 gb,15,37 a,6,6 gb,1 agb,132 gb,15,295 w'
 export const ampere =
   '60 w,65 wd,12 wdj,140 w,85 waj,51 w,72 wdj,60 w,48 wj,51 wa,72 wgb,36 w,27 waj,68 wgb,26 w,83 wajgb,14 wgb,49 w,62 wj,69 wgb,37 w,58 wj,36 wgb,45 w,52 wj,41 wgb,45 w,62 wj,44 wgb,64 w,58 wj,86 wgb,47 w,133 wj,121 w,70 wgb,39 w,46 wa,45 w,46 wd,21 w,70 wgb,38 w,46 wa,45 w,46 wd,196 w,1 wdj,31 wd,17 w,44 wgb,102 w,1 waj,48 wa,37 wagb,7 wgb,85 w,1 wdj,19 wd,221 w,1 wj,106 w,1 wj,293 w,180 w,' +

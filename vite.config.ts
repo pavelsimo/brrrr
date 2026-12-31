@@ -23,7 +23,7 @@ export default defineConfig({
           .sort()
         const shell = files.filter(
           (path) =>
-            path !== 'blackout.mp4' &&
+            !path.endsWith('.mp4') &&
             path !== 'hopper.glb' &&
             path !== 'guardians.glb' &&
             !path.startsWith('music/') &&

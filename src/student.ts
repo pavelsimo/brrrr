@@ -22,7 +22,7 @@ export type Lesson = {
 }
 // Bump when course geometry, physics or the policy changes. The lesson's
 // version counts training generations and survives a layout migration.
-const lessonLayout = 49
+const lessonLayout = 54
 export function currentLesson(lesson: Lesson) {
   return lesson.layout === lessonLayout && typeof lesson.sm === 'string'
 }
@@ -83,17 +83,45 @@ function controls(x: number, z: number, yaw: number, b: number): Input {
   return { x, z, yaw, jump: !!(b & 1), gather: !!(b & 2), brake: !!(b & 4), jumpHeld: !(b & 8) }
 }
 
+// Resample each leg separately so a Gather tap just after a gate stays
+// just after it. Layout 50 flew at 13, then 16 on a hit or 7 on a miss.
+function* splitSamples(game: Game) {
+  // Match the simulation's repeated addition, including the last partial step.
+  const duration = (z: number, end: number, pace: number) => {
+    let ticks = 0
+    for (; z < end; z += pace / HZ) ticks++
+    return { z, ticks }
+  }
+  let z = game.p.z
+  let pace = 13
+  const split = game.split!
+  const { gates, to } = split.route
+  for (const [i, target] of [...gates, to].entries()) {
+    const hits = split.hits
+    const old = duration(z, target === to ? to.z : gates[0].z + i * 10, pace)
+    const leg = duration(game.p.z, target.z, split.speed)
+    // Keep the first input, then space the other samples evenly across the leg.
+    for (let j = 0; j < old.ticks; j++) yield (j * leg.ticks) % old.ticks < leg.ticks
+    z = old.z
+    pace = split.hits > hits ? 16 : 7
+  }
+}
+
 // Older demonstrations need a brake tap for Gather and time to cross the
 // extra clear runway before replaying their first dodge.
 export function migrateLesson(level: Level, saved: Lesson) {
   const layout = saved.layout ?? 0
   const longerChase = layout < 28 && courses[level].chases.length > 0
-  if (layout >= 26 && !longerChase) return validateLesson(level, saved.chunks, saved.version)
+  const fasterSplit = level === 'hopper' && layout === 50
+  if (layout >= 26 && !longerChase && !fasterSplit) return validateLesson(level, saved.chunks, saved.version)
   const game = new Game(level)
   const demo = new Demonstration()
+  let samples: ReturnType<typeof splitSamples> | undefined
   for (const [count, x, z, yaw, b] of saved.chunks) {
     const input = controls(x, z, yaw, b)
     for (let i = 0; i < count; i++) {
+      if (fasterSplit && game.split) samples ??= splitSamples(game)
+      if (samples?.next().value === false) continue
       const cut = layout < 26 && input.gather && !game.gathering && game.warpPopBoost > 0
       const action = cut ? { ...input, brake: true } : input
       demo.record(action)
@@ -106,7 +134,9 @@ export function migrateLesson(level: Level, saved: Lesson) {
       }
     }
   }
-  return validateLesson(level, demo.chunks, saved.version)
+  const trial = validateLesson(level, demo.chunks, saved.version)
+  // Keep the original demonstration if retiming couldn't recover the race.
+  return samples && !trial.passed ? validateLesson(level, saved.chunks, saved.version) : trial
 }
 
 // A local nearest-neighbor policy. Each support has a separate set of examples.
@@ -131,8 +161,6 @@ function observe(g: Game) {
     g.boss.phase / HZ,
     Number(!!g.boss.caught),
     Number(g.mega),
-    Number(g.encounters.effect === 'salvo'),
-    Number(g.clone),
     g.hold * 0.03,
     Number(!!g.ride),
     // A second visit to the same checkpoint can need a different approach.

@@ -73,6 +73,52 @@ export function guideways(root: T.Group, run: ChaseSpec) {
   const { pattern, light } = tracks[run.pursuer]
   const trim = bright(light, 0.8)
   const frame = add(root, new T.Group())
+  // The damage on the approach is the first glimpse of the pursuer.
+  // Keep the marks beyond both shoulders. A live shot always targets a lane.
+  const approach = run.approach
+  const shoulder = approach.w! / 2 + 0.72
+  const warning = run.pursuer === 'Stingwing' ? bright(0xa6ff10, 1.25) : trim
+  for (const side of [-1, 1]) {
+    const x = run.x + side * shoulder
+    box(frame, black, 1.35, 0.72, approach.d!, x, run.y - 0.5, -approach.z)
+    for (const i of [-1, 0, 1]) {
+      const z = -approach.z + 4.65 * i
+      const y = run.y - 0.12
+      switch (run.pursuer) {
+        case 'Memory Wall':
+          for (let j = 0; j < 4; j++) box(frame, trim, 0.87, 0.09, 0.16, x, y, z + j * 0.44)
+          break
+        case 'Railjaw':
+          for (let j = 0; j < 3; j++)
+            box(frame, trim, 1, 0.08, 0.23, x, y, z + j * 0.57).rotation.y = side * 0.51
+          break
+        case 'Prismfang':
+          for (const d of [-1, 1]) box(frame, trim, 0.12, 0.08, 2.4, x, y, z).rotation.y = 0.41 * d
+          break
+        case 'Firehawk':
+          for (const d of [-1, 1])
+            box(frame, trim, 0.28, 0.08, 2.7, x + d * 0.27, y, z + d * 0.52).rotation.y = side * 0.1
+          break
+        case 'Stingwing':
+          for (const d of [-1, 1])
+            add(
+              frame,
+              new T.Mesh(new T.CylinderGeometry(0.41, 0.44, 0.12, 7), warning),
+              x + d * 0.16,
+              y,
+              z + d * 0.62,
+            )
+          break
+        case 'Nullkraken':
+        case 'Pulseclaw':
+          for (const radius of [0.28, 0.57]) {
+            const arc = run.pursuer === 'Pulseclaw' ? Math.PI : Math.PI * 2
+            const imprint = new T.RingGeometry(radius - 0.11, radius, 18, 1, 0, arc)
+            add(frame, new T.Mesh(imprint.rotateX(-Math.PI / 2), trim), x, y, z)
+          }
+      }
+    }
+  }
   const start = run.z,
     len = run.end - start
   const uniforms = { ink: { value: new T.Color(light) }, clock: { value: 0 }, front: { value: -100 } }

@@ -60,17 +60,15 @@ def encode(name, files):
     assert p.wait() == 0, name
 
 
-for name, (_, first, last, *args) in json.loads(
-    (root / "game.json").read_text()
-).items():
-    if len(sys.argv) == 1 or name in sys.argv:
+# Game captures are already retimed to the 60 fps edit.
+for name, shot in json.loads((root / "game.json").read_text()).items():
+    if len(sys.argv) == 1 or name in sys.argv or "gameplay" in sys.argv:
+        last = shot["takes"][-1][-1][0]
         encode(
             name,
-            [
-                cache / "game" / name / f"{i:05}.jpg"
-                for i in range(first, last + 1, args[4] if len(args) > 4 else 2)
-            ],
+            [cache / "gameplay" / name / f"{i:05}.jpg" for i in range(last + 1)],
         )
+
 for name, first, last in [
     ("team", 214, 389),
     ("approach", 394, 599),

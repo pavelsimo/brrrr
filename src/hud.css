@@ -178,7 +178,7 @@ body[data-hud]:not([data-hud='Original'], .guided) {
       filter: drop-shadow(0 2px 3px #010619);
     }
     &:not(:has(:is(#boss, #wall, #rush):not([hidden]))) {
-      #comms {
+      &.running #comms {
         top: calc(var(--hud-gap) + clamp(26px, 3.2vw, 42px));
       }
       footer #chain {

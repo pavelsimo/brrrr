@@ -20,16 +20,11 @@ A player approaching a gap should be able to point to the landing and say what p
 | What the player sees | What the player can expect |
 | --- | --- |
 | Open ground | Tap Jump for a short hop or hold for height. Steer in the air and Gather for a narrow landing. |
-| Cyan fan with a vertical column of wind | Cross it while spread to rise straight up to a higher platform. Keep the same horizontal position throughout the lift. |
 | Spring or coil | Run onto it for an immediate bounce that carries the crew forward. |
 | Mint and gold prism arrows | Choose a destination with Gather or Spread, then jump. The dotted arc shows the route, and the player can switch once in the first half. |
 | Blue wings | Gather and jump to start a longer flight. Steer through the gates. |
 
-**Give every course at least two optional [updrafts](../src/dock-routes.ts).** Space them apart so the player can try the lift early and recognize it again later. Use the side of a wide platform and keep the ordinary line through the middle clear. Keep fans away from prisms, wings and spring takeoffs. On Ada, leave both landing docks clear so the player can read the next rail or rooftop jump.
-
-**The fan takes 07 straight up.** Show rising air above a cyan rotor. Spread on the rotor to rise through three rings without drifting forward or sideways. The rooftop opens overhead and closes under the crew. Let the player stop there, steer for either bonus ring, then jump or run off the far edge to rejoin the course. Gather over the fan to stay low.
-
-Kepler’s first fork shows how to use a whole dock for a fan. The left dock lifts 07 eight metres to the roof. The right dock keeps both formations on the low route. Both choices still count for the race.
+**Keep both race docks readable.** On Kepler the first slide runs directly to the split. Either dock registers the race choice, and both lead back to the same bank. Give the player time to look down the next wall.
 
 ## Gather creates a decision
 
@@ -57,62 +52,47 @@ The first pass uses this [heat system](../src/coherence.ts) across the game. Tes
 
 ## Keep the big moments
 
-Chases, NVLink, InfiniBand and Overclock belong in BRRRR. Each gives the player a different way to read a route at speed. Keep all seven current chases, the four tunnel runs and the optional halfpipes as the starting point. Make room by cutting repeated fights and unrelated platform sequences first.
+Chases, NVLink and Overclock belong in BRRRR. Each gives the player a different way to read a route at speed. Keep all seven current chases, the four tunnel runs and the optional halfpipes as the starting point. Make room by cutting repeated fights and unrelated platform sequences first.
 
 | Section | The decision | How it should feel |
 | --- | --- | --- |
 | Chase | Which lane will still be safe when I reach it? | The camera reveals the threat, then gives the road back before the first dodge. The first three pursuers teach the lane warnings with bolts, fire and etchant. The later four add timed mines, expanding waves, gravity wells and split lasers. Let the player steer without managing heat or pickups. |
-| NVLink | Can I collect the packet and still make the opening? | Volta teaches wide gates, Maxwell rewards precision and Turing tests diagonals through a corkscrew. The mint line always reads first. The packet is a voluntary detour. |
-| InfiniBand | Do I trust my aim enough to take the small gold port? | Keep Blackwell’s choice between a generous route and a faster one. Make the gold port itself the reward. A clean switch needs no extra button. |
+| NVLink · Volta | When do I let go? | One bank follows the winding over its crest. The last ring calls for a release to center. |
+| NVLink · Maxwell | Can I line up several doors at once? | Show the low passage through the moving freight, then call for one sustained climb. |
+| NVLink · Turing | Where will the opening be when I reach it? | Give the moving rim a full beat in view. Keep the mint mark on the intercept and reward staying still twice. |
+| NVLink · Blackwell | Which side of the mass puts me in position for the next switch? | Gold changes the approach angle and the next mint port. Every switch offers a way back to safety. |
 | Overclock | Where do I want to be on the next wall? | The bowl carries a beginner through. A skilled player takes a faster line by carving, jumping or committing to a bank. Let a missed strip cost time while leaving the next move playable. |
 
 **Give each transition room.** Show the new line before the controls change. Let players see the exit and the first landing. After a chase, give them a short stretch to regroup and recognize the boss move. When a tunnel and chase share a course, put the city’s main skill between them.
 
 ## Overclock should change how you drive
 
-The [current halfpipes](../src/overclock.ts) give Tesla, Volta, Fermi and Pascal their own bank shapes and boost timing. The other eight courses share four longitudinal strip positions. Vary where the reward sits, what players can see and where they land. Keep steering and Jump familiar. A player should be able to describe the difference between two routes without mentioning the colors.
+[Six cities offer Overclock](../src/overclock.ts). Tesla teaches the bank change, Hopper offers an early mint transfer, Volta rewards the outside wall, Rubin feeds a rail crossing, Fermi asks for a beat and Pascal trades speed for elevation. Preserve a clear view of the landing on exit.
 
-The first four prototypes and the remaining sketches each pair a city’s main skill with a way to practice it at speed.
+The other six use that distance for [playable city machinery](../src/crossings.ts). Ampere gives room to build ramming speed. Kepler continues the carve. Maxwell gives three suspended loads time to come together. Turing keeps the center of the bridge while the outside folds. Blackwell trades a broad arc for a narrow speed line. Ada sends two reflections around the same gap.
 
-| City | Main skill | Overclock variation to try |
-| --- | --- | --- |
-| Tesla | Gather for a narrow landing, Pop into open space | A broad S with the exit visible from the first wall. One clean bank change lines up the ramp. |
-| Hopper | Choose a route and control the landing | Show the existing transfer back to mint from the entrance. Ride high to stay in the pipe or cut low to exit early. |
-| Volta | Aim a launch | Hold the right wall through a long bend. Two high strips carry the pack above the patrol. |
-| Ampere | Time a moving crossing | Let a passing carrier reveal a fast crossing. A steady outer line stays clear. |
-| Kepler | Steer through a descent | A downhill bowl with a low, quick line between patrols and an unobstructed high wall. |
-| Rubin | Choose when to leave a rail | Two visible exit heights. Launch high toward a rooftop or stay low for a direct rail approach. |
-| Fermi | Read the rhythm of moving keys | Space crests like the keys on the course. Three well-timed landings play the chord. |
-| Maxwell | Read moving freight | Cargo crosses the bottom of the bowl. Choose an early crossing or carry speed around it on the wall. |
-| Pascal | Use height to set up the next jump | A climbing pipe with two shelves. Ride the left bank up both steps and return to the center for launch. |
-| Turing | Time the width of a landing | Let a wide strip contract and expand on the familiar beat. The floor underneath stays safe. |
-| Blackwell | Choose precision or safety at each switch | Repeat the port choice as a broad low line versus a narrow high line. Let players switch at the next bend. |
-| Ada Lovelace | Commit to a branch and revise it once | Show two lines that trade height midway. A single cross-bowl jump lets the player switch to the other exit. |
-
-Compare Tesla, Volta, Fermi and Pascal through steering, timing and height alone. If a variation needs a new control or a paragraph of coaching, simplify the terrain.
+A shortcut may bypass a lesson. Keep a second chance on the main route or in the opening of the arena. The [campaign board](../output/gauntlet/index.html) shows those joins, both recorded approaches and the corresponding guardian move.
 
 ## Give each reward a job
 
-Warp Pop is the dependable player action. A pickup earns its place when it creates a tempting route or helps a player recover. Start with one featured power per course and add a second only when the two routes offer a clear choice.
+Gold rings are the only pickup on the running course. Their placement shows a line through the level. Give players enough time to see the next landing through the center of the ring.
 
-| Reward | Direction |
+| Moment | What the player sees |
 | --- | --- |
-| Gold rings and rescue rings | Keep the crew visible and worth saving. Place them along the line players should learn to read. |
-| Shared Memory | Cover individual landing mistakes. Keep the gold shield with a plus as the recognizable source of landing saves. |
-| Warp Shield | Protect against incoming hits. Let normal heat and Pop timing continue. Avoid granting automatic narrow landings or cooling the player out of a charged Pop. |
-| Warp Boost | Mark an optional fast line with the runout visible. Keep boosts away from blind precision jumps. |
-| Thread Block | Make a short, deliberate smash route. Put the giant before a convoy or a practice ram, away from the course’s defining width test. |
-| Kernel Strike | Try removing it from the main route first. If it earns a place, reserve it for a clearly marked enemy group on an optional path. |
-
-Keep the single pickup slot. Avoid replacing a power before the player reaches the reason they chose it. Never make a random pickup the only way through a required encounter. If a boss needs a power, teach the same move on the track and renew the power inside the arena.
+| Wake threads | Four gold segments separate and four robots join the formation. Each ring banks six credits before upgrades. |
+| Fill the warp | All 32 threads pulse together with a short motor rev. Further rings maintain speed. |
+| Recover lost threads | The missing robots wait inside a gold rescue ring. One pass brings the group back. |
+| Protect a landing | Gather at an SM dock or in an amber lane to earn four Shared Memory saves. |
+| Accelerate | A green lightning bolt floats over a round pad. Keep the next stretch of track visible behind it. |
+| Form a Thread Block | The pink face uses the same diamond frame and round pad on Ampere’s practice deck and in Surge’s arena. |
 
 ## Edit the course around the payoff
 
-**Tesla as a first run.** Both docks launch to the same broad deck. The player can practice a narrow landing, Pop through a patrol, then choose the mint path or Overclock. The mint path rewards the landing with Shared Memory. There are no timed power-ups, conveyors or mandatory combat stops on the track. The Memory Wall leads to a practice socket that uses the same hold as Short Circuit.
+**Tesla as a first run.** Both docks launch to the same broad deck. The player can practice a narrow landing, Pop through a patrol, then choose the mint path or Overclock. Gather on the dock to earn Shared Memory. Keep the track clear of boost strips, conveyors and mandatory combat stops. The Memory Wall leads to a practice socket that uses the same hold as Short Circuit.
 
-**Ampere as a consistency check.** Preserve the low road, carriers and Firehawk. Move a renewable giant pickup beside a practice fist. Require the same armor and speed that Surge expects. Remove the extra timed cage before adding another explanation.
+**Ampere as a consistency check.** Preserve the low road, carriers and Firehawk. The pink forge forms a Thread Block for the moving practice target. As with Surge, check armor, speed and approach direction. Reactivate the forge if the player falls before landing the hit. At the presses, route the two outer latches left then right. Each raises its row over 24 ticks, keeps it flush through tick 210 and releases over 42 ticks. Leave the center free for players timing their Pops.
 
-**Maxwell as a pacing check.** Keep the water block crossings, coolant NVLink, a heat sequence and the chase. Compare a ground route without the duplicate convoy, turret stretch and second combat stop against the existing route. Keep the long glide worth discovering. Test pickup changes separately.
+**Maxwell as a pacing check.** Keep the water block crossings, coolant NVLink, a heat sequence and the chase. Use the mint seam to show the actual walkable overlap. The guard rides the second load, leaving a clear right lane. The long glide starts after the transfer.
 
 For any boss, start with the move the player practiced. Change the timing, angle or available space in the middle. Let the final hit reward mastery of that same move. Keep a second arena game only if it strengthens the lesson.
 

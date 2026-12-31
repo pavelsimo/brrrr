@@ -1,4 +1,4 @@
-/* One place to look for advice. Keep the two-player standings independent. */
+/* One place to look for advice. Keep the Grid standings independent. */
 #comms {
   max-width: min(295px, 32vw);
 }
@@ -385,21 +385,6 @@ body:has(dialog[open]) :is(#comms, #radio) {
     font-size: clamp(13px, 2.8vmin, 15px);
     min-height: 2.85em;
   }
-  .touch #tracker {
-    width: 164px;
-    padding: 5px 8px;
-  }
-  .touch #tracker .gridtitle,
-  .touch #tracker .meter {
-    display: none;
-  }
-  .touch #tracker .track {
-    margin-top: 0;
-  }
-  .touch #plan {
-    margin-top: 4px;
-    padding-block: 4px;
-  }
 }
 @media (max-width: 640px) {
   body.guided .warp {
@@ -413,7 +398,7 @@ body:has(dialog[open]) :is(#comms, #radio) {
     max-width: calc(100vw - 2 * var(--pad) - 145px);
   }
   .touch #comms {
-    max-width: calc(100vw - 2 * var(--pad) - 172px);
+    max-width: calc(100vw - 2 * var(--pad) - 146px);
   }
   #radio:has(#speech.nearby) {
     --center: clamp(40vw, var(--speaker-x), 60vw);
@@ -421,7 +406,17 @@ body:has(dialog[open]) :is(#comms, #radio) {
     max-width: 74vw;
   }
 }
+/* Keep 08's greeting clear of the route switch on short screens. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body:has(#tracker:not([hidden])) #radio:has(#speech.nearby) {
+    --center: max(var(--pad) + 162px + 16vw, var(--speaker-x));
+    max-width: 32vw;
+  }
+}
 @media (orientation: portrait) {
+  body:has(#reserve:not([hidden])) #radio:has(#speech.nearby) {
+    top: clamp(222px, var(--speaker-y) - 3.5vh, 34vh);
+  }
   .touch #radio {
     left: 50%;
     max-width: min(490px, 100vw - 44px);

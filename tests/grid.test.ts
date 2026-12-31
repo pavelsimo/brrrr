@@ -113,14 +113,12 @@ test('a gathered landing charges shared memory once and protects only four lanes
   g.recover()
   assert.equal(g.shared, 0)
 })
-test('gathering on a Volta coil activates Thread Block and clears the Collector', () => {
+test('a gathered launch on Volta uses the coil without granting armor', () => {
   const g = new Game('volta')
   const { events } = run(g, volta.split(',').slice(0, 4).join(',') + ',245 wg')
-  assert.ok(events.has('mega'))
-  assert.ok(events.has('smash'))
-  assert.ok(g.mega)
-  g.encounters.advance(g.encounters.until)
-  assert.ok(!g.mega)
+  assert.ok(events.has('spring'))
+  assert.ok(!events.has('mega'))
+  assert.ok(!g.armored)
 })
 test('waiting on a platform never forces a checkpoint reset', () => {
   for (const [level, id] of [
@@ -143,11 +141,12 @@ test('waiting on a platform never forces a checkpoint reset', () => {
     assert.deepEqual(g.p, start)
   }
 })
-test('a clone breaks the deadlock on contact', () => {
+test('the split route finishes with a full crew without a combat pickup', () => {
   const h = new Game()
-  const played = run(h, tunnel)
-  assert.ok(played.events.has('clone') && played.events.has('unlock'))
-  assert.ok(h.encounters.hazards.locks.some((lock) => lock.broken))
+  const played = run(h, routes.splitRun)
+  assert.ok(h.finished)
+  assert.equal(h.lanes, 32)
+  assert.ok(!played.events.has('mega'))
 })
 test('thermal throttle hits once per burst, and Warp Boost returns to normal pace with ring momentum', () => {
   const g = new Game('blackwell')
@@ -165,22 +164,4 @@ test('thermal throttle hits once per burst, and Warp Boost returns to normal pac
   run(a, '12 w')
   assert.ok(a.flow > 0)
   assert.equal(a.v.z, runningSpeed(null, 0, a.flow))
-})
-
-test('the first shielded hit keeps the clone intact and the lock spends it at the impact point', () => {
-  const g = new Game('rubin')
-  const h = g.encounters.hazards
-  g.encounters.activate(g, 'clone')
-  g.tick = 10
-  h.strike(g, g.course.blockers![0])
-  assert.equal(h.shieldHit, g.tick)
-  assert.equal(h.shattered, undefined)
-  assert.ok(g.clone)
-  g.tick++
-  const { x, y, z } = h.locks[0]
-  g.p = { x, y, z }
-  h.touch(g, y)
-  assert.ok(!g.clone)
-  g.p.z++
-  assert.deepEqual(h.shattered, { x, y, z, tick: 11 })
 })

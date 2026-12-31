@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
 import { courses, levels, type Level } from '../src/levels.ts'
 import { coach } from '../src/coaching.ts'
-import { grade } from '../src/medals.ts'
+import { grade, paceTarget } from '../src/medals.ts'
 import { dist, HZ, on } from '../src/course.ts'
 import { attacks } from '../src/chase.ts'
 import { fallCost, landingCap } from '../src/rescue.ts'
@@ -92,10 +92,9 @@ test('every course puts scattered threads on solid ground', () => {
           }),
           name,
         )
-        const { locks, heat } = g.encounters.hazards
-        for (const h of [...locks, ...heat]) {
+        for (const h of g.encounters.hazards.heat) {
           if (Math.abs(q.y - h.y) >= 2 || Math.abs(q.z - h.z) >= 3) continue
-          assert.ok(Math.abs(q.x - h.x) >= 2 + h.scale * ('broken' in h ? 3.15 : 5.67), name)
+          assert.ok(Math.abs(q.x - h.x) >= 2 + h.scale * 5.67, name)
         }
       }
     }
@@ -220,9 +219,12 @@ test('ranks reward a full pack, then speed, and name the next step', () => {
   assert.deepEqual(grade('hopper', 50 * HZ, 32), { rank: 'S', goal: '' })
   assert.equal(grade('hopper', 62 * HZ, 2).rank, 'D')
   assert.equal(grade('hopper', 50 * HZ, 24).goal, '2 more threads for an A')
-  assert.equal(grade('hopper', 86 * HZ, 32).rank, 'A')
-  assert.match(grade('hopper', 86 * HZ, 32).goal, /^10\.0\ds faster for an S$/)
-  assert.equal(grade('hopper', 86 * HZ, 31).goal, '1 more thread and a faster run for an S')
+  assert.equal(grade('hopper', (paceTarget('hopper') + 10) * HZ, 32).rank, 'A')
+  assert.match(grade('hopper', (paceTarget('hopper') + 10) * HZ, 32).goal, /^10\.0\ds faster for an S$/)
+  assert.equal(
+    grade('hopper', (paceTarget('hopper') + 10) * HZ, 31).goal,
+    '1 more thread and a faster run for an S',
+  )
 })
 
 test('short checkpoints leave a reachable rescue after a fall', () => {

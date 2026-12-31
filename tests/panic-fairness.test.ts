@@ -26,9 +26,11 @@ for (const level of ['volta', 'rubin', 'ada'] as const) {
     const g = arena(level)
     const b = g.boss
     const relay = b.panic!
+    // On Ada the first mirror shot takes over the HUD within a second.
+    const { x, z, high } = relay.beacon
+    assert.match(b.cue(g).action, high ? /Jump.*Tensor Core/ : /Run.*Tensor Core/)
     for (let t = 0; t < HZ; t++) g.step()
     assert.equal(relay.progress, 0)
-    const { x, z, high } = relay.beacon
     assert.match(b.cue(g).action, high ? /Jump/ : /Run/)
     g.p.x = b.center.x + x
     g.p.z = b.center.z + z
@@ -42,7 +44,7 @@ for (const level of ['volta', 'rubin', 'ada'] as const) {
   })
 }
 
-test('Arc Flash fires at a stationary player without adding more guards or moving the crystal', () => {
+test('Arc Flash fires at a stationary player without adding more guards or moving the Tensor Core', () => {
   const g = arena('volta')
   const relay = g.boss.panic!
   const target = relay.beacon
@@ -56,7 +58,7 @@ test('Arc Flash fires at a stationary player without adding more guards or movin
   )
 })
 
-test('Volta adds one group per crystal and clears guards and live shots on the final pickup', () => {
+test('Volta adds one group per Tensor Core and clears guards and live shots on the final pickup', () => {
   const g = arena('volta')
   const { center, panic } = g.boss
   const relay = panic!
@@ -120,7 +122,8 @@ test('Surge guards each core once and the last Warp Pop clears the arena', () =>
 test('a destroyed bull is replaced so stampede can still be won', () => {
   const g = arena('hopper')
   const panic = g.boss.panic!
-  g.encounters.activate(g, 'clone')
+  for (let t = 0; t < 30; t++) g.step()
+  g.encounters.foes.kill(g, panic.foes[0])
   for (let t = 0; t < 2 * HZ; t++) g.step()
   assert.ok(panic.foes[0].dead)
   assert.ok(panic.foes.some((f) => !f.dead))
@@ -144,7 +147,7 @@ test('the wave counter includes both halves of a split Leak', () => {
   assert.equal(p.progress, 2)
 })
 
-test('Discord guards the high crystal with one charger and a firing turret until the jump', () => {
+test('Discord guards the high Tensor Core with one charger and a firing turret until the jump', () => {
   const g = arena('fermi')
   const b = g.boss
   const p = b.panic!

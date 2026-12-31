@@ -3,7 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-const folder = 'test-results/opening/map'
+const fps = process.argv.includes('--trailer') ? 60 : 24
+const folder = fps === 60 ? 'test-results/cut/map60' : 'test-results/opening/map'
 mkdirSync(folder, { recursive: true })
 const width = 3840
 const height = 2160
@@ -27,17 +28,19 @@ const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--use-
 try {
   const page = await browser.newPage({ viewport: { width, height } })
   await page.route('**/brrrr/shoot', (r) =>
-    r.fulfill({ contentType: 'text/html', body: '<canvas id="game"></canvas>' }),
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<link rel="stylesheet" href="./src/style.css"><canvas id="game"></canvas>',
+    }),
   )
   await page.goto(server.resolvedUrls.local[0] + 'shoot')
   await page.exposeFunction('storeFrame', (frame, data) =>
     writeFileSync(folder + '/' + String(frame).padStart(4, '0') + '.png', Buffer.from(data, 'base64')),
   )
-  await page.evaluate(async () => {
+  await page.evaluate(async (fps) => {
     const [{ View }, { skyline, rail }, { Flight }, { Bloom }] = await Promise.all(
       ['view', 'skyline', 'flight', 'bloom'].map((s) => import('/brrrr/src/' + s + '.ts')),
     )
-    await import('/brrrr/src/style.css')
     await document.fonts.ready
     const view = new View(document.querySelector('canvas'))
     view.resize(false)
@@ -66,8 +69,8 @@ try {
     }
     // Preserve the original flight path and sample at film frame centres.
     let tick = -45
-    for (let frame = 0; frame < 48; frame++) {
-      const sample = 45 + Math.floor(((frame + 0.5) * 60) / 24)
+    for (let frame = 0; frame < 2 * fps; frame++) {
+      const sample = 45 + Math.floor(((frame + 0.5) * 60) / fps)
       while (tick <= sample) {
         const u = tick++ / 299
         const turn = Math.min(1, Math.max(0, (u - 0.21) * 1.95))
@@ -85,7 +88,7 @@ try {
       city.draw(1 + 5 * q, 0, 1, 1 + sample / 74, 0, 12, pilot)
       await window.storeFrame(frame + 1, sky.toDataURL('image/png').split(',')[1])
     }
-  })
+  }, fps)
 } finally {
   await browser.close()
   await server.close()

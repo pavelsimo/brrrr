@@ -68,7 +68,7 @@ function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold
 }
 
 export function skyway(
-  { level, course: c, updrafts }: Game,
+  { level, course: c }: Game,
   g: T.Group,
   root: T.Group,
   light: T.Material,
@@ -110,17 +110,23 @@ export function skyway(
   const base = (z: number) =>
     z > end.z ? end.y : climb ? z * 0.303 : coolant ? z * 0.056 : c.terrain[0].y * (1 - z / end.z)
   if (ice) coldPlates(g, c.terrain, c.slides!, c.arena)
+  const lifts = c.lifts(0)
   for (const s of c.slides ?? []) {
-    if (ice) flume(g, s, gold)
-    else ribbon(g, s, paint, light, gold)
+    const flush = [...c.terrain, ...lifts].some((q) => q.d && Math.abs(q.z - q.d / 2 - s.end) < 0.01)
+    if (ice) flume(g, s, light)
+    else ribbon(g, s, paint, light, flush ? light : gold)
   }
-  for (const [i, lift] of c.lifts(0).entries()) {
+  for (const [i, lift] of lifts.entries()) {
     const { x, y, z } = lift
     if (climb) {
       if (!lift.id.startsWith('piston')) continue
       const bottom = pistonBase(i)
       for (const sign of [-1, 1]) {
         const edge = x + sign * (lift.w! / 2 + 0.42)
+        // Move the outboard gauge behind each walkable girder.
+        const entry = sign === Math.sign(x) && c.terrain.some((s) => s.id === 'girder' + i)
+        const railZ = entry ? z - 4.25 : z
+        if (entry) box(g, steel, 0.54, 0.39, 4.25, edge, bottom - 3.61, -z + 2.125)
         // The narrow ledge piers expose the feet of the guide rails.
         // Tie them back to the fixed column, below the piston stroke.
         const arm = Math.abs(edge - x) - 1.35
@@ -136,10 +142,10 @@ export function skyway(
         )
         brace.rotation.z = sign * Math.atan2(1.7, arm)
         box(g, copper, 0.57, 0.39, 0.79, edge, bottom - 3.61, -z)
-        box(g, steel, 0.49, 9, 0.71, edge, bottom + 0.7, -z)
-        box(g, accent, 0.18, stroke, 0.1, edge, bottom + stroke / 2, -z + 0.39)
+        box(g, steel, 0.49, 9, 0.71, edge, bottom + 0.7, -railZ)
+        box(g, accent, 0.18, stroke, 0.1, edge, bottom + stroke / 2, -railZ + 0.39)
         for (let j = 0; j <= 4; j++)
-          box(g, j === 4 ? gold : light, 0.68, 0.11, 0.21, edge, bottom + (stroke * j) / 4, -z + 0.45)
+          box(g, j === 4 ? gold : light, 0.68, 0.11, 0.21, edge, bottom + (stroke * j) / 4, -railZ + 0.45)
       }
       const foot = grateHeight(level, x, z) ?? -15
       drum(g, black, 1.58, bottom - 2 - foot, 0, 20).position.set(x, (bottom - 2 + foot) / 2, -z)
@@ -172,9 +178,8 @@ export function skyway(
     if (intakeAt(level, 1, z) || intakeAt(level, -1, z)) continue
     // The Memory Wall is played from straight above.
     if (c.chases.some((q) => z > q.z - 4 && z < q.end + 8)) continue
-    // Turing's diagonal beams dip into the fan roofs. Include the protruding light strips.
-    if (level === 'turing' && updrafts.some(({ roof }) => Math.abs(z - roof.z) <= roof.d! / 2 + 2.5)) continue
     if (level === 'turing') {
+      if (lifts.some((s) => s.full && Math.abs(z - s.z) <= s.full.d / 2 + 3)) continue
       const count = 4
       for (let i = 0; i < count; i++) {
         const angle = ((i + 0.5) * tau) / count

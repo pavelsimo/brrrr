@@ -3,21 +3,24 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import clears from '../../../tests/pilot/clears.json' with { type: 'json' }
 import { decode } from '../../../tests/pilot/tape.ts'
+import runs from './runs.json' with { type: 'json' }
 import shots from './game.json' with { type: 'json' }
-const dir = 'test-results/cut/'
+import routes from '../../../tests/pilot/routes.json' with { type: 'json' }
+import { frames } from '../../../tests/routes.ts'
+const preview = Number(process.env.PREVIEW || 0)
+const dir = preview ? 'test-results/revision/' : 'test-results/cut/'
 const keys = process.argv.slice(2)
-const width = 2560,
-  height = 1440
+const width = preview ? 768 : 2560,
+  height = preview ? 432 : 1440
 const server = await createServer({
-  // Only the trailer uses a generic entrance sign. Keep the game's level data intact.
+  // Stage the original six-enemy Blackwell sync room in the capture build only.
   plugins: [
     {
-      name: 'trailer-tunnel-sign',
+      name: 'trailer-sync-room',
       enforce: 'pre',
       transform(code, id) {
-        if (id.endsWith('/src/hardware.ts')) {
-          return code.replace('c.tunnel.name.toUpperCase()', "'TUNNEL'")
-        }
+        if (id.endsWith('/src/acts.ts'))
+          return code + "\nacts.blackwell[1].unshift({kind:'cage',tier:3,flip:true,foes:['conflict','miss']})"
       },
     },
   ],
@@ -33,14 +36,16 @@ try {
     if (m.type() !== 'debug') console.log(m.text().slice(-300))
   })
   await page.route('**/brrrr/shoot', (r) =>
-    r.fulfill({ contentType: 'text/html', body: '<canvas id="game"></canvas>' }),
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<link rel="stylesheet" href="./src/style.css"><canvas id="game"></canvas>',
+    }),
   )
   await page.goto(server.resolvedUrls.local[0] + 'shoot')
   await page.evaluate(async () => {
     const [{ View }, { Game }, { defaults }] = await Promise.all(
       ['src/view', 'src/sim', 'src/save'].map((s) => import('/brrrr/' + s + '.ts')),
     )
-    await import('/brrrr/src/style.css')
     await document.fonts.ready
     const canvas = document.querySelector('canvas'),
       view = new View(canvas)
@@ -49,348 +54,289 @@ try {
     const gl = view.renderer.getContext()
     console.log(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL))
     const draw = view.draw.bind(view)
-    let pilot,
-      arena,
-      frame,
-      progress = 0,
-      lens = 1,
-      angle = 0,
-      pivot = 0.5
+
+    let game, frame, progress
+    const smooth = (x) => {
+      const v = Math.min(1, Math.max(0, x))
+      return v * v * (3 - 2 * v)
+    }
     view.draw = function (c = view.camera) {
       const cam = c.clone(false)
-      cam.setViewOffset(
-        1920,
-        1080,
-        960 * (1 - 1 / lens),
-        1080 * pivot * (1 - 1 / lens),
-        1920 / lens,
-        1080 / lens,
-      )
-      if (window.id == 'launch' && progress < 0.19) {
-        let b = Math.min(1, progress / 0.19)
-        b = b * b * (3 - 2 * b)
-        const p = view.hero.position
-        cam.position.set(p.x + 1.4 - 2.1 * progress, p.y + 2.25 + progress * 5, p.z + 5.1 + progress * 4)
-        cam.lookAt(p.x, p.y + 0.75, p.z - 3)
-        cam.rotateZ(-0.058)
-        cam.position.lerp(c.position, b)
-        cam.quaternion.slerp(c.quaternion, b)
-      }
-      cam.rotateZ(angle)
+      const p = view.hero.position,
+        u = progress,
+        t = smooth(u)
+      const arena = game.boss.center
+      view.locator.visible = false
       let special = 0.1
-      if (window.id === 'getsting') {
-        const p = pilot
-        const u = progress
-        const smooth = (arg) => {
-          const t = Math.max(0, Math.min(1, arg))
-          return t * t * (3 - 2 * t)
-        }
-        const b = smooth(u / 0.49)
-        const sweep = smooth((u - 0.38) / 0.62)
-        const point = (x, y, z, at, up, to, deg, roll) => {
-          cam.clearViewOffset()
-          cam.near = 0.08
-          cam.fov = deg
-          cam.position.set(x, p.y + y, -p.z + z)
-          cam.lookAt(at, p.y + up, -p.z + to)
-          cam.rotateZ(roll)
-          cam.updateProjectionMatrix()
-        }
-        point(
-          3.7 - 5 * b + 3.1 * sweep + p.x * b * 0.54,
-          5.1 - 3.23 * b + 1.6 * sweep,
-          2 - 10 * b - 1.6 * sweep,
-          p.x * b * 0.54,
-          5.35 - b * 3.25,
-          10 - 7 * b,
-          44 + b * 11,
-          0.1 - 0.18 * b + 0.12 * sweep,
-        )
-        view.locator.visible = false
-      }
-      if (['clash', 'guards'].includes(window.id)) {
-        const u = progress,
-          p = view.hero.position,
-          side = 1
-        cam.clearViewOffset()
-        cam.near = 0.08
-        view.locator.visible = false
-        if (window.id === 'clash') {
-          cam.fov = 52 + 9 * u
-          const a = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, u * 1.86))
-          cam.position.set(
-            p.x + 8.7 * (1 - a) + 1.2,
-            p.y + 3.45 + 3.2 * Math.sin(u * Math.PI),
-            p.z + 6 + 4.2 * a,
-          )
-          cam.lookAt(p.x, p.y + 0.8, p.z - 3.15 + 2.3 * Math.sin(u * Math.PI))
-        } else {
-          cam.fov = 51 + 4 * u
-          cam.position.set(
-            p.x * 0.92 + side * (4 - 7 * u),
-            p.y + 6.6 + 2.7 * Math.cos(u * 2.8),
-            p.z + 11 - 4 * u,
-          )
-          cam.lookAt(p.x * 0.93, p.y + 0.94, p.z - 2.45 - 0.8 * u)
-        }
-        cam.rotateZ(side * (0.082 - u * 0.144))
-        cam.updateProjectionMatrix()
-      }
-      // Reveal the whole formation before the jump, then follow it onto the pad.
-      if (window.id === 'gather') {
-        const p = view.hero.position,
-          u = progress
-        const smooth = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)))
-        const s = smooth((u - 0.015) / 0.52),
-          landing = smooth((u - 0.46) / 0.51)
-        cam.clearViewOffset()
-        cam.near = 0.075
-        view.locator.visible = false
-        const a = 0.11 - 3.08 * s - 0.66 * landing
-        const d = 3.35 + 5.4 * s - 1.2 * landing
-        const height = 1.75 + 4.65 * Math.sin(u * Math.PI) + 2.45 * s
-        cam.fov = 53 + 7 * Math.sin(u * Math.PI)
-        cam.position.set(p.x + d * Math.sin(a), p.y + height, p.z - d * Math.cos(a))
-        cam.lookAt(p.x, p.y + 0.81, p.z + 0.15 - 1.3 * Math.sin(u * Math.PI) + 1.25 * s + 0.8 * landing)
-        cam.rotateZ(-0.09 + 0.2 * s)
-        cam.updateProjectionMatrix()
-      }
-      // Bank across the Ada rail as the crew threads the pickups.
-      if (window.id === 'bank') {
-        const p = view.hero.position
-        const smooth = (start, end) => {
-          const v = Math.max(0, Math.min(1, (frame - start) / (end - start)))
-          return v * v * (3 - 2 * v)
-        }
-        const u = progress * 0.6
-        const turn = smooth(1017, 1204)
-        const exit = smooth(1162, 1350)
-        cam.clearViewOffset()
-        cam.near = 0.075
-        view.locator.visible = false
-        cam.position.set(
-          p.x + 2.5 - 7.5 * turn + 3 * exit,
-          p.y + 2.4 + 3.9 * u,
-          p.z + 6.7 + 1.4 * Math.sin(u * Math.PI),
-        )
-        cam.lookAt(p.x, p.y + 0.72, p.z - 2.14)
-        cam.fov = 56 + 4 * u
-        cam.rotateZ(-0.115 + 0.28 * turn - 0.14 * exit)
-        cam.updateProjectionMatrix()
-      }
-      // Follow the launch from the rear, then face 07 at the apex.
-      if (window.id === 'spring') {
-        const p = view.hero.position,
-          u = progress
-        const smooth = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)))
-        const s = smooth((u - 0.185) / 0.47),
-          launch = smooth((u - 0.3) / 0.57)
-        cam.clearViewOffset()
-        cam.near = 0.075
-        view.locator.visible = false
-        const a = 0.45 + 2.92 * s
-        const d = 9.4 - 5.3 * launch
-        const height = 5.1 + 2.4 * Math.sin(u * 3.4) - 2.9 * s
-        cam.fov = 52 + 9 * Math.sin(u * Math.PI)
-        cam.position.set(p.x + d * Math.sin(a), p.y + height, p.z + d * Math.cos(a))
-        cam.lookAt(p.x, p.y + 0.5, p.z - 2.2 + 2.8 * s)
-        cam.rotateZ(0.13 - 0.27 * s)
-        cam.updateProjectionMatrix()
-      }
-      if (window.id === 'venom' || window.id === 'teeth') {
-        const u = window.id === 'venom' ? progress * 1.125 : progress,
-          p = view.hero.position
-        const smooth = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)))
+      const shot = (dx, dy, dz, tx, ty, tz, fov, tilt) => {
+        const x = game.split ? (game.split.right + p.x) / 2 : p.x
         cam.clearViewOffset()
         cam.near = 0.07
-        view.locator.visible = false
-        if (window.id === 'venom') {
-          // Follow the projectile from the left flank to the lane, then tuck behind 07.
-          const follow = smooth((u - 0.12) / 0.58),
-            dodge = smooth((u - 0.53) / 0.32)
-          cam.position.set(
-            7.6 - 7.3 * follow + 0.84 * p.x,
-            p.y + 6.2 - 2.55 * follow + 3.05 * dodge,
-            p.z + 6.7 - 1.75 * follow + dodge * 1.85,
-          )
-          cam.lookAt(-4.3 + 4.3 * follow + 0.72 * p.x, p.y + 2.6 - follow * 1.74, p.z - 5.1 + follow * 2.8)
-          cam.fov = 52 + 6 * follow
-          cam.rotateZ(-0.13 + 0.22 * follow - 0.2 * dodge)
-        } else {
-          // Long lens on the last bend, pushing in as the wall catches the light.
-          const brake = smooth((u - 0.7) / 0.3)
-          cam.position.set(p.x - 1.4 + 2.7 * u, p.y + 2.85 - 1.51 * u, p.z - 10 + 4.8 * u)
-          cam.lookAt(p.x * 0.96, p.y + 1.7 - 0.18 * u, p.z + 2.3)
-          cam.fov = 40 - u * 6 - 2 * brake
-          cam.rotateZ(0.09 - 0.16 * u)
-        }
+        cam.fov = fov
+        cam.position.set(x + dx, p.y + dy, p.z + dz)
+        cam.lookAt(x + tx, p.y + ty, p.z + tz)
+        cam.rotateZ(tilt)
         cam.updateProjectionMatrix()
       }
-      if (window.id === 'surge') {
-        // Follow one Ampere clear, from the Thread Block to the exposed visor.
-        const { x, y, z } = arena
-        const smooth = (start, end) => {
-          const t = Math.max(0, Math.min(1, (frame - start) / (end - start)))
-          return t * t * (3 - 2 * t)
-        }
-        const angle = (cx, cy, cz, ax, ay, az, fov, roll) => {
-          cam.clearViewOffset()
-          cam.near = 0.08
-          cam.position.set(x + cx, y + cy, -z + cz)
-          cam.lookAt(x + ax, y + ay, -z + az)
-          cam.rotateZ(roll)
-          cam.fov = fov
+      if (window.id === 'rise') {
+        const w = smooth((frame - 14) / 45) - smooth((frame - 169) / 51)
+        const a = smooth((frame - 68) / 120) * Math.PI
+        const d = 7.6 + 6.5 * w
+        shot(
+          Math.sin(a) * d,
+          d * 0.4 + 5.1 * Math.sin(a),
+          d * Math.cos(a),
+          0,
+          1.05,
+          1,
+          54 + 6 * w,
+          0.16 - 0.29 * t,
+        )
+      }
+      if (window.id === 'blast') {
+        cam.fov += 5
+        cam.updateProjectionMatrix()
+        if (frame >= 133) {
+          const q = smooth((frame - 144) / 148)
+          const b = smooth((frame - 133) / 32)
+          const a = 0.1 + 2.92 * q
+          const d = 8.6 - 4.1 * q
+          const original = cam.clone(false)
+          shot(
+            Math.sin(a) * d,
+            2.65 - 1.15 * q + 3.8 * (1 - smooth((frame - 144) / 26)),
+            d * Math.cos(a),
+            0,
+            0.9,
+            0.42,
+            52,
+            0.09 - 0.18 * q,
+          )
+          cam.position.lerp(original.position, 1 - b)
+          cam.quaternion.slerp(original.quaternion, 1 - b)
+          cam.fov += (original.fov - cam.fov) * (1 - b)
           cam.updateProjectionMatrix()
-        }
-        view.locator.visible = false
-        if (frame < 6446) {
-          const u = smooth(6325, 6460)
-          angle(-3 + 5.2 * u, 3.2 + 3.7 * u, 5 + 9 * u, 0, 3.8 - u, -6 + 5 * u, 43 + 10 * u, -0.1 + 0.19 * u)
-        } else if (frame < 6570) {
-          const u = smooth(6440, 6575)
-          angle(
-            -10.1 + 1.5 * u,
-            5.2 - 2.25 * u,
-            14 - 6.7 * u,
-            -2 - 1.5 * u,
-            2.1,
-            2.7 - 5.3 * u,
-            51 + 9 * u,
-            0.11 - u * 0.21,
-          )
-        } else if (frame < 6730) {
-          const u = smooth(6550, 6730)
-          angle(
-            -2.2 + 8.7 * u,
-            7.7 - 3.2 * u,
-            11.6 - 1.8 * u,
-            -0.6 + 3.4 * u,
-            3 - 0.9 * u,
-            -2,
-            53 + 4 * u,
-            -0.1 + 0.23 * u,
-          )
-        } else {
-          const u = smooth(6730, 6915)
-          angle(-6.7 - 0.8 * u, 4.6 - 1.0 * u, 3.7 - 5.2 * u, 0.7, 3.1, -4.8, 49 + 11 * u, 0.09 - 0.24 * u)
         }
       }
-      if (window.id === 'deadlock') {
-        // Deadlock's third dive. Track the eye, then see the stomp from the side.
-        const { x, y, z } = arena
-        const rise = (start, end) =>
-          0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, (frame - start) / (end - start))))
-        const shot = (cx, cy, cz, ax, ay, az, fov, roll) => {
-          cam.clearViewOffset()
-          cam.near = 0.08
-          cam.position.set(x + cx, y + cy, -z + cz)
-          cam.lookAt(x + ax, y + ay, -z + az)
-          cam.rotateZ(roll)
-          cam.fov = fov
-          cam.updateProjectionMatrix()
-        }
-        view.locator.visible = false
-        if (frame < 7492) {
-          const u = rise(7380, 7498)
-          const lift = rise(7428, 7480)
+      if (window.id === 'arc') {
+        const p = view.hero.position,
+          u = 0.04 + 0.96 * smooth((frame + 8) / 253),
+          t = u * u * (3 - 2 * u)
+        cam.clearViewOffset()
+        cam.near = 0.07
+        cam.fov = 55 + 8 * t
+        const a = 3.52 - 1.32 * smooth((frame - 12) / 109) + smooth((frame - 135) / 93)
+        const d = 9.6 + 1.1 * t
+        cam.position.set(
+          p.x - d * Math.sin(a),
+          p.y + 2.4 + 0.8 * Math.cos(u * Math.PI) + 1.1 * (1 - smooth(frame / 82)),
+          p.z - d * Math.cos(a),
+        )
+        cam.lookAt(p.x, p.y + 0.5, p.z + 0.62 - 1.6 * t)
+        cam.rotateZ(0.14 - 0.29 * t)
+        cam.updateProjectionMatrix()
+      }
+
+      if (window.id === 'get2fire' || window.id === 'arcfire') {
+        const u = (frame + (window.id === 'arcfire' ? 1 : 0)) / 254
+        const b = smooth(u / 0.49),
+          sweep = smooth((u - 0.38) / 0.62)
+        if (window.id === 'arcfire') {
+          const a = Math.PI * smooth((u - 0.17) / 0.54)
+          const swing = Math.sin(a)
+          const pan = (1 - Math.cos(a)) / 2
+          const x = p.x * (0.32 + 0.35 * pan)
           shot(
-            3.2 - 7 * u,
-            4 - 1.8 * u,
-            11.9 + 1.7 * u,
-            -1.1,
-            5 + 0.63 * lift - 2 * rise(7477, 7494),
-            -4.4,
-            48 + 3 * u,
-            0.1 - 0.19 * u,
+            x - (8.9 + x) * swing - p.x,
+            2.4 + 2.9 * pan + 3.2 * swing,
+            -7.5 * Math.cos(a),
+            p.x * (-0.45 + 0.09 * pan),
+            2.32 - 1.6 * pan,
+            2 - 6.8 * pan,
+            54 + swing * 10,
+            0.047 - 0.15 * swing - 0.055 * pan,
           )
+          special = 0.19 + 0.56 * swing
         } else {
-          const u = rise(7480, 7600)
-          const drop = rise(7484, 7513)
-          const rebound = rise(7548, 7573)
+          const x = p.x * (b * 0.54 - 1)
           shot(
-            -8.8 + 5.2 * u,
-            5.6 + 2.9 * u,
-            -0.5 + 6.7 * u + 3 * rebound,
-            -1.25,
-            3.2 - 0.95 * drop + 3.75 * rebound,
-            -2.35 + rebound,
-            47 - 10 * u + 19 * rebound,
-            -0.12 + 0.21 * u,
+            -3.7 + 5 * b - 3.1 * sweep + x,
+            5.1 - 3.23 * b + 1.6 * sweep,
+            3 - 10 * b - 1.6 * sweep,
+            x,
+            5.8 - b * 3.74,
+            10 - 7 * b,
+            44 + b * 11,
+            -0.1 + 0.18 * b - 0.12 * sweep,
           )
         }
+      }
+      if (window.id === 'coolant' || window.id === 'volt') {
+        // Match 07's screen position through the two lit gates. Ease back to
+        // Volta's banking camera as the first helix turns away.
+        const v = window.id === 'volt' ? 1 - smooth((frame - 12) / 30) : smooth((frame - 87) / 28)
+        const original = cam.quaternion.clone()
+        cam.lookAt(p.x, p.y + 0.75, p.z)
+        cam.quaternion.slerp(original, 1 - v)
+        cam.fov -= v * 6
+        cam.updateProjectionMatrix()
+      }
+      if (window.id === 'guards') {
+        // Drop in behind the charged pack on the way down to the barrier.
+        const chase = smooth((frame - 52) / 96)
+        shot(
+          4.6 - 5.8 * t,
+          5.8 - 3.5 * chase,
+          9.6 - 4.1 * chase,
+          0,
+          0.92,
+          -3.4,
+          58 + 14 * chase,
+          0.09 - 0.14 * t,
+        )
+      }
+      if (window.id === 'clash') {
+        // Bank up as the two wings converge. Widen on the wave itself.
+        const attack = smooth((frame - 7) / 44)
+        const blast = smooth((frame - 46) / 36)
+        const a = -0.22 - 0.49 * attack + 0.86 * smooth((frame - 52) / 95)
+        const d = 5.7 + 3.8 * attack + 2.7 * blast
+        shot(
+          d * Math.sin(a),
+          2.3 + 7.3 * attack + 1.3 * blast,
+          d * Math.cos(a),
+          0,
+          0.95,
+          -3.4 + 3.2 * attack,
+          72 - 17 * attack + 6 * blast,
+          -0.05 + 0.13 * attack - 0.14 * blast,
+        )
+      }
+      if (window.id === 'swarm') {
+        shot(-3.8 + 6 * t, 6.6 - 2 * t, 11.4 - 1.7 * t, 0, 0.8, -3.3, 57, 0.09 - 0.16 * t)
+      }
+      if (window.id === 'gather') {
+        const a = 0.85 - 4.12 * smooth(u / 0.96)
+        const d = 7.6 + 3.7 * Math.sin(u * Math.PI)
+        shot(
+          d * Math.sin(a),
+          5.1 + 4.3 * Math.sin(u * 2.7),
+          -d * Math.cos(a),
+          0,
+          0.76,
+          1,
+          55 + 5 * Math.sin(Math.PI * u),
+          -0.1 + 0.22 * t,
+        )
+      }
+      if (window.id === 'bank') {
+        // Follow the game's rail camera through both motors.
+        cam.fov += 7
+        cam.rotateZ(0.055 - 0.13 * t)
+        cam.updateProjectionMatrix()
       }
       if (window.id === 'recruits') {
-        // Rubin, 4 to 32 without an edit. Swing wide as the rail turns into the launch.
-        const p = view.hero.position,
-          u = progress
-        const rise = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)))
-        const first = rise(u / 0.31),
-          climb = rise((u - 0.35) / 0.31),
-          fly = rise((u - 0.665) / 0.29),
-          apex = rise((u - 0.73) / 0.255)
+        shot(
+          3.1 - 6.2 * t,
+          5.1 + 2.5 * Math.sin(u * Math.PI),
+          10.4 - 1.4 * t,
+          0,
+          0.7,
+          -3.1,
+          59,
+          0.095 - 0.18 * t,
+        )
+      }
+      if (window.id === 'surge') {
+        // Keep both fists in the same screen order as 07 crosses the arena.
+        const { x, y, z } = arena
+        const follow = smooth((frame - 30) / 85)
+        const pan = smooth((frame - 99) / 65)
         cam.clearViewOffset()
-        cam.near = 0.075
-        view.locator.visible = false
-        cam.position.set(
-          p.x + 1.25 - 0.97 * first + 4.9 * fly + 2.7 * apex,
-          p.y + 2.44 + 2.64 * first - 3.93 * climb + 6.21 * fly - 4.35 * apex,
-          p.z + 4.65 + 1.9 * first + 1.2 * climb + 1.05 * fly - 15.4 * apex,
-        )
-        cam.lookAt(
-          p.x - 0.33 + 0.74 * fly + 0.52 * apex,
-          p.y + 0.36 + climb * 1.14 - 1.6 * fly,
-          p.z - 1.52 + 0.8 * first - 0.48 * fly + 2.35 * apex,
-        )
-        cam.fov = 52 + 6 * first + 2 * climb - 5 * fly
-        cam.rotateZ(0.1 - 0.23 * first + 0.24 * climb - 0.27 * fly)
+        cam.near = 0.08
+        cam.position.set(x - 6 + 8 * follow - pan, y + 5.3 + 3.3 * follow, -z + 19.8 - 5.7 * follow)
+        cam.lookAt(x - 2.6 * follow + 4.7 * pan, y + 2.8, -z + 6.5 * (1 - follow))
+        cam.fov = 55 + 3 * follow
+        cam.rotateZ(0.055 - 0.1 * t)
         cam.updateProjectionMatrix()
       }
       draw(cam, special)
     }
-    window.run = async (
-      [, start, end, z1 = 1, z2 = z1, p = 0.5, tilt = 0],
-      lvl,
-      inputs,
 
-      fullStep = 2,
-    ) => {
-      const g = new Game(lvl)
-      let tick = 0
-      await view.warm(lvl)
-      let from = Math.max(0, start - 144)
-      const advance = (to) => {
-        while (tick < to) {
-          view.last.set(g.p.x, g.p.y, -g.p.z)
-          view.trail.record(g.p.x)
-          g.step(inputs[tick])
-          tick++
-          if (g.tick === 1) g.emit('kernel')
-          if (tick > from)
-            for (let e of g.events) {
-              view.signal(e.type, g.tick / 120, g.p.z, e.value)
-            }
-        }
+    // Each take maps output frames to simulation ticks. Use the same
+    // interpolation as the game when a speed ramp falls between ticks.
+    window.run = async ({ level, takes, checkpoint }, inputs, preview) => {
+      const g = new Game(level)
+      if (checkpoint) {
+        g.anchor = g.course.terrain.find((q) => q.id === checkpoint)
+        g.recover()
+        // Start past the hub ring with four threads, or bring a full crew to the barrier.
+        if (level === 'tesla') g.p.z += 3
+        else g.lanes = 32
       }
-      advance(from)
-      view.signal('recover', g.tick / 120, g.p.z)
-      view.last.set(g.p.x, g.p.y, -g.p.z)
-      let t0 = from
-      for (let t = from; t <= end; t = t < start ? Math.min(t + 4, start) : t + fullStep) {
-        advance(t)
-        let u = Math.max(0, (t - start) / (end - start))
-        pilot = g.p
-        arena = g.boss.center
-        frame = t
-
-        progress = u
-        lens = z1 + u * (z2 - z1)
-        angle = tilt * (1 - 2 * u)
-        pivot = p
-        let dt = Math.min(0.05, Math.max(1 / 120, (t - t0) / 120))
-        t0 = t
-        if (g.finished && tick > g.tick + 2) view.finish(g, (tick - g.tick) / 120, dt)
-        else view.render(g, defaults, dt, 1)
-        if (t >= start) await window.storeFrame(t, canvas.toDataURL('image/jpeg', 0.98).split(',')[1])
+      game = g
+      await view.warm(level)
+      const end = takes.at(-1).at(-1)[0]
+      for (const take of takes) {
+        const [first, start] = take[0]
+        const from = Math.max(0, start - 144)
+        if (take.at(-1)[1] > inputs.length) throw Error(window.id + ' exceeds replay')
+        while (g.tick < from) {
+          g.step(inputs[g.tick])
+          if (g.finished) throw Error('Replay ended before ' + window.id)
+        }
+        view.signal('recover', g.tick / 120, g.p.z)
+        view.last.set(g.p.x, g.p.y, -g.p.z)
+        let lastTime = g.tick
+        const render = async (n, tick, expected) => {
+          const before = lastTime
+          lastTime = tick
+          while (g.tick < tick) {
+            view.last.set(g.p.x, g.p.y, -g.p.z)
+            view.trail.record(g.p.x)
+            g.step(inputs[g.tick])
+            for (const e of g.events) view.signal(e.type, g.tick / 120, g.p.z, e.value, g.p)
+            if (g.finished) throw Error('Replay ended early')
+          }
+          if (
+            expected === 'warpPop' &&
+            window.id === 'clash' &&
+            (g.lanes !== 32 ||
+              g.events.filter((e) => e.type === 'smash').length !== 6 ||
+              !g.events.some((e) => e.type === 'sync'))
+          )
+            throw Error('Warp Pop must clear six guards at full strength')
+          if (window.id === 'surge' && expected === 'strike' && !g.mega)
+            throw Error('Surge must be hit in Mega form')
+          if (window.id === 'bank' && n >= 127 && !g.ground && g.rail < 0)
+            throw Error('Stay grounded after the rail')
+          if (expected === 'ambush' && !g.coherence.popReady)
+            throw Error('Charge before entering the barrier')
+          if (expected === 'launchRamp' && !g.events.some((e) => e.type === 'launchRamp' && e.value === 4))
+            throw Error('Missed a boost strip')
+          if (
+            window.id === 'recruits' &&
+            expected === 'wake' &&
+            g.lanes !== 4 + 4 * take.findIndex((k) => k[0] === n)
+          )
+            throw Error('Crew counter out of sync')
+          if (expected && !g.events.some((e) => e.type === expected))
+            throw Error(window.id + ' missing ' + expected + ' at tick ' + tick)
+          frame = Math.max(first, n)
+          progress = frame / end
+          view.render(g, defaults, (tick - before) / 120, 1 + tick - g.tick)
+          if (n >= first && (!preview || n % preview === 0 || n === end || expected))
+            await window.storeFrame(n, canvas.toDataURL('image/jpeg', 0.98).split(',')[1])
+        }
+        for (let t = from + 4; t < start; t += 4) await render(first - 1, t)
+        await render(...take[0])
+        for (let i = 1; i < take.length; i++) {
+          const [a, lo] = take[i - 1],
+            [b, hi, event] = take[i]
+          for (let n = a + 1; n <= b; n++) {
+            await render(n, lo + ((hi - lo) * (n - a)) / (b - a), n === b ? event : null)
+          }
+        }
       }
     }
   })
@@ -398,19 +344,26 @@ try {
   await page.exposeFunction('storeFrame', (t, b) =>
     write(folder + String(t).padStart(5, '0') + '.jpg', Buffer.from(b, 'base64')),
   )
-  for (let [id, shot] of Object.entries(shots)) {
+  for (const [id, shot] of Object.entries(shots)) {
     if (keys.length && !keys.includes(id)) continue
-    folder = dir + 'game/' + id + '/'
+    folder = dir + 'gameplay/' + id + '/'
     mkdirSync(folder, { recursive: true })
     await page.evaluate((id) => (window.id = id), id)
-    const lvl = shot[0]
-    const inputs = [...decode(clears[lvl].tape)]
-    // A later steering input leaves the whole crew clear of the splash.
-    if (id === 'venom') {
-      for (let t = 6250; t < 6400; t++) inputs[t] = { x: t >= 6291 && t < 6327 ? 1 : 0 }
+    const run = shot.run ? runs[shot.level] : clears[shot.level].tape
+    const inputs = shot.route ? frames(routes[shot.route]) : [...decode(run.tape ?? run)]
+    // Replay analogue stick movements at simulation rate, independent of retiming.
+    for (const axis of ['x', 'z']) {
+      const curve = run[axis]
+      if (!curve) continue
+      for (let k = 1; k < curve.length; k++) {
+        const [start, a] = curve[k - 1]
+        const [end, b] = curve[k]
+        for (let tick = start; tick <= end; tick++)
+          inputs[tick - 1] = { ...inputs[tick - 1], [axis]: a + ((b - a) * (tick - start)) / (end - start) }
+      }
     }
-    console.log(id, shot.join(','))
-    await page.evaluate((a) => run(...a), [shot, lvl, inputs.slice(0, shot[2] + 2), shot[7] ?? 2])
+    console.log(id, shot.level)
+    await page.evaluate((a) => run(...a), [shot, inputs, preview])
   }
 } finally {
   await browser.close()

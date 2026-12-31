@@ -103,7 +103,10 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
     machines?.(t, reduced ? Number(b.clear) : collapse, hit, !reduced && windup, b, reduced)
     core.visible = b.active
     charge(b, reduced)
-    const progress = b.active ? appear(b.introAge + b.age, reduced, b.contactAge, collapse) : 0
+    // Mirage is already in the vault when the film cuts back to the pilots.
+    // Count the lift ride toward assembly, keeping the full power-up countdown.
+    const assembly = b.introAge + b.age + (mirage ? g.liftAge : 0)
+    const progress = b.active ? appear(assembly, reduced, b.contactAge, collapse) : 0
     // Swing the lock clear of the lift before the lens reaches the rim.
     // Finish folding it into the guardian as the first plates arrive.
     const unlock = 0.18 * T.MathUtils.smoothstep(g.liftAge, 14, 58)

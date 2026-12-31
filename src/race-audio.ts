@@ -1,5 +1,5 @@
 import type { Game } from './sim.ts'
-import { openings } from './tunnel.ts'
+import { gateFor, openings } from './tunnel.ts'
 
 const pursuitNoise = {
   Railjaw: [615, 38, 172],
@@ -112,6 +112,17 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
       bank * 0.34,
     )
 
+    if (g.split) {
+      // Separate the two jets as the packs fan out, then pull them back
+      // together for the mint pair. Each clean pass raises the motor pitch.
+      const pan = reduced ? 0 : (g.split.right - g.p.x) * 0.06
+      const kick = Math.max(0, 1 - (g.tick - g.split.jetTick) / 30)
+      whir(70 + v.z * 4.5, 0.03)
+      coil(450 + v.z * 21, 0.07 + kick * 0.09, -pan)
+      surge(330 + v.z * 13 + kick * 880, 0.07 + kick * 0.12, pan)
+      flyby()
+      return
+    }
     if (g.overclock) {
       const run = g.overclock
       const kick = Math.max(0, 1 - (g.tick - run.boostTick) / 58)
@@ -130,7 +141,7 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
       whir(78 + 3.2 * rate + 49 * bend, 0.017 + tie * 0.008, bank * 0.4)
       coil(860 + rate * 30 + 510 * bend, 0.084 + tie * 0.115, bank * 0.5)
     } else if (tunnel) {
-      const wall = tunnel.tube.walls[tunnel.next]
+      const wall = gateFor(tunnel)
       const near = wall ? Math.max(0, 1 - (wall.z - g.p.z) / 11) ** 2 : 0
       const side = wall ? openings[wall.opening].x : 0
       // Sweep into the packet on its own side, then pitch the motor up

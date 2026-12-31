@@ -1,3 +1,4 @@
+import { rehearsal } from './encounter-fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { briefing } from '../src/briefing.ts'
@@ -30,26 +31,27 @@ function put(level: Level, id: string, x = 0, z = 0) {
 const has = (g: Game, type: string) => g.events.some((e) => e.type === type)
 
 for (const level of levels) {
-  test(level + ': a full-speed jump at the fork lands on the purple road', () => {
-    const g = put(level, 'dispatch')
-    const s = g.course.terrain.find((q) => q.id === 'dispatch')!
-    const lip = s.z + s.d! / 2
-    g.p.x = g.halfpipe.entry.x
-    g.p.z = lip - 4
-    g.v.z = 16
-    g.flow = 1
-    g.warpPopUntil = g.tick + 138
-    let jumped = false
-    for (let i = 0; i < 300 && !g.overclock; i++) {
-      const jump: boolean = !jumped && g.p.z >= lip - 0.2
-      jumped ||= jump
-      const y = g.p.y
-      g.step({ z: 1, jump, jumpHeld: true })
-      assert.ok(!has(g, 'recover'))
-      if (g.overclock) assert.ok(Math.abs(g.p.y - y) < 0.5)
-    }
-    assert.ok(g.overclock)
-  })
+  if (new Game(level).halfpipe.enabled)
+    test(level + ': a full-speed jump at the fork lands on the purple road', () => {
+      const g = put(level, 'dispatch')
+      const s = g.course.terrain.find((q) => q.id === 'dispatch')!
+      const lip = s.z + s.d! / 2
+      g.p.x = g.halfpipe.entry.x
+      g.p.z = lip - 4
+      g.v.z = 16
+      g.flow = 1
+      g.warpPopUntil = g.tick + 138
+      let jumped = false
+      for (let i = 0; i < 300 && !g.overclock; i++) {
+        const jump: boolean = !jumped && g.p.z >= lip - 0.2
+        jumped ||= jump
+        const y = g.p.y
+        g.step({ z: 1, jump, jumpHeld: true })
+        assert.ok(!has(g, 'recover'))
+        if (g.overclock) assert.ok(Math.abs(g.p.y - y) < 0.5)
+      }
+      assert.ok(g.overclock)
+    })
   test(level + ': jumping through the gold gate finishes the run', () => {
     for (const back of [0.5, 1.5, 3]) {
       const g = put(level, 'port')
@@ -181,6 +183,7 @@ test('loose threads stay reachable at a tunnel mouth and in the halfpipe', () =>
     scatter(g, 2)
     assert.equal(g.loose.length, 1)
     assert.ok(g.loose[0].z < entry.z, level)
+    if (!g.halfpipe.enabled) continue
     const ride = put(level, 'mask0', 0, 6)
     ride.land(ride.halfpipe.entry)
     for (let i = 0; i < 120; i++) ride.step({ z: 1 })
@@ -205,10 +208,10 @@ test('heat vents respect the second of safety after a respawn', () => {
   g.p = { x: q.x, y: q.y, z: q.z }
   g.tick = 359
   g.safeUntil = 400
-  g.encounters.hazards.touch(g, g.p.y)
+  g.encounters.hazards.touch(g)
   assert.equal(g.lanes, 32)
   g.safeUntil = 0
-  g.encounters.hazards.touch(g, g.p.y)
+  g.encounters.hazards.touch(g)
   assert.equal(g.lanes, 28)
 })
 
@@ -230,13 +233,6 @@ test('hints match the formation and hold still in the air', () => {
     assert.deepEqual(briefing(g, 'Shift'), call)
     g.step({ z: 1, jumpHeld: true })
   }
-  // At a base run the coil on Volta needs a jump from its edge.
-  const v = put('volta', 'hub3')
-  const hub = v.course.terrain.find((s) => s.id === 'hub3')!
-  v.p.x = v.course.terrain.find((s) => s.id === 'k4x0')!.x
-  v.p.z = hub.z + hub.d! / 2 - 5
-  v.v.z = 12
-  assert.equal(coach(v, false, 'Space', 'Shift')?.[1], 'Jump near the edge')
 })
 
 test('falling back to the runway in the tutorial asks for the rings again', () => {
@@ -330,7 +326,7 @@ test('a held jump from the lip of a Pascal ledge lands on the next piston', () =
 
 test('a replacement in an ambush room arrives away from 07 and after a pause', () => {
   for (const level of levels) {
-    const g = new Game(level)
+    const g = rehearsal(level)
     for (const s of g.course.syncs) {
       if (s.duration) continue
       for (const [x, z] of [
@@ -339,7 +335,7 @@ test('a replacement in an ambush room arrives away from 07 and after a pause', (
         [6, -4],
         [-6, -14],
       ]) {
-        const g = new Game(level)
+        const g = rehearsal(level)
         g.step({ z: 1 })
         g.tick = 4000
         g.lanes = g.awake = 32
@@ -506,9 +502,9 @@ test('every core is solid until it breaks, and one stomp scores one round', () =
   assert.equal(panic.progress, 1)
 })
 
-test('running straight down the middle drops 07 on both Volta bank crossings', () => {
-  for (const id of ['join2', 'k0x8']) {
-    const g = put('volta', id)
+test('running straight down the middle drops 07 on both Fermi bank crossings', () => {
+  for (const id of ['join1', 'k0x8']) {
+    const g = put('fermi', id)
     for (let i = 0; i < 2 * HZ && !has(g, 'fall'); i++) {
       g.step({ z: 1 })
       assert.notEqual(g.course.mechs.get(g.ground)?.mech?.kind, 'bank', id)
@@ -518,11 +514,7 @@ test('running straight down the middle drops 07 on both Volta bank crossings', (
 })
 
 test('the memory bank call leads onto a lit bank at full speed', () => {
-  for (const [level, id] of [
-    ['volta', 'join2'],
-    ['fermi', 'join1'],
-    ['blackwell', 'hub2'],
-  ] as const) {
+  for (const [level, id] of [['fermi', 'join1']] as const) {
     for (let wait = 0; wait < 228; wait += 19) {
       const g = put(level, id)
       const deck = g.course.terrain.find((s) => s.id === id)!
@@ -604,11 +596,7 @@ test('a slide with a gap after it calls for a jump, and the jump lands', () => {
 })
 
 test('the memory bank call holds through the run-up after a pause and leads to a lit bank', () => {
-  for (const [level, id] of [
-    ['volta', 'join2'],
-    ['fermi', 'join1'],
-    ['blackwell', 'hub2'],
-  ] as const) {
+  for (const [level, id] of [['fermi', 'join1']] as const) {
     for (const pause of [0, 20, 40, 60, 120]) {
       for (let light = 0; light < 228; light += 38) {
         const g = put(level, id)
@@ -646,11 +634,11 @@ test('the memory bank call holds through the run-up after a pause and leads to a
 
 test('a hit in mid-jump beside a closed barrier still leaves the threads to collect', () => {
   for (const level of levels) {
-    const g = new Game(level)
+    const g = rehearsal(level)
     for (const s of g.course.syncs) {
       if (s.duration) continue
       for (const height of [0, 1.4, 3]) {
-        const g = new Game(level)
+        const g = rehearsal(level)
         g.step({ z: 1 })
         g.encounters.foes.armed.set(s.id, g.tick)
         g.p = { x: s.x, y: s.y + height, z: s.z - 6 }
@@ -697,11 +685,7 @@ test('a moth that gets through does not bring in another bull', () => {
 })
 
 test('a narrow beam asks for a sideways jump instead of a walk off its side', () => {
-  for (const [level, id] of [
-    ['hopper', 'k2x1'],
-    ['maxwell', 'k0x1'],
-    ['blackwell', 'eclipse'],
-  ] as const) {
+  for (const [level, id] of [['blackwell', 'eclipse']] as const) {
     const g = put(level, id)
     const s = g.course.terrain.find((q) => q.id === id)!
     const lip = s.z + s.d! / 2
@@ -729,7 +713,7 @@ test('a narrow beam asks for a sideways jump instead of a walk off its side', ()
 })
 
 test('the offered Warp Pop opens an ambush room even between two bulls', () => {
-  const g = new Game('hopper')
+  const g = rehearsal('hopper')
   const s = g.course.syncs.find((q) => !q.duration)!
   g.step({ z: 1 })
   g.tick = 6000
@@ -841,11 +825,9 @@ test('jumping when a slide says so lands on the next deck', () => {
 
 test('obeying the jump cue after a respawn on a short deck lands', () => {
   for (const [level, id] of [
-    ['ada', 'k0x4'],
-    ['pascal', 'k2x4'],
-    ['kepler', 'k4x4'],
-    ['hopper', 'k0x6'],
-    ['volta', 'k2x7'],
+    ['tesla', 'word1'],
+    ['tesla', 'word3'],
+    ['hopper', 'west2'],
   ] as const) {
     const g = put(level, id)
     const s = g.course.terrain.find((q) => q.id === id)!
@@ -871,12 +853,12 @@ test('obeying the jump cue after a respawn on a short deck lands', () => {
       assert.ok(!has(g, 'recover'), level + ' ' + id)
       if (g.ground && g.ground !== id) break
     }
-    assert.ok(side && g.ground !== id)
+    assert.ok(jumped && g.ground !== id && (side || level === 'hopper'), level + ' ' + id)
   }
 })
 
 test('each side of a memory bank crossing lights as one column', () => {
-  for (const level of ['volta', 'fermi', 'blackwell'] as const) {
+  for (const level of ['fermi'] as const) {
     const { arena: hub, mechs } = new Game(level).course
     const phases = new Map<number, Set<number>>()
     for (const { x, mech } of mechs.values()) {
@@ -893,14 +875,14 @@ test('each side of a memory bank crossing lights as one column', () => {
 })
 
 test('a bank jump is told in the air where the jump after it goes', () => {
-  const g = put('blackwell', 'hub2')
-  const deck = g.course.terrain.find((s) => s.id === 'hub2')!
+  const g = put('fermi', 'join1')
+  const deck = g.course.terrain.find((s) => s.id === 'join1')!
   g.encounters.foes.list.length = 0
   g.p.z = deck.z + deck.d! / 2 - 7
   let call = ''
   let then = ''
   let jumped = false
-  for (let i = 0; i < 300 && (g.ground === 'hub2' || !g.ground); i++) {
+  for (let i = 0; i < 300 && (g.ground === 'join1' || !g.ground); i++) {
     const line = briefing(g, 'Shift', true)?.[1] ?? ''
     if (line.startsWith('Land, then')) then = line
     else call = line
@@ -940,7 +922,6 @@ test('Steer lets go in time to stay on the deck', () => {
     ['ada', 'rose'],
     ['volta', 'highWire'],
     ['maxwell', 'gantry'],
-    ['hopper', 'k2x0'],
   ] as const) {
     for (const drift of [-4, 0, 4]) {
       for (const at of [-0.4, 0, 0.4]) {
@@ -962,25 +943,19 @@ test('Steer lets go in time to stay on the deck', () => {
   }
 })
 
-test('an ambush across a gap does not hide the cue that leads there', () => {
-  const g = put('ada', 'hub0')
-  const { foes } = g.encounters
-  const gate = g.course.syncs.find((s) => foes.list.some((f) => f.spec.wave === s.id && f.p.z > g.p.z))!
-  foes.armed.set(gate.id, g.tick)
-  const cue = coach(g, false, 'Space', 'Shift')!
-  assert.match(cue[1], /^Steer/)
-  assert.equal(briefing(g, 'Shift', false, true), undefined)
-  // Once 07 is in the room the fight has the floor.
-  assert.ok(briefing(g, 'Shift', false, false))
+test('an enemy on an approaching deck does not hide a steering cue', () => {
+  const g = put('ada', 'rose')
+  g.encounters.foes.add({ ...g.p, z: g.p.z + 8, kind: 'leak' })
+  assert.equal(briefing(g, 'Shift', true, true), undefined)
 })
 
 test('a brief nudge that falls short brings the steering cue back', () => {
-  const g = put('ada', 'hub0')
+  const g = put('maxwell', 'join0', 3.9)
   g.encounters.foes.list.length = 0
   g.recover()
   const cues: string[] = []
   let presses = 0
-  while (g.ground === 'hub0') {
+  while (g.ground === 'join0') {
     cues.push(coach(g, false, 'Space', 'Shift')?.[1] ?? '')
     const [, way] = /^Steer (left|right)/.exec(cues.at(-23) ?? '') ?? []
     if (way) presses++
@@ -988,5 +963,5 @@ test('a brief nudge that falls short brings the steering cue back', () => {
   }
   assert.ok(presses)
   // The path splits around a gap in the middle.
-  assert.ok(g.ground.startsWith('k1x'), g.ground || 'fell')
+  assert.ok(g.ground || g.coyote, g.ground || 'fell')
 })

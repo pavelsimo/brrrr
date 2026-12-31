@@ -1,9 +1,10 @@
-<svg viewBox="0 0 96 24" xmlns="http://www.w3.org/2000/svg">
-  <!-- One mask per pickup, matching the illuminated faces in actors.ts. -->
-  <path id="cache" d="M1 3h5l7 9-7 9H1l7-9zm10 0h5l7 9-7 9h-5l7-9z"/>
-  <path id="clone" transform="translate(24)" fill-rule="evenodd"
-    d="M12 1 2 5Q2 18 12 23 22 18 22 5ZM12 5 6 7Q6 15 12 19 18 15 18 7Z"/>
-  <path id="mega" transform="translate(48)" fill-rule="evenodd"
+<svg viewBox="0 0 120 24" xmlns="http://www.w3.org/2000/svg">
+  <path id="cache" d="M11 1h7l-5 8h6L7 23l3-9H4z"/>
+  <path id="mega" transform="translate(24)" fill-rule="evenodd"
     d="M5 4h14l4 4v9l-3 3H4l-3-3V8zM6 9v6h3V9zm9 0v6h3V9z"/>
-  <path id="salvo" transform="translate(72)" d="M16 1 4 14h6L7 23l13-14h-7z"/>
+  <g stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path transform="translate(48)" d="M2 16H6V11H10V6H14V11H18V16H22M6 16V19M18 16V19"/>
+    <path transform="translate(72)" d="M2 12H8M5 8L2 12 5 16M12 6V18M16 12H22M19 8L22 12 19 16"/>
+    <path transform="translate(96)" d="M3 5L10 12 3 19M2 12H22M17 7L22 12 17 17"/>
+  </g>
 </svg>

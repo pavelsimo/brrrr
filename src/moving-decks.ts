@@ -5,6 +5,7 @@ import type { Level } from './levels.ts'
 export function mount(level: Level, s: Surface) {
   if (!s.travel) return
   if (level === 'maxwell' && s.id.startsWith('ferry')) return 'waterBlock'
+  if (level === 'maxwell' && s.id.startsWith('load')) return 'suspended'
   if (level === 'ampere') return 'casting'
 }
 
@@ -21,7 +22,7 @@ export function transferLinks(level: Level, terrain: Surface[], lifts: Surface[]
     const next = lifts[index + 1]
     if (next && mount(level, next) === kind) {
       const gap = next.z - s.z - (s.d! + next.d!) / 2
-      const walk = kind === 'waterBlock'
+      const walk = kind !== 'casting'
       if (walk ? Math.abs(gap) < 0.01 && s.y === next.y : jumpGap(s, next))
         links.push({ from: moving, to: (current) => current[index + 1], walk })
     }

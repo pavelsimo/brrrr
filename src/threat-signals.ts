@@ -36,23 +36,6 @@ function signal(effect: string) {
   return material
 }
 
-// A lock can hide an entire charger on a stair. Repeat its lane chevrons
-// above the obstruction, with the same warning colour and movement.
-export function blindCorner() {
-  const ink = signal(`
-    vec2 p=at*2.-1.;
-    float d=abs(abs(p.y-.52*abs(p.x)+.23+.055*sin(seconds*11.))-.30);
-    float edge=max(d,abs(p.x)-.65);
-    vec3 col=mix(vec3(1.,.026,.061),vec3(.029,.008,.047),smoothstep(.133,.175,edge));
-    col+=vec3(.85,.52,.21)*(1.-smoothstep(.01,.058,edge));
-    gl_FragColor=vec4(col,1.-smoothstep(.22,.255,edge));`)
-  ink.depthTest = false
-  const mesh = new T.Mesh(new T.PlaneGeometry(1.48, 1.39), ink)
-  mesh.visible = false
-  mesh.renderOrder = 4
-  return mesh
-}
-
 // The UV origin is at the far end of the cast. Keep both edges stationary
 // while the chevron train travels out from the charging Interrupt.
 export function aimMaterial() {

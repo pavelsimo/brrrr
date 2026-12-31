@@ -171,8 +171,8 @@ test('a Warp Pop into consecutive Eclipse rings still needs a second defense', (
   assert.equal(g.lanes, 16)
 })
 
-test('the three high prism exits punish a straight run but leave room to jump the tether', () => {
-  for (const id of ['jade', 'k3x0', 'k3x4']) {
+test('the jade prism exit punish a straight run but leave room to jump the tether', () => {
+  for (const id of ['jade']) {
     for (const jump of [false, true]) {
       const g = new Game('ada')
       const deck = g.course.terrain.find((s) => s.id === id)!

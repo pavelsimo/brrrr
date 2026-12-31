@@ -50,7 +50,7 @@ test('Mirage gives one directional warning per shot and one per ring on the Ada 
   assert.ok(game.boss.clear)
   assert.deepEqual(pans, [
     [-1, 1, 0],
-    [-1, 1, -1],
+    [-1, 1, -1, 1, -1, 1],
     [0, 0, 0, 0, 0, 0],
   ])
   assert.deepEqual(speeds, [1, 1, 1.05, 1, 1.05, 1.1])

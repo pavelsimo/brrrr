@@ -9,6 +9,7 @@ import { lightSurfaces } from './lighting.ts'
 import { leakPose, pairedPose, ramPose, shieldPose } from './threat-motion.ts'
 import { cageDepth, windup, type Foe, type FoeKind } from './foes.ts'
 import { coreRadius, cores, openTicks } from './panic.ts'
+import { tensorRelay } from './tensor-core.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { memoryWall, driveWall, scanRails } from './memory-wall.ts'
@@ -16,7 +17,7 @@ import { WallBolts } from './wall-bolts.ts'
 import { CacheMisses } from './cache-misses.ts'
 import { Gun, Scoreboards } from './scoreboard.ts'
 import { Knockouts } from './knockout.ts'
-import { blindCorner, aimMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
+import { aimMaterial, updateSignals, PacketWakes } from './threat-signals.ts'
 
 // Only the cores and loose packets still use the common arena asset.
 // Every moving enemy joint is filled from the city atlas when dressed.
@@ -84,12 +85,8 @@ export class Threats {
   private floor = arenaFloor(this.arena)
   private phaseLight = bright(mint)
   private phaseRings = [0, 1, 2].map(() => hoop(this.arena, this.phaseLight, 1, 0.022))
-  private relay = add(this.arena, new T.Group())
-  private beacon!: T.Mesh
-  private padLight = bright(mint, 1.9)
-  private pad = hoop(this.relay, this.padLight, 2.1, 0.08, 0.16)
+  private relay = tensorRelay(this.arena)
   private aims: T.Mesh[] = []
-  private corners: T.Mesh[] = []
   private knockouts = new Knockouts()
   private struck: Foe[] = []
   private field = new T.ShaderMaterial({
@@ -115,7 +112,7 @@ export class Threats {
     this.root.add(this.arena, this.knockouts.mesh, this.wakes.mesh)
   }
 
-  load(asset: T.Group, relay: T.Mesh, cities: CityEnemies) {
+  load(asset: T.Group, cities: CityEnemies) {
     this.cities = cities
     for (const name of ['core', 'packet']) this.models.set(name, sculpt(asset.getObjectByName(name)!))
     for (const [name, nodes] of Object.entries(joints)) {
@@ -158,8 +155,6 @@ export class Threats {
       halo(g, 0xffb13b, 2.6, 0.7)
       this.packets.push(g)
     }
-    this.beacon = add(this.relay, relay.clone())
-    halo(this.beacon, 0x37deff, 5, 0.54)
     const tether = linkMaterial('tether')
     for (let i = 0; i < pools.divergence; i++) {
       const g = new T.Mesh(new T.PlaneGeometry(1, 0.98), tether)
@@ -173,7 +168,6 @@ export class Threats {
       const aim = new T.Mesh(strip, lane)
       this.root.add(aim)
       this.aims.push(aim)
-      this.corners.push(add(this.root, blindCorner()))
     }
     this.cores = cores.map(({ x, z }) => {
       const core = this.make('core')
@@ -313,7 +307,6 @@ export class Threats {
       used.set(kind, n + 1)
       return this.pool.get(kind)![n]
     }
-    let corners = 0
     let tethers = 0,
       aims = 0
     const { list, packets } = g.encounters.foes
@@ -335,22 +328,6 @@ export class Threats {
         if (f.strike && g.tick - f.burstAt < HZ * (reduced ? 0.21 : low || g.boss.active ? 0.49 : 0.72))
           this.struck.push(f)
         continue
-      }
-      if (
-        f.kind === 'interrupt' &&
-        !g.boss.active &&
-        (f.state === 'windup' || f.state === 'charge') &&
-        ahead > 0 &&
-        ahead < 26 &&
-        corners < this.corners.length
-      ) {
-        for (const lock of g.encounters.hazards.locks) {
-          if (lock.broken || lock.z < g.p.z || lock.z > f.p.z || Math.abs(f.p.y - lock.y) > 2) continue
-          const x = T.MathUtils.lerp(g.p.x, f.p.x, (lock.z - g.p.z) / ahead)
-          if (Math.abs(x - lock.x) > 3.15 * lock.scale) continue
-          this.corners[corners++].position.set(f.p.x, f.p.y + 3.26, -f.p.z)
-          break
-        }
       }
       if (f.kind === 'divergence') {
         const w = f.gap(g.tick)
@@ -445,7 +422,6 @@ export class Threats {
     for (const [kind, models] of this.pool)
       models.forEach((model, i) => i >= (used.get(kind) ?? 0) && (model.root.visible = false))
     this.tethers.forEach((q, i) => (q.visible = i < tethers))
-    this.corners.forEach((q, i) => (q.visible = i < corners))
     this.aims.forEach((q, i) => (q.visible = i < aims))
     this.packets.forEach((q, i) => {
       const p = packets[i]
@@ -601,14 +577,11 @@ export class Threats {
       heart.rotation.y = t * (live ? 4 : 0.6)
       heart.scale.setScalar(live ? 1 + (reduced ? 0 : 0.1 * Math.sin(t * 9)) : 0.55)
     })
-    this.relay.visible = !!p && p.style === 'relay' && !p.done && !b.switching
-    if (this.relay.visible) {
+    this.relay.root.visible = p?.style === 'relay' && !p.done && !b.switching
+    if (this.relay.root.visible) {
       const { x, z, high } = p!.beacon
-      this.relay.position.set(x, b.elevation(x, z), -z)
-      this.beacon.position.y = (high ? 3.2 : 1.35) + (reduced ? 0 : Math.sin(t * 4) * 0.1)
-      this.beacon.rotation.y = reduced ? 0 : t * 1.7
-      this.beacon.scale.setScalar(reduced ? 1 : ease(age, 0, 24))
-      this.padLight.color.setHex(high ? 0xffc343 : mint).multiplyScalar(1.7)
+      this.relay.root.position.set(x, b.elevation(x, z), -z)
+      this.relay.update(high, age, t, reduced)
     }
   }
 }

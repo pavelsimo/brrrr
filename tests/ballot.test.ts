@@ -95,7 +95,7 @@ test('the preview includes the remaining shuffle motion and stays off during spr
   checkTouchdown(g, { z: 1 })
 })
 
-test('a pickup on descent replaces an active boost in the forecast without consuming it', () => {
+test('a forecast and touchdown away from a strip preserve the active boost', () => {
   const g = new Game('volta')
   for (const i of frames('95 w,1 wj')) g.step(i)
   g.encounters.activate(g, 'cache')
@@ -104,8 +104,8 @@ test('a pickup on descent replaces an active boost in the forecast without consu
   assert.equal(used.size, 0)
   assert.equal(g.encounters.effect, 'cache')
   checkTouchdown(g, { z: 1 })
-  assert.equal(g.encounters.effect, 'clone')
-  assert.equal(used.size, 1)
+  assert.equal(g.encounters.effect, 'cache')
+  assert.equal(used.size, 0)
 })
 
 test('successive landing forecasts and live movement reuse each carrier pose once', () => {

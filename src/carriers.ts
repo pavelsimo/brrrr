@@ -9,6 +9,15 @@ import type { Game } from './sim.ts'
 
 const saffron = metal(0xff9b24, 0.35, 0.37)
 const nickel = metal(0x697e94, 0.72, 0.24)
+// At the hand-off the camera can pass through a moving hoist. Clip only
+// the near part of that cable. Keep the distant pair visible for aiming.
+const cable = metal(0x697e94, 0.72, 0.24)
+cable.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <clipping_planes_fragment>',
+    '#include <clipping_planes_fragment>\n if (vViewPosition.z < 2.75) discard;',
+  )
+}
 const coolant = bright(0x18bfff, 1.76)
 const lamp = bright(0xffcc5a, 1.3)
 const running = bright(0x61ffdc, 1.28)
@@ -27,6 +36,7 @@ export function carrier(
   slab(moving, { ...s, x: 0, y: 0, z: 0 }, running, undefined, load ? 'waterBlock' : 'casting')
   inlay(moving, 0, 0, 0, 0, lamp.color, 'slide', Math.min(4.7, w * 0.62), 3.2)
   if (load) waterBlock(moving, w, d, s.y)
+  else if (kind === 'suspended') suspended(g, moving, s)
   else foundryTrack(g, moving, s)
   batch(moving)
   if (load && wake) {
@@ -135,7 +145,7 @@ export function transfers(root: T.Group, game: Game, lifts: Surface[]) {
       varying vec2 v;
       void main(){
         float x=abs(fract(v.x*.75)-.5);
-        float mark=1.-smoothstep(.15,.16+fwidth(v.y),abs(v.y+x-.75));
+        float mark=1.-smoothstep(.15,.16+fwidth(v.y),abs(v.y+${game.level === 'maxwell' ? '0.0' : 'x-.25'}-.5));
         gl_FragColor=vec4(mix(vec3(.006,.17,.19),vec3(.31,2.1,1.42),mark),1.);
         #include <colorspace_fragment>
       }
@@ -169,5 +179,31 @@ export function transfers(root: T.Group, game: Game, lifts: Surface[]) {
     }
     strips.count = n
     strips.instanceMatrix.needsUpdate = true
+  }
+}
+
+// Keep the cables on the four corners. The moving trolley overhead and
+// the two strips on the lip both follow the real load, including on retry.
+function suspended(g: T.Group, m: T.Group, s: Surface) {
+  const { center, range } = s.travel!,
+    w = s.w!,
+    d = s.d!
+  const radius = range + w / 2 + 1.5
+  box(m, black, w - 0.35, 0.4, d - 0.1, 0, -4.43, 0)
+  box(m, saffron, w - 0.16, 3.8, d - 0.18, 0, -2.62, 0, 0.25)
+  for (const side of [-1, 1]) {
+    const z = side * (d / 2 - 1.1)
+    box(g, steel, 2 * radius, 0.55, 0.72, center, s.y + 13, -s.z + z)
+    box(g, lamp, 2 * radius, 0.09, 0.74, center, s.y + 12.86, -s.z + z)
+    box(g, black, 0.65, s.y + 20, 0.8, center + side * radius, (s.y + 6) / 2, -s.z + z)
+    box(m, saffron, w, 1, 0.95, 0, 12.25, z, 0.15)
+    for (let j = -6; j <= 6; j++) box(m, copper, 0.38, 3.15, 0.22, j * 0.94, -2.58, side * (d / 2 - 0.13))
+    for (const dir of [-1, 1]) {
+      const x = dir * (w / 2 - 0.29)
+      box(m, cable, 0.085, 12, 0.085, x, 6, z)
+      box(m, black, 0.65, 1.42, 0.84, x, -0.36, z, 0.1)
+      box(m, lamp, 0.68, 0.17, 0.86, x, 0.19, z)
+      box(m, running, 0.14, 0.035, 1.24, x - dir * 0.43, 0.035, z)
+    }
   }
 }

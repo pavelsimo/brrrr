@@ -24,8 +24,8 @@ clip() {
   clip 69.20 8   # Crew
   clip 74.10 8   # Ada rail
   clip 83.10 10  # Warp Pop
-  clip 104.05 9  # Surge
-  clip 107.08 11 # Deadlock
+  clip 104.05 9  # Swarm
+  clip 107.08 11 # Surge
   clip 113.45 10 # Standoff
   clip 116.50 9  # Title
 } | ffmpeg -v error -f rawvideo -s 544x306 -pix_fmt rgb24 -r 10 -i - \

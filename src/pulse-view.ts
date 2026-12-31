@@ -53,6 +53,9 @@ export function pulseArt(
         const ready = g.gathering === gather
         // Adjacent docks can share a destination. Only label the one under 07.
         sign.visible = !g.ride && (dock ? ready && g.ground === id && dz > -3 : dz < 34 && dz > 0)
+        // Keep the drum landing and its rising keys clear. Offer the
+        // vault only to a full warp when it actually reaches the choice.
+        if (game.level === 'fermi' && id === 'chord') sign.visible &&= g.ground === id && g.lanes === 32
         mat.color.setHex(color).multiplyScalar(ready ? 1.65 : 0.6)
       })
     }

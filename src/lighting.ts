@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Sky } from './atmosphere.ts'
-import { bank, center, edge, openings, type Tunnel } from './tunnel.ts'
+import { aperture, bank, center, edge, freightHalfWidth, gateFor, type TunnelRun } from './tunnel.ts'
 
 // Bake the warm horizon and luminous strips on the two banks of the canyon
 // once. The metal and glass see the strips even when they are off camera.
@@ -82,7 +82,7 @@ export class RaceLighting {
     scene.add(light, light.target, bounce, this.rim, new T.HemisphereLight(0xffeeff, 0x689afb, 0.34))
   }
 
-  update(p: T.Vector3, sky: Sky, tube?: Tunnel) {
+  update(p: T.Vector3, sky: Sky, run?: TunnelRun) {
     this.sun.target.position.set(p.x, p.y, p.z - 5)
     // Swing the baked sky on the brushed surfaces with the sun. Reuse
     // the single filtered environment even when courses change mid-frame.
@@ -95,27 +95,34 @@ export class RaceLighting {
     this.rim.color.copy(cityEdge).lerp(sky.band.value, 0.29)
     this.rim.intensity = 2.2
     this.rim.position.set(10, 2, -6)
-    if (!tube) return
+    if (!run) return
+    const { tube } = run
 
     // Reuse the two outdoor lights on 07 and the escorts. Daylight fades
     // through the open ends. Along the link the nearest barrier becomes
     // the rim light, sweeping across the hull as the pilot banks.
     const z = -p.z
-    const inside = T.MathUtils.smoothstep(Math.min(z - tube.entry.z, tube.end - z), 0, 15)
+    const inside =
+      (tube.kind === 'iris' ? 1 : 0.3) *
+      T.MathUtils.smoothstep(Math.min(z - tube.entry.z, tube.end - z), 0, 15)
     this.sun.color.lerp(skylight, inside)
     this.sun.intensity -= 1.31 * inside
     this.rim.color.lerp(skylight, inside)
     this.rim.intensity -= 1.23 * inside
-    for (const wall of tube.walls) {
+    for (const gate of tube.walls) {
+      const wall = gate.index === run.next ? gateFor(run)! : gate
       const gap = wall.z - z
       if (Math.abs(gap) >= 12) continue
       const c = center(tube, z)
       const x = p.x - c.x,
         y = p.y + 0.8 - c.y
-      const dir = openings[wall.opening]
-      const margin = wall.portRadius
-        ? wall.portRadius - Math.hypot(x - dir.x * bank, y - dir.y * bank)
-        : x * dir.x + y * dir.y - edge
+      const dir = aperture(wall, z)
+      const margin =
+        wall.kind === 'freight'
+          ? Math.min(freightHalfWidth - Math.abs(x - dir.x), wall.portRadius - Math.abs(y - dir.y))
+          : wall.portRadius
+            ? wall.portRadius - Math.hypot(x - dir.x, y - dir.y)
+            : (x * dir.x + y * dir.y) / bank - edge
       const clear = T.MathUtils.smoothstep(margin, -1.7, 0.85)
       const gold = wall.express
         ? 1 - T.MathUtils.smoothstep(Math.hypot(x - wall.packet.x, y - wall.packet.y), 1.2, 3.2)
@@ -124,8 +131,8 @@ export class RaceLighting {
       this.reflection.copy(field).lerp(port, clear).lerp(express, gold)
       this.rim.color.lerp(this.reflection, amount)
       this.rim.intensity += 2.96 * amount
-      this.rim.position.x += (T.MathUtils.lerp(dir.x * bank, wall.packet.x, gold) - 10) * amount
-      this.rim.position.y += (T.MathUtils.lerp(dir.y * bank, wall.packet.y, gold) - 2) * amount
+      this.rim.position.x += (T.MathUtils.lerp(dir.x, wall.packet.x, gold) - 10) * amount
+      this.rim.position.y += (T.MathUtils.lerp(dir.y, wall.packet.y, gold) - 2) * amount
       this.rim.position.z += (4.6 - 0.55 * gap) * amount
       break
     }

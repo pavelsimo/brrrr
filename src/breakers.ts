@@ -1,5 +1,6 @@
 import { socketCharge, socketRadius } from './boss.ts'
-import { crystalTier } from './crystals.ts'
+import { shoeOffset, towerPistons } from './city-machines.ts'
+import { ringCredits } from './crystals.ts'
 import { HZ, type Point, type Surface } from './course.ts'
 import type { Game } from './sim.ts'
 import { section } from './slides.ts'
@@ -38,14 +39,12 @@ function placements(g: Game) {
       set('eye', 'join1', -5)
       break
     case 'volta':
-      set('charge', 'fuse', 4)
+      set('charge', 'fuse', 5.5)
       set('charge', 'sprint', 5)
       set('charge', 'earth', 5)
       break
     case 'ampere':
-      set('ram', 'cacheBend', 3)
-      set('ram', 'carrier2')
-      set('ram', 'sprint', -3)
+      set('ram', 'forge', 4, 2.6)
       break
     case 'blackwell':
       set('lock', 'shiftB')
@@ -63,7 +62,7 @@ function placements(g: Game) {
       set('wave', 'join1', -4)
       break
     case 'pascal':
-      for (const i of [3, 6, 9]) set('rise', 'piston' + i, 4, i % 2 ? -0.7 : 0.7)
+      for (const i of towerPistons) set('rise', 'piston' + i, 4, shoeOffset(i))
       set('rise', 'jackD', 4)
       break
     case 'turing':
@@ -175,6 +174,17 @@ export class Breaker {
           this.caught = tick
         return this.caught >= 0 && g.tight < 0.5
       case 'ram':
+        if (g.level === 'ampere') {
+          const approach = (q.x - p.x) * g.v.x + dz * g.v.z
+          const distance = Math.hypot(dx, dz)
+          return (
+            distance <= 2.1 &&
+            Math.abs(dy) < 1.9 &&
+            g.mega &&
+            Math.hypot(g.v.x, g.v.z) > 8 &&
+            (approach > 0 || distance < 0.25)
+          )
+        }
         return near && Math.abs(dy) < 1.9 && (g.armored || (g.tight < 0.28 && g.v.z > 10))
       case 'lock':
         if (!this.lock && dx < 1.8 && to <= 1.4 && to > -1 && Math.abs(dy) < 2.8) this.lock = { ...p }
@@ -220,7 +230,7 @@ export class Breakers {
       if (q.update(g)) {
         q.hit = g.tick
         g.shared = Math.max(4, g.shared)
-        if (q.kind === 'crystal') g.emit('crystal', crystalTier(q.index))
+        if (q.kind === 'crystal') g.emit('credits', ringCredits)
         g.emit('breaker', ++this.count)
         continue
       }
@@ -240,7 +250,12 @@ export class Breakers {
         continue
       }
       if (d < nearest && dz > -1.5 && Math.abs(q.p.y - g.p.y) < 6) {
-        this.hint = q.hint
+        this.hint =
+          q.kind === 'ram' && g.level === 'ampere'
+            ? g.mega
+              ? 'Run into the fist at speed'
+              : 'Use the pink forge on the right'
+            : q.hint
         nearest = d
       }
     }

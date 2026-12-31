@@ -1,3 +1,4 @@
+import { strips } from './track.ts'
 import { fittings, discFittings } from './district-features.ts'
 import { manual, hydraulic, foldingDeck } from './moving-hardware.ts'
 import { iceShelf } from './glacier.ts'
@@ -207,29 +208,42 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
       continue
     }
     if (s.w) {
-      if (level === 'fermi' && /^k3x[0-7]$/.test(s.id)) {
+      if (level === 'fermi' && s.id.startsWith('cadence')) {
         manual(g, s, false)
         continue
       }
       const supported = slab(g, s, s.id === 'port' ? gold : rim, level)
-      if ((level === 'pascal' || level === 'ada') && s.id === 'hub1') {
+      if (level === 'blackwell' && s.id === 'sling') {
+        for (const offset of [-1, 1]) {
+          box(g, gold, 0.11, 0.08, 4.2, x - 5.6 + offset * 1.55, y + 0.04, -z)
+          inlay(g, x - 5.6, y, z + offset * 1.3, 0, gold.color, 'forward', 2.45, 1.8)
+        }
+        // Rotor in the eye of the orbit, below the sightline to the exit.
+        const rotor = add(g, new T.Group(), x + 0.8, y - 2.8, -z)
+        drum(rotor, black, 3.6, 4.1, -0.28, 24)
+        drum(rotor, gold, 3.35, 0.17, 1.86, 32)
+        drum(rotor, steel, 2.95, 0.42, 2, 24)
+        drum(rotor, neon, 1.7, 0.18, 2.28, 32)
+      } else if ((level === 'pascal' || level === 'ada') && s.id === course.crossing) {
         inlay(g, x, y, z + 4.5, 0, gold.color)
       } else if (s.id === 'dockL' || s.id === 'dockR') {
         inlay(g, x, y, z + 2, s.id === 'dockL' ? -0.32 : 0.32, s.id === 'dockL' ? neon.color : gold.color)
-      } else if (ampere && s.id === 'hub1') {
+      } else if (ampere && s.id === course.crossing) {
         const pad = course.terrain.find((q) => q.id === 'ampLaunch')!
         inlay(g, pad.x, y, z + 5.5, 0, gold.color)
         inlay(g, x, y, z + 1.5, 0.62, gold.color)
-      } else if (level === 'fermi' && s.id === 'hub1') {
+      } else if (level === 'fermi' && s.id === course.crossing) {
         for (const side of [-1, 1]) inlay(g, x + side * 3, y, z + 3, -side * 0.53, gold.color)
-      } else if (level === 'rubin' && s.id === 'hub1') {
+      } else if (level === 'rubin' && s.id === course.crossing) {
         inlay(g, x + 1.5, y, z + 1, -0.68, gold.color)
         inlay(g, x + 5, y, z + 5.5, 0, gold.color)
       } else if (
         !docks[level].some((dock) => dock.surface === surface.id) &&
         !course.pulses?.[s.id] &&
         s.d! >= 11 &&
-        !course.shields.has(s.id) &&
+        !strips[level][s.id] &&
+        !course.district.strips[s.id] &&
+        !course.district.stations.some((p) => p.deck === s.id) &&
         !course.rails.some((link) => link.from === surface)
       ) {
         const launch = flights.find((path) => path.from === surface)
@@ -260,7 +274,7 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
     level === 'ada'
       ? binaryStars(
           root,
-          course.terrain.find((s) => s.id === 'hub1')!,
+          course.terrain.find((s) => s.id === course.crossing)!,
         )
       : undefined
   let crane: ReturnType<typeof craneArt> | undefined
@@ -268,12 +282,28 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
   const folds = new Map<number, ReturnType<typeof foldingDeck>>()
   const lifts = initial.map((s, i) => {
     const mesh = add(root, new T.Group())
+    if (s.id.startsWith('bloom') || s.id.startsWith('stamp') || s.id.startsWith('mirrorHand')) return mesh
     if (stars && s.id.startsWith('orbit')) {
       stars.mount(mesh, s)
       return mesh
     }
     if (s.id === 'skyCrane') {
       crane = craneArt(g, mesh, s)
+      return mesh
+    }
+    if (level === 'rubin' && s.id === 'signB') {
+      // Short cross-traffic cab, with only its roof at landing height.
+      const w = s.w!,
+        d = s.d!
+      deckFace(mesh, neon, w, d, 0, 0, 0, s.id)
+      box(mesh, steel, w, 2.6, d, 0, -1.43, 0, 0.47)
+      box(mesh, black, w + 0.04, 1.25, d + 0.04, 0, -1.34, 0, 0.3)
+      for (const sign of [-1, 1]) {
+        box(mesh, neon, w - 0.8, 0.1, 0.13, 0, -1.89, (sign * d) / 2)
+        box(mesh, gold, 0.17, 0.2, d - 1, (sign * w) / 2, -0.44, 0)
+      }
+      inlay(mesh, 0, 0, 0, -0.72, neon.color, 'slide', 3.3, 2.6)
+      batch(mesh)
       return mesh
     }
     if (s.id.startsWith('metro')) {

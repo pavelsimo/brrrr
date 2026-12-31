@@ -32,21 +32,20 @@ function fromCheckpoint(level: Level, id: string, inputs: string) {
   return { g, events, checkpoint }
 }
 
-test('Hopper can drive the convoy and open both locks without jumping', () => {
-  const first = fromCheckpoint('hopper', 'join0', '64 wd,375 w')
+test('Hopper can use two Pops and a jump to clear the convoy', () => {
+  const first = fromCheckpoint('hopper', 'join0', '64 wd,110 wg,10 w,16 wgb,77 wg,10 w,95 wjg,45 wg')
   assert.equal(first.g.ground, 'join1')
   // The set pieces between the two halves have their own tests.
-  const second = fromCheckpoint('hopper', 'hub1', '170 w,50 wg,210 w')
+  const second = fromCheckpoint('hopper', 'hub0', '120 w,130 wg,185 w')
   assert.equal(second.g.ground, 'join2')
   const events = [...first.events, ...second.events]
-  assert.ok(!events.includes('land'))
-  assert.equal(events.filter((e) => e === 'smash').length, 3)
-  assert.equal(events.filter((e) => e === 'unlock').length, 2)
-  assert.ok(events.includes('shield'))
+  assert.equal(events.filter((e) => e === 'jump').length, 1)
+  assert.equal(events.filter((e) => e === 'smash').length, 2)
+  assert.equal(events.filter((e) => e === 'warpPop').length, 3)
 })
 
 test('Hopper’s faster outside lane rewards steering around the three blockers', () => {
-  const { g, events } = fromCheckpoint('hopper', 'join0', '61 wa,129 w,18 wa,50 w,39 wd,70 w')
+  const { g, events } = fromCheckpoint('hopper', 'join0', '61 wa,129 w,18 wa,44 w,39 wd,70 w')
   assert.equal(g.ground, 'join1')
   assert.ok(events.includes('cache'))
   assert.equal(g.encounters.hazards.tripped.size, 0)
@@ -56,11 +55,8 @@ for (const [level, checkpoint, approach] of [
   ['volta', 'join0', '61 w,54 wdj,107 w,85 waj,21 w'],
   ['rubin', 'join1', '63 w,45 waj,24 wg,54 w'],
 ] as const) {
-  test(level + ' spends Clone on the first lock and loses four lanes if the rider skips the turn', () => {
-    const { g, events } = fromCheckpoint(level, checkpoint, approach)
-    assert.ok(events.includes('clone'))
-    assert.ok(events.includes('unlock'))
-    assert.equal(g.clone, false)
+  test(level + ' loses four lanes to the sweeper if the rider skips the turn', () => {
+    const { g } = fromCheckpoint(level, checkpoint, approach)
     const crashed = frames('70 w').some((input) => {
       g.step(input)
       return g.events.some((e) => e.type === 'crash')
@@ -70,7 +66,7 @@ for (const [level, checkpoint, approach] of [
   })
 }
 
-test('Volta breaks the lock on landing and swerves onto the exit coil without a third jump', () => {
+test('Volta lands on the terminal and swerves onto the exit coil without a third jump', () => {
   const { g, events } = fromCheckpoint(
     'volta',
     'join0',
@@ -78,25 +74,22 @@ test('Volta breaks the lock on landing and swerves onto the exit coil without a 
   )
   assert.equal(g.ground, 'join1')
   assert.deepEqual(
-    events.filter((e) => e !== 'checkpoint' && e !== 'crystal'),
-    ['jump', 'land', 'clone', 'jump', 'unlock', 'land', 'spring', 'land'],
+    events.filter((e) => ['jump', 'land', 'spring'].includes(e)),
+    ['jump', 'land', 'jump', 'land', 'spring', 'land'],
   )
 })
 
-test('Kepler can ram two gates and both patrols or weave down the faster ice lane', () => {
-  const heavy = fromCheckpoint('kepler', 'join1', '65 wa,122 w,53 wd,43 w,53 wa,80 w,65 wd,57 w')
+test('Kepler can chain two Pops on the west route or weave down the faster ice lane', () => {
+  const heavy = fromCheckpoint('kepler', 'join1', '65 wa,60 w,62 wg,53 wdg,43 w,53 wag,65 wg,65 wd,57 w')
   assert.equal(heavy.g.ground, 'join2')
-  assert.deepEqual(
-    heavy.events.filter((e) => e !== 'checkpoint' && e !== 'crystal'),
-    ['mega', 'shield', 'unlock', 'smash', 'smash', 'unlock'],
-  )
-  const fast = fromCheckpoint('kepler', 'join1', '86 wd,97 w,20 wa,50 w,20 wd,110 w')
+  assert.equal(heavy.events.filter((e) => e === 'warpPop').length, 2)
+  const fast = fromCheckpoint('kepler', 'join1', '86 wd,97 w,20 wa,47 w,20 wd,110 w')
   assert.equal(fast.g.ground, 'join2')
   assert.ok(fast.events.includes('cache'))
   assert.ok(fast.checkpoint > 0 && fast.checkpoint < heavy.checkpoint)
 })
 
-test('Volta can link two coils, grab Warp Boost in midair and make the next checkpoint', () => {
+test('Volta can link two coils, trigger Warp Boost on the second landing and make the next checkpoint', () => {
   const { g, events } = fromCheckpoint('volta', 'join0', '103 wa,235 w,66 wd,63 wg')
   assert.equal(g.ground, 'join1')
   assert.deepEqual(
@@ -107,7 +100,7 @@ test('Volta can link two coils, grab Warp Boost in midair and make the next chec
 
 for (const [level, start, end] of [
   ['ampere', 'join0', 'join1'],
-  ['kepler', 'hub1', 'join3'],
+  ['kepler', 'join2', 'join3'],
   ['rubin', 'join1', 'join2'],
 ] as const) {
   test(level + ' has a working outside rail after dispatch', () => {
@@ -118,21 +111,21 @@ for (const [level, start, end] of [
 }
 
 test('Turing can carve around both sweepers and descend without a jump', () => {
-  const { g, events } = fromCheckpoint('turing', 'join2', '113 wd,20 w,55 wd,28 w,63 wa,170 w')
+  const { g, events } = fromCheckpoint('turing', 'join2', '113 wd,20 w,55 wd,28 w,83 wa,128 w')
   assert.equal(g.ground, 'join3')
   assert.ok(events.includes('slide'))
   assert.ok(!events.includes('jump'))
 })
 
-test('Maxwell can collect Thread Block above the coolant and smash through the lock', () => {
-  const { g, events } = fromCheckpoint('maxwell', 'join1', '94 wa,198 w,60 wd,180 w')
+test('Maxwell can Pop across the kiln and jump the vent', () => {
+  const { g, events } = fromCheckpoint('maxwell', 'join1', '44 wd,122 w,38 wa,60 wjg,40 wg,92 wj,62 w')
   assert.equal(g.ground, 'join2')
-  assert.ok(events.includes('mega'))
-  assert.ok(events.includes('unlock'))
+  assert.ok(events.includes('warpPop'))
+  assert.ok(!events.includes('heat'))
 })
 
 test('Blackwell can jump from the outside terrace to the dome entrance', () => {
-  const { g, events } = fromCheckpoint('blackwell', 'hub1', '102 wa,84 w,38 wa,44 wg,49 w,62 wdj,70 wg,30 w')
+  const { g, events } = fromCheckpoint('blackwell', 'join1', '102 wa,84 w,38 wa,44 wg,49 w,62 wdj,70 wg,30 w')
   assert.equal(g.ground, 'join2')
   assert.ok(events.includes('cache'))
 })
@@ -148,7 +141,7 @@ test('Pascal can bypass the piston climbs on the outside springs', () => {
   }
 })
 
-test('Rubin smashes the lock on the needle, crosses right and banks left for Warp Boost', () => {
+test('Rubin lands tight on the needle, crosses right and banks left for Warp Boost', () => {
   const straight = new Game('rubin')
   const pad = straight.course.terrain.find((s) => s.id === 'join1')!
   straight.anchor = { ...pad }
@@ -162,12 +155,12 @@ test('Rubin smashes the lock on the needle, crosses right and banks left for War
   const { g, events } = fromCheckpoint(
     'rubin',
     'join1',
-    '63 w,47 waj,24 wg,54 w,103 wd,43 w,84 wa,62 w,18 wd,40 w',
+    '63 w,47 waj,24 wg,40 w,110 wd,12 w,96 wa,78 w,18 wd,40 w',
   )
   assert.equal(g.ground, 'join2')
   assert.deepEqual(
-    events.filter((e) => ['clone', 'shield', 'unlock', 'cache'].includes(e)),
-    ['clone', 'unlock', 'cache'],
+    events.filter((e) => ['coalesce', 'cache'].includes(e)),
+    ['coalesce', 'cache'],
   )
 })
 
@@ -196,26 +189,18 @@ test('Maxwell cuts right and jumps the gap to catch Warp Boost on the other pall
   assert.ok(straight.lanes < 32)
 })
 
-test('Pascal breaks through on the first landing after going giant', () => {
-  const without = atCheckpoint('pascal', 'join0', 121),
-    withBlock = atCheckpoint('pascal', 'join0', 121)
-  const start = without.course.terrain.find((s) => s.id === 'join0')!
-  const block = without.course.powers.findIndex((p) => p.kind === 'mega' && p.z > start.z)
-  without.encounters.used.add(block)
-  const wall = without.encounters.hazards.locks.find((q) => q.z > start.z)!
-  let pickupX = 0
-  for (const input of frames('66 wd,24 w,80 wjg,17 wg,57 wajg,95 wg')) {
-    without.step(input)
-    withBlock.step(input)
-    if (withBlock.ground === 'jackA' && withBlock.mega) pickupX = withBlock.p.x - start.x
-    if (withBlock.ground === 'anvil' && withBlock.p.z > wall.z + 2) break
+test('Pascal can run across the anvil with or without releasing a charged Pop', () => {
+  const approach = '66 wd,24 w,80 wjg,17 wg,57 wajg,28 wg'
+  for (const release of [false, true]) {
+    const g = atCheckpoint('pascal', 'join0', 121)
+    const anvil = g.course.terrain.find((s) => s.id === 'anvil')!
+    for (const input of frames(approach)) g.step(input)
+    assert.equal(g.ground, 'anvil')
+    assert.ok(g.coherence.popReady)
+    for (let i = 0; i < 65; i++) g.step({ z: 1, gather: !release })
+    assert.equal(g.lanes, 32)
+    assert.equal(g.warpPops, release ? 1 : 0)
+    assert.ok(g.p.z > anvil.z)
+    assert.ok(g.v.z > 0)
   }
-  assert.ok(pickupX > 3.5)
-  assert.ok(Math.abs(withBlock.p.x - start.x) < 1)
-  assert.equal(without.ground, 'anvil')
-  assert.equal(without.v.z, 0)
-  assert.ok(!wall.broken)
-  assert.equal(withBlock.ground, 'anvil')
-  assert.ok(withBlock.mega)
-  assert.ok(withBlock.encounters.hazards.locks.find((q) => q.z === wall.z)!.broken)
 })

@@ -98,22 +98,24 @@ test('Ada can change destinations once before halfway without a jump in position
   }
 })
 
-test('Ada hides the prism arc when a gathered jump will launch the glider', () => {
-  const g = new Game('ada')
-  const wing = g.paths.find((path) => path.from.id === 'prism')!
-  g.p = { ...wing.pad }
-  g.ground = wing.from.id
-  g.step({ z: 1, gather: true })
-  assert.equal(planPulse(g), undefined)
-  assert.match(g.glideHint!, /Jump to fly/)
-  g.step({ jump: true, gather: true })
-  assert.equal(g.glide?.path, wing)
+test('Ada offers both prism arcs without a wing pad taking priority', () => {
+  for (const gather of [true, false]) {
+    const g = new Game('ada')
+    g.p = { ...g.course.terrain.find((s) => s.id === 'prism')! }
+    g.ground = 'prism'
+    g.step({ z: 1, gather })
+    const ride = planPulse(g)
+    assert.ok(ride?.prism)
+    g.step({ jump: true, gather })
+    assert.equal(g.ride?.to, ride.to)
+    assert.ok(!g.glide)
+  }
 })
 
 test('both low routes on Ada rejoin at the final gate with a full warp', () => {
   const g = new Game('ada')
   const path =
-    '65 w,195 wj,25 waj,102 w,48 wdj,66 w,47 waj,98 w,67 waj,55 w,170 wjg,34 wdj,70 w,43 waj,65 w,32 wdj,82 w,59 wdj,65 wg'
+    '65 w,195 wj,25 waj,102 w,48 wdj,66 w,47 waj,98 w,67 waj,55 w,170 wjg,34 wdj,70 w,43 waj,65 w,32 wdjg,39 wg,43 w,59 wdj,65 wg'
   for (const action of frames(path)) {
     g.step(action)
     assert.equal(g.rail, -1)

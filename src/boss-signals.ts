@@ -89,9 +89,51 @@ export function eyeCorrection(parent: T.Group) {
   return mark
 }
 
-// Radius is always the tested footprint. The inner sweep counts down to
-// contact without expanding the apparent danger zone beyond the hitbox.
-export function target(parent: T.Group, radius: number, color: number) {
+// Slivers of light lift off the contacts around the pad. Both faces of
+// one flared cylinder carry the sparks, with no particle state to reset.
+function padLight(parent: T.Mesh, uniforms: Record<string, T.IUniform>) {
+  const curtain = new T.CylinderGeometry(1.05, 0.86, 0.62, 64, 1, true)
+  curtain.translate(0, 0.31, 0).rotateX(Math.PI / 2)
+  const material = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+      varying vec2 v;
+      void main(){
+        v=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 v;
+      uniform vec3 tint;
+      uniform float angle,charge,strength;
+      void main(){
+        float u=fract(v.x+angle*.095)*48.;
+        float seed=fract(sin(floor(u)*46.4)*223.);
+        float age=fract(seed*7.+angle*(.9+seed));
+        float h=age*(.49+.51*seed);
+        float x=abs(fract(u)-.5);
+        float d=x*4.8+abs(v.y-h)*(7.+6.*seed);
+        float spark=(1.-smoothstep(.42,.82,d))*sin(age*3.141593);
+        float tail=exp(-x*16.-abs(v.y-h)*7.)*(1.-age);
+        float light=exp(-v.y*6.)*(.44+.56*seed);
+        vec3 col=tint*(light+tail+spark)+vec3(.86)*spark;
+        gl_FragColor=vec4(col,strength*(.38+.62*charge)*(1.-smoothstep(.72,1.,v.y)));
+        #include <colorspace_fragment>
+      }`,
+  })
+  material.forceSinglePass = true
+  const light = add(parent, new T.Mesh(curtain, material))
+  light.renderOrder = 2
+  return light
+}
+
+// The outer rail stays at the tested radius. Charge lights both halves
+// of the dial from the near edge, so 07 can obscure either side of it.
+export function target(parent: T.Group, radius: number, color: number, sparks = false) {
   const uniforms = {
     tint: { value: new T.Color(color) },
     charge: { value: 0 },
@@ -99,11 +141,10 @@ export function target(parent: T.Group, radius: number, color: number) {
     angle: { value: 0 },
     warning: { value: 0 },
   }
-  const scale = 2.45 * radius
   const mesh = add(
     parent,
     new T.Mesh(
-      new T.PlaneGeometry(scale, scale),
+      new T.PlaneGeometry(2.45, 2.45),
       new T.ShaderMaterial({
         uniforms,
         transparent: true,
@@ -126,25 +167,35 @@ export function target(parent: T.Group, radius: number, color: number) {
         float r=length(v);
         float a=atan(v.x,v.y+.00001);
         float sweep=fract(.5+a/6.283185);
-        float sector=abs(fract((a+angle)*.63661977+.5)-.5);
-        float clock=1.-smoothstep(charge,charge+.006,sweep);
-        float outside=band(r,.99,.021);
-        float halo=exp(-abs(1.-r)*15.);
-        // The meter has a bright cap at its moving end. Keep the rim
-        // continuous so an empty meter still marks the full blast radius.
-        float meter=band(r,.865,.045);
-        float cap=1.-smoothstep(.0,.029,abs(charge-sweep));
-        float pip=band(r,.746,.032)*smoothstep(.69,.88,fract(24.*sweep));
-        float fin=abs(r-1.071-sector*1.04)-.038;
-        float arrow=(1.-smoothstep(-.009,.012,fin))*(1.-smoothstep(.072,.093,sector));
-        float inside=1.-smoothstep(.94,.99,r);
-        float hatch=1.-smoothstep(.08,.18,abs(fract(3.2*(v.x+v.y))-.5));
-        float heat=warning*inside*(.27+.16*charge+hatch*.21);
-        vec3 base=mix(vec3(.006,.011,.033),tint,.09+.49*heat);
-        float mark=outside+meter*(.22+.78*clock)+arrow+pip*.74;
-        vec3 col=mix(base,tint,clamp(mark+.42*halo,0.,1.));
-        col+=vec3(.88)*(meter*cap+.52*arrow+.26*outside*clock);
-        float alpha=inside*.17+heat+.28*halo+meter*.32+mark;
+        float arc=1.-abs(a)/3.141593;
+        float clock=1.-smoothstep(charge-.008,charge+.008,arc);
+        float cap=1.-smoothstep(.0,.032,abs(charge-arc));
+        float cell=fract(24.*sweep+.58*r);
+        float notch=smoothstep(.04,.18,cell)*(1.-smoothstep(.94,1.,cell));
+        float meter=band(r,.866,.051)*notch;
+        float rail=band(r,.986,.016);
+        float bevel=band(r,.887,.111);
+        float halo=exp(-abs(.98-r)*16.);
+        float inside=1.-smoothstep(.96,1.,r);
+        float hatch=1.-smoothstep(.11,.18,abs(fract(3.6*(v.x+v.y))-.5));
+        float heat=warning*(.23+.18*charge+.18*hatch);
+        // A rotating set of contacts runs under four fixed inward teeth.
+        float slot=abs(fract(sweep*4.+angle*.19)-.5);
+        float brush=(1.-smoothstep(.22,.27,slot))*band(r,.729,.014);
+        float head=pow(max(0.,cos(2.*a-angle*3.)),12.);
+        float tooth=min(abs(v.x),abs(v.y));
+        float tip=max(abs(v.x),abs(v.y))-.68-.68*tooth;
+        float arrow=band(tip,0.,.042)*(1.-smoothstep(.125,.146,tooth));
+        float inlay=band(r,.758,.008)+band(r,.946,.007);
+        vec3 ink=vec3(.003,.011,.036);
+        vec3 plate=ink+tint*(.038+.08*head+.18*inlay);
+        float ripple=band(r,.3+.37*fract(angle*.9),.012)*(1.-fract(angle*.9));
+        vec3 glass=ink+tint*(.035+heat+.14*halo+.085*r*r+.26*ripple);
+        vec3 col=mix(glass,plate,bevel);
+        col+=tint*(meter*(.10+clock*1.42)+rail*1.47+brush*.95+arrow*1.6);
+        col+=vec3(1.,1.,.92)*(meter*cap*1.52+.63*arrow+rail*(.19+head*1.3));
+        col+=tint*halo*(.32+.58*head)*(1.-bevel);
+        float alpha=inside*(.57+heat)+bevel+brush+arrow+.56*halo;
         gl_FragColor=vec4(col,min(1.,alpha)*strength);
         #include <colorspace_fragment>
       }`,
@@ -152,6 +203,8 @@ export function target(parent: T.Group, radius: number, color: number) {
     ),
   )
   mesh.rotation.x = -Math.PI * 0.5
+  mesh.renderOrder = 1
+  const light = sparks && padLight(mesh, uniforms)
   return (
     visible: boolean,
     x: number,
@@ -162,10 +215,13 @@ export function target(parent: T.Group, radius: number, color: number) {
     y = 0.145,
     tint = color,
     opacity = 1,
+    size = radius,
   ) => {
     mesh.visible = visible
     if (!visible) return
     mesh.position.set(x, y, z)
+    mesh.scale.setScalar(size)
+    if (light) light.visible = t !== 0 && opacity > 0.5
     uniforms.charge.value = charge
     uniforms.angle.value = t
     uniforms.tint.value.setHex(tint)
@@ -174,9 +230,8 @@ export function target(parent: T.Group, radius: number, color: number) {
   }
 }
 
-// A single deck projection serves both the thrown gate and the sideways
-// plough. Measure distance back from the destination in world units so
-// the markings stay the same size as the remaining track gets shorter.
+// Measure distance back from the destination in world units so the
+// markings stay the same size as the remaining track gets shorter.
 export function lane(parent: T.Group, color: number, radius: number) {
   const uniforms = {
     tint: { value: new T.Color(color) },
@@ -210,27 +265,27 @@ export function lane(parent: T.Group, color: number, radius: number) {
           float z=v.y*span;
           float aa=max(.004,.64*fwidth(x));
           float edge=x-1.;
-          float rail=stripe(edge,.021,aa);
+          float rail=stripe(edge,.018,aa);
           float bed=1.-smoothstep(-aa,aa,edge);
-          float glow=exp(-abs(edge)*15.);
-          float notch=abs(fract(z*.71+.31*x)-.5);
-          float teeth=stripe(x-.88,.042,aa)*(1.-smoothstep(.15,.23,notch));
-          // Separate the moving heads from the stationary edge ticks.
-          float run=z+time*4.6-.99*x;
+          float glow=exp(-abs(edge)*10.);
+          float notch=abs(fract(z*.81-.98*x)-.5);
+          float teeth=stripe(x-.88,.055,aa)*(1.-smoothstep(.15,.23,notch));
+          // Pairs of travelling highlights pass under the slotted fins.
+          float run=z+time*5.2-1.24*x;
           float head=mod(run+1.6,3.2)-1.6;
           float dz=max(.015,.6*fwidth(run));
-          float arrow=stripe(head,.11,dz)*(1.-smoothstep(.36-aa,.36+aa,x));
-          float echo=stripe(head-.32,.042,dz)*(1.-smoothstep(.23-aa,.23+aa,x));
-          float mask=smoothstep(.03,.46,min(z,span-z));
-          float pulse=1.-smoothstep(.0,1.35,abs(mod(run+4.8,9.6)-4.8));
-          float lit=mask*(arrow+echo*.62);
-          float flash=pulse*(rail+.6*glow);
-          vec3 ink=mix(vec3(.002,.006,.023),tint,.09+.16*power);
-          float light=rail+teeth*.64+lit+.41*glow;
-          vec3 col=mix(ink,tint,clamp(light,0.,1.));
-          col+=vec3(.76)*(flash+.77*lit*(.3+.7*pulse));
-          float alpha=bed*(.32+.15*power)+glow*.23+rail+.48*teeth+lit*.92;
-          gl_FragColor=vec4(col,min(1.,alpha));
+          float arrow=stripe(head,.12,dz)*(1.-smoothstep(.31-aa,.31+aa,x));
+          float echo=stripe(head-.34,.058,dz)*(1.-smoothstep(.22-aa,.22+aa,x));
+          float mask=smoothstep(.0,.62,min(z,span-z));
+          float pulse=1.-smoothstep(.0,1.52,abs(mod(run+3.2,6.4)-3.2));
+          float lit=(arrow+echo*.58)*(.55+.45*pulse);
+          float streak=stripe(x-.765,.008,aa)*pulse;
+          float light=rail+teeth*(.43+.4*pulse)+lit+streak;
+          vec3 ink=vec3(.002,.007,.026)+tint*(.025+.055*power);
+          vec3 col=ink+tint*(light+glow*(.21+power*.33+1.1*pulse));
+          col+=vec3(.88)*(pulse*rail+lit*(.13+.59*power));
+          float alpha=bed*(.43+.13*power)+glow*.33+light;
+          gl_FragColor=vec4(col,min(1.,alpha)*mask);
           #include <colorspace_fragment>
         }`,
       }),
@@ -248,11 +303,13 @@ export function lane(parent: T.Group, color: number, radius: number) {
     endX = x,
     endZ = Math.max(z, Math.sqrt(Math.max(0, arenaRadius ** 2 - x * x))),
     y = 0.124,
+    width = radius,
   ) => {
     mesh.visible = visible
     if (!visible) return
     mesh.position.set((x + endX) / 2, y, (z + endZ) / 2)
     mesh.rotation.y = Math.atan2(endX - x, endZ - z)
+    mesh.scale.x = width / radius
     mesh.scale.y = uniforms.span.value = Math.max(0.01, Math.hypot(endX - x, endZ - z))
     uniforms.tint.value.setHex(tint)
     uniforms.power.value = Number(aligned)

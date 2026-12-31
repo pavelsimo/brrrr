@@ -1,6 +1,9 @@
-import { aligned, secondStar, starZ } from './orbit.ts'
+import { aligned, secondStar } from './orbit.ts'
+import { crewNames } from './crew-powers.ts'
 import { boarding, canRelease } from './crane.ts'
-import { HZ, gravity, on, speed, type Surface } from './course.ts'
+import { onShoe, shoeReady, towerPistons } from './city-machines.ts'
+import { pistonBase } from './expansion.ts'
+import { HZ, gravity, speed, type Surface } from './course.ts'
 import { popOffer, type FoeKind } from './foes.ts'
 import { jumpTime } from './landing.ts'
 import { bankAge, beat, overlap, masked } from './machinery.ts'
@@ -109,21 +112,6 @@ function preview(g: Game, call: Call): [string, string] | undefined {
   return ['Memory banks', 'Land, then jump ' + call.next]
 }
 
-// Whether 07 can simply keep running as far as this.
-function solidTo(g: Game, z: number) {
-  const { x, y } = g.p
-  let height = y
-  let gap = 0
-  for (let at = g.p.z + 0.5; at < z; at += 0.5) {
-    const deck = g.tops.find((s) => on({ x, y: height, z: at }, s, 0.2) && Math.abs(s.y - height) < 0.4)
-    if (deck) {
-      height = deck.y
-      gap = 0
-    } else if (++gap > 1) return false
-  }
-  return true
-}
-
 export function briefing(
   g: Game,
   gather: string,
@@ -133,6 +121,29 @@ export function briefing(
   if (g.boss.active || g.tunnel || g.glide || g.ride || !g.tick) return
   const { p } = g
   if (g.chase.active) return
+  if (!g.crew.active && !g.crew.shot) {
+    for (const pad of g.course.district.stations) {
+      const ahead = pad.z - p.z
+      if (ahead > 27 || ahead < -11 || !g.crew.available(pad, g.tick)) continue
+      const title = crewNames[pad.kind]
+      if (ahead >= 0) {
+        if (pad.kind === 'runners') return [title, 'Hit the pad to send out threads']
+        return [title, 'Step on the pad and tap ' + gather]
+      }
+      if (pad.kind === 'bridge' && g.ground === pad.deck)
+        return [title, 'Back to the cyan pad or jump across the piers']
+    }
+  }
+  if (g.level === 'hopper') {
+    if (g.ground === 'join1') return ['Clock express', 'Board the rear car straight ahead']
+    if (g.ground === 'expressRear') return ['Clock express', 'Jump right from the gold arrows']
+    if (g.ground === 'stationClock') return ['Clock express', 'Jump left to catch the front car']
+  }
+  if (g.level === 'volta') {
+    if (g.ground === 'join3') return ['Canopy', 'Run onto the right coil to grow flowers']
+    if (g.canopyRow === 0 || g.canopyRow === 2) return ['Canopy', 'Aim for either opening flower']
+    if (g.canopyRow === 1) return ['Canopy', 'Steer back to the middle flower']
+  }
   if (g.level === 'tesla') {
     if (g.ground === 'bus' && g.drainingCoherence && g.coherence.popReady && p.z < 67)
       return ['Warp Pop', gather === 'Gather' ? 'Tap Blast for speed' : 'Spread for speed']
@@ -144,6 +155,10 @@ export function briefing(
         : [gather, 'Gather to charge Warp Pop']
   }
   if (g.level === 'ampere') {
+    if (g.ground === 'join1' || g.ground === 'anvilRest')
+      return ['Stamping press', 'Gather now · Pop when the plates glow']
+    if (g.ground.startsWith('stamp') && g.v.z < 1)
+      return ['Stamping press', 'Ride the plate up or jump the lip']
     const pad = g.course.terrain.find((s) => s.id === 'ampLaunch')!
     const lip = pad.z - pad.d! / 2
     if (g.bounce === 1) {
@@ -151,47 +166,63 @@ export function briefing(
       return ['Double bounce', p.x < target.x - 1 ? 'Steer right onto the next coil' : 'Ease off the turn']
     }
     if (p.z > lip - 17 && p.z <= lip && p.y >= pad.y - 0.3) return ['Double bounce', 'Run onto the left coil']
-    if (g.bounce === 2 && g.v.y > -6) return ['Double bounce', '← Crystals · Shield →']
+    if (g.bounce === 2 && g.v.y > -6) return ['Double bounce', 'Left for more rings']
   }
   if (g.level === 'rubin') {
-    if (g.ground === 'hub1') return ['Maglev crossing', 'Board the train on the right']
+    if (g.ground === g.course.crossing) return ['Maglev crossing', 'Board the train on the right']
     if (g.ground === 'metroA') return ['Maglev crossing', 'Jump left from the far edge']
     if (g.ground === 'metroB') return ['Maglev crossing', 'Jump right from the far edge']
     if (g.ground === 'metroC') return ['Maglev crossing', 'Keep left on this roof']
   }
   if (g.level === 'fermi') {
-    if (g.ground === 'hub1') return ['Drum break', 'Jump to either drum']
+    if (g.ground === 'pinA') return ['Organ pipes', 'Strike the right drum to lift the keys']
+    if (g.ground === 'chord')
+      return [
+        'Organ pipes',
+        g.lanes < 32 ? 'Gather · Play three keys to wake eight' : 'Spread + Jump to vault the keys',
+      ]
+    if (g.ground === g.course.crossing) return ['Drum break', 'Jump to either drum']
     if (g.ground === 'tomL' || g.ground === 'tomR')
       return ['Drum break', 'Jump to the center before it drops']
-    if (g.ground === 'kick') return ['Drum break', '← Crystals · Shield →']
+    if (g.ground === 'kick') return ['Drum break', 'Left for more rings']
     if (g.ground === 'snareL' || g.ground === 'snareR') return ['Drum break', 'Jump to the gold deck']
   }
   if (g.level === 'maxwell') {
-    if (g.ground === 'hub1') return ['Freight express', 'Run between the mint stripes']
+    if (g.ground === g.course.crossing) return ['Freight express', 'Run between the mint stripes']
     if (g.link && g.nextBank)
       return ['Freight express', g.nextBank.side > 0 ? 'Lean right to boost' : 'Lean left to boost']
-    if (g.link) return ['Freight express', 'Shield on the left after landing']
+    if (g.link) return ['Freight express', 'Aim for the landing ring']
   }
   if (g.level === 'pascal') {
-    if (g.ground === 'hub1') return ['Sky crane', 'Jump from the edge onto the cargo']
+    for (const i of towerPistons) {
+      if (g.ground === 'girder' + i) return ['Girder', 'Jump back toward the tower']
+      if (g.ground !== 'piston' + i) continue
+      const piston = g.lifts[i]
+      if (onShoe(piston, p, i) && shoeReady(piston, pistonBase(i)))
+        return ['Double lift', 'Hold Jump to skip a floor']
+      return ['Double lift', 'Jump from gold at the top or step out']
+    }
+    if (g.ground === g.course.crossing) return ['Sky crane', 'Jump from the edge onto the cargo']
     if (g.ground === 'skyCrane') {
-      const start = g.course.terrain.find((s) => s.id === 'hub1')!
+      const start = g.course.terrain.find((s) => s.id === g.course.crossing)!
       const load = g.lifts.find((s) => s.id === 'skyCrane')!
       return [
         'Sky crane',
-        canRelease(load.z - start.z - boarding) ? 'Jump forward to either dock' : '← Shield · Crystals →',
+        canRelease(load.z - start.z - boarding) ? 'Jump forward to either dock' : 'Right for more rings',
       ]
     }
   }
   if (g.level === 'ada') {
-    if (g.ground === 'hub1') return ['Binary stars', 'Jump onto the first orbit']
+    if (g.ground === 'join2') return ['Clock tower', 'Jump in Gather · Spread early to bridge']
+    if (g.ground === 'k0x2') return ['Reflection', 'Jump in Spread · Gather early to bridge']
+    if (g.ground === 'k0x1' || g.ground === 'k0x3')
+      return ['Rooftops', g.machines.hands[g.ground] ? 'Run across the lit bridges' : 'Jump the two gaps']
+    if (g.ground === g.course.crossing) return ['Binary stars', 'Jump onto the first orbit']
     if (g.ground.startsWith('orbit')) {
-      const hub = g.course.terrain.find((s) => s.id === 'hub1')!
+      const hub = g.course.terrain.find((s) => s.id === g.course.crossing)!
       const disc = g.lifts.find((s) => s.id === g.ground)!
       if (aligned(disc, hub))
         return ['Binary stars', secondStar(disc.id) ? 'Jump to the exit!' : 'Jump to the next orbit!']
-      if (secondStar(disc.id) && !g.clone && disc.z < hub.z + starZ(true))
-        return ['Binary stars', 'Lean right for a shield']
       return ['Binary stars', 'Jump when the rim turns mint']
     }
   }
@@ -235,18 +266,6 @@ export function briefing(
       'Clear ' + count + (rest.every((f) => f.p.z < p.z - 3) ? ' behind you' : ' to open'),
     ]
   }
-  for (const q of g.encounters.hazards.locks) {
-    // Across a gap the jump comes first.
-    if (
-      !q.broken &&
-      q.z > p.z &&
-      q.z - p.z < 15 &&
-      Math.abs(p.x - q.x) < 4 &&
-      Math.abs(p.y - q.y) < 3 &&
-      solidTo(g, q.z)
-    )
-      return ['Lock', g.clone || g.armored ? 'Run through!' : 'Jump onto the lock']
-  }
   if (!jumpSoon)
     for (const bot of g.encounters.bots) {
       if (
@@ -257,7 +276,7 @@ export function briefing(
         Math.abs(bot.p.x - p.x) > 4
       )
         continue
-      if (g.mega || g.armored || g.clone || g.encounters.effect === 'salvo') continue
+      if (g.armored) continue
       return bot.spec.kind === 'collector'
         ? ['Collector', 'Stomp to free your crew']
         : ['Dropout', 'Jump onto its head']
@@ -287,11 +306,6 @@ export function briefing(
   }
   if (line && !jumpSoon && nearest < 6) return line
   if (!jumpSoon && !g.breakers.hint) {
-    for (const [id, shield] of g.course.shields) {
-      if (g.shieldsTaken.has(id) || Math.abs(shield.y - p.y) > 4) continue
-      if (Math.abs(shield.x - p.x) < 6 && shield.z - p.z < 13 && shield.z - p.z > -0.5)
-        return ['Collect the shield', 'Protect 4 threads on narrow landings']
-    }
     if (
       g.course.gates.some(
         (q) => q.z > p.z && q.z - p.z < 12 && Math.abs(q.y - p.y) < 2 && Math.abs(q.x - p.x) < 6,

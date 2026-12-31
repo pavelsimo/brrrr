@@ -1,4 +1,5 @@
-import { HZ, rect, disc } from './course.ts'
+import { keyHeight } from './city-machines.ts'
+import { rect, disc } from './course.ts'
 import type { Course } from './levels.ts'
 
 const ring = (x: number, z: number, y: number) => ({ x, z, y: y + 1 })
@@ -16,7 +17,7 @@ const tesla: Course = {
   flythrough: {
     seconds: 6.8,
     via: [
-      // Swing alongside the intake and pass below the updraft roof.
+      // Swing alongside the intake to show both copper lines.
       { at: 'byte', side: 8, height: 4.2, back: 14 },
       { at: 'buffer', side: 4, height: 5.2 },
       { at: 'word4', side: -5, height: 12 },
@@ -70,7 +71,6 @@ const tesla: Course = {
     ring(0, 165, 6),
     ring(0, 175, 6),
   ],
-  powers: [],
   enemies: [
     // The byte lesson tracks this patrol. Keep the main line open until here.
     { kind: 'dropout', x: 0, z: 160, y: 6, range: 1, hopOffset: 68 },
@@ -78,7 +78,6 @@ const tesla: Course = {
     { kind: 'dropout', x: 3.65, z: 68, y: 2, range: 1.55, hopOffset: 201 },
     { kind: 'collector', x: 4.47, z: 122.5, y: 5, range: 1.02 },
   ],
-  locks: [],
   heat: [],
 }
 
@@ -120,14 +119,14 @@ const fermi: Course = {
     chord: { spread: 'octave' },
     join1: { spread: 'crescendo' },
   },
-  lifts: (tick) =>
+  lifts: (tick, _, machines) =>
     Array.from({ length: 6 }, (_, i) => {
       const n = i % 3
       return rect(
         'bank' + i,
         (n - 1) * (i < 3 ? 3 : -3),
         (i < 3 ? 36 : 120) + n * 10,
-        (i < 3 ? 2 : 10) + n * 1.25 + 0.85 * Math.sin((tick / HZ) * 2.7 - i * 1.25),
+        keyHeight(i, tick, machines?.drums[1]),
         n === 1 ? 8.2 : 10.4,
         n === 1 ? 8.4 : 8.8,
       )
@@ -149,15 +148,10 @@ const fermi: Course = {
     ring(0, 166, 15),
     ring(0, 180, 16),
   ],
-  powers: [
-    { kind: 'salvo', ...ring(0, 103, 9) },
-    { kind: 'clone', ...ring(0, 148, 14) },
-  ],
   enemies: [
     { kind: 'dropout', x: 0, z: 112, y: 9, range: 5 },
     { kind: 'collector', x: 4.5, z: 152, y: 14, range: 1.2 },
   ],
-  locks: [],
   heat: [],
 }
 
@@ -231,15 +225,10 @@ const ada: Course = {
     ring(0, 177, 12),
     ring(0, 195, 13),
   ],
-  powers: [
-    { kind: 'salvo', ...ring(8, 37, 2) },
-    { kind: 'clone', ...ring(-8, 123, 8) },
-  ],
   enemies: [
     { kind: 'collector', x: 11.5, z: 66, y: 4, range: 1.5 },
     { kind: 'dropout', x: -9, z: 152, y: 10, range: 3 },
   ],
-  locks: [{ x: -5, z: 139, y: 9 }],
   heat: [],
 }
 

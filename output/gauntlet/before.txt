@@ -1,0 +1,26 @@
+City         Route   0         10        20        30        40        50        60        70        80        90
+  > steer · + jump · = run · G gather · ~ air · | rail · O halfpipe · R recover · C chase · N NVLink · * boss · v glide · - wait
+tesla        ordinary++G+G+G+GOOOGG++++R++>++CCCCCCCCCCC=+++~+G*  42.233s
+tesla        fast    G+G+G+G+++OOGG+++++GGCCCCCCCCCCCC+GG++=*  39.667s
+hopper       ordinary~>|||=-++G=+++++++++GOG++G++++++GGG+G++++GR+G+++G+|G||++=**  58.158s
+hopper       fast    ~>|||=-++G=+++vvv++++OOO++G+++G++G++G+R+++++G+|+G|++~**  54.458s
+volta        ordinary=++GGNNNNNG++++G++GOOO+++++G++GG++G++GGG+++++++G+GG+RGRR+G+G+>*  62.533s
+volta        fast    =++GGNNNNNG++++G++GOO++G++G+++G++++G+>+G+++G+++G+G+GR+G++G**  59.575s
+ampere       ordinaryG++++++++++>OOOOO++++++++++>GG+G+G+R+++G++G+GCCCCCCCCCCC+G*  58.708s
+ampere       fast    +>++G++++++GOOOG+++G+G++>>+G+++G+++G+++GCCCCCCCCCC+++**  54.433s
+kepler       ordinaryG++G++G+G+G+G+++GOOO++++++G+++G+++>+R+G+++G++R+++R++G+++++G*  59.9s
+kepler       fast    ++++>++G++G+>GG+OOOG+G>+G+GGGG++++++++G+++G+R>+RG+++G+>++*  57.892s
+rubin        ordinaryG|+|++|G++R+||GOOOO++++R++R+++G+GGG+++G+R+>R+RG+G++++G>|GR+R++|G||G+CCCCCCCCCCCG++*  82.675s
+rubin        fast    G+G|++||++G|GR||++OOOOOG||>+R++++++GG+GG+G++G+++G||+|++GGCCCCCCCCCC++G**  71.433s
+fermi        ordinary+G+++++>G+GOOO+++G++G+++++G+GG++++G++G++R+++RG+++++++G***  56.308s
+fermi        fast    +++++++GG+++OO+++>++GG++++G+GG++G+++++++++R+++~>*  48.867s
+maxwell      ordinary++++RR+++++RvvNNNNNNN+++++++GOOO+G+++R+RG+G++G+R+RG++>++++->R++GG||+G+G++G+R+GG++GCCCCCCCCCC++G**  96.467s
+maxwell      fast    +++++++NNNNNNN+++R++++++OOO+++G+G+++++GG+GGG|+G+G++++++G+++G+CCCCCCCCCCG+=*  74.875s
+pascal       ordinary++++++++G+G++++++OOOO++++RG+R++R+++++G++G+GG++>GGRGG>++++G+++>G+++GR++>++R+=****  79.533s
+pascal       fast    +++++Rvvvvvvvv+++GGOOO++G+++++++G++++G+GGG+R+R+RG+++R+GG+G+++R++++R++++++=*  74.95s
+turing       ordinaryGG+++RG+++++G+NNNNNNNN+>+++GG++G+G++GOOOO+G++G++>+>++++G+G+G+G+++++GGCCCCCCCCCCCG+=******  88.567s
+turing       fast    +G++++RG++++++NNNNNNNNGG++G+++=+G++GOOOG+++++GG++++G++G++++G>++++G++GCCCCCCCCCC++>**  83.142s
+blackwell    ordinary=~++GR++G+++NNNNNNGGG++OOO++++G+G++G+GG+++++++++G+G++++G+CCCCCCCCCCCG+>**  72.567s
+blackwell    fast    =~+++G++++NNNNNN+GG++OOO+++++G>++G+>+GG++>+++++G+G+G+>CCCCCCCCCC++G***  69.2s
+ada          ordinary>G+++GG+R++++GOOO+RGR++++RG++++>++G+G+G+++GRR+R+RG+GG+G+>R>++++++R+R++++++GGGCCCCCCCCCC++G**  91.55s
+ada          fast    GG++++G||G+~OOOG+R++++GG++G==+=+GG+++G+R++GG+G++G++++++G+GCCCCCCCCCCG+=**  72.033s

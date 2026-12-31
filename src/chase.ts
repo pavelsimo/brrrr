@@ -86,7 +86,7 @@ export class Chase {
     p.x = Math.max(x - edge, Math.min(x + edge, p.x + v.x / HZ))
     // A nearby well bends an unprotected trajectory, but can never
     // overpower steering or reach the centre of the adjacent lane.
-    if (pursuer === 'Nullkraken' && !g.armored && !g.clone) {
+    if (pursuer === 'Nullkraken' && !g.armored) {
       for (const q of shots) {
         const d = q.z - p.z
         if (d > gravity.impact || d < -gravity.radius || g.encounters.hazards.tripped.has(q)) continue
@@ -98,7 +98,7 @@ export class Chase {
     const previous = p.z
     p.z += v.z / HZ
     g.land(p.z < runway.z - runway.d! / 2 ? start : runway)
-    g.encounters.hazards.touch(g, p.y)
+    g.encounters.hazards.touch(g)
     const { descent, impact, radius, launch, land } = attacks[pursuer]
     for (const q of shots) {
       const distance = q.z - p.z

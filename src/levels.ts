@@ -1,4 +1,4 @@
-import type { Pickup } from './pickups.ts'
+import type { CityMachines } from './city-machines.ts'
 import { generations } from './generations.ts'
 import type { Pulse } from './pulse.ts'
 import { extend } from './kernel.ts'
@@ -60,7 +60,6 @@ export type EnemySpec = Point & {
   platform?: string
   hopOffset?: number
 }
-export type Power = Point & { kind: Pickup }
 // Aim at a surface ID or a generated point. Offsets are in course units.
 export type Waypoint = { at: string | Point; side?: number; height?: number; back?: number }
 export type Course = {
@@ -75,14 +74,12 @@ export type Course = {
   terrain: Surface[]
   rings: Point[]
   gates: typeof gates
-  lifts: (tick: number, craneAt?: number) => Surface[]
+  lifts: (tick: number, craneAt?: number, machines?: CityMachines) => Surface[]
   pads: string[]
   pulses?: Record<string, Pulse>
   checkpoints: string[]
   finish: number
   enemies: EnemySpec[]
-  powers: Power[]
-  locks: Point[]
   heat: Point[]
   beams?: Beam[]
   blockers?: Blocker[]
@@ -104,7 +101,6 @@ const collector = (x: number, z: number, y: number, range = 1): EnemySpec => ({
   y,
   range,
 })
-const power = (kind: Power['kind'], x: number, z: number, y: number): Power => ({ kind, x, y: y + 1, z })
 const block = (id: string, x: number, z: number, y: number, w = 10, d = 9) => rect(id, x, z, y, w, d)
 const gate = (x: number, z: number, y: number, width = 3.6) => ({ x, z, y, width })
 const pin = (id: string, x: number, z: number, y: number, r = 3.4) => disc(id, x, z, y, r)
@@ -153,15 +149,18 @@ const layouts: Record<Level, Course> = {
       ['ridge', 'valley', 10],
       ['launch', 'dispatch', 10.5],
     ],
-    lifts: () => [],
+    lifts: (tick) => [
+      {
+        ...rect('signB', 13 + 2.35 * Math.sin((tick / HZ) * 1.62), 113, 10.4, 6.6, 10),
+        travel: { center: 13, range: 2.35 },
+      },
+    ],
     pads: [],
     checkpoints: ['roof', 'west', 'ridge', 'valley', 'launch'],
     finish: 206,
     gates: [gate(0, 137, 2, 4)],
     rings: [lane(-7.8, 26.8, 6.1), lane(-9.6, 30, 5.6), lane(-6, 65, 19)],
-    enemies: [dropout(-6, 73, 19, 3), collector(6, 73, 19, 2), dropout(0, 161, 3, 4)],
-    powers: [power('mega', -6, 69, 19), power('clone', 6, 67, 19), power('salvo', 0, 141, 2)],
-    locks: [{ x: 0, z: 82, y: 19 }],
+    enemies: [collector(8.7, 73, 19, 0.6)],
     blockers: [{ x: 0, z: 92, y: 19, range: 6 }],
     heat: [],
   },
@@ -194,23 +193,12 @@ const layouts: Record<Level, Course> = {
     checkpoints: ['04', 'sync', 'bank', 'merge'],
     enemies: [
       dropout(-11, 79, 15.6, 2.4),
-      collector(5, 114, 17.4, 0.8),
+      collector(6.7, 114, 17.4, 0.5),
       dropout(-7.38, 139, 19.5, 0.9),
       dropout(-2.38, 120, 18.5, 1),
     ],
-    locks: [
-      { x: -14.38, z: 65.5, y: 15 },
-      { x: -3.38, z: 136, y: 19.5 },
-      { x: 2.8, z: 79.5, y: 15.6 },
-    ],
     heat: [],
     blockers: [{ x: -3.38, z: 152.8, y: 19.5, range: 3.8 }],
-    powers: [
-      power('clone', -11.4, 60.25, 14.3),
-      power('cache', 2.8, 60.5, 14.31),
-      power('clone', 8, 69, 14.8),
-      power('mega', 1.05, 109, 17.4),
-    ],
   },
   volta: {
     name: 'Volta',
@@ -228,12 +216,12 @@ const layouts: Record<Level, Course> = {
     color: 0x55faaf,
     tips: [
       'Hold forward as the copper coils launch you to reach the next platform.',
-      'After the tunnel, take the pins or run left through the gardens. Grab the pink giant to break the lock.',
+      'After the tunnel, take the pins or run left through the gardens.',
     ],
     terrain: [
       start(),
       block('bus', 0, 22, 1, 12, 12),
-      block('fuse', 0, 37, 1, 10, 12),
+      block('fuse', 0, 35.5, 1, 10, 15),
       pin('coilA', 0, 46, 1),
       block('bank', 0, 58, 6, 14, 11),
       pin('pin1', 1, 69, 7),
@@ -267,11 +255,9 @@ const layouts: Record<Level, Course> = {
       lane(-8, 87, 6.75),
       lane(0, 101, 9),
     ],
-    enemies: [dropout(0, 27, 1, 3.8), collector(0, 54.75, 6, 3), collector(0, 124, 14, 2)],
-    locks: [{ x: -9.5, z: 85.3, y: 6.75 }],
+    enemies: [dropout(3.6, 27, 1, 1.25), collector(0, 54.75, 6, 3), collector(0, 124, 14, 2)],
     blockers: [{ x: -8.8, z: 71, y: 6.25, range: 0.55 }],
     heat: [{ x: -6, z: 92, y: 7 }],
-    powers: [power('clone', 0, 19, 1), power('mega', -12, 74, 6.5), power('salvo', 0, 116, 14)],
   },
   ampere: {
     name: 'Ampere',
@@ -349,21 +335,12 @@ const layouts: Record<Level, Course> = {
       lane(-7, 63, 1.6),
     ],
     enemies: [dropout(0, 30, 2, 4), dropout(10, 64, 4, 1.5), collector(-4, 141, 8, 3)],
-    locks: [{ x: 8, z: 89, y: 5 }],
     blockers: [
       { x: -3, z: 88.5, y: 4, range: 2 },
       { x: -9.6, z: 37, y: 1.2, range: 0 },
       { x: -14, z: 54, y: 1.4, range: 0.8 },
     ],
     heat: [],
-    powers: [
-      power('mega', 13, 70, 5),
-      power('cache', -10, 26, 1.2),
-      power('cache', -13, 43, 1.4),
-      power('cache', -8, 59, 1.6),
-      power('salvo', 8, 54, 4),
-      power('clone', -5, 132, 8),
-    ],
   },
   blackwell: {
     name: 'Blackwell',
@@ -381,7 +358,7 @@ const layouts: Record<Level, Course> = {
     title: 'Gravity well',
     color: 0xe798ff,
     tips: [
-      'Take the moving platforms or run around the towers. The pink giant opens the left stairway.',
+      'Take the moving platforms or run around the towers. Dodge the sliding block on the left stairway.',
       'Ride the last two coils to the summit. Finish through two different docks on Blackwell to unlock 09.',
     ],
     terrain: [
@@ -447,14 +424,9 @@ const layouts: Record<Level, Course> = {
       collector(-2.5, 86, 14.5, 1.5),
       dropout(-9, 116, 16.25),
     ],
-    locks: [
-      { x: -10, z: 94, y: 14.75 },
-      { x: -11, z: 111, y: 16 },
-    ],
     beams: [{ x: 0, z: 164, y: 28.5, width: 11, phase: 45 }],
     blockers: [{ x: -13, z: 100, y: 15.25, range: 3 }],
     heat: [{ x: 0, z: 33, y: 5 }],
-    powers: [power('salvo', 0, 24, 5), power('mega', -7.5, 89.5, 14.75), power('clone', 0, 152, 23.5)],
   },
 }
 
@@ -463,39 +435,40 @@ const arc = (u: number) => Math.sin(Math.PI * u) ** 2
 
 const approaches: Record<Level, Course> = {
   ...layouts,
-  // Cross the summit of the coil on the way from left to right.
+  // Hold a single bank to ride the outside of the coil, then let go.
   volta: withTunnel(
     layouts.volta,
     'bank',
     30,
     [
       ['left', '↖'],
-      ['up', '↗'],
-      ['right', '↘'],
-      ['down', '↙'],
+      ['left', '↖'],
+      ['left', '↖'],
+      ['center', '↖'],
     ],
     (u) => ({
       x: 9 * arc(u) * Math.sin(2 * Math.PI * u),
       y: 16 * arc(u),
     }),
+    'helix',
   ),
-  // Two dives below the freight deck with a high pass between them.
+  // Flatten the bottom of the dive so the three low doors line up.
   maxwell: withTunnel(
     layouts.maxwell,
     'sync',
     27,
     [
-      ['right', '↘'],
-      ['down', '↗'],
-      ['left', '↙'],
-      ['up', '↘'],
-      ['right', '↗'],
+      ['down', '↘'],
+      ['down', '↘'],
+      ['down', '↘'],
+      ['up', '↖'],
+      ['up', '↖'],
     ],
-    (u) => ({
-      x: 8 * arc(u),
-      y: 9 * arc(u) - 11 * arc(2 * u),
-    }),
-    'socket',
+    (u) => {
+      const depth = arc(Math.min(0.5, 2.5 * u, 1.65 * (1 - u)))
+      return { x: 5 * depth, y: -11 * depth }
+    },
+    'freight',
   ),
   // Route across the fabric after the stairways converge. Each switch has
   // a wide cardinal port and a faster diagonal port across the center.
@@ -514,25 +487,26 @@ const approaches: Record<Level, Course> = {
       x: 12 * arc(u) * Math.sin(2 * Math.PI * u),
       y: -14 * arc(u) * Math.cos(2 * Math.PI * u),
     }),
-    'switch',
+    'orbit',
   ),
-  // Wind around the axis, opening out into a full corkscrew in the middle.
+  // Keep the moving aperture in sight for the full second between dials.
   turing: withTunnel(
     layouts.turing,
     'bank2',
     24,
     [
       ['down', '↗'],
-      ['up', '↙'],
-      ['right', '↖'],
-      ['left', '↗'],
+      ['center', '↙'],
+      ['center', '↖'],
+      ['up', '↗'],
       ['↘', '↖'],
       ['↖', '↙'],
     ],
     (u) => ({
-      x: -8 * arc(u) * Math.sin(3 * Math.PI * u),
-      y: -12 * arc(u) * Math.cos(3 * Math.PI * u),
+      x: -5 * arc(u) * Math.sin(3 * Math.PI * u),
+      y: -5.5 * arc(u) * Math.cos(3 * Math.PI * u),
     }),
+    'iris',
   ),
 }
 

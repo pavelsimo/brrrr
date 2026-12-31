@@ -29,39 +29,16 @@ export function flightPaths(g: Game) {
     case 'hopper':
       add('sync', 'merge', 0, -2.5, -1.5, 'LrL')
       break
-    case 'volta':
-      add('join0', 'join2', 0, 4, -1, 'RlrLR')
-      break
-    case 'ampere':
-      add('sync', 'bus', -1, 3, -1.5, 'lRr')
-      break
-    case 'blackwell':
-      add('bus', 'merge', 3.2, 3, -4, 'RlL')
-      break
-    case 'kepler':
-      add('join1', 'join2', 1, 4, -1, 'lRr')
-      break
     case 'maxwell':
-      add('bank', 'sync', -2, 2, -3, 'RlR')
       add('join0', 'join3', 0, 4, -1, 'rLLrRlR')
       break
     case 'pascal':
       add('west', 'ledge5', 0.8, -1.5, 0, 'LrLlR')
-      add('ledge5', 'ledge8', -2.8, 1.5, 0, 'rLl')
       break
     case 'turing':
       add('bank1', 'bank2', 1, 1, -4, 'RlRl')
-      add('join0', 'join3', -2.25, 4, -1, 'lRrlLrlR')
-      break
-    case 'tesla':
-      add('bus', 'dispatch', 4.5, 0, -3, 'rLlRrL')
-      add('join0', 'join1', -3, 3, -1, 'LrR')
-      break
-    case 'fermi':
-      add('join0', 'join1', 3, 3, -1, 'rLR')
       break
     case 'ada':
-      add('prism', 'dispatch', -2.9, 4.25, -3, 'lRrlLR')
       add('join0', 'join1', -3, 3, -1, 'RlL')
       break
     case 'rubin':
@@ -257,21 +234,12 @@ export class Glide {
         g.shared = Math.max(4, g.shared)
       }
     }
-    // A clean dive sends a pulse ahead of the pilot. Clear real locks and
-    // patrols on the landing strip before the wings retract.
-    if (this.approach > 0.81) {
-      for (const q of g.encounters.hazards.locks) {
-        if (q.broken || Math.abs(q.z - path.end) > 7 || Math.abs(q.x - path.to.x) > 4) continue
-        q.broken = true
-        q.impact = { tick: g.tick, x: next.x - q.x }
-        g.encounters.smashed += 2
-        g.emit('unlock')
+    // A clean dive or a perfect flight clears patrols on the landing strip.
+    if (this.approach > 0.81 && (this.impact >= 0 || this.hits === this.gates.length)) {
+      for (const bot of g.encounters.bots) {
+        if (bot.dead || Math.abs(bot.p.z - path.end) > 5 || Math.abs(bot.p.x - path.to.x) > 5) continue
+        g.encounters.smash(g, bot)
       }
-      if (this.impact >= 0 || this.hits === this.gates.length)
-        for (const bot of g.encounters.bots) {
-          if (bot.dead || Math.abs(bot.p.z - path.end) > 5 || Math.abs(bot.p.x - path.to.x) > 5) continue
-          g.encounters.smash(g, bot)
-        }
     }
     const gate = this.gates[this.next]
     if (gate && next.z >= gate.z) {
@@ -283,7 +251,7 @@ export class Glide {
         if (!gate.fold && this.next < this.gates.length - 1 && age < 1 && !path.stunts.has(this.next)) {
           path.stunts.add(this.next)
           this.stuntTick = g.tick
-          g.emit('crystal', 2)
+          g.emit('credits', 10)
           g.emit('stunt', path.stunts.size)
         }
         this.hits++
@@ -295,7 +263,7 @@ export class Glide {
         }
       } else {
         this.speed = 9
-        if (!g.clone && !g.armored) g.emit('loss', g.lose(3, false))
+        if (!g.armored) g.emit('loss', g.lose(3, false))
         g.emit('glideMiss', Number(Math.abs(next.x - gate.x) < 1.86))
       }
       this.next++

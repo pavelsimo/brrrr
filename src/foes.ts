@@ -315,8 +315,7 @@ export class Foes {
   private hurt(g: Game, amount: number, type: 'hit' | 'crash' = 'hit') {
     if (g.tick - this.lastHurt < 66) return false
     this.lastHurt = g.tick
-    if (g.armored || g.clone) {
-      g.encounters.hazards.shieldHit = g.tick
+    if (g.armored) {
       g.emit('shield')
       return true
     }
@@ -567,7 +566,7 @@ export class Foes {
       // brake to sweep, or catch the leader with Gather.
       const diving = f.flight?.slot === 0 && g.currentSpeed > 8 && Math.abs(dx) < 1.15
       const swept = !diving && g.tight < 0.4 && g.lanes >= 8 && Math.abs(dx) < 4.2 && dz > -1.15 && dz < 2.7
-      if (swept || ((g.armored || g.clone) && d < 2)) this.kill(g, f)
+      if (swept || (g.armored && d < 2)) this.kill(g, f)
       else if (f.state === 'charge' && d < 1.15) {
         if (this.tapped(g)) {
           g.boss.turned()
@@ -613,8 +612,7 @@ export class Foes {
           const next = { x: f.p.x + side * 1.5, y: f.p.y, z: f.p.z + (g.boss.active ? 0.6 : 3.8) }
           if (g.boss.active || this.supported(g, next)) this.add({ ...f.spec, ...next, size: 0.62 })
         }
-    } else if (g.clone) this.kill(g, f)
-    else if (f.kind === 'interrupt' && f.state === 'stun') {
+    } else if (f.kind === 'interrupt' && f.state === 'stun') {
       if (f.size <= giant) this.kill(g, f)
     } else {
       // Everything solid pushes back. The shield keeps standing.
@@ -645,7 +643,7 @@ export class Foes {
         p.y = top + 0.12
         g.launch(9.4)
         this.kill(g, f, true, 'stomp')
-      } else if (g.armored || g.clone) this.kill(g, f)
+      } else if (g.armored) this.kill(g, f)
       else {
         this.hurt(g, 4)
         this.kill(g, f, false, 'crash')

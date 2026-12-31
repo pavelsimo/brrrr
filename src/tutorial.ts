@@ -22,13 +22,11 @@ export class Tutorial {
   private pendingStomp = false
 
   prepare(g: Game) {
-    // Keep the practice lane clear. Replace the arrays on this run only,
-    // since items initially points at the shared Hopper course definition.
+    // Keep the practice lane clear. Leave the shared Hopper layout intact.
     this.game = g
     g.breakers.targets = []
-    g.encounters.items = []
+    g.encounters.strips = {}
     g.encounters.bots = []
-    for (const lock of g.encounters.hazards.locks) lock.broken = true
   }
 
   // Use the nearest live pad for both the movement cue and the world marker.

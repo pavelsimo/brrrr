@@ -10,17 +10,17 @@ On the practice decks, tap **Gather**, then **Jump**. One tap gives you a run-up
 
 When Deadlock dives, jump straight up to stomp the cyan eye. If you miss, follow the gold marker to a spring. It bounces you onto the eye. One hit opens the way to the finish line.
 
-Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You can replay the tutorial at any time. It leaves crystals, medals, records, ghosts and teammate routes untouched. Choose **Race on Tesla** at the finish to start Adventure.
+Press **R** or **Y** to start over, or **L** or **Back** to choose a course. You can replay the tutorial at any time. It leaves credits, medals, records, ghosts and teammate routes untouched. Choose **Race on Tesla** at the finish to start Adventure.
 
 ## Start a run
 
 A new Adventure opens with [Blackout](../public/blackout.mp4). Tap **Skip**, press **Space**, **Enter** or **Escape**, or use controller **A**, **B** or **Start** to go straight to the map. The game skips the film on return visits, offline and with reduced motion enabled. Choose **More → Intro** on the title screen to replay it online.
 
-**Adventure** opens the GPU cluster map. Mirage has trapped millions of threads across twelve cities. Each rescue run takes one warp of up to 32 threads. Mirage’s beam lifts the threads into cages, leaving their cities empty for his copies. Help 08 track the signal to Ada Lovelace and shatter his prisms. Press **Enter** or the controller’s **A** to open the map and again to start the highlighted course. You begin on Tesla. Finish each course to unlock the next GPU, then choose **Next GPU** to watch the threads ride the InfiniBand link. Use the arrows or D-pad to move between neighboring cities in any of the four directions. On touch, swipe the map to move between cities. Open **Routes** to jump to any city, enter **Free flight** or switch to **Free play**. The route winds across three rows. Pink locks mark closed cities on the signs and in the overview. Select one to see which course will open it. The map remembers your progress in this browser.
+**Adventure** opens the GPU cluster map. Mirage has trapped millions of threads across twelve cities. Each rescue run takes one warp of up to 32 threads. Mirage’s beam lifts the threads into cages, leaving their cities empty for his copies. Help 08 track the signal to Ada Lovelace and shatter his prisms. Press **Enter** or the controller’s **A** to open the map and again to start the highlighted course. You begin on Tesla. Finish each course to unlock the next GPU, then choose **Next GPU** to watch the threads ride NVLink. Use the arrows or D-pad to move between neighboring cities in any of the four directions. On touch, swipe the map to move between cities. Open **Routes** to jump to any city, enter **Free flight** or switch to **Free play**. The route winds across three rows. Pink locks mark closed cities on the signs and in the overview. Select one to see which course will open it. The map remembers your progress in this browser.
 
 **Free flight** lets you explore above the cables. Use **WASD** or the left stick to fly, **Q/E** or the right stick to descend or climb, and **Shift** or the right trigger to boost. On touch, choose **Routes → Free flight**, drag to steer and release to hover. Follow the arrow and distance to the nearest stop. Within five metres, press **Enter**, controller **A** or the action button to visit a shop or launch an unlocked GPU. Each world has a shop just to the right of its first city. **Routes → City view** returns to the GPU selector.
 
-**Free Play** opens all twelve courses immediately. Press **F** on the title screen or **Y** on a controller, then swipe across the cards or use the arrows or D-pad. Both modes share medals, records, crystals and teammates. Adventure counts consecutive clears starting at Tesla, including courses finished in Free Play.
+**Free Play** opens all twelve courses immediately. Press **F** on the title screen or **Y** on a controller, then swipe across the cards or use the arrows or D-pad. Both modes share medals, records, credits and teammates. Adventure counts consecutive clears starting at Tesla, including courses finished in Free Play.
 
 Press **L** or the controller’s **Back** to open your current mode’s map or course picker. You can switch modes there. Close the menu to keep racing or start a course to replace the run.
 
@@ -49,24 +49,23 @@ Select **Race HUD** in Settings to cycle through three layouts. **Clean** starts
 
 Open the game online first and give the browser time to save its files. Once the offline cache is ready, you can reopen the game at the same address. Music and the 3D map may be unavailable until you have used them online. Clearing site data also deletes local progress.
 
-## Crystal shop
+## Warp shop
 
-Pick up the crystals inside the gold rings. Azure gives **2**, jade **5**, violet **10** and gold **20**. Keep collecting after all 32 threads wake up. On Kepler, gather to break crystal clusters for more.
+Every gold ring earns **6 credits** once per run. Its four segments split apart as your teammates wake up. At 32 threads, the warp lights up and the motors rev together. Further rings help maintain your speed and keep paying credits.
 
-Choose **More → Shop** on the title screen, press **S** or use **X** on a controller. During a run, choose **Pause → Settings → Shop**. With the Original HUD, you can also tap your crystal balance. The race waits while you shop.
+Choose **More → Shop** on the title screen, press **S** or use **X** on a controller. During a run, choose **Pause → Settings → Shop**. With the Original HUD, you can also tap your credit balance. The race waits while you shop.
 
-- **Crystal magnet** adds one meter of pickup range per level. You still need to reach a ring to wake threads.
-- **Crystal boost** adds one crystal to every pickup per level.
-- Pick **You** or **Friends** to preview a look. Try **Wings** for free. Buying a look once unlocks it for both groups. Friends share one look across the pack, 08 and 09.
-- The last two rows contain ten more outfits, from **Sprout** at 1,500 crystals to **Zenith** at 35,000. You can save for any outfit directly. Outfits change your appearance only.
+- In **Outfits**, pick **You** or **Friends**, then choose a look. Drag the robot or use the rotation buttons to see it from every side. **Classic** and **Wings** are free. Buying an outfit unlocks it for both groups. Friends share one look across the pack, 08 and 09.
+- In **Trails**, preview exhaust colors for 07. The free **Adaptive** trail changes color as you race. You can pair any trail with any outfit. Turn off **Low graphics** to see trails on the track.
+- In **Upgrades**, **Credit magnet** adds one meter of range for banking credits per level. You still need to reach a ring to wake threads. **Credit boost** adds one credit to every reward per level.
 
-Your balance, upgrades and outfits stay in this browser, even when you restart a course.
+Previewing items is free. **Buy & equip** spends the credits shown and puts the item on immediately. Outfits and trails are cosmetic. Your balance, upgrades, outfits and trails stay in this browser, even when you restart a course.
 
 ## Your companion 08
 
 Look for a speech bubble over the blue robot at the starting line. Once you move, 08’s portrait appears beside each message. Keep running. The messages appear and clear on their own.
 
-08 points out shortcuts and suggests how to beat approaching enemies. At a Sync Barrier, watch for a counter to the nearest opponent. In the dome, 08 explains the opening move and offers more help after missed attacks. Turn off **08 dialogue** in Settings for a quieter run. **Hints** controls the movement prompts separately.
+08 points out shortcuts and suggests how to beat approaching enemies. In the dome, 08 explains the opening move and offers more help after missed attacks. Turn off **08 dialogue** in Settings for a quieter run. **Hints** controls the movement prompts separately.
 
 ## Your first run on Tesla
 
@@ -86,19 +85,19 @@ With **Hints** on, the controls change as you approach these turns. The opening 
 
 ## Take the high route
 
-Look for blue wing pads on all twelve courses. Fly the longer routes on Tesla, Volta, Maxwell, Pascal, Turing and Ada Lovelace. On Tesla, take the first burst from either dock and steer right when you land. On Pascal, launch from the left dock to fly over six pistons, then take the next pad for another flight.
+Blue wing pads appear in Hopper, Rubin, Maxwell, Pascal, Turing and Ada Lovelace. On Pascal the left dock offers a flight over the early pistons. Maxwell’s long glide bypasses the lower loading yard.
 
 Press **Jump** on the pad while gathered. Steer left or right to line up each gate as the flight path bends.
 
-- **Gold** needs spread wings. Spread before you pass through. If you see rotating marks, tap **Jump** just before the gate to roll through it for a violet crystal. Each stunt pays once per run.
+- **Gold** needs spread wings. Spread before you pass through. If you see rotating marks, tap **Jump** just before the gate to roll through it for 10 credits. Each stunt pays once per run.
 - **Mint** needs folded wings. **Gather** to dive and fire automatically at incoming drones. Stay gathered for both shots when a pair closes in. Each drone you shoot adds to your chain. A collision costs one thread. You can also bank away or roll to dodge.
 - **Two linked drones** guard the landing. Press **Jump** after the last gate to barrel roll through their red beam.
 
-Each new gate you hit boosts your speed and wakes up to four threads. Missing a gate slows you down and can cost three threads. The flight opens locks at the landing. Hit every gate or roll through the drones to fill shared memory and clear the patrols too.
+Each new gate you hit boosts your speed and wakes up to four threads. Missing a gate slows you down and can cost three threads. Hit every gate or roll through the drones to fill shared memory and clear the landing patrols.
 
 ## Formation jumps
 
-On Tesla, Fermi and Ada Lovelace, a dotted arc shows where **Jump** will take you. The marked deck works across its full width. On Ada’s second prism, step clear of the blue wings before a gathered jump to the left. On a single-color deck, switch to the other formation for a normal jump.
+On Tesla, Fermi and Ada Lovelace, a dotted arc shows where **Jump** will take you. The marked deck works across its full width. On a single-color deck, switch to the other formation for a normal jump.
 
 The routes borrow three ideas from [Modal’s GPU Glossary](https://modal.com/gpu-glossary). The game takes a few liberties with the hardware.
 
@@ -106,9 +105,9 @@ The routes borrow three ideas from [Modal’s GPU Glossary](https://modal.com/gp
 - **Fermi** turns [bank conflicts](https://modal.com/gpu-glossary/perf/bank-conflict) into a musical choice. Different banks can work in parallel. Jump across the first group of moving keys. Each key has three lights on either side. Gold marks the current key and mint marks those you’ve played. Later, spread on gold to play the group together or stay gathered and land on each key separately. Play all three keys in a group to wake up to eight threads, once per group.
 - **Ada Lovelace** takes its branching paths from [warp divergence](https://modal.com/gpu-glossary/perf/warp-divergence). Your entire pack follows one branch. Gather for mint on the left or spread for gold on the right. Toggle formation once during the first half of the jump to bend the arc toward the opposite landing. After the twin chutes, jump the red tethers at the ends of the high decks or take the lower route for protection. In the last timed room, tap Gather to send the center turret’s shot back.
 
-## Gold shields
+## Shared Memory
 
-Run through the floating shield with a mint **+**. It protects up to four threads on later narrow landings and adds to your chain. Each shield disappears when collected and stays collected after a fall. It’s optional. You can cross the rest of the deck normally.
+Gather as you arrive at an SM dock or pass through an amber lane. This stores four saves for narrow landings. Each thread that would slip off the edge uses one save. Dodge bots, stomp them or use Warp Pop to knock them out.
 
 ## Practice on the way to the dome
 
@@ -130,7 +129,7 @@ You’re **Thread 07**. Each robot in your warp is a thread. Its numbered place 
 
 A bad landing costs six threads at most. Lost threads tumble onto the deck ahead inside a gold ring. Run through it within six seconds to win them all back. Falling costs two threads, and they wait just past the checkpoint. Glider gates, Warp Split and Overclock boost strips also revive lost threads.
 
-Run onto the side coils from the hub. The marker predicts where the bounce will land. On the paired coils in Volta and Pascal, a midair Warp Boost adds speed after the second coil launches you.
+Run onto the side coils from the hub. The marker predicts where the bounce will land. On the paired coils in Volta and Pascal, a green lightning bolt marks the second coil. Land anywhere on that coil for a Warp Boost at launch.
 
 With hints on, a mint target shows where you’ll land if you keep steering the same way. An amber target means some threads would miss. Look for their amber squares on the grid. Tap **Gather** to pull them in. A red X marks the nearest edge when 07 would miss. Gather keeps your speed and jump distance unchanged. To brake on touch, drag the stick lightly near the center. If you fall, you return to a checkpoint and the clock keeps running.
 
@@ -161,7 +160,9 @@ Lean in the direction of the gold arrows as you pass them to boost. You can also
 
 ## Choose a branch
 
-- The **Uniform Branch** (mint) is narrow. Gather before you step on. Tesla rewards the narrow line with a gold shield for your next landing.
+Tesla, Hopper, Volta, Rubin, Fermi and Pascal offer this choice.
+
+- The **Uniform Branch** (mint) is narrow. Gather before you step on.
 - The **Divergent Branch** (purple) leads to **Overclock**. The halfpipe carries you over the next section.
 
 ### Overclock
@@ -175,7 +176,7 @@ Follow the gold arrows. Tap **Jump** on a wall to cut across a bend and aim for 
 
 On Hopper, carve from one bank to the other. Kepler and Turing add rolling hills. On Rubin and Blackwell, ride the same bank around the bend to avoid the Dropout. On Ampere, Maxwell and Ada, weave between two Dropouts as you change banks.
 
-Each strip gives you a boost. The first time you hit a strip you also earn crystals and wake or revive up to two threads. Hit all four in one run to refill **Shared Memory**. The ramp launches you automatically. Steer in the air to line up with the checkpoint ring.
+Each strip gives you a boost. The first time you hit a strip you also earn credits and wake or revive up to two threads. Hit all four in one run to refill **Shared Memory**. The ramp launches you automatically. Steer in the air to line up with the checkpoint ring.
 
 On **Hopper**, you can switch to mint just after the first strip. Press **Right + Gather** while the hoops are lit.
 
@@ -183,13 +184,13 @@ On **Hopper**, you can switch to mint just after the first strip. Press **Right 
 
 On **Hopper**, look for the gold and mint arrows on the right as you land at the checkpoint, 9.5 m before Overclock. With at least two threads, tap **Gather** on the deck and press **Jump** on the twin arrows. The pad works once per run.
 
-07 leads the gold pack on the left. The mint pack flies on the right. Steer both together. Toggle Gather to move the packs together or apart.
+07 leads the gold pack on the left. The mint pack flies on the right. Steer both together. Watch the next cue and switch as soon as the packs pass through a pair.
 
-1. Steer **left** and spread for the gold rings.
-2. Steer **right** and gather for mint.
-3. **Center** the stick or release left and right. Spread for gold.
+1. Steer **left** and spread for the gold rings on the climb.
+2. Steer **right** and gather for mint at the crest.
+3. **Center** the stick or release left and right. Spread for gold on the dive.
 
-Each pair boosts your speed, adds to your chain and wakes or revives up to four threads. A miss slows you down and breaks the chain. Hit all three to fill shared memory. The two packs reunite automatically at the next checkpoint. You can teach 08 this route.
+Each pair adds speed, extends your chain and wakes or revives up to four threads. A miss breaks the chain and resets your speed. You can build it back up at the next pair. Hit all three for a double boost on the dive and full Shared Memory. The packs reunite automatically at the next checkpoint. You can teach 08 this route.
 
 ## Routes worth trying
 
@@ -197,15 +198,15 @@ Each pair boosts your speed, adds to your chain and wakes or revives up to four 
 
 After the third ice chute, look left for a copper ramp with gold arrows. Both paths lead to the same bank before the fifth descent.
 
-- **Ride the wall.** Hold Brake while steering up the right bank. Start turning back left before the crest so you pass above the second patrol and come down in the trough. Release Brake and jump from the gold stripes.
-- **Take the spillway.** Gather as you land, steer left onto the ramp and jump to the first round floe. Angle slightly left to land on the second. Jump toward the Warp Shield on the narrow shelf, then steer right to rejoin the pack.
+- **Ride the wall.** Hold Brake while steering up the right bank. Start turning back left before the crest so you pass above the Collector and come down in the trough. Release Brake and run onto the next bank.
+- **Take the spillway.** Gather as you land, steer left onto the ramp and jump to the first round floe. Angle slightly left to land on the second. Jump toward the speed boost on the narrow shelf, then steer right to rejoin the pack.
 
 ### Other crossings
 
 | Course | Try this on your next run |
 | --- | --- |
-| Tesla | Gather for the narrow copper bridge, or jump right onto the two outer contacts beside the fan. |
-| Hopper | Run the right bend after 04. Later, take Thread Block through the convoy or weave past three blockers on the left. |
+| Tesla | Gather for the narrow copper bridge, or jump right onto the two outer contacts outside the bend. |
+| Hopper | Run the right bend after 04. Later, jump from the train to the station clock and catch the front car. |
 | Volta | After NVLink, jump right across three copper windings. Turn back left on the highest one. |
 | Ampere | Chain three speed boosts down the low road. Watch the second and third carriers cross in opposite directions. |
 | Rubin | Jump right from the ridge to leave the rail. Cross three descending roofs and steer left to rejoin the track. |
@@ -225,35 +226,33 @@ After the third ice chute, look left for a copper ramp with gold arrows. Both pa
 | **Predicate decks** | Mint decks hold a gathered warp. Pink decks hold a spread one. | Match the color before you land. |
 | **Pipelines** | Conveyors push you along, back or sideways. | Ride the fast lanes and steer against the drift. |
 
-## Updraft fans
+## Race the express
 
-Every course has two cyan fans marked **SPREAD ↑**. Look along the sides of wide platforms. Cross the rotor while spread to rise straight up through three rings. You can let go of the controls as the rooftop slides shut under the crew. Steer toward either bonus ring, then jump or run off the far edge to glide back to the course.
-
-To stay low, steer around the fan or **Gather** while crossing it. On Kepler, the first fan fills the left dock after the first slide. The right dock stays low in either formation. Both docks still register your SM for a race.
+On Hopper the train starts when you step onto the rear car. As it ducks left, jump right onto the huge clock face. Cross toward the far edge and jump left onto the front car. Landing there after the clock wakes four threads and gives a burst of speed. If you drop through, follow the arrows on the local line below. Both lines reach the same station.
 
 ## Double bounce
 
-On Ampere, run onto the gold coil on the left. Steer right in the air to catch the second coil. Both coils supply forward speed. On the second bounce, bank left through four more crystals or aim right for the Warp Shield. Gather before landing near the edge.
+On Ampere, run onto the gold coil on the left. Steer right in the air to catch the second coil. Both coils supply forward speed. On the second bounce, bank left through four more rings or take the direct line. Gather before landing near the edge.
 
 ## Maglev crossing
 
-On Rubin, board the orange train on the right. Follow the crystals and jump diagonally left from the roof arrows. The mint train carries a Warp Shield farther out on the left. Come back to its right edge and jump right to the last train. Keep to the left half of that roof to run onto the checkpoint.
+On Rubin, board the orange train on the right. Follow the rings and jump diagonally left from the roof arrows. Cross to the right edge of the mint train and jump right to the last train. Keep to the left half of that roof to run onto the checkpoint.
 
 ## Drum break
 
-On Fermi, jump onto either drum, then cut toward the big green drum in the center. Each hit starts a ripple. Jump again before it reaches the rim, when the drum drops away. Follow the left arc for three extra crystals or take the right drum for a Warp Shield. Jump forward to the gold launch deck.
+On Fermi, jump onto either drum, then cut toward the big green drum in the center. Each hit starts a ripple. Jump again before it reaches the rim, when the drum drops away. Follow the left arc for three extra rings or take the right drum. Jump forward to the gold launch deck.
 
 ## Freight express
 
-On Maxwell, run between the mint stripes to catch the rail. Lean right through the first motor, then left through the second for two boosts. Stay on the rail for all five crystals. Hold forward and left as you land for a Warp Shield.
+On Maxwell, run between the mint stripes to catch the rail. Lean right through the first motor, then left through the second for two boosts. Stay on the rail for all five rings.
 
 ## Sky crane
 
-On Pascal, jump onto the yellow cargo container to start the swing. Hold forward and steer left for a Warp Shield or right for crystals. When the edge lights turn mint, jump straight ahead onto your dock. The middle is open. If you miss the cue, stay aboard for another swing.
+On Pascal, jump onto the yellow cargo container to start the swing. Hold forward and steer right for the extra rings or left for the other dock. When the edge lights turn mint, jump straight ahead onto your dock. The middle is open. If you miss the cue, stay aboard for another swing.
 
 ## Binary stars
 
-On Ada Lovelace, jump along the dotted arc to board a disc orbiting the orange star. When your rim turns mint, tap **Jump** to cross to the violet star. Lean right on the second orbit for a Warp Shield, then release the stick and jump on mint again. If you miss a window, stay aboard for another lap.
+On Ada Lovelace, jump along the dotted arc to board a disc orbiting the orange star. When your rim turns mint, tap **Jump** to cross to the violet star. Release the stick and jump on mint again. If you miss a window, stay aboard for another lap.
 
 ## Outrun the seven pursuers
 
@@ -288,7 +287,7 @@ At the finish, the camera looks back for 1.3 seconds in slow motion. Jump to ret
 | **Bank Conflict** | Winds up a short shield bash. | **Warp Pop** the shield, or stomp twice. |
 | **Cache Misses** | A swarm of small bots. | Spread with at least eight threads. Brake or sidestep when the leader dives straight at you. |
 
-A **Synchronized Barrier** closes the track. Check the banner for the number of enemies left or a countdown. In timed cages you can survive until the timer expires or beat the guards to leave early. In an ambush, defeat every enemy. After 14 seconds, a Warp Pop near the gate reaches every remaining bot in the room.
+Patrols guard a specific lane or landing. You can run past them. Save a Pop for the Bank Conflict at Tesla’s wide bend or steer around its shield.
 
 ## Break the dome
 
@@ -308,11 +307,11 @@ Enter Kernel Panic or Overdrive with at least eight threads and your crew forms 
 
 Watch the prompt after each hit. Some guardians switch challenges between rounds.
 
-On Fermi, Discord sends an Interrupt to guard the first core. A Scoreboard turret and another Interrupt cover the high crystal. Sidestep the charge and jump through the crystal to clear both guards and their shots. Watch for a swarm of Cache Misses at the last core.
+On Fermi, Discord sends an Interrupt to guard the first core. A Scoreboard turret and another Interrupt cover the high Tensor Core. Sidestep the charge and jump for the chip to clear both guards and their shots. Watch for a swarm of Cache Misses at the last core.
 
 - **Wave** — Stomp enemies or use Warp Pop. If a Leak splits, clear both halves. If a charger crashes into you, beat its replacement.
 - **Stampede** — Put a mint core between you and the giant bull. The ring turns gold when the bull is lined up. Hold still until the sidestep cue, then dodge so the bull hits the core.
-- **Power relay** — Run through low crystals over mint rings. Jump through the high ones over gold rings. Missed crystals stay in place. On Volta, Arc Flash summons a Scoreboard, then an Interrupt, then a swarm of Cache Misses. Collect the last crystal to clear all remaining guards and shots.
+- **Power relay** — Look for a floating chip with a glowing grid. Run into a low Tensor Core over a mint ring or jump for a high one over a gold ring. If you miss, the chip stays in place. On Volta, Arc Flash summons a Scoreboard, then an Interrupt, then a swarm of Cache Misses. Collect the last Tensor Core to clear all remaining guards and shots.
 - **Breakpoint** — Approach the core with the amber ring. Once it turns mint, stomp the open core or use Warp Pop nearby. On Kepler, a Scoreboard guards the core between waves. On Ampere, Surge calls in an Interrupt, a Scoreboard and a swarm of Cache Misses in turn. A single Warp Pop can smash nearby guards and the open core. Breaking the last core clears the arena.
 
 | Course | First round | Second round | Third round |
@@ -332,19 +331,19 @@ On Fermi, Discord sends an Interrupt to guard the first core. A Scoreboard turre
 
 ### Signature and Overdrive
 
-Some guardians mark a single red circle during Signature. Step clear, or wait for the circle under you to turn amber and **tap Gather**. A successful parry turns the warning mint and gives you a guard against the next hit. Toggle Gather off before your next parry. If the parry window closes without a hit, dodge during the next quarter second while the guard recharges.
+Some guardians mark a red pad during Signature. Step clear, or **tap Gather** when the pad turns amber. You have half a second, right up to impact. Mint means your guard is ready. A successful parry protects you against the next hit. Toggle Gather off before your next parry. If the window closes without a hit, dodge during the next quarter second while the guard recharges.
 
 | Course | Boss | How to land a hit |
 | --- | --- | --- |
 | Hopper | Deadlock | Jump straight up as Deadlock dives. Follow the amber arrow toward the cyan eye. When the ring turns mint, hold your direction. If you miss, run onto a gold spring for an automatic stomp. Touching the shell or claws costs two threads. On the second pass, jump the sweep or run into it and tap Gather to flip Deadlock. The last dive lands across the deck, so run for the circle and jump the shockwave on the way to the eye. |
 | Volta | Arc Flash | Move into the blue orb’s path. Gather to catch it and spread before it overloads. In Overdrive, dodge or parry the lightning while lining up the final catch. |
-| Ampere | Surge | Grab the pink Thread Block or tap Gather when the hammer target turns amber to forge one. Sprint into each fist. Ram the visor when it drops. In Overdrive, break either fist to expose the visor, then ram it. The surviving fist keeps firing. Grab another Thread Block during the shield if your power expires. |
+| Ampere | Surge | Step on the pink forge or tap Gather when the hammer target turns amber to form a Thread Block. Sprint into each fist. Ram the visor when it drops. In Overdrive, break either fist to expose the visor, then ram it. The surviving fist keeps firing. Grab another Thread Block during the shield if your power expires. |
 | Blackwell | Blackout | Lead the crosshair over a gold tower. Run clear when it locks red and let the blast destroy the tower. |
 | Kepler | Frostbite | Gather and skate through blue crystals. Jump red shards or tap Gather at contact to shatter one for a guard. Skate out of the Icefall circle, jump the impact or tap Gather on amber. The second crystal brings an Interrupt and the third brings a Scoreboard. Each pickup clears the guard and its shots. In Overdrive, the Interrupt returns and Icefall speeds up. |
 | Maxwell | Riptide | Jump the coolant wave just before it reaches you. In the first act you can also tap Gather at a vent as it erupts. When two waves cross, jump both or stand inside the center valve and hold Gather early. Release as the valve turns mint to reverse both waves with a Warp Pop. This also works in Overdrive. |
 | Pascal | Stack Overflow | Run onto the piston and steer toward the high eye. The gold ring turns mint when you’re lined up. Dodge the low sweep on your way to the next piston. |
 | Turing | Race Condition | Track the moth with the floating mint badge through the Warp Shuffle and jump into it once the copies separate. A decoy costs threads. |
-| Rubin | Helix | Steer to bait the hoop, then line up with the marked lane. Jump through the high gold hoops and gather on the ground through the low mint hoop. |
+| Rubin | Helix | Move sideways onto the lit pad. Jump for the gold arrows. For mint, stay on the ground and tap **Gather** as the hoop approaches. The arrows close into a diamond when you’re ready to send it back. |
 | Tesla | Short Circuit | Gather inside each mint socket until it fills. Leaving early resets the charge. |
 | Fermi | Discord | Spread and sprint through three gold keys. In Overdrive, cross the arena to hit two moving keys. Reverse as soon as the next key appears. |
 | Ada Lovelace | Mirage | Jump into gold, gather on the ground at mint, then jump for the last gold prism. |
@@ -354,6 +353,8 @@ Missed Deadlock’s eye after a dive? Watch the arm lift a flywheel. Once the do
 Getting hit costs up to two threads. Grab them from the gold ring before they fade. You can still win with just 07. Press **Jump** during the power-up to skip it. When the dome opens, cross the checkered line.
 
 ### Face Mirage
+
+When the lift reaches Ada’s vault, [The Last Signal](../public/mirage.mp4) plays before the fight. The race clock stops. Tap **Skip**, press **Jump**, **Enter** or **Escape**, or use controller **A**, **B** or **Start** to go straight to the power-up. The game skips the film offline or with reduced motion enabled.
 
 On Ada Lovelace, each hit opens more cells in the vault. Free the 28 captives in this vault across three phases.
 
@@ -367,7 +368,9 @@ Cross the checkered line to join 07, 08 and the rescued threads on the dance flo
 
 Reach a checkpoint, then finish, retry or switch courses to let 08 practice your route. Once 08 can finish on its own, choose **Retry** to race together.
 
-Before moving, click the route in the grid panel to change 08’s dock. Look for the cyan marker. On Hopper, try sending 08 along the mint rail to 02 while you take the pink pads to 06.
+At the starting line, select 08’s cyan row to switch between saved routes. On Hopper, try sending 08 along the mint rail to 02 while you take the pink pads to 06.
+
+Once you move, compare the colored bars to see who’s ahead. The number beside the small grid shows how many threads each runner has. A dock delay or finish time replaces that count.
 
 - **Solo score** combines speed, crew size, chain and Warp Pops. The best TFLOPS score and the fastest ghost are saved separately.
 - **Race results** show who finished first.
@@ -377,32 +380,28 @@ Open **Run details** for each runner’s dock, threads and time. An orange delay
 
 ## NVLink
 
-07 follows the bends at about twice running speed. Fly through the mint arrows to avoid the orange electrical arcs.
+Steer with **WASD**, the arrows or the left stick. Up and down always follow the screen, even when the walls twist. Hold two directions to bank diagonally. Release to return to center. Follow mint until the meter fills. A missed gate costs up to four threads. You land at a checkpoint and regain normal controls after the last gate.
 
-- **Volta** climbs through an open copper cage over one high crest. The whole marked side is safe, so a diagonal can clear a gate.
-- **Maxwell** dives twice through a coolant manifold. Aim for the round port. Release the extra direction after picking up a gold packet.
-- **Turing** twists through a corkscrew lined with white panels and copper pipes. The last two gates need diagonal inputs. Hold down and right together, then up and left together.
+- **Volta** — Hold **left** to ride the rising current through the first three gates. When the coil opens into a flower, let go and fly through its center.
+- **Maxwell** — Hold **down** to dive under the containers. Look through the first door and keep that depth through the next two. Hold **up** for the last pair.
+- **Turing** — The white rim rotates toward the mint marks. Aim down, then release for two gates as the openings pass through center. Steer up, then down and right together, then up and left.
+- **Blackwell** — Choose a port at each of five orbital switches. A single direction takes the wide mint port. The small gold port gives an automatic boost and shifts the next mint port a quarter turn clockwise. Try up and right at the first switch, then right for the wide return. Two gold ports fill shared memory.
 
-W and S steer up and down on screen, even when the tunnel twists. A and D steer left and right. Release to center or hold two directions to move diagonally. When the opening lights up and a check mark appears, you’re lined up. Keep steering until the meter fills, then follow the next direction. A shock costs up to four threads. After the last barrier you land at a checkpoint and regain normal controls.
+For a faster line on Volta, Maxwell or Turing, look for a **gold packet** with four glowing squares. Steer diagonally into it and tap **Jump** (**Boost** on touchscreens). Fly through the mint opening to complete a **peer copy**. Chain copies for stronger boosts. Two copies in one link fill shared memory for the platforms ahead. You can always skip a packet.
 
-For a faster line, follow the diagonal arrow to a gold packet. Tap **Jump** after collecting it (on touchscreens, tap the glowing **Boost** button), then clear the green opening to complete a **peer copy**. String copies together for stronger boosts. Two copies in one course tunnel fill shared memory for the platforms ahead. You can skip the gold and fly straight to the opening.
+On Volta, hold **up and left** through all four packets and release for the flower. On Maxwell, hold **down and right** through the three low doors, then **up and left** through the high pair. Tap Jump after each pickup.
 
-## InfiniBand
+## Track features
 
-On **Blackwell**, the stairs, moving decks and glider all lead to a tunnel with five switches. Choose a port at each switch. Hold a single direction for the wide mint port or steer diagonally through the smaller gold port for an automatic boost. The first gold port is up and right. Watch for the gold check mark and hold your line until the meter fills. Two gold ports fill shared memory.
+A floating diamond marks a ready power-up. Step inside the glowing circle beneath it to collect it. Jumping over the pad leaves it ready.
 
-## Power-ups
+- A **green lightning bolt** gives you a **Warp Boost** for 1.55 seconds. Line up with the straight before you step on the pad.
+- A **pink face** turns you into a giant **Thread Block** for four seconds. On **Ampere**, ram the moving fist on the practice deck. The forge resets if you fall before the hit. Look for the same face in Surge’s arena and on the long straights lined with enemies.
+- **Cyan steps** mark **Tile Bridge**. Tap **Gather** and your crew builds eight tiles across the gap. If you’re already gathered, construction starts on pickup. Take your time. You can wait before building and stop halfway across. A fall puts you back before the ready pad. You can also jump across the two side piers to pick up their rings.
+- **Orange arrows pointing apart** mark **Ring Runners**. Stay on the middle road while up to eight threads fly out, grab rings and return. Each ring wakes threads and pays credits just once. The runners finish their trips as you leave the fork.
+- **Yellow arrows pointing together** mark **Reduction Beam**. Line up with the pack and tap **Gather**. Your crew spins up for a moment, then fires straight ahead. You can steer during the spin. The pad recharges two seconds after the shot. You can also slip down either side or fight the group yourself.
 
-Run through a diamond to activate it. You have **one slot**. The next diamond replaces the current power. Its icon, name and countdown appear together on the right.
-
-| Diamond | Power | Duration | What it does |
-| --- | --- | --- | --- |
-| Green arrows | Warp Boost | 1.55 s | Speeds you up. Aim down the straight before you grab it. |
-| Purple shield | Warp Shield | 4 s | Blocks hits. Gather for narrow landings and watch your heat as usual. Breaking a Mutex spends it. |
-| Pink face | Thread Block | 4 s | Turns the pack into a giant that smashes bots. Rings wake up to eight threads or revive up to two. |
-| Yellow bolt | Kernel Strike | 4 s | Fires automatically at nearby bots and chains to a second target. Hitting a Collector frees its captives. |
-
-Kernel Strike works in either formation. Keep steering and use Gather for the next landing. Bosses still need their own counters.
+Each city has at least two of each crew pad on the way to the boss lift. Watch for the second fork on Pascal, where runners climb to the high lanes, and Blackwell, where they dive below the roadway.
 
 The names borrow from [Modal’s GPU glossary](https://modal.com/gpu-glossary/device-software). A [warp](https://modal.com/gpu-glossary/device-software/warp) moves together, a [thread block](https://modal.com/gpu-glossary/device-software/thread-block) groups threads, and a [kernel](https://modal.com/gpu-glossary/device-software/kernel) is a function that runs on a GPU.
 
@@ -412,19 +411,19 @@ The names borrow from [Modal’s GPU glossary](https://modal.com/gpu-glossary/de
 - Dodge the tall red **X** blocks. Some slide along orange tracks. Others mark the bends on downhill slides.
 - Stomp a red **Dropout** or purple **Garbage Collector** for a bounce. Hit one from the side and it explodes, breaking your chain and knocking up to four threads loose. Ground hits slow you down. Watch for patrols even during assisted jumps. Look for a gold rescue ring.
 - Gather to slip past a Collector’s suction. If it grabs your threads, stomp it to get them back immediately. A side hit spills the stolen threads without taking any more.
-- Stomp either yellow robot in a **Mutex** to break the lock. Jump the red vents to dodge **Thermal Throttle**.
+- Jump the red vents to dodge **Thermal Throttle**.
 
 ## Course routes
 
-1. **Tesla · Burst boulevard**. Burst from either dock. Gather for the narrow landing and Pop through the patrol. Carve across Overclock or follow the mint strip. Gather at the next launch deck to skip the broken road. Follow the rings up the stairs and outrun the Memory Wall. Try the mint socket on the way to Short Circuit.
-2. **Hopper · Switchyard**. Hold W onto the spring and release as you reach the rotating deck. Ride the mint **PCIe Rail** to 02 or climb the pink pads of the **HBM Stack** to 06. Hold forward on SM 02 or 06 for a catapult ride to 04, or jump across the roofs manually. For the **L2 Bypass**, release W just after launch, drop onto the conveyor, squeeze through the two gates and run forward off the orange vent.
-3. **Volta · Coil gardens**. Run onto copper coils to launch. Gather on a coil for Thread Block. Fly through four openings in NVLink after the first coil. Gather before landing on the middle pins, or try the wider path on the left.
-4. **Ampere · Memory channel**. Time your jumps with the orange carriers. Try the right bypass for Thread Block.
-5. **Kepler · Glacier run**. Steer around red patrols with A and D on the five slides of the **Shader Pipeline**. They cross in pairs on the last three slides. Brake in tight bends and gather to slip past purple Collectors on the banks. Jump forward from the gold stripes.
-6. **Rubin · Switchback skyline**. Run between the mint stripes to ride the first **PCIe Rail**. Jump left to SM 81 for Thread Block or right to SM 82 for Warp Shield. Jump back to the middle and ride down. Gather for the optional amber lane, jump the gap and clear the patrol. Ride up to the fork, then take the last drop to the narrow platforms. Each rail ends at a checkpoint.
-7. **Fermi · Bank organ**. Jump across the three moving keys. Gather for the two round pins, then spread on the next gold deck. After the amber lane, gather for one more pin. The mint route takes you across three bells. Spread for the final vault.
-8. **Maxwell · Freight frenzy**. Cross ten moving water blocks. A mint strip marks the shared edge when two blocks line up. Halfway through, dodge five electrical barriers in NVLink. Watch for patrols riding with you. Take the east dock for Kernel Strike.
-9. **Pascal · Skyline lift**. Climb twelve pistons in groups of three. Watch the sliding blocks as you move to the front of each lift, then jump near the top. The wide ledges save your climb.
-10. **Turing · Pulse cascade**. Each of the six **Shader Pipeline** slides ends with a jump to a platform that grows and shrinks. After the third slide, steer through six quick turns in NVLink. Aim for the center and jump again to solid ground. The outline shows each platform’s maximum size.
-11. **Blackwell · Gravity well**. Finish via two different docks to unlock 09. Try the left and right terraces first, then take the narrow center dock while your teammates split up. Cross the moving platforms or take the outer towers. Fly through InfiniBand, then chain two launches to the summit.
-12. **Ada Lovelace · Prism relay**. Choose a rail or the rooftops at each prism. Jump back to the middle after each branch. On the mint route, pick up Warp Shield on the middle step to break the lock. Jump from the final prism and steer back to the center on your next jump.
+1. **Tesla · Burst boulevard**. Learn Gather on the narrow landing. After the branch, stay tight around the copper bend and release as the road flares. For two extra rings, jump left to the outside contacts. Outrun the Memory Wall and practice charging the socket.
+2. **Hopper · Switchyard**. Ride the rail to 02 or take the pads to 06. Hold forward to launch to 04. Later, board the express and try the clock shortcut.
+3. **Volta · Coil gardens**. Hold left in NVLink and release for the last ring. At the garden, run onto the coil to the right. Follow the charge through four rows of flowers. The lower path catches a miss.
+4. **Ampere · Memory channel**. Watch the orange carriers. Step on the pink forge on the right and run at the fist. At the presses, follow each stroke or release a Pop while a row is flush. For a rescue, run over the mint switch on the left of the first row and the right of the second. Each switch locks four plates level and wakes up to three friends.
+5. **Kepler · Glacier run**. Steer through all five walls without jumping. Choose either dock on the first split. Gather through the Collector’s bend or jump across the two left floes.
+6. **Rubin · Switchback skyline**. Lean into a motor for speed. From the ridge, stay on the descent to the valley or jump right to the sign, the passing roof and the far sign. Later, cross the three trains.
+7. **Fermi · Bank organ**. Strike the drum to raise the next keys. Follow the bright pulse up the pipes. At the final keyboard, follow the eight notes on foot or vault to the downbeat.
+8. **Maxwell · Freight frenzy**. Follow the mint seams between moving water blocks. Dive through three NVLink doors and climb through two. At the cranes, wait for the decks to align, run across all three loads and pass the Collector on its right.
+9. **Pascal · Skyline lift**. Climb twelve pistons in groups of three. At 3, 6 and 9 stand on the inner shoe and jump near the top to skip the next floor. The center gives a normal jump.
+10. **Turing · Pulse cascade**. Run onto the folding spines after the chutes. Gather through the middle while the sides close. Jump at the broken lips. In NVLink, let two rotating openings come to you.
+11. **Blackwell · Gravity well**. Take the wide right orbit or aim through the two gold marks on the left to carry a boost into the next docks. Finish through two different race docks to unlock 09.
+12. **Ada Lovelace · Prism relay**. Choose a rail or a roof at the prism. Switch formation once early in the flight to change the landing. The second reflection swaps the high side. Practice jumping through gold and gathering through mint before Mirage.

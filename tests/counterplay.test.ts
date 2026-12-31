@@ -4,7 +4,8 @@ import { Game } from '../src/sim.ts'
 import { levels, type Level } from '../src/levels.ts'
 import { frames } from './routes.ts'
 import { arenaRadius } from '../src/arena.ts'
-import { parryTicks } from '../src/counterplay.ts'
+import { parryTicks, volleyParryTicks } from '../src/counterplay.ts'
+import { HZ } from '../src/course.ts'
 
 function arena(level: Level, x: number, z: number, phase = 0) {
   const g = new Game(level)
@@ -160,6 +161,42 @@ test('a single tap inside the window still parries', () => {
   for (let i = 0; i < 12; i++) g.step()
   assert.equal(g.lanes, 32)
   assert.equal(g.boss.recharging, false)
+})
+
+test('the first amber frame and contact itself both accept a single Gather tap', () => {
+  assert.equal(volleyParryTicks, HZ / 2)
+  for (const level of ['volta', 'kepler', 'ampere', 'tesla', 'fermi', 'maxwell'] as const) {
+    for (const delay of [0, volleyParryTicks - 1]) {
+      const g = arena(level, level === 'maxwell' ? 6 : 0, level === 'maxwell' ? -1 : -3)
+      const b = g.boss
+      g.step()
+      const [shot] = b.volley
+      while (shot.land - b.phase > volleyParryTicks + 1) g.step()
+      assert.match(b.cue(g).action, /wait for amber/, level)
+      g.step()
+      assert.match(b.cue(g).action, /tap Gather/i, level)
+      for (let i = 0; i < volleyParryTicks; i++) {
+        g.step({ gather: i === delay })
+        if (i === delay) assert.ok(b.covers(shot), level)
+      }
+      assert.equal(shot.parried, true, level)
+      assert.equal(g.lanes, 32, level)
+    }
+  }
+})
+
+test('Arc Flash accepts Gather on contact and holds the orb until Spread', () => {
+  const g = arena('volta', 0, -3, 0)
+  const b = g.boss
+  b.phase = 180
+  g.step({ gather: true })
+  assert.ok(b.caught)
+  assert.equal(b.cue(g).action, 'Spread to fire')
+  for (let i = 0; i < 24; i++) g.step({ gather: true })
+  assert.equal(b.hits, 0)
+  for (let i = 0; i < 14; i++) g.step()
+  assert.equal(b.hits, 1)
+  assert.equal(g.lanes, 32)
 })
 
 test('an early guard that expires before a flare cannot be refreshed on amber', () => {

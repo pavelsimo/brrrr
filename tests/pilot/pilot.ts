@@ -3,6 +3,7 @@
 import { towers, lockTick } from '../../src/boss.ts'
 import { cores } from '../../src/panic.ts'
 import { Game, type Input } from '../../src/sim.ts'
+import { gateFor, openings } from '../../src/tunnel.ts'
 import type { Level } from '../../src/levels.ts'
 
 const shared = new Map<object, Set<object>>()
@@ -144,7 +145,8 @@ export function pilot(
     seed = 7,
     width = 26,
     from,
-  }: { seconds?: number; seed?: number; width?: number; from?: Game } = {},
+    express = true,
+  }: { seconds?: number; seed?: number; width?: number; from?: Game; express?: boolean } = {},
 ): Report {
   let g = from ?? new Game(level)
   const rand = random(seed)
@@ -162,6 +164,22 @@ export function pilot(
   })
   const depth = 5
   while (!g.finished && g.tick < seconds * 120) {
+    if (g.tunnel) {
+      // Steer on screen. Gold either needs a pickup and a fresh Jump or
+      // shares the plane of the gate. Release both axes at a center gate.
+      const { next, packet, loaded, armed } = g.tunnel
+      const wall = gateFor(g.tunnel)
+      // Helix and freight keep the same diagonal from pickup to gate.
+      const hold = wall && (wall.kind === 'helix' || wall.kind === 'freight') && wall.opening !== 'center'
+      const aim =
+        wall && (express && (wall.express || packet === next || hold) ? wall.packet : openings[wall.opening])
+      const jump = express && loaded && !armed
+      const input = { x: Math.sign(aim?.x ?? 0), z: Math.sign(aim?.y ?? 0), jump, jumpHeld: jump }
+      g.step(input)
+      tape.push(input)
+      last = []
+      continue
+    }
     if (g.chase.active) {
       const row = g.course.rings.find((q) => q.z > g.p.z - 0.6 && q.z < g.chase.active!.end)
       // Brake laterally just before reaching the ring.
@@ -222,6 +240,7 @@ export function pilot(
         if (e.type === 'strike') marks.push({ tick: g.tick, at: 'hit' + e.value })
         if (e.type === 'clear') marks.push({ tick: g.tick, at: 'CLEAR' })
       }
+      if (g.tunnel) break
     }
     tape.push(...step)
     if (g.anchor.id !== anchor) marks.push({ tick: g.tick, at: (anchor = g.anchor.id) })

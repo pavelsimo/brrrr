@@ -43,7 +43,6 @@ export class Chain {
         case 'strip':
         case 'dodge':
         case 'jet':
-        case 'memoryShield':
         case 'breaker':
         case 'strike':
         case 'smash':

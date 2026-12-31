@@ -363,7 +363,7 @@
 /* The tutorial ends with 08's invitation to race. */
 .guided #result {
   .totals,
-  #runGems,
+  #runCredits,
   .outcome:has(#coachName:not([hidden])) svg {
     display: none;
   }

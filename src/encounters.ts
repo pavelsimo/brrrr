@@ -1,11 +1,11 @@
 import { bound } from './beetle.ts'
 import { section, under } from './slides.ts'
-import { pickups, type Pickup } from './pickups.ts'
+import { drives, type Drive, type Strip } from './track.ts'
 import { Hazards } from './hazards.ts'
 import { HZ, dist, type Surface, type Point } from './course.ts'
-import type { Course, EnemySpec, Power } from './levels.ts'
+import type { Course, EnemySpec } from './levels.ts'
 import { scatter } from './rescue.ts'
-import { Foes, type Foe, type Strike } from './foes.ts'
+import { Foes, type Strike } from './foes.ts'
 import type { Game } from './sim.ts'
 
 export class Bot {
@@ -45,8 +45,6 @@ export class Bot {
   }
 }
 
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
-
 // Clip 07's movement relative to the moving bot against its beveled shell.
 // All axes must overlap at the same instant, including during a shuffle.
 function crossesShell(from: Point, to: Point, old: Point, bot: Point, height: number, collector: boolean) {
@@ -79,30 +77,26 @@ export class Encounters {
   private slides: Course['slides']
   bots: Bot[]
   foes: Foes
-  items: Power[]
-  used = new Set<number>()
+  strips: Record<string, Strip>
+  used = new Set<string>()
   since = 0
   until = 0
-  effect: Pickup | null = null
-  private nextShot = 0
-  fireball?: { from: Point; target: Bot | Foe; start: number; impact: number }
-  blast?: { p: Point; tick: number }
-  arc?: { from: Point; to: Point; tick: number }
+  effect: Drive | null = null
   smashed = 0
   rescued = 0
   hazards: Hazards
-  activate(g: Game, kind: Pickup) {
+  activate(g: Game, kind: Drive) {
     this.since = g.tick
     this.effect = kind
-    this.until = g.tick + pickups[kind].ticks
+    this.until = g.tick + drives[kind].ticks
     g.emit(kind)
   }
-  constructor(c: Course) {
+  constructor(c: Course, strips: Record<string, Strip> = {}) {
     this.slides = c.slides
     this.hazards = new Hazards(c)
     this.bots = c.enemies.map((spec) => new Bot(spec))
     this.foes = new Foes(c.foes)
-    this.items = c.powers
+    this.strips = strips
   }
   advance(tick: number, lifts: Surface[] = []) {
     if (tick >= this.until) this.effect = null
@@ -118,14 +112,8 @@ export class Encounters {
         if (tick === 0) Object.assign(bot.previous, bot.p)
       }
   }
-  smash(g: Game, bot: Bot | Foe, stomp = false) {
+  smash(g: Game, bot: Bot, stomp = false) {
     if (bot.dead) return
-    if (!(bot instanceof Bot)) {
-      // A bolt only staggers something as big as a boss.
-      if (bot.size > 1.75) bot.set('stun', g.tick)
-      else this.foes.kill(g, bot)
-      return
-    }
     bot.burstAt = g.tick
     bot.strike = { ...g.p, move: stomp ? 'stomp' : 'smash' }
     this.smashed++
@@ -155,54 +143,21 @@ export class Encounters {
       g.fallen.push({ x: x + (j - (count - 1) / 2) * 0.8, y: y + 0.5, z, tick: g.tick })
     g.emit('hit', lost)
   }
-  private nearest(from: Point, range: number) {
-    let target: Bot | Foe | undefined
-    for (const bot of [...this.bots, ...this.foes.list]) {
-      if (bot.dead || Math.abs(bot.p.y - from.y) > 6) continue
-      const d = distance(from, bot.p)
-      if (d > range) continue
-      target = bot
-      range = d
-    }
-    return target
-  }
-  private shoot(g: Game) {
-    if (this.effect !== 'salvo' || this.fireball || g.tick < this.nextShot) return
-    const target = this.nearest(g.p, 20)
-    if (!target) return
-    const from = { ...g.p }
-    this.nextShot = g.tick + HZ / 2
-    const travel = Math.ceil((distance(from, target.p) * HZ) / 42)
-    this.fireball = { from, target, start: g.tick, impact: g.tick + Math.max(1, travel) }
-    g.emit('fireball')
-  }
-  // An airborne shot finishes its chain even if another pickup replaces it.
-  resolveFireball(g: Game) {
-    const shot = this.fireball
-    if (!shot || g.tick < shot.impact) return
-    this.fireball = undefined
-    const p = shot.target.p
-    this.blast = { p, tick: g.tick }
-    this.smash(g, shot.target)
-    const second = this.nearest(p, 14)
-    if (second) {
-      this.smash(g, second)
-      this.arc = { from: p, to: second.p, tick: g.tick }
-      g.emit('zap')
-    }
+  cross(g: Game, deck: Surface) {
+    const strip = this.strips[deck.id]
+    if (!strip || this.used.has(deck.id)) return
+    const dx = g.p.x - deck.x - strip.x,
+      dz = g.p.z - deck.z - strip.z
+    if (Math.hypot(dx, dz) > strip.radius) return
+    this.used.add(deck.id)
+    this.activate(g, strip.kind)
   }
   touch(g: Game, before: Point | number) {
     const p = g.p
-    this.items.forEach((q, i) => {
-      if (this.used.has(i) || dist(p, q) > 1.35 || Math.abs(p.y + 0.8 - q.y) > 1.85) return
-      this.used.add(i)
-      this.activate(g, q.kind)
-    })
-    this.shoot(g)
     // A height alone is a point check. Movement supplies the full segment.
     const from = typeof before === 'number' ? { ...p, y: before } : before
     this.patrols(g, from, typeof before !== 'number')
-    this.hazards.touch(g, from.y)
+    this.hazards.touch(g)
   }
   patrols(g: Game, from: Point, moving = true) {
     this.foes.step(g, from)
@@ -219,8 +174,7 @@ export class Encounters {
       const touching = crossesShell(from, p, old, q, height, collector)
       const stomp = touching && from.y >= old.y + height - 0.1 && p.y < from.y && g.v.y < 0
       const ram = g.armored && d < 2.55 && p.y >= q.y - 1.6 && p.y <= top + 0.4
-      if (stomp || ram || ((g.armored || g.clone) && touching)) {
-        if (g.clone && !stomp) this.hazards.shieldHit = g.tick
+      if (stomp || ram || (g.armored && touching)) {
         this.smash(g, bot, stomp)
         if (stomp && !g.armored && !g.ride && !g.glide && !g.overclock && g.rail < 0) {
           p.y = top
@@ -231,7 +185,6 @@ export class Encounters {
       else if (
         collector &&
         !bot.caught &&
-        !g.clone &&
         g.lanes > 1 &&
         p.y >= q.y - 1.6 &&
         p.y < top - 0.12 &&

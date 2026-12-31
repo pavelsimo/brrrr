@@ -381,8 +381,8 @@ export class Audio {
       this.tone(210, 0.92, 0.19, 'sawtooth', t, 39)
       this.tone(990, 0.64, 0.085, 'triangle', t + 0.09, 85)
     }
-    if (type === 'crystal') {
-      const note = pitch([7, 9, 11, 14][value] ?? 7)
+    if (type === 'ring') {
+      const note = pitch(9)
       this.tone(note, 0.12, 0.065, 'sine', t)
       this.tone(note * 1.5, 0.19, 0.04, 'sine', t + 0.055)
     }
@@ -444,7 +444,7 @@ export class Audio {
       this.tone(pitch * 0.5, 0.24, 0.11, 'triangle', t, pitch)
       this.tone(pitch * 2, 0.29, 0.065, 'sine', t + 0.046)
     }
-    if (type === 'memoryShield' || type === 'bonus') {
+    if (type === 'bonus') {
       for (const [i, hz] of [523, 784, 1047, 1568].entries())
         this.tone(hz, 0.26, 0.095, 'triangle', t + i * 0.049)
     }
@@ -515,7 +515,7 @@ export class Audio {
       this.tone(105, 0.26, 0.18, 'triangle', t, 35)
       this.tone(note, 0.31, 0.11, 'sine', t, note * 2)
     }
-    if (type === 'launchRamp') {
+    if (type === 'launchRamp' || type === 'express') {
       this.tone(175, 0.45, 0.12, 'triangle', t, 875)
       if (value === 4)
         [784, 988, 1175, 1568].forEach((note, i) =>
@@ -532,18 +532,18 @@ export class Audio {
       this.tone(note * 0.75, 0.09, 0.1, 'triangle', t, note)
       this.tone(note, 0.36, 0.13, 'sine', t + 0.048)
       this.tone(note * 2, 0.2, 0.045, 'sine', t + 0.052)
-      if (value === 32)
-        for (const [i, hz] of [pitch(11), pitch(14), pitch(16)].entries())
-          this.tone(hz, 0.47, 0.08, 'sine', t + 0.12 + i * 0.07)
+    }
+    if (type === 'fullWarp') {
+      // A synchronized motor spin-up followed by a short idling rattle.
+      this.tone(88, 0.31, 0.12, 'triangle', t, 352)
+      for (let i = 0; i < 8; i++) {
+        const start = t + 0.065 + i * 0.035
+        this.tone(176 + 12 * i, 0.051, 0.058 - i * 0.004, 'sawtooth', start, 81)
+      }
     }
     if (type === 'checkpoint') this.tone(410, 0.34, 0.15, 'sine', t, 610)
     if (type === 'fall') this.tone(685, 0.37, 0.11, 'triangle', t, 104)
     if (type === 'loss' || type === 'recover') this.tone(210, 0.32, 0.13, 'triangle', t, 55)
-    if (type === 'salvo') {
-      const root = 587
-      this.tone(root, 0.18, 0.1, 'triangle', t, root * 1.5)
-      this.tone(root * 2, 0.24, 0.09, 'sine', t + 0.08)
-    }
     if (type === 'packet') {
       this.tone(980, 0.12, 0.075, 'square', t, 420)
       this.tone(320, 0.24, 0.1, 'triangle', t + 0.03, 640)
@@ -676,25 +676,28 @@ export class Audio {
       this.tone(180, 0.37, 0.18, 'sine', t, 34)
       this.tone(341, 0.22, 0.079, 'sawtooth', t, 42)
     }
-    if (type === 'fireball') {
-      this.tone(330, 0.3, 0.095, 'sawtooth', t, 45)
-      this.tone(140, 0.34, 0.16, 'triangle', t, 58)
-    }
-    if (type === 'zap') {
-      this.tone(1250, 0.15, 0.07, 'sawtooth', t, 140)
-      this.tone(1660, 0.12, 0.055, 'square', t + 0.045, 360)
-    }
     if (type === 'smash' || type === 'shield') this.tone(80, 0.29, 0.26, 'triangle', t, 720)
     if (type === 'snatch' || type === 'hit')
       this.tone(type === 'hit' ? 180 : 560, 0.36, 0.15, 'sawtooth', t, 45)
     if (type === 'hit') this.tone(135, 0.21, 0.26, 'sine', t, 38)
+    if (type === 'bridge' || type === 'beam' || type === 'runners') {
+      const pitch = type === 'bridge' ? 320 : type === 'beam' ? 210 : 490
+      this.tone(pitch, 0.29, 0.12, 'triangle', t, pitch * 3)
+    }
+    if (type === 'buildBridge')
+      for (let j = 0; j < 8; j++) this.tone(195 + j * 48, 0.115, 0.052, 'sine', t + j * 0.058, 860 + j * 90)
+    if (type === 'beamCharge') this.tone(95, 0.71, 0.13, 'triangle', t, 1240)
+    if (type === 'beamFire') {
+      this.tone(1100, 0.35, 0.094, 'sawtooth', t, 76)
+      this.tone(226, 0.49, 0.21, 'sine', t, 34)
+    }
     if (type === 'mega') {
       const f = 120
       for (let j = 0; j < 3; j++)
         this.tone(f * (1 + j), 0.4, 0.15, 'triangle', t + 0.076 * j, f * (1 + j) * 2)
     }
-    if (['cache', 'catapult', 'pulse', 'updraft'].includes(type)) this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
-    if (['unlock', 'clone', 'dock'].includes(type))
+    if (['cache', 'catapult', 'pulse'].includes(type)) this.tone(80, 0.6, 0.16, 'sawtooth', t, 680)
+    if (type === 'dock')
       [196, 294, 392].forEach((hz, i) => this.tone(hz, 0.45, 0.18, 'triangle', t + 0.055 * i, hz * 2))
     if (['heat', 'busy'].includes(type)) this.tone(175, 0.35, 0.15, 'triangle', t, 62)
     if (type === 'kernel') this.tone(60, 0.34, 0.1, 'sine', t, 255)

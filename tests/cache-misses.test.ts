@@ -1,3 +1,4 @@
+import { rehearsal } from './encounter-fixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { dist, on } from '../src/course.ts'
@@ -7,7 +8,7 @@ import { Game } from '../src/sim.ts'
 // Isolate the captain on a flat approach, without any of the wing drones
 // crossing the escape lane. Start gathered so a tap cannot parry at impact.
 function approach() {
-  const g = new Game('volta')
+  const g = rehearsal()
   const gate = g.course.syncs[0]
   g.tick = 1
   g.ground = 'k1x0'
@@ -54,7 +55,7 @@ test('spreading at the dive intercepts the same strike that hits a gathered runn
 
 test('a strike aimed between the Volta pads picks a deck on the approach side', () => {
   for (const side of [-1, 1]) {
-    const g = new Game('volta')
+    const g = rehearsal('volta', 'cache')
     const foes = g.encounters.foes
     const captain = foes.list.find((f) => f.flight?.slot === 0)!
     const { origin, mark } = captain.flight!
@@ -72,7 +73,7 @@ test('a strike aimed between the Volta pads picks a deck on the approach side', 
 })
 
 test('the two Kepler squadrons signal separate lanes and attack in staggered pairs', () => {
-  const g = new Game('kepler')
+  const g = rehearsal('kepler')
   const gate = g.course.syncs[0]
   const foes = g.encounters.foes
   g.tick = 1

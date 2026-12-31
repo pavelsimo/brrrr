@@ -1,12 +1,6 @@
-export const gems = [
-  { name: 'Azure', color: 0x47caff, value: 2 },
-  { name: 'Jade', color: 0x36ffac, value: 5 },
-  { name: 'Violet', color: 0xcd78ff, value: 10 },
-  { name: 'Gold', color: 0xffbf43, value: 20 },
-]
-// Stable across retries, with a rarer gold crystal in each set of eight.
-const pattern = [0, 1, 2, 0, 1, 0, 3, 1]
-export const crystalTier = (index: number) => pattern[index % pattern.length]
+// Close to the former four-color average of 6.375. Balances, prices and
+// purchased upgrade levels are stored in the same units as before.
+export const ringCredits = 6
 
 export const outfits = {
   Classic: { price: 0, shell: 0xeddcc4, accent: 0xff640d },
@@ -28,6 +22,17 @@ export const outfits = {
 export type Outfit = keyof typeof outfits
 export type Crew = 'you' | 'friends'
 export const styles = Object.keys(outfits) as Outfit[]
+// Stops run from the nozzle to the tail. Adaptive keeps the race's signal colors.
+export const trails = {
+  Adaptive: { price: 0, colors: [0xffe26b, 0xff9034, 0xe94e18] },
+  Coolant: { price: 60, colors: [0x95ffff, 0x00ceff, 0x2545ff] },
+  Voltage: { price: 180, colors: [0xe8ff4b, 0x61ff30, 0x00efa9] },
+  Plasma: { price: 360, colors: [0xff94ef, 0xff168c, 0xa723ff] },
+  Ultraviolet: { price: 750, colors: [0x6abaff, 0x7750ff, 0xe247ff] },
+  Spectrum: { price: 1200, colors: [0xff406a, 0xffb226, 0xabff3b, 0x32ecff, 0x873cff] },
+}
+export type Trail = keyof typeof trails
+export const trailNames = Object.keys(trails) as Trail[]
 export const prices = { magnet: [30, 110, 250], bonus: [45, 140, 320] }
 export type Upgrade = keyof typeof prices
 
@@ -38,8 +43,10 @@ export class Wallet {
   owned: Outfit[] = ['Classic', 'Wings']
   you: Outfit = 'Classic'
   friends: Outfit = 'Classic'
-  earn(tier: number) {
-    const gain = gems[tier].value + this.bonus
+  trail: Trail = 'Adaptive'
+  ownedTrails: Trail[] = ['Adaptive']
+  earn(amount: number) {
+    const gain = amount + this.bonus
     this.balance = Math.min(Number.MAX_SAFE_INTEGER, this.balance + gain)
     return gain
   }
@@ -50,14 +57,22 @@ export class Wallet {
     this[key]++
     return true
   }
-  equip(who: Crew, style: Outfit) {
-    if (!this.owned.includes(style)) {
-      const cost = outfits[style].price
+  private unlock<T extends string>(owned: T[], item: T, cost: number) {
+    if (!owned.includes(item)) {
       if (this.balance < cost) return false
       this.balance -= cost
-      this.owned.push(style)
+      owned.push(item)
     }
+    return true
+  }
+  equip(who: Crew, style: Outfit) {
+    if (!this.unlock(this.owned, style, outfits[style].price)) return false
     this[who] = style
+    return true
+  }
+  equipTrail(trail: Trail) {
+    if (!this.unlock(this.ownedTrails, trail, trails[trail].price)) return false
+    this.trail = trail
     return true
   }
   static load(raw: string | null) {
@@ -79,6 +94,9 @@ export class Wallet {
       wallet.owned = styles.filter((s) => !outfits[s].price || data.owned.includes(s))
     for (const who of ['you', 'friends'] as const)
       if (wallet.owned.includes(data[who])) wallet[who] = data[who]
+    if (Array.isArray(data.ownedTrails))
+      wallet.ownedTrails = trailNames.filter((t) => !trails[t].price || data.ownedTrails.includes(t))
+    if (wallet.ownedTrails.includes(data.trail)) wallet.trail = data.trail
     return wallet
   }
 }

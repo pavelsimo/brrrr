@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { add, black, box, bright, copper, steel } from './geometry.ts'
 import { pistonBase, stroke } from './expansion.ts'
+import { shoeReady, shoeSide, towerPistons } from './city-machines.ts'
 import type { Surface } from './course.ts'
 import type { Game } from './sim.ts'
 
@@ -8,6 +9,7 @@ import type { Game } from './sim.ts'
 // direction stencil. Their bezels travel with the batched lift body.
 export function readouts(mesh: T.Group, s: Surface, keys: boolean) {
   for (const side of [-1, 1]) {
+    if (!keys && towerPistons.some((i) => s.id === 'piston' + i && shoeSide(i) === side)) continue
     const x = side * (s.w! / 2 - 1.6)
     box(mesh, copper, 0.82, 0.057, 5.36, x, 0, 0, 0.026)
     box(mesh, black, 0.66, 0.056, 5.21, x, 0.018, 0)
@@ -42,6 +44,7 @@ export function liftGauges(root: T.Group, level: 'fermi' | 'pascal', initial: Su
       const s = g.lifts[i]
       const key = Number(s.id.slice(keys ? 4 : 6))
       for (const side of [-1, 1]) {
+        if (!keys && towerPistons.some((i) => key === i && shoeSide(i) === side)) continue
         const x = s.x + side * (s.w! / 2 - 1.6)
         if (keys) {
           const bits = g.bankKeys >> (key - (key % 3))
@@ -57,10 +60,11 @@ export function liftGauges(root: T.Group, level: 'fermi' | 'pascal', initial: Su
           const bar = 0.16 + 4.33 * height
           pose.makeScale(0.32, 0.058, bar).setPosition(x - side * 0.074, s.y + 0.056, 2.25 - s.z - bar / 2)
           lights.setMatrixAt(n, pose)
-          lights.setColorAt(n++, ink.setHex(height > 0.93 ? 0xffd12e : 0x80eefa))
+          lights.setColorAt(n++, ink.setHex(shoeReady(s, pistonBase(key)) ? 0xffd12e : 0x80eefa))
         }
       }
     }
+    lights.count = n
     lights.instanceMatrix.needsUpdate = true
     lights.instanceColor!.needsUpdate = true
   }

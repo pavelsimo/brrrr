@@ -1,5 +1,14 @@
 import { HZ, speed, type Point } from './course.ts'
+import { approach } from './landing.ts'
 import type { Game } from './sim.ts'
+
+const ramp = (u: number) => {
+  u = Math.max(0, Math.min(1, u))
+  return u * u * (3 - 2 * u)
+}
+function height(z: number, pad: Point, crest: number, to: Point) {
+  return pad.y + 14 * ramp(z < crest ? (z - pad.z) / (crest - pad.z) : (to.z - z) / (to.z - crest))
+}
 
 // A separate route above Hopper's fork. The stick steers the midpoint
 // of both packs. Gather changes their separation without changing the aim.
@@ -7,17 +16,18 @@ export function splitRoute(g: Game) {
   const from = g.course.terrain.find((s) => s.id === 'dispatch')!
   const to = g.course.terrain.find((s) => s.id === 'join0')!
   const center = from.x + 1.65
+  // Land on the right from sprint, clear of the straight run into Overclock.
+  const pad = { x: from.x + 4.7, y: from.y, z: from.z - 1.5, w: 3.8, d: 4.4 }
+  const crest = from.z + 25
   return {
-    // Land on the right from sprint, clear of the straight run into Overclock.
-    pad: { x: from.x + 4.7, y: from.y, z: from.z - 1.5, w: 3.8, d: 4.4 },
+    pad,
     to,
     center,
-    gates: [-1.6, 1.6, 0].map((offset, i) => ({
-      x: center + offset,
-      y: from.y + 16,
-      z: from.z + 14 + i * 10,
-      gather: i === 1,
-    })),
+    crest,
+    gates: [-1.6, 1.6, 0].map((offset, i) => {
+      const z = crest + (i - 1) * 11
+      return { x: center + offset, y: height(z, pad, crest, to), z, gather: i === 1 }
+    }),
   }
 }
 type Route = ReturnType<typeof splitRoute>
@@ -34,17 +44,14 @@ export function onSplitPad(g: Game) {
     Math.abs(g.p.z - pad.z) < pad.d / 2
   )
 }
-const ramp = (u: number) => {
-  u = Math.max(0, Math.min(1, u))
-  return u * u * (3 - 2 * u)
-}
 export class WarpSplit {
   private start: Point
   readonly route: Route
   steer = 0
   next = 0
   hits = 0
-  speed = 13
+  speed = 22
+  jetTick = -Infinity
   right: number
   spread = 0
   constructor(g: Game, route: Route) {
@@ -53,6 +60,7 @@ export class WarpSplit {
     this.right = g.p.x
     g.splitUsed = true
     g.ground = ''
+    g.v = { x: 0, y: 0, z: this.speed }
     g.buffer = g.coyote = g.flight = g.hold = 0
     g.emit('warpSplit')
   }
@@ -82,31 +90,33 @@ export class WarpSplit {
   }
   step(g: Game, x: number) {
     const before = g.p
-    const { to, center, gates } = this.route
-    this.steer += Math.max(-8 / HZ, Math.min(8 / HZ, x * 1.6 - this.steer))
+    const { pad, to, center, gates, crest } = this.route
+    // A full reversal takes about as long as folding the formation.
+    this.steer = approach(this.steer, x * 1.6, 20 / HZ)
     const z = Math.min(to.z, g.p.z + this.speed / HZ)
     const open = ramp((z - this.start.z) / 8),
       close = ramp((z - to.z + 10) / 10)
     this.spread = open * (1 - close)
     const mid = this.start.x * (1 - open) + (center + this.steer) * this.spread + to.x * close
     const side = spacing(g.tight) * this.spread
-    const climb = ramp((z - this.start.z) / (gates[0].z - this.start.z))
-    const descent = ramp((z - to.z + 12) / 12)
-    g.p = { x: mid - side, y: to.y + (gates[0].y - to.y) * climb * (1 - descent), z }
+    // Blend launches from either edge of the pad onto the same arc before the first gate.
+    const y = height(z + (pad.z - this.start.z) * (1 - open), pad, crest, to)
+    g.p = { x: mid - side, y, z }
     this.right = mid + side
-    g.v = { x: 0, y: (g.p.y - before.y) * HZ, z: this.speed }
     if (this.gate && z >= this.gate.z) {
       if (this.aligned(g)) {
         this.hits++
-        this.speed = 16
+        this.jetTick = g.tick
+        this.speed += this.hits === gates.length ? 8 : 4
         g.emit('jet', this.hits)
         g.wake(4)
       } else {
-        this.speed = 7
+        this.speed = 19
         g.emit('splitMiss')
       }
       this.next++
     }
+    g.v = { x: 0, y: (y - before.y) * HZ, z: this.speed }
     if (z === to.z) {
       g.split = undefined
       g.v.z = speed

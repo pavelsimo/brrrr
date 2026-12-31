@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/sim.ts'
@@ -55,10 +56,15 @@ test('Bug Bash runs at full speed and accelerates per bashed bug instead of halv
 })
 
 test('Full-length courses keep a brisk pace target and fast boss entry', () => {
+  const runs = JSON.parse(readFileSync(new URL('./pilot/clears.json', import.meta.url), 'utf8'))
   assert.ok(liftTicks <= 100)
   assert.ok(powerUpTicks <= HZ)
   for (const id of levels) {
-    assert.ok(paceTarget(id) >= 70 && paceTarget(id) <= 120, `${id} pace target ${paceTarget(id)}s`)
+    const clear = runs[id].ticks / HZ
+    assert.ok(
+      paceTarget(id) >= clear && paceTarget(id) <= clear * 1.35,
+      `${id} pace target ${paceTarget(id)}s`,
+    )
     assert.ok(courses[id].terrain.length > 5)
   }
 })

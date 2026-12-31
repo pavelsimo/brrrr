@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRRRR • Campaign board</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c111b;color:#f1f3f5;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main,header,.stick>div{max-width:1640px;padding:0 3vw;margin:auto}header{padding-top:2.1rem;padding-bottom:1.55rem}header>div,.toolbar,summary,.legend,.foot,.count{display:flex;align-items:center;gap:14px;flex-wrap:wrap}a{color:#69e0c3;text-underline-offset:4px}a:hover{color:white}header>div{justify-content:space-between}small,.k,.world,.meta,.read,.badge,.stat,.detail h4,.k2{font:600 11px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.25px}.logo{color:#70edcd;font:italic 1000 2.2rem/1 system-ui;letter-spacing:-.08em}.logo small{font-style:normal;color:#a6b1c8;letter-spacing:1.6px;margin-left:19px;vertical-align:middle}h1{font-size:clamp(2rem,4vw,4.35rem);line-height:1.05;letter-spacing:-.05em;margin:28px 0 15px;max-width:1100px}p{margin:.45rem 0;color:#c3cdde}header p{max-width:850px}.count{margin:22px 0 2px;gap:2.8vw}.count b{font-size:1.9rem;letter-spacing:-.04em;line-height:1.2}.k,.meta,.k2{color:#9aaec6}.count span{display:block}.toolbar{gap:7px}.stick{position:sticky;top:0;z-index:5;background:#101926f7;border-block:1px solid #344051}.stick>div{padding-block:11px}.toolbar .k{margin-right:4px}button{font:inherit;font-weight:650;font-size:13px;border:1px solid #425166;background:#162030;color:#ccd8e7;cursor:pointer;padding:7px 13px;border-radius:4px}button[aria-pressed=true],button:hover{background:#75e3ca;color:#101723;border-color:#75e3ca}.legend{gap:12px;font-size:12px;color:#c0ccdc;margin-top:8px}.legend i{display:inline-block;width:11px;height:7px;margin-right:5px;border-radius:1px}.spacer{flex:1}.world{margin:30px 0 5px;color:#72e6cd}.world span{font:400 14px/1.5 system-ui;letter-spacing:0;text-transform:none;color:#b1bfd3;margin-left:12px}.row{display:grid;grid-template-columns:16% 18% 18% minmax(0,1fr);gap:1.3%;align-items:center;padding:11px 0 8px}article{border-top:1px solid #2e394c}article:hover{background:#121c2a}.city{padding-left:6px}.city h2{margin:4px 0;font-size:clamp(1.05rem,1.64vw,1.57rem);line-height:1.12;letter-spacing:-.04em}.city p{font-size:13px;line-height:1.35}.meta{letter-spacing:.7px}.maphead{display:flex;align-items:center;justify-content:space-between;color:#91a5bd;font-size:11px}.maphead strong{color:#dfeafa;font-size:12px}.plan{min-width:0}.map{width:100%;height:105px;display:block}.time{display:grid;grid-template-columns:33px 1fr 54px;gap:5px;align-items:center;min-width:0}.time span{font:12px ui-monospace,monospace}.time b{font-size:12px;text-align:right}.time canvas{width:100%;height:37px;display:block;cursor:crosshair}.axis canvas{height:20px}.tags{color:#adbcd1}.read{font-weight:500;letter-spacing:0;text-transform:none;font-size:12px;color:#d0ddee;min-height:20px;padding:4px 0 0 37px}.times{min-width:0}.rise{color:#81eccf}.late{color:#ffba76}.badge{color:#8fabc9;font-size:10px}summary{cursor:pointer;list-style:none;padding:6px 6px 12px;color:#a6bdd8;font-size:13px}summary:hover{color:#fff}summary::-webkit-details-marker{display:none}summary:before{content:'＋';color:#72e6cd}details[open] summary:before{content:'−'}summary strong{color:#a7f2de}.detail{background:#131e2d;border:1px solid #2a384c;padding:1.3rem;margin-bottom:1.4rem;border-radius:5px}.detail h4{font-size:12px;margin:0 0 8px;color:#8ce7ce}.cols,.videos{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:15px}.detail p{font-size:14px}.videos{grid-template-columns:1fr 1fr;margin-top:15px;gap:12px}.videos video{display:block;width:100%;background:#070c12;aspect-ratio:16/9}table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}td,th{padding:7px 8px;border-block-end:1px solid #304055}th{color:#97b4ce;font-weight:550}.scroll{overflow:auto}td:first-child{white-space:nowrap}.detail .legend{margin-bottom:20px}.pairs{display:flex;gap:15px;align-items:center;flex-wrap:wrap}.pairs a{font-size:13px}.note{margin:24px auto 80px;max-width:930px;color:#b7c3d6}.note h2{color:#fff}#showcase{margin-bottom:36px}.foot{padding:12px 0}.times .axis{pointer-events:none}.focus{color:#f2bb69}th,td{text-wrap:pretty}#glossary{scroll-margin-top:100px}nav{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
+@media(max-width:1000px){.row{grid-template-columns:27% 35% 35%}.times{grid-column:1/-1}.cols{grid-template-columns:1fr}.time canvas{height:31px}.axis canvas{height:18px}.world span{display:block;margin-left:0}.stick{position:static}.city h2{font-size:22px}.logo small{margin-left:7px}.count .k{font-size:10px}.videos{grid-template-columns:1fr}}
+@media(max-width:540px){.row{grid-template-columns:49% 49%}.city{grid-column:1/-1}.city p{font-size:15px}.count{display:grid;grid-template-columns:1fr 1fr}.detail{padding:.75rem}.time span,.time b,.maphead{font-size:10px}.toolbar .k{display:none}.read{padding:3px 0}.time{grid-template-columns:28px 1fr 42px}.legend{gap:7px}.toolbar button{font-size:12px;padding:6px 9px}.logo small{font-size:10px}summary{gap:8px}.count b{font-size:1.5rem}}
+@media print{body{print-color-adjust:exact}.stick{position:static}article{break-inside:avoid}.detail,.toolbar,.read,nav{display:none}header{padding-top:0}.row{grid-template-columns:16% 19% 19% 42%}.times{grid-column:auto}.city h2{font-size:15px}.city p{font-size:11px}}
+</style>
+<header><div><div class="logo">BRRRR <small>Campaign board • 01—12</small></div>
+<nav><a href="comparison.mp4">Before / after</a><a href="skills.mp4">Moves and inputs</a><a href="nvlink/mint.mp4">Four NVLinks</a><a href="review.md">Judges’ notes</a><a href="#glossary">How to read</a></nav></div>
+<h1>From spawn to the first hit</h1>
+<p>Follow the crew across twelve cities. Each pair of drawings shows the route from above and the climb beneath it. The timelines share one clock. Open a row for the shortcuts, the guardian lesson, each patrol’s job and two playable clips.</p>
+<div class="count" id="stats"></div></header>
+<div class="stick"><div>
+<div class="toolbar"><span class="k">Input tape</span><button data-mode="ordinary">Ordinary</button><button data-mode="fast">Fast</button><button data-mode="both" aria-pressed="true">Both</button><span class="spacer"></span><span class="k">Timeline</span><button data-scale="seconds" aria-pressed="true">Seconds</button><button data-scale="thirds">Thirds</button><button id="open">Expand all</button></div>
+<div class="legend" id="legend"></div></div></div>
+<main><div id="rows"></div>
+<section class="note" id="glossary"><h2>Reading the runs</h2>
+<p><strong>O</strong> is the ordinary comparison tape. <strong>F</strong> is the quicker approach to the guardian among the tested routes. The fast route can take longer to finish the fight. Both are scripted inputs. Each clear starts with four crew members, earns more and finishes with 32. Falls, rescues and momentary losses are included.</p>
+<p>The upper drawing plots progress against lateral position. Right turns go down. The lower drawing plots height, with higher ground upward. Both use a shared height scale within each city. The horizontal axis fits the length of each course. Pale surfaces are the assembled decks at tick zero, blue surfaces move and fine violet lines are rails. Air, tube and halfpipe travel follow the recorded path. Red dots indicate patrol origins. Green diamonds mark the revised branch and its return. Gold ticks under the profile are checkpoints.</p>
+<p>Each timeline starts at the first input and ends on the first successful guardian strike. Change to thirds to align the middle and final stretches by elapsed time. The top strip shows movement mode and speed, the middle shows lateral input and actual jumps, the bottom shows Gather, releases, hits, checkpoints and events. Hover or touch to track both runs on the maps at the same time or the same fraction of each run. The readout shows the selected tape. W, A, S and D steer. G holds Gather, J presses Jump, H holds it and B brakes.</p>
+<p>Simulation runs at 120 Hz. Plots sample at 10 Hz. Steering is lateral input, waiting is less than 1 m/s on foot, speed is at least 15 m/s forward. Both are estimates from adjacent samples. The controlled flight and forced camera portions are marked separately. The game clock excludes pauses outside simulation. Event counts come from the simulation log. Branch markers use the selected fork coordinates and their first crossing. Older plans mark Overclock where taken.</p>
+<p>Review the <a href="before.json">baseline tapes</a>, <a href="after.json">new tapes</a>, <a href="jumps.md">jump audit</a>, <a href="references.md">reference reel</a> and <a href="nvlink/README.md">NVLink comparisons</a>. For full runs and keyboard takeover, extract the <a href="BRRRR.zip">local build</a> and run <code>python3 play.py --replay</code>. Films are silent in-engine recordings. Skill clips identify staged starts and complete runs. Jump flashes for 150 ms on each press. The other keys show the sampled input. The paired campaign clips use complete input tapes.</p>
+</section></main>
+<script>
+const data=/*payload*/null
+const {cities,before,after,targets,trials}=data,ids=Object.keys(cities)
+const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q))
+const colors={'Ordinary':'#5ee3c1','Fast':'#ffc878','Steer':'#65a4e7','Jump':'#f3f4ff','Gather':'#9677df','Spread':'#ef9ddd','Pop':'#ffb747','Fork / join':'#68f3c1','Fight':'#f98164','Chase':'#dc526e','Rail / flight':'#a585ff','NVLink':'#16b4ce','Wait':'#a0a9ba','Forced':'#fff0ae','Recover':'#ff396e','Speed':'#42d7ad'}
+$('#legend').innerHTML=Object.entries(colors).map(([k,c])=>'<span><i style="background:'+c+'"></i>'+k+'</span>').join('')
+let mode='both',scale='seconds'
+const total=(era,key,fn)=>ids.reduce((sum,id)=>sum+fn(era[id][key]),0)
+const count=(q,e)=>q.events.filter(x=>x[1]===e).length
+const sum=(era,fn)=>total(era,'ordinary',fn)
+const fixed=n=>n.toFixed(1),display=q=>fixed(q.firstHitAt)+'s'
+const max=Math.ceil(Math.max(...ids.flatMap(id=>[before,after].flatMap(a=>['ordinary','fast'].map(k=>a[id][k].firstHitAt))))/10)*10
+$('#stats').innerHTML=[['48','Scripted full clears'],['−'+fixed((sum(before,q=>q.firstHitAt)-sum(after,q=>q.firstHitAt))/12)+'s','Mean approach · ordinary'],[sum(before,q=>count(q,'jump'))+' → '+sum(after,q=>count(q,'jump')),'Jumps · ordinary'],['12 / 12','Fast clears without falls'],['7 + 4','Chases and NVLinks']].map(([n,k])=>'<div><b>'+n+'</b><span class="k">'+k+'</span></div>').join('')
+function surface(c){
+ const w=c.clientWidth,h=c.clientHeight,r=2
+ c.width=w*r;c.height=h*r
+ const ctx=c.getContext('2d');ctx.scale(r,r)
+ return {ctx,w,h}
+}
+function plot(c,id,era,mark){
+ const {ctx,w,h}=surface(c),p=data[era][id],x=z=>2+(w-5)*z/p.finish
+ const frames=[before[id],after[id]].flatMap(p=>[p.ordinary,p.fast].flatMap(q=>q.frames))
+ const lo=Math.min(...frames.map(f=>f[2])),hi=Math.max(...frames.map(f=>f[2]))
+ const height=y=>h-9-((y-lo)/(hi-lo))*(h*.34),y=x=>h*.265+Math.min(1,Math.max(-1,x/26))*h*.235
+ function path(pts,col,width=1,fill=false){
+  ctx.beginPath();for(const [a,b] of pts)ctx.lineTo(a,b)
+  if(fill){ctx.fillStyle=col;ctx.fill()}else{ctx.strokeStyle=col;ctx.lineWidth=width;ctx.stroke()}
+ }
+ ctx.fillStyle='#0a111c';ctx.fillRect(0,0,w,h)
+ path([[0,h*.54],[w,h*.54]],'#334357')
+ for(const [,a,points,m] of p.decks){
+  const color=m?'#315574':'#39475e'
+  path(points.map(([z,b])=>[x(z),y(b)]),color,1,true)
+  path([[x(points[0][0]),height(a)],[x(points[8][0]),height(a)]],color,2.4)
+ }
+ for(const r of p.rails)path(r.map(([z,b])=>[x(z),y(b)]),'#aa88ca',1)
+ for(const [,z] of p.jumps)if(z)path([[x(z),h-4],[x(z),h]],'#dfaa61')
+ for(const k of ['ordinary','fast'])if(mode==='both'||mode===k){
+  const color=k==='fast'?colors.Fast:colors.Ordinary
+  ctx.setLineDash(k==='fast'&&mode==='both'?[3,2]:[])
+  path(p[k].frames.map(f=>[x(f[3]),y(f[1])]),color,1.4)
+  path(p[k].frames.map(f=>[x(f[3]),height(f[2])]),color,1.4)
+  ctx.setLineDash([])
+ }
+ for(const foe of p.foes){ctx.beginPath();ctx.arc(x(foe.z),y(foe.x),2,0,Math.PI*2);ctx.fillStyle='#ff7168';ctx.fill()}
+ if(era==='after')for(const z of cities[id][2]){
+  const a=x(z);path([[a,0],[a,55]],'#68f3c180')
+  path([[a,0],[a+3,4],[a,8],[a-3,4]],'#68f3c1',1,true)
+ }
+ if(mark){
+  const q=p[mark.k],time=scale==='seconds'?mark.t:q.firstHitAt*mark.f
+  const f=q.frames[Math.min(q.frames.length-1,Math.round(time*10))]
+  const u=x(f[3])
+  path([[u,0],[u,h]],'#ffffff88')
+  for(const v of [y(f[1]),height(f[2])]){
+   ctx.beginPath();ctx.arc(u,v,4,0,Math.PI*2);ctx.fillStyle=mark.k==='ordinary'?colors.Ordinary:colors.Fast;ctx.fill()
+   ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()
+  }
+ }
+}
+function timeline(c,q,id,era){
+ const {ctx,w,h}=surface(c),end=q?.firstHitAt||1,d=scale==='seconds'?max:end,X=t=>w*t/d
+ ctx.fillStyle='#0b131f';ctx.fillRect(0,0,w,h)
+ const bar=(start,end,y,high,color)=>{ctx.fillStyle=color;ctx.fillRect(X(start),y,Math.max(1,X(end)-X(start)),high)}
+ if(q){
+  bar(0,end,1,32,'#223043')
+  let control=0
+  for(const f of q.frames){
+   const [t,x,y,z,ground,n,input,m]=f
+   if(m==='chase'&&q.frames[Math.max(0,Math.round(t*10)-1)]?.[7]!=='chase')control=t+1.575
+   const prev=q.frames[Math.max(0,Math.round(t*10)-1)],v=(z-prev[3])*10
+   const hue=m==='tunnel'?'NVLink':m==='chase'?'Chase':m==='elevator'||m==='pulse'?'Forced':m.startsWith('boss')?'Fight':['rail','glide','split','overclock'].includes(m)?'Rail / flight':m==='run'&&Math.abs(v)<1?'Wait':v>=15?'Speed':null
+   if(hue)bar(t-.1,t,1,9,colors[hue])
+   if(t<control)bar(t-.1,t,1,3,colors.Forced)
+   if(/[ad]/.test(input))bar(t-.1,t,input.includes('a')?12:17,5,colors.Steer)
+   if(input.includes('g'))bar(t-.1,t,23,7,colors.Gather)
+  }
+  for(const [t,e] of q.events){
+    if(e==='jump')bar(t,t+.12,11,11,colors.Jump)
+    if(e==='spread')bar(t,t+.12,23,7,colors.Spread)
+    if(e==='warpPop')bar(t,t+.35,20,13,colors.Pop)
+    if(['recover','regroup'].includes(e))bar(t,t+.3,3,30,colors.Recover)
+    if(['fireball','smash','hit','strike','bump','parry','blast','snatch','loss','packet','stomp','ambush','salvo','breaker'].includes(e))bar(t,t+.28,26,8,colors.Fight)
+    if(['overclock','rejoin','glide','rail','warpSplit'].includes(e))bar(t,t+.11,0,11,colors['Fork / join'])
+    if(e==='checkpoint')bar(t,t+.08,32,3,'#c7a466')
+  }
+  if(era==='after')for(const z of cities[id][2]){
+    const f=q.frames.find(f=>f[3]>=z);if(f)bar(f[0],f[0]+.1,0,35,colors['Fork / join'])
+  }
+ }
+ const segments=scale==='seconds'?max/(w>=580?10:20):3
+ for(let i=0;i<=segments;i++){
+   const a=w*i/segments
+   if(q){ctx.fillStyle='#afc7dc38';ctx.fillRect(a,0,1,h)}
+   else{ctx.font='11px monospace';ctx.fillStyle='#aec0d2';ctx.textAlign=i===segments?'right':'left';ctx.fillText(scale==='seconds'?Math.round(max*i/segments)+'s':i===3?'Hit':['Start','⅓','⅔'][i],a,14)}
+ }
+}
+function metrics(p,k,era){
+ const q=p[k],ev=e=>count(q,e),hits=ev('recover'),third=q.firstHitAt/3
+ const split=[0,1,2].map(n=>q.events.filter(([t,e])=>e==='jump'&&t>=n*third&&t<(n+1)*third).length)
+ return '<tr><td>'+era+' · '+k+'</td>'+[q.bossAt+'s',q.firstHitAt+'s',split.join(' / '),ev('gather')+' / '+ev('spread'),ev('warpPop'),hits,q.seconds+'s',q.lanes].map(x=>'<td>'+x+'</td>').join('')+'</tr>'
+}
+function build(){
+ ids.forEach((id,i)=>{
+  const [name,title,join,cut,line,lesson,jobs]=cities[id],b=before[id],a=after[id]
+  const section=i%4===0?'<div class="world">'+['01 / Core Mastery','02 / High-Speed Spectacle','03 / Warp Mastery'][i/4]+'<span>'+['Release, intercept, aim and time a surface.','Carry speed over ice, rails, keys and moving freight.','Use height, changing width, borrowed speed and an airborne switch.'][i/4]+'</span></div>':''
+  const tile=(p,k,l)=>'<div class="plan"><div class="maphead"><strong>'+l+'</strong><span>'+fixed(p.finish)+' m</span></div><canvas class="map" data-era="'+k+'" aria-label="'+name+' '+l+' plan and profile"></canvas></div>'
+  const movies=['before','after'].map(k=>'<div><h4>'+k+' · Fast approach</h4><video preload="none" muted playsinline controls src="'+k+'/'+id+'.mp4"></video></div>').join('')
+  const locations=[id,...(id==='hopper'?['hopper-local']:[])].map(v=>'<a href="shortcuts/'+v+'.mp4">'+(v.endsWith('local')?'Local line':trials.includes(id)?'Staged skill clip':'Skill clip from full run')+'</a>').join(' ')
+  const patrols=a.foes.map((f,j)=>[f.z,'<tr><td>'+fixed(f.z)+' m</td><td>'+f.kind+(f.platform?' · '+f.platform:'')+'</td><td>'+jobs[j]+'</td></tr>']).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')
+  $('#rows').insertAdjacentHTML('beforeend',section+'<article id="'+id+'"><div class="row"><div class="city"><span class="badge">GPU '+String(i+1).padStart(2,'0')+' · Gold '+targets[id][0]+'s</span><h2>'+name+'</h2><p>'+title+'</p><span class="delta"></span></div>'+tile(b,'before','Before')+tile(a,'after','Built')+'<div class="times"></div></div><details><summary>Inspect routes and footage <span class="spacer"></span><strong>'+join[0]+' → '+join[1]+' m</strong>'+(a.chases.length?' · '+a.chases[0].pursuer:'')+'</summary><div class="detail"><div class="cols"><div><h4>The edit</h4><p>'+cut+'</p></div><div><h4>Fork and return</h4><p>'+line+'</p></div><div><h4>Guardian practice</h4><p>'+lesson+'</p></div></div><div class="scroll"><table><thead><tr><th>Tape</th><th>Dome</th><th>Hit</th><th>Jumps by third</th><th>Gather / spread</th><th>Pop</th><th>Retries</th><th>Clear</th><th>Crew</th></tr></thead><tbody>'+['before','after'].map(k=>['ordinary','fast'].map(l=>metrics(data[k][id],l,k)).join('')).join('')+'</tbody></table></div><div class="videos">'+movies+'</div><div class="pairs"><button class="play">Play both</button>'+locations+(['ampere','fermi'].includes(id)?'<a href="shortcuts/'+id+'-rescue.mp4">Start with eight</a>':'')+(id==='ampere'?'<a href="shortcuts/ampere-center.mp4">Center line</a>':'')+(id==='maxwell'?'<a href="variants/quay/maxwell.mp4">Flat prototype</a> <a href="variants/loads/maxwell.mp4">Crane prototype</a>':'')+'</div><h4 style="margin-top:22px">Patrols · What I want to do here</h4><div class="scroll"><table>'+patrols+'</table></div></div></details></article>')
+ })
+}
+function draw(){
+ for(const id of ids){
+  const el=$('#'+id),route=mode==='fast'?'fast':'ordinary'
+  for(const c of el.querySelectorAll('.map'))plot(c,id,c.dataset.era)
+  const times=el.querySelector('.times'),diff=after[id][route].firstHitAt-before[id][route].firstHitAt
+  el.querySelector('.delta').innerHTML='<small class="'+(diff>0?'late':'rise')+'">'+(diff>0?'+':'')+fixed(diff)+'s · '+route+'</small>'
+  times.innerHTML='<div class="time axis"><span></span><canvas></canvas><span></span></div>'
+  timeline(times.querySelector('canvas'))
+  for(const k of (mode==='both'?['ordinary','fast']:[mode]))for(const era of ['before','after']){
+   const q=data[era][id][k]
+   const row=document.createElement('div')
+   row.className='time'
+   row.innerHTML='<span class="tags">'+(k==='ordinary'?'O':'F')+' '+(era==='before'?'−':'+')+'</span><canvas aria-label="'+era+' '+k+'"></canvas><b>'+display(q)+'</b>'
+   times.append(row)
+   const canvas=row.querySelector('canvas')
+   timeline(canvas,q,id,era)
+   canvas.onpointermove=canvas.onpointerdown=e=>{
+    const f=Math.min(1,Math.max(0,e.offsetX/canvas.clientWidth))
+    const t=Math.min(q.firstHitAt,f*(scale==='seconds'?max:q.firstHitAt))
+    for(const c of el.querySelectorAll('.map'))plot(c,id,c.dataset.era,{t,f,k})
+    const [ts,x,y,z,deck,n,input,m]=q.frames[Math.min(q.frames.length-1,Math.round(t*10))]
+    const events=q.events.filter(a=>Math.abs(a[0]-t)<.13&&a[1]!=='steer').map(a=>a[1]).join(' ')
+    times.querySelector('.read').textContent=era+' '+k+' · '+fixed(ts)+'s · '+fixed(z)+'m · '+(deck||m)+' · '+n+'/32 · '+(input||'—')+' '+events
+   }
+  }
+  times.insertAdjacentHTML('beforeend','<div class="read">− before &nbsp; + built &nbsp; · &nbsp; O ordinary &nbsp; F fast</div>')
+ }
+}
+build();draw()
+for(const b of $$('[data-mode],[data-scale]'))b.onclick=()=>{
+ const group=b.dataset.mode?'mode':'scale'
+ for(const q of $$('[data-'+group+']'))q.setAttribute('aria-pressed',String(q===b))
+ if(group==='mode')mode=b.dataset.mode;else scale=b.dataset.scale
+ draw()
+}
+for(const b of $$('.play'))b.onclick=async()=>{
+ const v=[...b.closest('details').querySelectorAll('video')]
+ if(v.some(x=>!x.paused)){v.forEach(x=>x.pause());b.textContent='Play both';return}
+ v.forEach(x=>{x.currentTime=0;x.onended=()=>b.textContent='Replay both'})
+ try{await Promise.all(v.map(x=>x.play()));b.textContent='Pause both'}catch{b.textContent='Use video controls'}
+}
+$('#open').onclick=e=>{const open=e.target.textContent==='Expand all';$$('details').forEach(x=>x.open=open);e.target.textContent=open?'Collapse all':'Expand all'}
+for(const d of $$('details'))d.ontoggle=()=>{if(!d.open){d.querySelectorAll('video').forEach(v=>v.pause());d.querySelector('.play').textContent='Play both'}}
+let resize;onresize=()=>{clearTimeout(resize);resize=setTimeout(draw,120)}
+</script></html>

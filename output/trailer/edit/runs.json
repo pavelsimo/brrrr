@@ -1,0 +1,43 @@
+{
+  "maxwell": "120wh 1wdjh 74wdh 80wh 1wajhg 71wahg 56whg 1wdjhg 79wdhg 40wh 1wjh 84wh 188h 128wh 19wdh 32wh 93wah 18wh 58wahg 75whg 82sd 1sdjh 153sd 1sdjh 114sd 1sdjh 62sd 49wa 1wajh 108wa 1wajh 61wa 93 4w",
+  "ada": "1wdjh 9wdh 1wjhg 9whg 36wag 1wdjh 35wdh 16wag 36wdg 1wjhg 35whg 24wg 72w 16wdg 36w 36wg 16 72wd 16wg 72w 1wjhg 35whg 36wg 1wdjh 15wdh 1wjh 23wh 1wjhg 23whg 36wd 36wag 36w 1wjh 35wh 60w 36wa 36wdg 36g 1wjhg 35whg 1wjhg 23whg 1wajhg 9wahg 24wg 36w 24wag 24w 1wjhg 35whg 1wdjhg 35wdhg 1wdjhg 23wdhg 36w 1wjhg 15whg 1wjh 23wh 1wajh 9wah 36w 1wjh 35wh 60w 1wajh 23wah 1wdjhg 23wdhg 36wg 1wdjhg 35wdhg 36wg 36wd 10wag 1wjh 35wh 108w 1wajhg 23wahg 36w 1wjh 35wh 16wa 30w 1wjh 23wh 24w 36wg 36wd 1wdjhg 35wdhg 24d 1wjh 35wh 36wd 1wjh 23wh 36 24w 1ajh 15ah 24w 40wd 1wjhg 23whg 1wjhg 23whg 24w 36wa 36wd 1wjh 35wh 1wjh 35wh 1ajh 35ah 1wjh 35wh 96wg 1wajhg 35wahg 1wjhg 23whg 1wjh 23wh 36d 36w 1wajh 35wah 36wd 36wdg 36a 1wjhg 35whg 72wg 24wd 36wa 36wdg 87wg",
+  "blackwell": {
+    "tape": "46wdh 28wh 1wjh 104wh 13wah 1wajh 26wah 5wh 113whg 1wjhg 322whg 1wjhg 76whg 123wh",
+    "x": [
+      [500, 0],
+      [520, 0.2409],
+      [550, 0],
+      [584, 0],
+      [592, 0.3628],
+      [608, 0.3628],
+      [618, 0],
+      [672, 0],
+      [693, -0.2636],
+      [717, 0]
+    ],
+    "z": [
+      [532, 1],
+      [553, 0.7057],
+      [660, 0.7057],
+      [682, 0.2352],
+      [693, 0.2352],
+      [720, 0.96],
+      [738, 1]
+    ]
+  },
+  "tesla": {
+    "tape": "307w 205wg",
+    "x": [
+      [1, -0.085],
+      [110, -0.284],
+      [209, -0.26],
+      [275, -0.11],
+      [320, 0.08],
+      [400, 0.34],
+      [510, 0.42],
+      [512, 0.42]
+    ]
+  },
+  "volta": "120wh 1wjh 138wh 1wjh 99wh 35whgb 116wh 59whgb 109wa 1wajh 161wa 1wajh 129wa 1wajh 125wa 1jh 163 16wd 60w 1wjh 35wh 24w 52wa 1wjh 35wh 1wjhg 23whg 36wg 1wjhg 35whg 24w 1wajhg 35wahg 36wg 36wdg 24w 1wjh 35wh 1wjh 35wh 108wg 24wag 36wd 1wjhg 35whg 36w 1wjhg 35whg 36wg 24wa 36wd 1wdjh 15wdh 30wd 36wg 36wd 42wag 30wg 72w 16g 36",
+  "fermi": "40w 1wdjh 9wdh 24wg 24w 24wa 1wjhg 35whg 24wd 72wdg 36wg 1wajh 35wah 24wa 1wjhg 35whg 36wg 24w 1wjh 35wh 36w 1wjhg 35whg 1wjhg 35whg 36wg 16w 1wdjhg 9wdhg 36wag 1wjh 35wh 20w 36wdg 1wajhg 9wahg 60w 1wjh 35wh 36wd 1wjhg 35whg 36wg 1wajhg 23wahg 36wg 1wjh 35wh 36wa 1wdjh 35wdh 36wdg 1wajh 23wah 1wjhg 15whg 36wg 36wd 24wg 1wdjh 23wdh 36wag 1wjh 35wh 1wjhg 35whg 36wd 36wa 1wajh 35wah 24wdg 1wjhg 35whg 36w 36wd 36w 1djh 15dh 1wjh 35wh 36wg 35wd 1wjh 14wh 31w 99wg"
+}

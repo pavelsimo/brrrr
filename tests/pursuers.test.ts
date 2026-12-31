@@ -90,7 +90,7 @@ test('Nullkraken pulls nearby pilots without dragging a centred pilot out of the
     g.p.z = q.z - 2.8
     g.land(run.runway)
     if (protectedRun) {
-      g.encounters.effect = 'clone'
+      g.encounters.effect = 'mega'
       g.encounters.until = g.tick + 100
     }
     for (let i = 0; i < 20; i++) g.step({})

@@ -10,7 +10,7 @@ export type Ride = {
   to: Surface
   start: number
   duration: number
-  kind: 'catapult' | 'pulse' | 'updraft' | 'downdraft'
+  kind: 'catapult' | 'pulse'
   height?: number
   gathered?: boolean
   prism?: { other: Surface; switched?: number }
@@ -18,7 +18,7 @@ export type Ride = {
 
 // The forecast and the actual jump read the same deck and formation.
 export function planPulse(g: Game): Ride | undefined {
-  if (g.level === 'ada' && g.ground === 'hub1') {
+  if (g.level === 'ada' && g.ground === g.course.crossing) {
     // Lead the orbit by the flight time, including in the dotted preview.
     const duration = 96
     const to = g.course
@@ -29,7 +29,6 @@ export function planPulse(g: Game): Ride | undefined {
   }
   const pad = g.course.pulses?.[g.ground]
   const id = g.gathering ? pad?.gather : pad?.spread
-  // The blue wings on Ada's second prism take priority over the mint arc.
   if (!pad || !id || g.glideLaunch) return
   const deck = (name: string) => g.course.terrain.find((s) => s.id === name)!
   const to = deck(id)
@@ -62,13 +61,12 @@ export function refract(g: Game, ride: Ride) {
   p.other = original
   p.switched = (g.tick - ride.start) / ride.duration
   g.emit('refract')
+  return true
 }
 
 export function rideSample(ride: Ride, u: number) {
   const { from, to, duration, prism } = ride
-  // The roof is wider than the fan. Rise above the exact entry point.
-  const vertical = ride.kind === 'updraft'
-  let x = vertical ? from.x : to.x,
+  let x = to.x,
     y = to.y,
     vx = 0,
     vy = 0
@@ -87,7 +85,7 @@ export function rideSample(ride: Ride, u: number) {
     vy = dy * u * rate
   }
   const height = ride.height ?? 6
-  const dz = vertical ? 0 : to.z - from.z
+  const dz = to.z - from.z
   return {
     p: {
       x: from.x + (x - from.x) * u,

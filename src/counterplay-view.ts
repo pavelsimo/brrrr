@@ -17,7 +17,7 @@ import {
 import { impact, contactShadow } from './boss-effects.ts'
 import { arc, target } from './boss-signals.ts'
 import { clamp } from './boss.ts'
-import { hazard, parryTicks } from './counterplay.ts'
+import { hazard, parryTicks, volleyParryTicks } from './counterplay.ts'
 import type { Game } from './sim.ts'
 import type { Level } from './levels.ts'
 
@@ -115,29 +115,71 @@ function projectile(level: Level) {
   return shape
 }
 
+// Leave the middle of the guard clear. Only the grazing angles catch
+// the hex pattern, so 07's face and the cue stay legible in a close-up.
+function deflector(parent: T.Group) {
+  const uniforms = { strength: { value: 0 }, time: { value: 0 } }
+  const pane = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+      varying vec3 direction, n;
+      void main(){
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        direction=-mv.xyz;
+        n=normalMatrix*normal;
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader: `
+      varying vec3 direction, n;
+      uniform float strength, time;
+      void main(){
+        vec3 normal=normalize(n);
+        float rim=1.-clamp(dot(normal,normalize(direction)),0.,1.);
+        vec2 p=normal.xy*4.2;
+        vec2 cell=vec2(1.,1.73205);
+        vec2 a=mod(p,cell)-.5*cell;
+        vec2 b=mod(p+.5*cell,cell)-.5*cell;
+        vec2 q=abs(dot(a,a)<dot(b,b)?a:b);
+        float line=smoothstep(.42,.49,max(q.x,dot(q,vec2(.5,.866))));
+        float wave=pow(.5+.5*cos(p.y-time*6.),4.);
+        vec3 color=mix(vec3(.005,.36,.95),vec3(.13,1.5,.9),rim);
+        float light=rim*(.25+.83*rim+.72*line+.54*wave);
+        gl_FragColor=vec4(color*light+vec3(.8)*pow(rim,5.),strength);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const bubble = add(parent, new T.Mesh(new T.SphereGeometry(1.62, 32, 20), pane))
+  bubble.renderOrder = 5
+  const band = add(parent, new T.Group(), 0, -0.75)
+  for (let i = 0; i < 4; i++) {
+    const segment = new T.TorusGeometry(1.07, 0.049, 6, 16, 1.23)
+    add(band, new T.Mesh(segment, cold)).rotation.set(Math.PI / 2, 0, (i * Math.PI) / 2)
+  }
+  batch(band)
+  return (time: number, open: boolean, aiming: boolean, pulse: number) => {
+    uniforms.time.value = time
+    uniforms.strength.value = (open ? 0.94 : 0.22 + pulse * 0.76) * (aiming ? 0.25 : 1)
+    band.visible = !open
+    band.scale.setScalar((aiming ? 0.68 : 1) + pulse * 0.62)
+    band.rotation.y = time * 2
+  }
+}
+
 export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[]) {
   const prototype = projectile(level)
   const electric = level === 'volta' || level === 'blackwell'
   const root = add(parent, new T.Group())
   const burst = impact(root, mint)
   const shield = add(root, new T.Group())
-  const pane = new T.MeshBasicMaterial({
-    color: mint,
-    transparent: true,
-    opacity: 0.18,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-  })
-  add(shield, new T.Mesh(new T.IcosahedronGeometry(1.6, 1), pane))
-  const shieldRim = hoop(shield, cold, 1.47, 0.062)
-  // The travelling rim reads as an open parry. Once a guard is banked,
-  // keep it below the visor so the player remains visible in profile.
+  const guard = deflector(shield)
   const flash = halo(shield, mint, 5, 0)
   function makeVolley() {
     const slot = add(root, new T.Group())
-    const area = add(slot, new T.Group())
-    const mark = target(area, 1, red)
-    const cross = add(area, new T.Group())
+    const mark = target(slot, 1, red, true)
+    const cross = add(slot, new T.Group())
     const white = bright(0xfff8d7, 1.4)
     for (const sign of [-1, 1]) {
       box(cross, black, 0.2, 0.012, 1.25, 0, 0.175, 0).rotation.y = (sign * Math.PI) / 4
@@ -176,16 +218,28 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
         playerZ = g.p.z - b.center.z
       const inside = hazard(b, g, shot, playerX, playerZ)
       const ready = inside && !fired && b.covers(shot)
-      const imminent = (inside || b.prismCharging) && !fired && -age <= parryTicks
+      const available = (!b.deflecting && !b.recharging) || (b.prismCharging && b.socket.high)
+      const imminent = available && (inside || b.prismCharging) && !fired && -age <= volleyParryTicks
       const protectedSpot = level === 'ampere' && g.mega && Math.hypot(playerX - x, playerZ - z) < radius
       const tint = ready || parried || protectedSpot ? mint : imminent ? 0xff9a18 : red
-      area.position.set(x, b.lift, -z)
-      area.scale.set(radius, 1, radius)
+      cross.position.set(x, b.lift, -z)
+      cross.scale.set(radius, 1, radius)
       const reveal = level === 'ampere' ? T.MathUtils.smoothstep(b.contactAge, 15, 27) : 1
       const clear = g.p.y - b.center.y > shot.height
       const strength = protectedSpot ? 0.22 : inside && !clear ? 1 : 0.32 + u * u * 0.56
       cross.visible = !fired && reveal > 0 && tint !== mint
-      mark(!fired && reveal > 0, 0, 0, time, u, !clear || !inside, 0.172, tint, reveal * strength)
+      mark(
+        !fired && reveal > 0,
+        x,
+        -z,
+        time,
+        u,
+        !ready && (!clear || !inside),
+        b.lift + 0.172,
+        tint,
+        reveal * strength,
+        radius,
+      )
       blast(x, 0.56, -z, still || parried ? 1 : age / 41, radius)
       const returnFlight = parried ? clamp(age / 37) : 0
       const rise = level === 'maxwell'
@@ -276,13 +330,7 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
     shield.position.set(x, y, z)
     const open = b.deflecting && parry > parryTicks
     const pulse = still ? 0 : 1 - T.MathUtils.smoothstep(parry, 0, 29)
-    shieldRim.rotation.set(open ? 1.22 : Math.PI / 2, 0, 0)
-    shieldRim.position.y = open ? 0 : -0.75
-    // Keep the guard readable as a thin edge around the pilot without
-    // washing out either eye or looking like a second landing target.
-    const aiming = !!g.eyeLanding
-    shieldRim.scale.setScalar((open ? 1 : 0.74) * (aiming ? 0.68 : 1) + pulse * 0.57)
-    pane.opacity = (open ? 0.19 : 0.045 + pulse * 0.13) * (aiming ? 0.23 : 1)
+    if (shield.visible) guard(time, open, !!g.eyeLanding, pulse)
     flash.material.opacity = 0.6 * pulse
     burst(x, y, z, still ? 1 : parry / 43, 3.8)
     drawVolley(g, time, still)

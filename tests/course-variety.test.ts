@@ -6,11 +6,11 @@ import { Panic } from '../src/panic.ts'
 import { chime } from '../src/audio.ts'
 import { packetVelocity } from '../src/foes.ts'
 
-test('every course changes elevation after dispatch and has its own sequence of arena rounds', () => {
+test('every course changes elevation before the lift and has its own sequence of arena rounds', () => {
   const sequences = new Set<string>()
   for (const level of levels) {
     const g = new Game(level)
-    const decks = [...g.course.terrain, ...g.lifts].filter((q) => /^k\d+x|^hub\d/.test(q.id))
+    const decks = [...g.course.terrain, ...g.lifts].filter((q) => q.z < g.course.elevator.z)
     const heights = decks.map((q) => q.y)
     assert.ok(Math.max(...heights) - Math.min(...heights) > 1, level)
     const p = new Panic(level)

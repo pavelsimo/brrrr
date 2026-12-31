@@ -17,7 +17,8 @@ test('Tesla introduces the pair before the byte, guards both routes and keeps th
   assert.deepEqual(onDeck('buffer'), ['collector'])
   assert.deepEqual(onDeck('runout'), ['dropout'])
   assert.deepEqual(onDeck('interleave'), ['collector'])
-  assert.deepEqual(onDeck('burstEnd'), ['dropout'])
+  assert.deepEqual(onDeck('burstEnd'), [])
+  assert.deepEqual(onDeck('k0x5'), ['conflict'])
   assert.deepEqual(onDeck('k2x0'), ['interrupt'])
   for (const a of [...course.enemies, ...course.foes]) assert.ok(a.z < chase.z || a.z > chase.end)
 })
@@ -46,13 +47,9 @@ test('Tesla beetles plant for the full pause and travel only while airborne, inc
   }
 })
 
-test('Tesla patrols keep the wing pads, updrafts and shields accessible through a full sweep', () => {
+test('Tesla patrols keep the takeoffs accessible through a full sweep', () => {
   const g = new Game('tesla')
-  const pickups = [
-    ...g.paths.map((p) => p.pad),
-    ...g.updrafts.map((u) => u.fan),
-    ...g.course.shields.values(),
-  ]
+  const pickups = g.paths.map((p) => p.pad)
   for (let tick = 0; tick < 4 * HZ; tick++) {
     g.encounters.advance(tick)
     for (const bot of g.encounters.bots) {

@@ -1,0 +1,25 @@
+
+> brrrr@0.1.0 smoke
+> node tests/browser.mjs
+
+Production smoke passed at http://127.0.0.1:4317/brrrr/ 8360938 resource bytes
+rail 56.84s 14,508 TFLOPS
+pads 60.15s 14,391 TFLOPS
+tunnel 62.72s 14,598 TFLOPS
+warp-split 56.23s 15,511 TFLOPS
+wings 59.04s 13,781 TFLOPS
+volta 52.64s 17,734 TFLOPS
+ampere 54.98s 17,103 TFLOPS
+blackwell 63.56s 16,272 TFLOPS
+right 64.72s 14,703 TFLOPS
+core 62.72s 15,163 TFLOPS
+Finale 96 / 96 threads Grid time 64.72s
+rematch 52.64s 17,734 TFLOPS
+kepler 44.63s 15,094 TFLOPS
+rubin 68.33s 17,330 TFLOPS
+fermi 47.47s 15,583 TFLOPS
+maxwell 71.20s 17,499 TFLOPS
+pascal 69.39s 16,127 TFLOPS
+turing 88.99s 16,493 TFLOPS
+tesla 54.29s 18,271 TFLOPS
+ada 68.22s 16,927 TFLOPS

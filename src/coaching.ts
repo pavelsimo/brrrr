@@ -25,7 +25,7 @@ function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
   // A run-off strip ends early. The deck to its left carries on.
   if (s.id === 'runoff') return [pad ? '←' : 'A', 'Steer left']
   // Judge a moving deck by its height when 07 gets there.
-  const lifts = course.lifts(g.tick + Math.round(HZ * (Math.max(0, lip - p.z) / Math.max(speed, v.z) + 0.45)))
+  const lifts = g.liftsAt(g.tick + Math.round(HZ * (Math.max(0, lip - p.z) / Math.max(speed, v.z) + 0.45)))
   const ahead = [...course.terrain, ...lifts].filter((q) => {
     const front = q.z - (q.w ? q.d! / 2 : q.r)
     return (
@@ -114,15 +114,6 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     return leap?.[0].includes(jump) ? leap : [gather, 'Gather on amber for a bonus']
   }
   const forward = pad ? '↑' : 'W'
-  const lift = g.updraft
-  if (lift) {
-    if (ground === lift.roof.id) return [forward, 'Run off the roof to ride back down']
-    if (lift.onFan(g) && g.gathering) return [touch ? 'Spread' : gather, 'Spread to rise to the roof']
-  }
-  if (!ground && g.level === 'kepler') {
-    const { fan } = g.updrafts[0]
-    if (p.z > fan.z - 12 && p.z < fan.z - 2) return ['← Fan', 'Spread to rise · Stay low →']
-  }
   if (g.level === 'fermi') {
     if (ground === 'runway')
       return p.z < 9.2 ? [forward, 'Run toward either dock'] : [jump, 'Jump to the docks']
@@ -166,16 +157,17 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     const { slide } = g
     const { x, y } = section(slide, slide.end)
     // Some slides run straight onto the next deck.
-    const joined = g.course.terrain.some(
+    const joined = [...g.course.terrain, ...g.lifts].some(
       (s) => Math.abs(s.y - y) < 0.6 && on({ x, y, z: slide.end + 1 }, s, 0),
     )
+    if (joined && g.level === 'turing' && slide.end - p.z < 13) return [gather, 'Run onto the folding spine']
     if (!joined) {
       const left = slide.end - p.z
       // 07 drops back to running speed in the air, so a jump that starts
       // too far up the stripes comes down short.
       const pace = (Math.max(speed, g.v.z) + runningSpeed(null, 0, g.flow)) / 2
       const arrival = g.tick + Math.round(HZ * (Math.max(0, left - 3) / Math.max(speed, g.v.z) + jumpTime()))
-      const decks = [...g.course.terrain, ...g.course.lifts(arrival)]
+      const decks = [...g.course.terrain, ...g.liftsAt(arrival)]
       const gap = Math.min(
         ...decks
           .filter((s) => Math.abs(s.y - y) < 4 && Math.abs(s.x - x) < (s.w ? s.w / 2 : s.r) + 2)
@@ -189,6 +181,15 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     }
     return [pad ? '← / →' : 'A / D', 'Steer through the bends']
   }
+  if (g.level === 'rubin' && g.link?.from.id === 'ridge' && p.z < 105)
+    return [jump, 'Right to the signs · Stay on for the valley']
+  if (g.level === 'tesla' && /^k0x[2-4]$/.test(ground)) {
+    if (g.coherence.popReady && ground !== 'k0x2') return [gather, 'Spread through the shield']
+    if (ground !== 'k0x4') return [gather, 'Stay tight to charge the Pop']
+  }
+  if (g.level === 'blackwell' && g.ground === 'dispatch')
+    return [gather, 'Left to slingshot · Right for the wide orbit']
+  if (g.level === 'maxwell' && g.ground === 'dispatch') return [forward, 'Run when the suspended loads meet']
   if (g.level === 'rubin' && g.link?.from.id === 'runway') {
     const left = pad ? '←' : 'A'
     if (atSpur(g)) return [left + ' + ' + jump, 'Jump to gold now']
@@ -196,7 +197,8 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
   }
   // The forecast knows which threads miss the next landing.
   if (!ground && !g.gathering && g.landingVote?.risk) return [gather, 'Pull the crew in']
-  if (!g.hopper || p.z > 80) return edge(g, pad, jump, touch)
+  if (!g.hopper || p.z > 80 || ground.startsWith('west') || ground.startsWith('east'))
+    return edge(g, pad, jump, touch)
   if (g.railExit && g.anchor.id === 'dispatch') return [forward, 'Straight ahead for a speed boost']
   if (g.rail >= 0 || g.railExit) {
     if (canCutHopper(g)) return [jump, 'Launch to 02 now']

@@ -17,12 +17,13 @@ try {
   )
   await page.goto(server.resolvedUrls.local[0] + 'budget.html')
   const result = await page.evaluate(async () => {
-    const [{ View }, { Game }, { Student }, { Panic }, { defaults }] = await Promise.all([
+    const [{ View }, { Game }, { Student }, { Panic }, { defaults }, { levels }] = await Promise.all([
       import('./src/view.ts'),
       import('./src/sim.ts'),
       import('./src/student.ts'),
       import('./src/panic.ts'),
       import('./src/save.ts'),
+      import('./src/levels.ts'),
     ])
     const canvas = document.querySelector('canvas')
     const view = new View(canvas)
@@ -34,7 +35,7 @@ try {
     view.resize(false)
     await view.load()
     const rows = []
-    for (const level of ['hopper', 'volta', 'tesla', 'ada']) {
+    for (const level of levels) {
       await view.warm(level)
       for (const scene of ['start', 'hub', 'arena']) {
         const g = new Game(level),
@@ -53,7 +54,7 @@ try {
           b.panic = new Panic(level)
           b.panic.step(b, g, 0, 0, -7)
         } else if (scene === 'hub') {
-          const deck = g.course.terrain.find((q) => q.id === 'hub1')
+          const deck = g.course.terrain.find((q) => q.id === (g.course.crossing ?? 'dispatch'))
           g.p = { x: deck.x, z: deck.z, y: deck.y }
           g.tick = 600
           g.ground = deck.id

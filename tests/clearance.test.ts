@@ -11,20 +11,19 @@ import { Game } from '../src/sim.ts'
 import { frames } from './routes.ts'
 import routes from './pilot/routes.json' with { type: 'json' }
 
-test('rings, wings and other pickups have separate positions on every course', () => {
+test('rings and wing pads have separate positions on every course', () => {
   for (const level of levels) {
     const g = new Game(level)
-    const { rings, powers, shields } = g.course
+    const { rings } = g.course
     for (const [i, p] of rings.entries()) {
       for (const q of rings.slice(i + 1))
         assert.ok(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) >= 2, level + ' ring ' + i)
     }
     for (const { from, pad } of g.paths) {
       const location = level + '/' + from.id
-      for (const q of [...rings, ...powers, ...shields.values()]) {
+      for (const q of rings) {
         if (Math.abs(q.y - pad.y) < 3) assert.ok(dist(pad, q) > 3.7, location)
       }
-      assert.ok(!g.updrafts.some((fan) => fan.deck === from), location)
     }
   }
 })
@@ -35,7 +34,7 @@ test('docks with launches or pickups carry their race lights at the edges', () =
     for (const { surface } of docks[level]) {
       const s = g.course.terrain.find((q) => q.id === surface)!
       const wing = g.paths.find((path) => path.from === s)
-      const pickup = [...g.rings, ...g.course.powers].some((p) => Math.abs(p.y - s.y) < 2 && dist(p, s) < 3)
+      const pickup = g.rings.some((p) => Math.abs(p.y - s.y) < 2 && dist(p, s) < 3)
       if (!wing && !g.course.pulses?.[surface] && !pickup) continue
       const lights = dockLights(g, s)
       assert.ok(lights, level + '/' + surface)
@@ -47,17 +46,17 @@ test('docks with launches or pickups carry their race lights at the edges', () =
   }
 })
 
-test('Pascal can collect the west crystal on foot or while banking into the first flight', () => {
+test('Pascal can collect the west ring on foot or while banking into the first flight', () => {
   for (const fly of [true, false]) {
     const g = new Game('pascal')
     for (const i of frames('120 w,72 waj,20 w')) g.step(i)
     assert.equal(g.ground, 'west')
     const ring = g.rings[1]
     assert.ok(ring.x < g.paths[0].pad.x - 2 && ring.z > g.paths[0].pad.z + 4)
-    assert.ok(!g.crystals.has(1))
+    assert.ok(!g.banked.has(1))
     for (let i = 0; i < 60; i++) g.step({ z: 1, x: fly ? -1 : 0, jump: fly && !i, gather: fly && !i })
     assert.equal(!!g.glide, fly)
-    assert.ok(g.crystals.has(1))
+    assert.ok(g.banked.has(1))
   }
 })
 
@@ -68,7 +67,7 @@ test('the HBM route earns all six landings and three airborne rings on separate 
     if (g.dock) break
   }
   assert.equal(g.dock, '06')
-  const stack = [...g.crystals].filter(([i]) => g.rings[i].x > 7 && g.rings[i].z < 32)
+  const stack = [...g.banked].filter(([i]) => g.rings[i].x > 7 && g.rings[i].z < 32)
   assert.equal(new Set(stack.map(([, tick]) => tick)).size, 9)
 })
 

@@ -354,7 +354,7 @@ export function tunnelCamera(camera: PerspectiveCamera, p: Vector3, tube: Tunnel
   camera.rotation.set(
     MathUtils.lerp(-0.395, Math.atan2(dy, Math.hypot(dx, arm + lead)) - 0.03, blend),
     -Math.atan2(dx, arm + lead) * blend,
-    reduced ? 0 : -0.095 * Math.tanh(turn / 3) * blend,
+    reduced || tube.kind === 'iris' ? 0 : -0.095 * Math.tanh(turn / 3) * blend,
     'YXZ',
   )
 }

@@ -52,9 +52,15 @@ export function battleWear(level: Level) {
         col+=heat*wire*vec3(.045,.65,.78);
       `
           : `
-        float groove=abs(length(q)-3.4);
-        col*=1.-size*(1.-smoothstep(.09,.58,groove))*.91;
-        col+=size*vec3(.72,.32,.073)*(line(groove,.049)+.53*line(groove-.31,.043));
+        // Broken skid marks from the claws. An intact gold circle here
+        // would look like another playable hoop.
+        float angle=atan(q.y,q.x+.001);
+        float drag=sin(3.*angle+s)+.35*sin(11.*angle);
+        float groove=length(q)-3.4+.12*drag;
+        float score=size*smoothstep(-.25,.84,drag);
+        float scratch=abs(fract(groove*4.3+.16*sin(angle*31.))-.5);
+        col*=1.-score*(1.-smoothstep(.16,.68,abs(groove)))*.76;
+        col+=score*vec3(.21,.089,.044)*line(scratch,.074)*line(groove,.38);
       `
       }
     }

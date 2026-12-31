@@ -1,4 +1,5 @@
 import { wave } from './mirage.ts'
+import { volleyParryTicks } from './counterplay.ts'
 import { floorState } from './panic.ts'
 import type { Audio } from './audio.ts'
 import { beamStart, blastTick, clamp, lockTick, reveal, shuffled } from './boss.ts'
@@ -97,8 +98,8 @@ export function battleSound(audio: Audio, game: Game) {
   for (const shot of b.volley) {
     const ticks = shot.land - t
     const side = pan(shot.x)
-    if (ticks === 47) {
-      play('air', 330, 2110, 0.37, 0.074, pan(shot.fromX), { attack: 0.3, endPan: side })
+    if (ticks === volleyParryTicks) {
+      play('air', 330, 2110, 0.48, 0.074, pan(shot.fromX), { attack: 0.4, endPan: side })
     }
     if (ticks === 0 && !shot.parried) {
       play('triangle', 117, 41, 0.18, 0.057, side)

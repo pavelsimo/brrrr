@@ -1193,13 +1193,9 @@ body:has(#reduced:checked) .screen *::after {
     #verdict {
       animation: race-title 0.3s cubic-bezier(0.16, 0.8, 0.25, 1) backwards;
     }
-    #looks button img,
     #guide,
     #effect > div {
       animation: cue-in 0.18s ease-out backwards;
-    }
-    #shop .showcase::after {
-      animation: scan-light 2s ease-in-out alternate infinite;
     }
   }
 }
@@ -1220,11 +1216,6 @@ body:has(#reduced:checked) .screen *::after {
   from {
     opacity: 0.3;
     scale: 0.9;
-  }
-}
-@keyframes scan-light {
-  to {
-    opacity: 0.28;
   }
 }
 

@@ -14,7 +14,7 @@ function approach(level: Level = 'pascal') {
   return g
 }
 
-for (const level of levels) {
+for (const level of levels.filter((id) => new Game(id).halfpipe.enabled)) {
   test(level + ' can follow its gold line, chain four boosts and land beyond the fork', () => {
     const g = approach(level)
     const pipe = g.halfpipe
@@ -23,7 +23,7 @@ for (const level of levels) {
     const keys = level === 'fermi' ? [7, 25, 43] : []
     let apex = 0,
       launches = 0,
-      crystals = 0
+      rewards = 0
     while (g.ground !== 'join1') {
       assert.ok(pipe.inView(g))
       const d = g.p.z - pipe.start
@@ -37,7 +37,7 @@ for (const level of levels) {
       if (pipe.flight) apex = Math.max(apex, g.p.y - pipe.flight.from.y)
       for (const e of g.events) {
         if (e.type === 'strip') hits.push(e.value)
-        if (e.type === 'crystal') crystals++
+        if (e.type === 'credits') rewards++
         if (e.type === 'launchRamp') {
           launches++
           assert.equal(g.ground, '')
@@ -52,7 +52,7 @@ for (const level of levels) {
     assert.ok(apex > 2)
     assert.deepEqual(hits, [1, 2, 3, 4])
     assert.equal(chain.best, 4)
-    assert.equal(crystals, hits.length + g.crystals.size)
+    assert.equal(rewards, hits.length + g.banked.size)
     assert.equal(g.lanes, 4 + hits.length * 2 + 4 * g.taken.size)
     assert.equal(g.shared, 4)
     assert.equal(g.anchor.id, 'join1')
@@ -137,7 +137,7 @@ test('recovery allows a new boost without double-paying for a strip', () => {
       assert.ok(g.tick < 450)
     }
     assert.equal(
-      g.events.some((e) => e.type === 'crystal'),
+      g.events.some((e) => e.type === 'credits'),
       attempt === 1,
     )
     assert.ok(g.overclock.pace > 20)
@@ -185,7 +185,7 @@ test('Hopper can cut across the early hoops to the mint lane', () => {
 })
 
 test('the mint lane stays on the lower course on either side of the fork', () => {
-  for (const level of levels) {
+  for (const level of levels.filter((id) => new Game(id).halfpipe.enabled)) {
     const g = approach(level)
     const mint = g.course.terrain.find((s) => s.id === 'uniform0')!
     g.lanes = g.awake = 32
@@ -200,8 +200,8 @@ test('the mint lane stays on the lower course on either side of the fork', () =>
   }
 })
 
-test('a straight line through the valley runs into Dropouts on sweeps and slaloms', () => {
-  for (const level of ['volta', 'ampere'] as const) {
+test('a straight line through the valley runs into Dropouts on the wall and sweep', () => {
+  for (const level of ['volta', 'rubin'] as const) {
     const g = approach(level)
     let hit = false
     for (let tick = 0; tick < 500 && !g.halfpipe.flight; tick++) {
@@ -213,7 +213,7 @@ test('a straight line through the valley runs into Dropouts on sweeps and slalom
 })
 
 test('Overclock joins the entry straight and eases through the bends, banks and launch', () => {
-  for (const level of levels) {
+  for (const level of levels.filter((id) => new Game(id).halfpipe.enabled)) {
     const pipe = approach(level).halfpipe
     const h = 1 / 64
     const center = (d: number) => pipe.center(d)

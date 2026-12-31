@@ -1,18 +1,15 @@
-import { powerEnamel } from './energy.ts'
 import { patrolPose } from './patrol-motion.ts'
 import { beetleRig } from './beetle-view.ts'
 import { CityEnemies, shell as enemyPaint } from './enemy-models.ts'
 import { holograms } from './motion-fx.ts'
 import { faceplate } from './livery.ts'
-import { pickups as catalog } from './pickups.ts'
-import { spark, WeaponView } from './weapon-view.ts'
 import { impact } from './boss-effects.ts'
 import { fragments, throwPatrol } from './knockout.ts'
 import { carve } from './overclock-view.ts'
 import { bank, center, openings, radius } from './tunnel.ts'
 import { blockerX, blockerY } from './hazards.ts'
 import { slot } from './sim.ts'
-import { courses, type Power } from './levels.ts'
+import { courses } from './levels.ts'
 import * as T from 'three'
 import {
   add,
@@ -138,61 +135,8 @@ function enemy(vacuum: boolean) {
     return { g: bot, cargo: load, shell, joint, rig: undefined as ReturnType<typeof beetleRig> | undefined }
   }
 }
-const kinds = Object.keys(catalog) as Power['kind'][]
-const lime = bright(0xc9ff36, 1.3),
-  purpleGlow = bright(0xc090ff, 1.65)
-const lights = { mega: magenta, cache: lime, clone: purpleGlow, salvo: spark }
-function power(kind: Power['kind']) {
-  const g = new T.Group(),
-    light = powerEnamel(lights[kind].color)
-  box(g, light, 1.23, 1.23, 0.48, 0, 0, 0, 0.14).rotation.z = Math.PI / 4
-  for (let j = 0; j < 4; j++) {
-    const a = (tau * (j + 0.5)) / 4
-    const x = Math.sin(a),
-      y = Math.cos(a)
-    box(g, steel, 1.18, 0.18, 0.24, 0.594 * x, 0.594 * y, 0.144, 0.054).rotation.z = -a
-    box(g, light, 1.14, 0.081, 0.1, 0.609 * x, 0.609 * y, 0.247, 0.034).rotation.z = -a
-    // Break the outer bevel at the corners so the central symbol stays
-    // distinct even when a power-up overlaps the luminous launch trail.
-    box(g, light, 0.58, 0.039, 0.05, 0.735 * x, 0.735 * y, 0.096, 0.014).rotation.z = -a
-  }
-  for (let j = 0; j < 4; j++) {
-    const a = (j * Math.PI) / 2
-    box(g, steel, 0.27, 0.22, 0.38, 0.739 * Math.sin(a), 0.739 * Math.cos(a), 0.093, 0.049).rotation.z = -a
-    box(g, light, 0.112, 0.073, 0.027, 0.739 * Math.sin(a), 0.739 * Math.cos(a), 0.29).rotation.z = -a
-  }
-  if (kind === 'cache') {
-    for (const n of [-1, 1])
-      for (const side of [-1, 1])
-        box(g, light, 0.12, 0.43, 0.09, n * 0.2, side * 0.16, 0.28).rotation.z = side * 0.65
-  } else if (kind === 'clone') {
-    const shield = new T.Shape()
-    shield.moveTo(0, 0.48)
-    shield.lineTo(-0.41, 0.31)
-    shield.bezierCurveTo(-0.41, -0.14, -0.35, -0.29, 0, -0.52)
-    shield.bezierCurveTo(0.35, -0.29, 0.41, -0.14, 0.41, 0.31)
-    const face = new T.ShapeGeometry(shield)
-    add(g, new T.Mesh(face, light), 0, 0, 0.28)
-    add(g, new T.Mesh(face, black), 0, 0, 0.3).scale.setScalar(0.62)
-  } else if (kind === 'mega') {
-    box(g, light, 0.87, 0.61, 0.09, 0, 0, 0.26, 0.1)
-    for (const s of [-1, 1]) box(g, black, 0.12, 0.23, 0.05, s * 0.18, 0, 0.32)
-  } else {
-    const shape = new T.Shape()
-    shape.moveTo(0.19, 0.57)
-    shape.lineTo(-0.36, -0.09)
-    shape.lineTo(-0.06, -0.09)
-    shape.lineTo(-0.23, -0.56)
-    shape.lineTo(0.38, 0.09)
-    shape.lineTo(0.05, 0.09)
-    const geo = new T.ShapeGeometry(shape)
-    add(g, new T.Mesh(geo, light), 0, 0, 0.28)
-  }
-  halo(g, lights[kind].color.getHex(), 3.2, 0.46)
-  batch(g)
-  return g
-}
-const pickups = kinds.map(power)
+const lime = bright(0xc9ff36, 1.3)
+const lights = { mega: magenta, cache: lime }
 // Keep the next few landings readable without a hard pop at the draw limit.
 export function pickupScale(dz: number) {
   return 1 - T.MathUtils.smoothstep(Math.abs(dz), 28, 48)
@@ -234,9 +178,6 @@ export class Actors {
     dropout(),
     collector(),
   ])
-  items = Array.from({ length: Math.max(...Object.values(courses).map((c) => c.powers.length)) }, () =>
-    pickups.map((p) => p.clone()),
-  )
   echoes = holograms()
   private spool = {
     axis: new T.Vector3(),
@@ -244,48 +185,6 @@ export class Actors {
     size: new T.Vector3(),
     position: new T.Vector3(),
     facing: new T.Quaternion(),
-  }
-  // The shield splits in two as you line up a lock. Each half follows
-  // its own casing out of the way, taking the purple copies with it.
-  guard = new T.InstancedMesh(new T.BoxGeometry(), purpleGlow, 32)
-  private shield(game: Game, reduced: boolean) {
-    const { shieldHit, shattered, locks } = game.encounters.hazards
-    const age = shattered && !game.clone ? (game.tick - shattered.tick) / HZ : 0
-    const breaking = !!shattered && !game.clone && !reduced && age < 0.48
-    this.guard.visible = game.clone || breaking
-    if (!this.guard.visible) return
-    const p = breaking ? shattered : game.p
-    const lock = breaking
-      ? locks.find((q) => q.impact?.tick === shattered.tick)
-      : locks.find(
-          (q) =>
-            !q.broken && q.z >= p.z && q.z - p.z < 7 && Math.abs(q.x - p.x) < 5 && Math.abs(q.y - p.y) < 3,
-        )
-    const smooth = T.MathUtils.smoothstep
-    const aim = !lock
-      ? 0
-      : breaking
-        ? 1
-        : (1 - smooth(lock.z - p.z, 1.25, 7)) * (1 - smooth(Math.abs(lock.x - p.x), 3.15, 5))
-    const pulse = reduced || breaking ? 0 : Math.max(0, 1 - (game.tick - shieldHit) / (HZ * 0.26))
-    this.guard.position.copy(world(p))
-    this.guard.material = pulse > 0.58 ? aqua : purpleGlow
-    const m = new T.Matrix4(),
-      size = new T.Vector3()
-    const fade = 1 - smooth(age, 0.18, 0.48)
-    for (let i = 0; i < this.guard.count; i++) {
-      const side = i % 2 ? 1 : -1
-      const a = (i * tau) / this.guard.count + age * side * 4
-      const r = 1.49 + 0.38 * pulse - 0.16 * aim + age
-      const x = Math.sin(a) * r + aim * ((lock?.x ?? p.x) - p.x + side * (1.52 + age * 10))
-      const y = 1.08 + Math.cos(a) * r * 0.85 + aim * ((lock?.y ?? p.y) - p.y) + age * (8 - 17 * age)
-      const z = -0.75 + aim * (p.z - (lock?.z ?? p.z) + 1.85) - age * 5
-      size.set(0.25 + 0.23 * aim, 0.1 + 0.13 * pulse + aim * 0.09, 0.24).multiplyScalar(fade)
-      m.makeRotationZ(-a).scale(size).setPosition(x, y, z)
-      this.guard.setMatrixAt(i, m)
-    }
-    this.guard.instanceMatrix.needsUpdate = true
-    if (lock && aim > 0) return { lock, aim, age, fade }
   }
   aura = new T.Group()
   burst = new T.InstancedMesh(new T.OctahedronGeometry(0.69), aqua, 32)
@@ -301,8 +200,7 @@ export class Actors {
     for (let i = 0; i < 32; i++) {
       const a = (i * tau) / 32,
         sin = Math.sin(a),
-        cos = Math.cos(a),
-        side = i % 2 ? 1 : -1
+        cos = Math.cos(a)
       const t = Math.max(0, u * 1.25 - (i % 4) / 12)
       const fade = Math.min(1, Math.max(0, 4 * (1 - t)))
       let x = 0,
@@ -318,16 +216,6 @@ export class Actors {
           scale.set(0.13, 0.6, 0.13)
           break
         }
-        case 'salvo': {
-          const angle = a + 4 * t,
-            r = 2.3 - 1.1 * t
-          x = Math.sin(angle) * r
-          z = Math.cos(angle) * r
-          y = t * 2.7
-          m.makeRotationY(angle)
-          scale.set(0.12, 0.12, i % 4 ? 0.32 : 0.74)
-          break
-        }
         case 'cache':
           x = sin * 1.35
           y = 1.35 + cos * 1.35
@@ -335,12 +223,6 @@ export class Actors {
           m.identity()
           scale.set(0.065, 0.065, 1.8)
           break
-        case 'clone':
-          x = side * 2.2 * Math.sin(t * Math.PI) + (((i >> 1) % 4) - 1.5) * 0.27
-          y = 0.85 + ((i >> 3) - 1.5) * 0.34
-          z = 2.2 * t
-          m.makeRotationZ(t * side * 1.57)
-          scale.setScalar(0.21)
       }
       this.burst.setMatrixAt(i, m.scale(scale.multiplyScalar(fade)).setPosition(x, y, z))
     }
@@ -353,14 +235,11 @@ export class Actors {
   low = false
   private crashes = new T.Group()
   private impacts: { root: T.Group; play: ReturnType<typeof impact> }[] = []
-  private weapons: WeaponView
   constructor(scene: T.Scene) {
-    this.weapons = new WeaponView(scene)
     this.shards.frustumCulled = this.echoes.frustumCulled = false
     this.burst.frustumCulled = false
-    this.guard.frustumCulled = false
-    scene.add(this.echoes, this.extra, this.burst, this.guard, this.crashes)
-    scene.add(this.shards, this.pupil, this.aura, ...this.bots.flat().map((b) => b.g), ...this.items.flat())
+    scene.add(this.echoes, this.extra, this.burst, this.crashes)
+    scene.add(this.shards, this.pupil, this.aura, ...this.bots.flat().map((b) => b.g))
     for (let n = 0; n < 3; n++) hoop(this.aura, magenta, 1.18 + n * 0.21, 0.025, 0.13 + n * 0.16)
     halo(this.aura, 0xff38ff, 5, 0.44, 0, 1.2)
   }
@@ -369,7 +248,6 @@ export class Actors {
     learner: Student | undefined,
     reduced: boolean,
     reserve?: Student,
-    touring = false,
     merged = 0,
     risk = 0,
     miss = 0,
@@ -555,7 +433,6 @@ export class Actors {
         }
         for (const bot of game.encounters.bots) if (!bot.dead) clear(bot.p, 2)
         for (const foe of game.encounters.foes.list) if (!foe.dead) clear(foe.p, foe.height)
-        for (const lock of game.encounters.hazards.locks) if (!lock.broken) clear(lock, 3)
         p.y += rise
         if (observing) this.pupil.rotation.x += 0.14 * rise
       }
@@ -633,21 +510,6 @@ export class Actors {
         if (bot.dead) throwPatrol(game.level, g, bot, game.tick, reduced, this.low)
       })
     })
-    this.items.forEach((pair, i) => {
-      const q = enc.items[i]
-      const size = !q ? 0 : touring ? 1 : pickupScale(q.z - game.p.z)
-      pair.forEach((group, n) => {
-        group.visible = size > 0 && !enc.used.has(i) && q.kind === kinds[n]
-        if (group.visible) {
-          group.scale.setScalar(size)
-          group.position.copy(world(q))
-          group.position.y += reduced ? 0 : Math.sin(4 * t + i) * 0.17
-          group.rotation.y = reduced ? 0 : Math.sin(t * 3) * 0.33
-        }
-      })
-    })
-    this.weapons.update(game, reduced)
-    const strike = this.shield(game, reduced)
     const u = this.activation(game, reduced)
     let count = 0
     const m = new T.Matrix4(),
@@ -691,30 +553,6 @@ export class Actors {
             pos = this.extra.position
           echo(pos.x + d.x * 0.62, pos.y + 0.4 + d.y, -pos.z + d.z * 0.62, 0xafff33, near ? 0.52 : 0.83)
         }
-    }
-    if (game.clone || strike) {
-      const onRail = game.rail >= 0 && !strike
-      for (let i = 0; i < (onRail ? 1 : game.lanes); i++) {
-        const raw = slot(i || 1, game.tight)
-        const trail = 2.2 * Math.min(1, u * 1.65)
-        const d = game.overclock
-          ? carve(game, { x: i ? raw.x : 0, y: raw.y, z: (i ? raw.z : 0) - trail })
-          : raw
-        let x = game.p.x + (i || game.overclock ? d.x : 0)
-        let y = game.p.y + 0.6 + d.y
-        let z = game.p.z + (game.overclock ? d.z : (i ? d.z : 0) - trail)
-        let size = onRail ? 0.82 : i ? 1.5 : 2.6
-        if (strike) {
-          const { lock, aim, age, fade } = strike
-          const side = i % 2 ? 1 : -1
-          const blend = T.MathUtils.lerp
-          x = blend(x, lock.x + side * (1.52 + age * 10) + (((i >> 1) % 4) - 1.5) * 0.45, aim)
-          y = blend(y, lock.y + 1.1 + ((i >> 3) - 1.5) * 0.41 + age * (8 - 17 * age), aim)
-          z = blend(z, lock.z - 1.1 + age * 5, aim)
-          size = blend(size, 1.2, aim) * fade
-        }
-        echo(x, y, z, 0xc48cff, size)
-      }
     }
     this.echoes.material.uniforms.copies.value = count
     if (!reduced && (game.ride || enc.effect === 'cache')) {

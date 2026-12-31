@@ -110,7 +110,9 @@ export class CityEnemies {
   }
 
   get(level: Level, name: string) {
-    return this.parts.get(level + '_' + name)
+    // The foundry supplies the shield unit on Tesla's copper trace.
+    const factory = level === 'tesla' && name.startsWith('conflict_') ? 'ampere' : level
+    return this.parts.get(factory + '_' + name)
   }
 
   // Stage all variants including arena summons in one multi-draw buffer.

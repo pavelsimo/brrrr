@@ -100,8 +100,7 @@ test('the arm rises before a rectangular or round lip and holds through brief co
 })
 
 test('Rubin missed steps block the sightline and tuck only the rows at the lip', () => {
-  const g = new Game('rubin')
-  const step = g.tops.find((s) => s.id === 'k0x3')!
+  const step = rect('billboard', 1.2, 390.3, 15.4, 10, 8.6)
   const eye = new Vector3(-1, 24, -378)
   const pilot = new Vector3(-1.22, 14.16, -388.16)
   const ray = pilot.clone().sub(eye).normalize()

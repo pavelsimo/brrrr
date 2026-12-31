@@ -56,7 +56,7 @@ export function summon(b: Boss, g: Game, kinds: FoeKind[], size?: number) {
   const next = g.encounters.foes.add(
     ...kinds.map((kind, i) => {
       // Leave both ice orbits clear. A solo turret takes the flank. In
-      // Discord's pair the charger needs that lane, clear of the crystal.
+      // Discord's pair the charger needs that lane, clear of the Tensor Core.
       const skating = b.level === 'kepler' && b.act !== 2
       const q = skating
         ? { x: away * 11, z: kind === 'interrupt' ? -5 : 1 }
@@ -82,6 +82,8 @@ export const cores = [
   { x: 8, z: -3 },
 ]
 export const coreRadius = 1.5
+export const relayRadius = 2.1
+export const relayReadyTicks = 24
 // A breakpoint core unlocks its petals after a short boot.
 export const openTicks = 115
 export class Panic {
@@ -93,7 +95,7 @@ export class Panic {
   scored = 0
   broken = new Set<number>()
   foes: Foe[] = []
-  // Set when the next crystal would light up right beside 07.
+  // Set when the next Tensor Core would light up right beside 07.
   private mirrored = false
   // Alternate a ground-level sprint and an aerial intercept. A missed jump
   // leaves the same beacon in play, with no reset or incoming projectile.
@@ -251,9 +253,10 @@ export class Panic {
         break
       }
       case 'relay': {
-        if (t < 24) break
+        if (t < relayReadyTicks) break
         const q = this.beacon
-        if (Math.hypot(x - q.x, z - q.z) < 2.1 && (q.high ? y >= 1.25 : y <= 1.8)) this.score(b, g, q.x, q.z)
+        if (Math.hypot(x - q.x, z - q.z) < relayRadius && (q.high ? y >= 1.25 : y <= 1.8))
+          this.score(b, g, q.x, q.z)
         break
       }
     }
@@ -313,7 +316,7 @@ export class Panic {
       case 'relay':
         return [
           'Power relay · ' + (this.progress + 1) + ' / 3',
-          this.beacon.high ? 'Jump through the crystal' : 'Run through the crystal',
+          this.beacon.high ? 'Jump for the Tensor Core' : 'Run into the Tensor Core',
           false,
         ]
     }

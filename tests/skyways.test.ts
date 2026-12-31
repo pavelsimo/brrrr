@@ -6,13 +6,15 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  Mesh,
+  Triangle,
   MeshBasicMaterial,
   OrthographicCamera,
   Vector3,
 } from 'three'
 import { Game } from '../src/sim.ts'
 
-test('Turing gantries and turbines leave both fan roofs and their exits clear', async (t) => {
+test('Turing gantries and turbines leave the folding platforms clear', async (t) => {
   // The shared sprite textures need a canvas at import time, even without a renderer.
   const context = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
   Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => context }) } })
@@ -25,7 +27,14 @@ test('Turing gantries and turbines leave both fan roofs and their exits clear', 
   const scenery = new Group()
   const light = new MeshBasicMaterial()
   skyway(game, scenery, new Group(), light, light)
-  const bounds = scenery.children.map((mesh) => new Box3().setFromObject(mesh))
+  // A curved ribbon can surround a clear landing inside its bounding box.
+  // Intersect actual triangles there, including sloping side walls.
+  const surfaces: Mesh[] = []
+  scenery.updateMatrixWorld()
+  scenery.traverse((o) => {
+    if (o instanceof Mesh) surfaces.push(o)
+  })
+  const bounds: Box3[] = []
   // Turbine transforms are populated during culling. Include the whole course.
   const cooling = new Group()
   coolingWorks(cooling, game.level, { value: 0 }, { value: false })
@@ -37,11 +46,23 @@ test('Turing gantries and turbines leave both fan roofs and their exits clear', 
     turbines.getMatrixAt(i, pose)
     bounds.push(turbines.geometry.boundingBox!.clone().applyMatrix4(pose))
   }
-  for (const { roof } of game.updrafts) {
+  for (const roof of game.lifts.filter((s) => s.full)) {
     const clearance = new Box3().setFromCenterAndSize(
       new Vector3(roof.x, roof.y + 2, -roof.z),
-      new Vector3(roof.w!, 4, roof.d! + 2),
+      new Vector3(roof.full!.w - 0.05, 3.8, roof.full!.d - 0.05),
     )
-    assert.ok(!bounds.some((box) => box.intersectsBox(clearance)), roof.id)
+    for (const mesh of surfaces) {
+      if (!clearance.intersectsBox(new Box3().setFromObject(mesh))) continue
+      const {
+        index,
+        attributes: { position },
+      } = mesh.geometry
+      const pt = (i: number) =>
+        new Vector3().fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld)
+      for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+        assert.ok(!clearance.intersectsTriangle(new Triangle(pt(i), pt(i + 1), pt(i + 2))), roof.id)
+      }
+    }
+    assert.ok(!bounds.some((b) => clearance.intersectsBox(b)), roof.id)
   }
 })

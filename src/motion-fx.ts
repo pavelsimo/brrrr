@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { roundedBox } from './batch.ts'
 import { amber, mint, add } from './geometry.ts'
+import { trails, type Trail } from './crystals.ts'
 import { section, type Slide } from './slides.ts'
 import type { Overclock } from './overclock.ts'
 import type { Game } from './sim.ts'
@@ -25,6 +26,11 @@ export class Exhaust {
   private reach = 1
   private power = new Float32Array(samples)
   private tint = new T.Color()
+  private gradient: T.Color[] = []
+  private plume = new T.Color()
+  set trail(name: Trail) {
+    this.gradient = name === 'Adaptive' ? [] : trails[name].colors.map((hex) => new T.Color(hex))
+  }
   private axis = new T.Vector3()
   private across = new T.Vector3()
   private center = new T.Vector3()
@@ -60,7 +66,15 @@ export class Exhaust {
     this.mesh.visible = false
     this.previous = -1
   }
-  update(fins: T.Object3D, camera: T.Camera, t: number, thrust: number, tint: number, reach = 1) {
+  update(
+    fins: T.Object3D,
+    camera: T.Camera,
+    t: number,
+    thrust: number,
+    tint: number,
+    reach = 1,
+    twin?: T.Matrix4,
+  ) {
     fins.updateWorldMatrix(true, false)
     const reset = this.previous < 0 || t < this.previous || t - this.previous > 0.15
     // Let new samples fill the longer plume on exit. Expanding it faster
@@ -77,11 +91,16 @@ export class Exhaust {
       this.power[1] = T.MathUtils.lerp(this.power[0], thrust, (sample - this.previous) / (t - this.previous))
     }
     this.power[0] = thrust
-    this.tint.setHex(tint)
     let k = 0
     for (const { side, tip, points, last } of this.histories) {
-      // Local to the banked, extending control fins, at the nozzle exit.
-      tip.set(side * 0.753, 0.062, -0.567).applyMatrix4(fins.matrixWorld)
+      // Warp Split hands one plume to the nozzle under the mint leader.
+      if (twin && side < 0) {
+        this.tint.setHex(mint)
+        tip.set(0, -0.42, 0).applyMatrix4(twin)
+      } else {
+        this.tint.setHex(tint)
+        tip.set(side * 0.753, 0.062, -0.567).applyMatrix4(fins.matrixWorld)
+      }
       if (reset) for (const p of points) p.copy(tip)
       for (let sample = this.next; sample <= t; sample += interval) {
         const p = points[samples - 1]
@@ -106,6 +125,12 @@ export class Exhaust {
         if (this.axis.dot(this.across) < 0) this.axis.negate()
         if (this.axis.lengthSq() > 0.00001) this.across.copy(this.axis).normalize()
         this.axis.copy(this.across).multiplyScalar(0.196 * power * fade)
+        // Keep the nozzle's boost cue and the split leader's mint signal.
+        const color = this.plume.copy(this.tint)
+        if (j && this.gradient.length && !(twin && side < 0)) {
+          const stop = Math.min(1, (j - 1) / (count * 0.66)) * (this.gradient.length - 1)
+          color.copy(this.gradient[Math.floor(stop)]).lerp(this.gradient[Math.ceil(stop)], stop % 1)
+        }
         for (const edge of widths) {
           this.positions.setXYZ(
             k,
@@ -117,9 +142,9 @@ export class Exhaust {
           const heat = edge ? 0 : 0.92 * fade * fade
           this.colors.setXYZW(
             k++,
-            this.tint.r * strength + heat,
-            this.tint.g * strength + heat,
-            this.tint.b * strength + heat,
+            color.r * strength + heat,
+            color.g * strength + heat,
+            color.b * strength + heat,
             Math.abs(edge) === 1 ? 0 : edge ? 0.54 * fade : fade,
           )
         }
@@ -595,7 +620,7 @@ export function landingGuide() {
   return mesh
 }
 
-// The shield copies and companion packs are holograms, so the floor and
+// The companion packs are holograms, so the floor and
 // the player's real formation remain visible through each projected body.
 export function holograms() {
   const mesh = new T.InstancedMesh(

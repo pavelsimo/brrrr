@@ -10,7 +10,15 @@ import {
 import { arenaPoint, arenaRadius } from './arena.ts'
 import { bevel, contour, travel, type Trail } from './arena-relief.ts'
 import { Flywheel, wheelParryTicks } from './flywheel.ts'
-import { counterNames, hazard, parryTicks, plan, whiffTicks, type Volley } from './counterplay.ts'
+import {
+  counterNames,
+  hazard,
+  parryTicks,
+  plan,
+  volleyParryTicks,
+  whiffTicks,
+  type Volley,
+} from './counterplay.ts'
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
@@ -43,7 +51,7 @@ const guardians = {
     opening: 'Jump through gold',
     hp: 3,
     sides: 9,
-    tip: 'Line up with the incoming hoops. Jump through the high gold ones and gather on the ground through mint.',
+    tip: 'Line up on the lit pad. Jump through gold. Stay low and tap Gather to bounce mint back.',
   },
   hopper: {
     name: 'Deadlock',
@@ -61,10 +69,10 @@ const guardians = {
   },
   ampere: {
     name: 'Surge',
-    opening: 'Grab the Thread Block',
+    opening: 'Step on the pink forge',
     hp: 3,
     sides: 4,
-    tip: 'Grab the pink Thread Block or parry a hammer blow to forge one. Ram both fists, then the visor.',
+    tip: 'Step on the pink forge or parry a hammer blow to forge one. Ram both fists, then the visor.',
   },
   blackwell: {
     name: 'Blackout',
@@ -112,7 +120,7 @@ export const towers = [
   { x: 0, z: -6 },
   { x: 6, z: 1 },
 ]
-export const reactor = { x: 0, z: -6 }
+export const reactor = { x: 0, z: -6, radius: 1.65 }
 export const fists = [
   { x: -5, z: 0 },
   { x: 5, z: 0 },
@@ -123,7 +131,10 @@ export const socketCharge = 30
 export const eyeRadius = 1.85
 export const eyeHeight = 1.75
 export const eyeClose = 324
-const hoopDepth = 0.65
+export const hoopDepth = 0.65
+const hoopRadius = 1.8
+const mintRadius = 2.35
+export const boltRadius = 1.9
 const hoopZ = (t: number) => 7 - Math.max(0, t - 90) * 0.1
 export const valveRadius = 2.45
 export const beamStart = 54
@@ -293,17 +304,21 @@ export class Boss {
     if (g.gatherPressed && !this.deflecting && !this.recharging) {
       this.press = this.age
       this.guardTicks = this.wheel?.imminent ? wheelParryTicks : parryTicks
+      const shot = this.volley[0]
+      // Extend an early amber tap just through this impact. A last-moment
+      // tap still gets the normal guard against the following attack.
+      if (shot && shot.land - this.phase < volleyParryTicks)
+        this.guardTicks = Math.max(this.guardTicks, shot.land - this.phase + 1)
     }
   }
   crewShield = false
   // Everything in the arena spends the same protection: a parry's guard
   // first, then the crew's shield.
   block(g: Game) {
-    if ((!this.guard && !this.crewShield) || g.armored || g.clone) return false
+    if ((!this.guard && !this.crewShield) || g.armored) return false
     if (this.guard) this.guard = false
     else this.crewShield = false
     this.guarded = this.age
-    g.encounters.hazards.shieldHit = g.tick
     g.emit('shield')
     return true
   }
@@ -320,8 +335,7 @@ export class Boss {
   get deflecting() {
     return this.age - this.press < this.guardTicks
   }
-  // Pressing too early leaves the guard open for 0.4 seconds. A parry,
-  // a catch or a hit during the window always pays for itself.
+  // A parry, catch or hit during the window always pays for itself.
   get recharging() {
     const since = this.age - this.press
     const paid = Math.max(this.lastParry, this.lastHit, this.lastCatch) >= this.press
@@ -360,7 +374,7 @@ export class Boss {
       // A fast approach or a retry at the rim can beat the damage cooldown.
       // Keep that protection, but require a real defense for each crossing.
       this.hurt(g)
-      if (!g.armored && !g.clone) {
+      if (!g.armored) {
         this.retry()
         return
       }
@@ -572,7 +586,16 @@ export class Boss {
     return 3.2 + (this.phase - this.slamTick) * speed
   }
   get hoop() {
-    return { x: this.aim.x, z: hoopZ(this.phase), high: this.hits !== 1 }
+    const high = this.hits !== 1
+    return { x: this.aim.x, z: hoopZ(this.phase), high, radius: high ? hoopRadius : mintRadius }
+  }
+  // Buffer a tap in hold mode too. tapAt is recorded before the tick
+  // advances, so the first frame of the press has age one.
+  mintReady(g: Game) {
+    return g.p.y - this.center.y < 0.5 && (g.gathering || g.tight > 0.7 || g.tick - g.tapAt <= parryTicks)
+  }
+  catchReady(g: Game) {
+    return g.gathering || g.tight > 0.55
   }
   get boltLane() {
     return this.aim.x
@@ -721,7 +744,7 @@ export class Boss {
     if (this.age - Math.max(this.lastDamage, this.guarded, this.lastParry) < 72) return
     if (this.block(g)) return
     this.lastDamage = this.age
-    if (g.armored || g.clone) {
+    if (g.armored) {
       g.emit('shield')
       return
     }
@@ -755,6 +778,15 @@ export class Boss {
     g.p.x = c.x + (x * arenaRadius) / far
     g.p.z = c.z + (z * arenaRadius) / far
   }
+  forgeReady(g: Game) {
+    return (
+      this.level === 'ampere' &&
+      this.act !== 2 &&
+      !this.switching &&
+      !this.defeated &&
+      (!g.mega || (this.resting && g.encounters.until - g.tick < 2 * HZ))
+    )
+  }
   step(g: Game) {
     if (this.defeated) this.guide(g)
     if (this.clear || (!this.entered && g.ground !== 'dome')) return
@@ -784,13 +816,7 @@ export class Boss {
       this.shift(g)
       return
     }
-    if (
-      this.level === 'ampere' &&
-      this.act !== 2 &&
-      (!g.mega || (this.resting && g.encounters.until - g.tick < 2 * HZ)) &&
-      distance(x, z, reactor) < 1.65 &&
-      y < 1.7
-    )
+    if (this.forgeReady(g) && distance(x, z, reactor) < reactor.radius && g.ground === 'dome')
       g.encounters.activate(g, 'mega')
     if (this.floored) this.ground(g, x, y, z)
     if (this.act === 2) {
@@ -843,9 +869,12 @@ export class Boss {
       case 'rubin': {
         const q = this.hoop
         if (t === 90) g.emit('warning')
-        if (t > 90 && Math.abs(z - q.z) < hoopDepth && Math.abs(x - q.x) < 1.8) {
-          if (q.high ? y > 1.2 : g.tight > 0.7 && y < 0.5) this.strike(g, x, z, y + 0.8)
-          else {
+        const dx = Math.abs(x - q.x)
+        if (t > 90 && Math.abs(z - q.z) < hoopDepth && dx < q.radius) {
+          if (q.high ? y > 1.2 : this.mintReady(g)) this.strike(g, x, z, y + 0.8)
+          // Give mint until the hoop's centre crosses 07. The extra reach
+          // on either side can earn a return, but never costs a thread.
+          else if (q.high || (dx < hoopRadius && q.z <= z)) {
             this.hurt(g)
             this.retry()
           }
@@ -941,14 +970,14 @@ export class Boss {
       }
       case 'volta':
         if (this.caught) {
-          if (g.tight < 0.45) {
+          if (!g.gathering && g.tight < 0.45) {
             this.strike(g, x, z)
           } else if (this.age - this.caught > 185) {
             this.hurt(g)
             this.retry()
           }
-        } else if (t >= 72 && distance(x, z, this.bolt) < 1.9 && y < 1.5) {
-          if (g.tight > 0.55) {
+        } else if (t >= 72 && distance(x, z, this.bolt) < boltRadius && y < 1.5) {
+          if (this.catchReady(g)) {
             this.caught = this.lastCatch = this.age
             g.emit('catch')
           } else {
@@ -1006,7 +1035,7 @@ export class Boss {
             } else this.hurt(g)
           } else if (t >= iceTicks && g.tight > 0.55 && speed > 7) {
             this.broken.add(i)
-            g.emit('crystal', 0)
+            g.emit('credits', 2)
             clearSummons(this, g)
             this.strike(g, q.x, q.z)
             break
@@ -1137,12 +1166,12 @@ export class Boss {
     if (this.defeated) return hint(this.spec.name + ' defeated!', 'Cross the finish line', this.collapse)
     if (this.switching) return hint(this.act === 1 ? 'Kernel panic' : 'Overdrive', 'Brace yourself!', 1, true)
     if (this.resting) {
-      const action = this.level === 'ampere' && !g.mega ? 'Grab Thread Block' : 'Dodge the floor'
+      const action = this.level === 'ampere' && !g.mega ? 'Use pink forge' : 'Dodge the floor'
       return hint('Shield up', action, (this.restUntil - this.age) / restTicks)
     }
     if (this.prismCharging) {
       const shot = this.volley[0]
-      const now = shot.land - t <= parryTicks
+      const now = shot.land - t <= volleyParryTicks
       const high = this.socket.high
       return hint(
         high ? 'Gold blast' : 'Mint blast',
@@ -1179,13 +1208,13 @@ export class Boss {
       if (
         shot &&
         shot.land > t &&
-        shot.land - t <= parryTicks &&
+        shot.land - t <= volleyParryTicks &&
         hazard(this, g, shot, g.p.x - this.center.x, g.p.z - this.center.z)
       ) {
         return hint(
           'Mirror shot',
           this.covers(shot) ? 'Parry ready' : 'Jump or tap Gather',
-          1 - (shot.land - t) / parryTicks,
+          1 - (shot.land - t) / volleyParryTicks,
           true,
         )
       }
@@ -1207,8 +1236,8 @@ export class Boss {
         : hint('Tracking', 'Aim at a gold tower', t / lockTick, true)
     }
     if (this.caught) return hint('Charge caught', 'Spread to fire', 1 - (this.age - this.caught) / 185, true)
-    // In the near half, the lightning and catch can overlap. A player
-    // needs time to tighten the pack before the orb's leading edge.
+    // In the near half, the lightning and catch can overlap. Keep the
+    // catch cue visible as the orb approaches.
     if (this.level === 'volta' && this.bolt.z - (g.p.z - this.center.z) < 8)
       return hint('Intercept the orb', 'Gather to catch', t / (72 + (8 + arenaRadius) / 0.09), true)
     if (threat)
@@ -1216,7 +1245,7 @@ export class Boss {
         counterNames[this.level],
         this.covers(threat)
           ? 'Parry ready'
-          : threat.land - t > parryTicks
+          : threat.land - t > volleyParryTicks
             ? 'Dodge or wait for amber'
             : this.level === 'maxwell'
               ? 'Tap Gather to return'
@@ -1240,7 +1269,7 @@ export class Boss {
           ? hint('High prism', 'Jump into gold', t / this.prismDeadline)
           : hint('Mint prism', 'Gather on the ground', t / this.prismDeadline)
       case 'rubin': {
-        const { high, z } = this.hoop
+        const { high, x, z, radius } = this.hoop
         // Half a second to react and rise, including the stationary windup
         // and runners who reach the front of the arena before contact.
         const here = g.p.z - this.center.z
@@ -1248,9 +1277,12 @@ export class Boss {
         const progress = t / (90 + (8 + arenaRadius) * 10)
         if (z < here - hoopDepth) return hint('Hoop missed', 'Line up for the next', progress)
         const near = hoopZ(t + HZ / 2) - ahead.z < hoopDepth
+        if (high)
+          return hint('High hoop', near && g.ground ? 'Jump now!' : 'Line up with gold', progress, near)
+        const aligned = Math.abs(g.p.x - this.center.x - x) < radius
         return hint(
-          high ? 'High hoop' : 'Low hoop',
-          high ? (near && g.ground ? 'Jump now!' : 'Line up with gold') : 'Gather through mint',
+          'Low hoop',
+          !aligned ? 'Move onto mint' : this.mintReady(g) ? 'Return ready' : 'Gather to return',
           progress,
           near,
         )
@@ -1320,7 +1352,7 @@ export class Boss {
               this.hits === 2 ? 'Run at the visor' : 'Charge into a fist',
               (g.encounters.until - g.tick) / (4 * HZ),
             )
-          : hint('Armor required', 'Grab Thread Block', 1)
+          : hint('Armor required', 'Use pink forge', 1)
       case 'kepler':
         return hint(
           'Avoid red ice',

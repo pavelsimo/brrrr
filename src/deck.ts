@@ -34,12 +34,7 @@ export function deckTime(flow: number, sky: Sky, game: Game) {
 
 export function updateDeckLights(hero: T.Group, coins: T.Group[], actors: Actors, threats: Threats) {
   count.value = 0
-  function reflect(
-    obj: T.Group,
-    elevation: number,
-    shape: 'lamp' | 'power' | 'ring' | 'hazard',
-    tint?: T.Color,
-  ) {
+  function reflect(obj: T.Group, elevation: number, shape: 'lamp' | 'ring' | 'hazard', tint?: T.Color) {
     if (!obj.visible || count.value === sources.length) return
     const dist = obj.position.distanceToSquared(hero.position)
     if (dist >= 20 ** 2) return
@@ -50,17 +45,11 @@ export function updateDeckLights(hero: T.Group, coins: T.Group[], actors: Actors
     }
     const i = count.value++
     const { x, y, z } = obj.position
-    sources[i].set(
-      x,
-      y + elevation,
-      z,
-      shape === 'power' ? 1 : shape === 'ring' ? 2 : shape === 'hazard' ? -obj.scale.x : 0,
-    )
+    sources[i].set(x, y + elevation, z, shape === 'ring' ? 2 : shape === 'hazard' ? -obj.scale.x : 0)
     colors[i].copy(tint).multiplyScalar(1 - T.MathUtils.smoothstep(dist, 12 ** 2, 20 ** 2))
   }
   reflect(hero, 0.63, 'lamp', amber)
   reflect(actors.pupil, 0.41, 'lamp', blue)
-  for (const pair of actors.items) for (const item of pair) reflect(item, 0, 'power')
   for (const pair of actors.bots) for (const bot of pair) reflect(bot.g, 0.6, 'lamp')
   threats.deckEmitters((enemy, color) => reflect(enemy, 0, 'hazard', alarm.setHex(color)))
   for (const coin of coins) reflect(coin, 0, 'ring', gold)

@@ -18,6 +18,8 @@ export type Volley = {
 }
 
 export const parryTicks = 48
+// Marked shots give a full half-second to react to the amber pad.
+export const volleyParryTicks = 60
 // How long a missed parry locks the next one.
 export const whiffTicks = 32
 export const counterNames = {

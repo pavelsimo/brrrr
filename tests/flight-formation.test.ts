@@ -1,3 +1,4 @@
+import { rehearsal } from './encounter-fixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
@@ -29,7 +30,7 @@ function rig(g: Game) {
 }
 
 test('returning gate escorts share a post without merging or leaving stale parts behind', () => {
-  const g = new Game('kepler')
+  const g = rehearsal('kepler')
   const gate = g.course.syncs[0]
   g.tick = 100
   g.p = { x: gate.x, y: gate.y, z: gate.z - 9 }
@@ -60,7 +61,7 @@ test('returning gate escorts share a post without merging or leaving stale parts
 
 test('a crossing snapper vaults the leader and returns to the exact hit point for a sweep', () => {
   const g = new Game('volta')
-  const origin = g.course.foes.find((q) => q.kind === 'miss')!
+  const origin = { ...g.p, kind: 'miss' as const, z: 30 }
   const [captain, jaw] = spawn(origin)
   g.encounters.foes.list = [captain, jaw]
   g.tick = 150

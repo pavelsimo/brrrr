@@ -38,6 +38,7 @@ function ribProfiles(tube: Tunnel, spiral: boolean) {
   const tangent = Math.tan(tau / 16)
   for (let z = 0; z < end - entry.z; z += 6) {
     for (let i = 0; i < 8; i++) {
+      if (tube.kind === 'freight' && (i < 3 || i > 5)) continue
       const rows = profile.map(([along, r]) => {
         const at = entry.z + z + along
         const axis = center(tube, at)
@@ -79,7 +80,7 @@ function switchSeats(tube: Tunnel) {
     [0.65, 7.89],
   ]
   for (const wall of walls) {
-    if (!wall.portRadius) continue
+    if (tube.kind !== 'iris' || !wall.portRadius) continue
     const rows = profile.map(([dz, r]) => {
       const axis = center(tube, wall.z + dz)
       return Array.from({ length: 64 }, (_, i) => [

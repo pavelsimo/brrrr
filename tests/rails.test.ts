@@ -50,7 +50,7 @@ test('Maxwell rewards right then left on the freight rail and exits onto the fou
   function ride(lean: boolean) {
     const g = new Game('maxwell')
     const [rail] = g.course.rails
-    assert.equal(rail.from.id, 'hub1')
+    assert.equal(rail.from.id, g.course.crossing)
     g.p = { ...rail.from }
     g.ground = rail.from.id
     g.anchor = { ...rail.from }
@@ -69,10 +69,9 @@ test('Maxwell rewards right then left on the freight rail and exits onto the fou
     assert.equal(g.ground, 'spillway')
     assert.equal(g.recoveries, 0)
     assert.equal(g.lanes, 32)
-    assert.equal(g.crystals.size, 6)
+    assert.equal(g.banked.size, 6)
     const duration = g.tick - start
-    for (let i = 0; i < 70 && !g.clone; i++) g.step({ x: -1, z: 1 })
-    assert.ok(g.clone)
+    assert.equal(g.encounters.effect, null)
     return duration
   }
   assert.ok(ride(true) + 60 < ride(false))

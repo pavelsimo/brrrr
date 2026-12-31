@@ -38,15 +38,20 @@ test('every regular encounter has a complete city model with game-scale moving p
     const { enemies, foes } = courses[id]
     const kinds = new Set([...enemies, ...foes].map((f) => f.kind))
     for (const kind of summons[id] ?? []) kinds.add(kind)
+    // A retired encounter can still be summoned by the arena or the
+    // rehearsal fixtures. Validate every stored variant and every live need.
+    for (const kind of Object.keys(joints) as (keyof typeof joints)[])
+      if (objects.has(id + '_' + kind + '_' + joints[kind][0])) kinds.add(kind)
     kinds.add('miss')
     for (const kind of kinds) {
       const bounds = new Box3()
       const parts = id === 'tesla' && kind === 'dropout' ? ['shell', 'arm', 'shin', 'foot'] : joints[kind]
       for (const joint of parts) {
-        const key = id + '_' + kind + '_' + joint
+        const factory = id === 'tesla' && kind === 'conflict' ? 'ampere' : id
+        const key = factory + '_' + kind + '_' + joint
         const part = objects.get(key)
         assert.ok(part, key)
-        objects.delete(key)
+        if (factory === id) objects.delete(key)
         const box = new Box3().setFromObject(part, true)
         assert.ok(!box.isEmpty() && box.getSize(new Vector3()).length() < 6, key)
         bounds.union(box)

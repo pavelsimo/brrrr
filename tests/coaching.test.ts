@@ -108,8 +108,8 @@ for (const [level, id, from, next] of [
   ['pascal', 'winch', 'join0', 'winch2'],
   ['pascal', 'hoist', 'spillway', 'hoist2'],
   ['volta', 'coilC', 'join0', 'coilD'],
-  ['blackwell', 'orbitC', 'hub1', null],
-  ['turing', 'overtake', 'hub1', null],
+  ['blackwell', 'orbitC', 'join1', null],
+  ['turing', 'overtake', 'hub0', null],
 ] as const) {
   test(level + ' runs onto ' + id + ' and previews the bounce during the launch', () => {
     const g = new Game(level)
@@ -137,7 +137,7 @@ for (const [level, id, from, next] of [
 
 test('a swarm on a narrow deck does not tell 07 to spread', () => {
   const g = new Game('hopper')
-  const deck = g.course.terrain.find((s) => s.mech?.kind === 'cache' && s.w! < 8)!
+  const deck = g.course.terrain.find((s) => s.id === 'link')!
   g.tick = 100
   g.ground = deck.id
   g.p = { ...deck }

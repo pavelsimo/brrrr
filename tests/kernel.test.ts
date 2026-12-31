@@ -9,7 +9,7 @@ test('every extended course gates delivery on its own boss', () => {
     const g = new Game(id)
     const { terrain, finish, arena } = g.course
     const old = terrain.find((s) => s.id === 'dispatch')!.z + 2
-    assert.ok(finish / old > 1.9)
+    assert.ok(terrain.some((s) => s.z > old && s.z < arena.z && s.id !== 'elevator'))
     assert.ok(old < arena.z && arena.z < finish)
     assert.equal(new Set(terrain.map((s) => s.id)).size, terrain.length)
     g.ground = 'port'
