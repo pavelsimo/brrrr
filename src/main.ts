@@ -1712,6 +1712,7 @@ function step(input: Input) {
     tutorial?.input(raw)
     if (raw.jump && !tutorial) game.boss.skipIntro()
     game.step()
+    audio.scoreStep(game)
     battleSound(audio, game)
     tutorial?.update(game)
     return
@@ -1736,7 +1737,10 @@ function step(input: Input) {
     tutorial.update(game)
   }
   if (game.lanes !== priorLanes) showThreadChange(game.lanes - priorLanes)
-  if (game.boss.active) battleSound(audio, game)
+  if (game.boss.active) {
+    audio.scoreStep(game)
+    battleSound(audio, game)
+  }
   if (!tutorial && game.tick) {
     demo.record(action)
     if (game.tick === 1) game.emit('kernel')

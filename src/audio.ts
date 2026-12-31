@@ -1,6 +1,7 @@
 import type { Game, Signal } from './sim.ts'
 import { courses, type Level } from './levels.ts'
 import { airBuffer, raceAudio } from './race-audio.ts'
+import { MirageScore, samples, type Buffers } from './mirage-score.ts'
 
 type Track = Level | 'boss' | 'chase' | 'reunion'
 
@@ -48,6 +49,7 @@ export class Audio {
     this.musicVolume = music / 100
     this.fxVolume = effects / 100
     if (!this.ctx) return
+    this.mirage?.volume(this.musicVolume)
     this.effects?.gain.setTargetAtTime(this.fxVolume, this.ctx.currentTime, 0.025)
     this.music?.volume.gain.setTargetAtTime(0.35 * this.musicVolume, this.ctx.currentTime, 0.025)
   }
@@ -57,6 +59,8 @@ export class Audio {
   private track?: Track
   private buffers = new Map<Track, AudioBuffer>()
   private request?: AbortController
+  private layers?: Buffers
+  private mirage?: MirageScore
   private music?: {
     started: number
     source: AudioBufferSourceNode
@@ -146,12 +150,18 @@ export class Audio {
     this.movement.update(game, reduced)
   }
 
+  // Run once per physics tick. The directional warnings can fall between
+  // two draws when several simulation ticks share one animation frame.
+  scoreStep(game: Game) {
+    this.mirage?.update(game)
+  }
+
   soundtrack(game?: Game, restart = false) {
     const level = game?.level
     const track =
       game?.finished && level === 'ada'
         ? 'reunion'
-        : game?.boss.active
+        : game?.boss.active || (game?.boss.clear && this.mirage)
           ? 'boss'
           : game?.chase.active
             ? 'chase'
@@ -159,6 +169,7 @@ export class Audio {
     const changed = level !== undefined && level !== this.level
     if (changed) {
       this.request?.abort()
+      this.layers = undefined
       // Reuse the shared recording between pursuits, but release it on other courses.
       for (const key of this.buffers.keys()) {
         if (key !== 'chase' || !courses[level].chases.length) this.buffers.delete(key)
@@ -176,23 +187,27 @@ export class Audio {
     if (!ctx || !level) return
     // Preload the ending alongside Ada so it can start on the cut.
     const { signal } = (this.request = new AbortController())
+    const vorbis = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')
+    const read = async (file: string) => {
+      const decode = async (extension: string) => {
+        const res = await fetch(`${import.meta.env.BASE_URL}music/${file}.${extension}`, { signal })
+        if (!res.ok) throw new Error(res.statusText)
+        return ctx.decodeAudioData(await res.arrayBuffer())
+      }
+      try {
+        return await decode(vorbis ? 'ogg' : 'm4a')
+      } catch (error) {
+        if (signal.aborted) throw error
+        return decode(vorbis ? 'm4a' : 'ogg')
+      }
+    }
     const load = async (track: Track) => {
       if (this.buffers.has(track)) return
       try {
-        const file = musicFile(track, level)
-        const decode = async (extension: string) => {
-          const res = await fetch(`${import.meta.env.BASE_URL}music/${file}.${extension}`, { signal })
-          if (!res.ok) throw new Error(res.statusText)
-          return ctx.decodeAudioData(await res.arrayBuffer())
-        }
-        const vorbis = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"')
-        const buffer = await decode(vorbis ? 'ogg' : 'm4a').catch((error) => {
-          if (signal.aborted) throw error
-          return decode(vorbis ? 'm4a' : 'ogg')
-        })
+        const buffer = await read(musicFile(track, level))
         if (signal.aborted) return
         this.buffers.set(track, buffer)
-        if (track === this.track) this.switchMusic()
+        if (track === this.track && !this.mirage) this.switchMusic()
       } catch (error) {
         if (!signal.aborted) console.warn('Could not play music for', track, error)
       }
@@ -200,12 +215,27 @@ export class Audio {
     void load(level)
     if (courses[level].chases.length) void load('chase')
     void load('boss')
-    if (level === 'ada') void load('reunion')
+    if (level !== 'ada') return
+    void load('reunion')
+    // Preload the stereo arrangement too. It can cover a slow connection
+    // or an incomplete offline cache. Never restart a fight mid-phrase.
+    void samples(read)
+      .then((layers) => {
+        if (signal.aborted) return
+        this.layers = layers
+        if (this.track === 'boss' && !this.buffers.has('boss')) this.switchMusic()
+      })
+      .catch((error) => {
+        if (!signal.aborted) console.warn('Using the stereo Mirage mix', error)
+      })
   }
 
   private switchMusic() {
-    // Keep the course audible if the chase loop is still loading or unavailable offline.
+    // Keep the course audible until the next cue can take over.
     if (this.track === 'chase' && !this.buffers.has('chase')) return
+    if (this.track === 'boss' && !this.buffers.has('boss') && !this.layers) return
+    this.mirage?.stop(this.track === 'reunion' ? 0.12 : 0.025)
+    this.mirage = undefined
     if (this.music) {
       const { source, volume } = this.music
       const now = source.context.currentTime
@@ -215,8 +245,18 @@ export class Audio {
       this.music = undefined
     }
     const { ctx, master, track } = this
-    const buffer = track && this.buffers.get(track)
-    if (!ctx || !master || !buffer) return
+    if (!ctx || !master || !track) return
+    if (track === 'boss' && this.level === 'ada' && this.layers) {
+      // Let the victory cue play across the open gate. Crossing the finish
+      // starts Reunion immediately. A player who waits gets the course back.
+      this.mirage = new MirageScore(ctx, master, this.layers, this.musicVolume, () => {
+        this.track = 'ada'
+        this.switchMusic()
+      })
+      return
+    }
+    const buffer = this.buffers.get(track)
+    if (!buffer) return
     const source = ctx.createBufferSource()
     const volume = ctx.createGain()
     source.buffer = buffer
@@ -276,6 +316,9 @@ export class Audio {
 
   private location?: { pan: number; gain: number }
   play(event: Signal, listener?: Game['p'], yaw = 0, tickLength = 1) {
+    // The layered score supplies its own transitions. Keep the shatter
+    // and all gameplay sounds, including the original cues with music off.
+    if (this.mirage && this.musicVolume && ['panic', 'overdrive', 'clear'].includes(event.type)) return
     const q = event.source
     if (q && listener) {
       const x = q.x - listener.x,

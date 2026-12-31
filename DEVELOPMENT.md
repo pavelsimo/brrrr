@@ -263,7 +263,8 @@ For alternate routes and dock choices, use the [full input logs](tests/pilot/rou
 | `public/hopper.glb` | Selected objects from [Experts.blend](art/Experts.blend), exported using Baku and Blender 5.3 and compressed with glTF Transform Meshopt. Includes the original towers, rail, speakers, spring, record, skyline and board components. |
 | `public/previews/*.webp` | Course camera views and transparent portraits rendered from the game’s Three.js scenes and character assets. |
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |
-| `public/music/*.ogg` | Twelve course themes, twelve boss themes and the reunion dance from [score.py](art/score.py). All seven pursuits share Crush Zone, an eight-bar ElevenLabs instrumental from [music.ts](art/music.ts). |
+| `public/music/*.{ogg,m4a}` | Eight arranged course themes, twelve guardian mixes and the shared chase theme from the [ElevenLabs music workflow](art/music.ts). Hopper, Volta, Fermi, Maxwell and the reunion dance retain their [synthesized scores](art/score.py). |
+| `public/music/mirage/*.{ogg,m4a}` | Four instrumental stems separated from the BRRRR Mirage recording, a glass loop, five synthesized accents and a recorded victory fanfare. [MirageScore](src/mirage-score.ts) mixes them during the fight. |
 | Audio and sunrise | Synthesized effects and procedural pixel art. |
 | Fonts | Space Grotesk and Barlow Condensed from Fontsource, SIL Open Font License 1.1. |
 | Renderer and decoder | Three.js and meshoptimizer under MIT. Dependency and font notices ship in `public/licenses/`. |
@@ -272,11 +273,13 @@ Run `blender -b --python-exit-code 1 -P art/mirage.py` from the repository root 
 
 [Mirage’s screens](src/mirage-screens.ts) share a single mask and shader. Keep the crystal and motherboard scenery clear of each site with `screenAt`. Portrait layouts hang one panel above each paired site. Reduced motion freezes the projection with both eyes open.
 
-Ada’s course and vault themes use the Phrygian scale. Keep their pickup pitches in [audio.ts](src/audio.ts) in sync with [score.py](art/score.py). Run `python art/score.py ada boss-ada` to rebuild both cues. The reunion stays in major.
+### Game soundtrack
 
-With music enabled, the game loads the selected course’s loop and its own `boss-<level>` loop. Courses with a pursuit also preload `chase.ogg` (Crush Zone). Its A natural minor scale shares the notes of Tesla’s C major pickup chimes, which play during every chase. Each attempt starts the cue from the top and escaping brings back the course theme. Entering the dome switches to the boss theme at its native tempo until the dome clears. Ada also loads `reunion` for the ending. [reunion.ts](src/reunion.ts) uses the playback clock to keep the dance at 120 BPM. Music and effects have separate gain controls. The AAC copies in `public/music/*.m4a` provide a fallback on browsers that cannot decode Ogg Vorbis.
+Tesla, Ampere, Kepler, Rubin, Pascal, Turing, Blackwell and Ada use the selected arrangements. With music enabled, [audio.ts](src/audio.ts) loads the selected course and its own `boss-<level>` mix. All seven pursuits use Crush Zone. Each attempt starts the cue from the top and escaping brings back the course theme. Music and effects have separate gain controls. Each file ships in Ogg Vorbis and AAC. If a download or decode fails, the player tries the other format.
 
-To render both formats, run `python art/score.py tesla boss-tesla` with NumPy, SciPy and FFmpeg with libvorbis and AAC installed. Omit the track names to render every synthesized score, including the original `boss` cue and the unused `chase-<level>` alternatives. The shared `chase` files stay intact.
+Only Ada preloads the eleven Mirage clips. Each act loops eight bars of the four instruments against a four-bar glass pattern. The layers change together on the next beat at 144 BPM. Directional attack cues follow simulation ticks so the warning stays aligned with the shot. If the clips are incomplete at the dome, the stereo `boss-ada` mix covers the fight. The victory cue plays as the gate opens. Crossing the finish starts `reunion` and [the dance](src/reunion.ts) follows its playback clock at 120 BPM. Run `MIRAGE=1 npm run smoke` after building to check all three sets of loop points in the browser.
+
+[score.py](art/score.py) renders the original synthesized versions into `public/music/`. **Running it without track names overwrites the selected course and boss arrangements.** To rebuild only the retained themes, use `python art/score.py hopper volta fermi maxwell reunion` with NumPy, SciPy and FFmpeg with libvorbis and AAC installed.
 
 The game loads the GLBs directly. The Blender scenes and music generator in `art/` are editable sources. CI needs only the exported assets in `public/` to build the game.
 

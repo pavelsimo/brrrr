@@ -1101,6 +1101,16 @@ try {
     const finale = await browser.newPage({ viewport: { width: 880, height: 550 } })
     finale.on('pageerror', (e) => errors.push(e.message))
     await finale.addInitScript(init)
+    // Observe real scheduled sources. Every act should start all four
+    // instrument stems together and use the same four-bar mirror loop.
+    await finale.addInitScript(() => {
+      window.stems = []
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.loop && this.loopEnd > 0) window.stems.push([args[0], this.loopStart, this.loopEnd, args[1]])
+        return start.apply(this, args)
+      }
+    })
     await finale.addInitScript(() =>
       localStorage.setItem(
         'brrrr.warp.settings',
@@ -1113,6 +1123,18 @@ try {
     await keyboard.press('f')
     await keyboard.press('=')
     await replay(finale, clears.ada.tape, 'mirage')
+    const stems = await finale.evaluate(() => window.stems)
+    assert.equal(stems.length, 15)
+    for (let act = 0; act < 3; act++) {
+      const voices = stems.slice(act * 5, act * 5 + 5)
+      const beat = 60 / 144
+      for (const [i, [at, from, to, start]] of voices.entries()) {
+        assert.equal(at, voices[0][0])
+        assert.equal(start, from)
+        assert.equal(from, i === 4 ? 0 : act * 32 * beat)
+        assert.equal(to, i === 4 ? 16 * beat : (act + 1) * 32 * beat)
+      }
+    }
     await finale.evaluate(() => window.advance(180))
     assert.ok(await finale.locator('#thanks').isVisible())
     await finale.waitForTimeout(450)
