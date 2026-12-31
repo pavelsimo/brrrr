@@ -30,9 +30,11 @@ The [offline test](tests/offline.mjs) reloads the production build without a net
 
 ## Adventure map
 
-[Cluster.blend](art/Cluster.blend) contains the data center backplane, twelve GPU districts and their elevated InfiniBand highway. [The Blender script](art/cluster.py) and [the flight camera](src/skyline.ts) use [station coordinates](src/cluster-layout.json) in east, north, elevation order. The route doubles back across three rows of four stations. Columns are 27 units apart and rows are 34 units apart. [Flight](src/flight.ts) uses this layout for steering, docking and directional selection. Keep the vertex paint and the axle parents when exporting. Three.js animates the fans, bidirectional data traffic and thread squad. Low graphics disables the shadow pass. Reduced motion holds a still view at each stop.
+[Cluster.blend](art/Cluster.blend) contains the data center backplane, twelve miniature courses and their elevated InfiniBand highway. [The Blender script](art/cluster.py) and [the flight camera](src/skyline.ts) use [station coordinates](src/cluster-layout.json) in east, north, elevation order. The route doubles back across three rows of four stations. Columns are 27 units apart and rows are 34 units apart. [Flight](src/flight.ts) uses this layout for steering, docking and directional selection.
 
-To regenerate the world with Blender 5.3, save any manual edits separately first. Blender runs Node (tested with Node 26) to read the course order and accent colors from [levels.ts](src/levels.ts). The first command overwrites `art/Cluster.blend`. The game loads the compressed mesh the first time Adventure opens.
+Edit miniature routes in `city_route` and place course machinery with [the shared mounts](src/cluster-parts.ts). Each mount gives the offset east, north and up from its landing pad, then scale and yaw in radians. The script exports the board and routes first, then adds the machines from `Copper.blend`, `Carriers.blend` and `Silicon.blend` to the editable scene. [The map renderer](src/cluster-models.ts) reuses the loaded course meshes and effects on an independent clock. Keep the vertex paint, fan axles and named key, lift and slide meshes intact. Low graphics disables the shadow pass. Reduced motion holds a still view at each stop.
+
+To regenerate the world with Blender 5.3, save any manual edits separately first. Blender runs Node (tested with Node 26) to read the course order, mounts and accent colors. The first command overwrites `art/Cluster.blend`. The game loads the compressed board the first time Adventure opens.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P art/cluster.py

@@ -235,14 +235,18 @@ function field(root: T.Group, level: keyof typeof effects, flow: DistrictKit['fl
   )
 }
 
-export function silicon(root: T.Group, game: Game, kit: DistrictKit) {
-  const { level } = game
-  if (!onSilicon(level)) return
-  const stations = workstations(game)
+export function stationBank(root: T.Group, level: District, kit: DistrictKit, stations: T.Matrix4[]) {
   moduleBank(root, kit.source, machines[level].part, enamel(level, kit), stations)
   if (level === 'hopper' || level === 'pascal') actuator(root, kit, stations, level === 'hopper')
   if (level === 'kepler' || level === 'blackwell' || level === 'volta' || level === 'turing')
     field(root, level, kit.flow, stations)
+}
+
+export function silicon(root: T.Group, game: Game, kit: DistrictKit) {
+  const { level } = game
+  if (!onSilicon(level)) return
+  const stations = workstations(game)
+  stationBank(root, level, kit, stations)
   const support = add(root, new T.Group())
   for (const pose of stations) {
     const p = new T.Vector3().setFromMatrixPosition(pose)

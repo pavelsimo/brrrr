@@ -208,10 +208,14 @@ export function visibleInstances(
   const array = new T.InstancedMesh(geometry, material, units.length)
   const uploaded: T.Matrix4[] = []
   array.intersectsFrustum = (frustum) => {
+    // Both the light and the camera test the map's small shadow-casting banks.
+    // Keep their instance list stable between passes. Otherwise the shadow
+    // frustum can remove machines that are visible to the camera.
+    if (array.castShadow && !units.some(({ bounds }) => frustum.intersectsBox(bounds))) return false
     let n = 0
     let changed = false
     for (const unit of units) {
-      if (!frustum.intersectsBox(unit.bounds)) continue
+      if (!array.castShadow && !frustum.intersectsBox(unit.bounds)) continue
       if (uploaded[n] !== unit.pose) {
         uploaded[n] = unit.pose
         array.setMatrixAt(n, unit.pose)

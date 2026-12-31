@@ -266,6 +266,14 @@ export class View {
   private copperWorks?: DistrictKit
   private carriers?: DistrictKit
   private silicon?: DistrictKit
+  // The map shares immutable geometry but runs on its own animation clock.
+  get clusterSources() {
+    return {
+      copper: this.copperWorks?.source,
+      carriers: this.carriers?.source,
+      silicon: this.silicon?.source,
+    }
+  }
   relay!: T.Mesh
   hardware = new Map<Level, Hardware>()
   private cullStage?: ReturnType<typeof stage>['cull']

@@ -5,9 +5,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 // The hub locations are shared with the Blender build. Flight uses world
 // coordinates so crossing a cable or changing altitude never selects a route.
 export const cities = stops.map(([x, north, y], i) => ({ x, y, z: -north, i, shop: false }))
+// Keep the shops behind the highway during flybys and within docking range
+// of a straight flight east from the adjacent city.
 export const shops = cities
   .filter((c) => c.i % 4 === 0)
-  .map((c) => ({ ...c, x: c.x + 12, z: c.z + 3, y: 5, shop: true }))
+  .map((c) => ({ ...c, x: c.x + 11.65, z: c.z - 3.9, y: 5, shop: true }))
 export const columnWidth = cities[1].x - cities[0].x
 export const rowDepth = cities[0].z - cities[4].z
 const docks = [...cities, ...shops]

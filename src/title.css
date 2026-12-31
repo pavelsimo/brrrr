@@ -196,7 +196,16 @@
   display: block;
   min-height: clamp(90px, calc(11 * var(--unit)), 180px);
 }
-/* Let all of 08 stay in frame on tablets, and fade into the sky above the art. */
+/* Keep Mirage's crown and the crew in frame on wide displays. */
+@media (min-aspect-ratio: 19/10) {
+  #title::before {
+    --art-width: min(100vw, 198vh);
+    background-size: var(--art-width) auto;
+    background-position: right 24%;
+    mask: linear-gradient(90deg, transparent, black 18%) right center / var(--art-width) 100% no-repeat;
+  }
+}
+/* Fade the edges into the sky on tablets. */
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
   #title::before {
     background-size: 112vw auto;
@@ -209,9 +218,9 @@
 }
 @media (max-aspect-ratio: 1/1) {
   .splash {
-    --unit: min(1.96vw, 1.48vh);
+    --unit: min(1.96vw, 1.24vh);
     justify-items: center;
-    padding: max(90px, 10vh) 0 max(26px, 5vh);
+    padding: max(45px, 9vh) 0 max(26px, 5vh);
   }
   .lockup {
     height: 100%;
@@ -239,15 +248,20 @@
     min-height: 44px;
   }
   #title::before {
-    background-size: auto min(70vh, 108vw);
-    background-position: 90% 50%;
-    mask: linear-gradient(transparent, black 16% 83%, transparent) center / 100% min(70vh, 108vw) no-repeat;
+    --art-height: min(54vh, 108vw);
+    background-size: auto var(--art-height);
+    background-position: 95% center;
+    mask: linear-gradient(transparent, black 16% 83%, transparent) center / 100% var(--art-height) no-repeat;
   }
   #title::after {
     background: linear-gradient(#030a20 13%, transparent 35% 64%, #030a20 88%);
   }
 }
-
+@media (orientation: portrait) and (max-height: 610px) {
+  #title::before {
+    --art-height: min(46vh, 108vw);
+  }
+}
 @media (max-height: 500px) and (orientation: landscape) {
   .tagline {
     font-size: 9px;

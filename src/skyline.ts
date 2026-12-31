@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { cityReflections } from './lighting.ts'
 import { cities, columnWidth, rowDepth, shops, type Flight } from './flight.ts'
+import { clusterModels } from './cluster-models.ts'
+import { districtAccent, districtColor, mapMotion } from './cluster-parts.ts'
 import { halo, shade, box, drum, hoop, metal, bright, black, steel, gold } from './geometry.ts'
 import type { View } from './view.ts'
 import { Bloom } from './bloom.ts'
@@ -19,7 +21,7 @@ const formation = [
   [0.12, 1.76, 1.65],
   [-1.91, 1.45, 1.34],
   [-3.04, 1.95, 0.14],
-  [-3.54, 0.76, 1.8],
+  [-3.54, 1.22, 1.15],
 ]
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 
@@ -33,7 +35,7 @@ export function rail(t: number) {
   return vec(
     mix(x, u, f) + (x === u ? (x ? 13 : -13) * Math.sin(f * Math.PI) : 0),
     mix(h, k, smooth(f)) + 1.2 * Math.sin(f * Math.PI) ** 2,
-    -mix(y, v, f) + (x === u ? 0 : 2.5 * Math.sin(tau * f)),
+    -mix(y, v, smooth(f)) + (x === u ? 0 : 2.5 * Math.sin(tau * f)),
   )
 }
 
@@ -94,15 +96,16 @@ function traffic() {
     vertexShader: `
       attribute float station;
       varying vec2 lane;
-      varying float stationIndex;
+      varying float stationIndex, depth;
       void main(){
         lane = uv;
         stationIndex = station;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        depth = gl_Position.w;
       }`,
     fragmentShader: `
       varying vec2 lane;
-      varying float stationIndex;
+      varying float stationIndex, depth;
       uniform float time, powered;
       uniform vec3 accent;
       void main(){
@@ -118,7 +121,8 @@ function traffic() {
         vec3 hue = mix(vec3(.018,.58,1.),accent,step(1.5,n));
         vec3 glow = hue*(.08+stripe*.21+core*.52+packet*(1.4+3.1*core));
         glow += vec3(.63,.78,1.)*core*packet*1.76;
-        gl_FragColor = vec4(glow*mix(.48,1.,live),1.);
+        float falloff = 1. - .94 * smoothstep(30., 72., depth);
+        gl_FragColor = vec4(glow*mix(.48,1.,live)*falloff,1.);
       }`,
   })
   return { mesh: new T.Mesh(geo, mat), uniforms }
@@ -165,7 +169,7 @@ function signs(scene: T.Scene, view: View) {
   const billboards: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = []
   for (const [i, id] of levels.entries()) {
     const p = rail(i)
-    const accent = '#' + courses[id].color.toString(16).padStart(6, '0')
+    const accent = districtAccent(id)
     const name = courses[id].name.toUpperCase()
     const width = Math.min(12, 4.1 + name.length * 0.85)
     function paintCity(ctx: CanvasRenderingContext2D, locked: boolean, compact: boolean) {
@@ -209,15 +213,16 @@ function signs(scene: T.Scene, view: View) {
     }
     const billboard = sign(width, 2.45, (ctx) => paintCity(ctx, false, false))
     billboard.userData.locked = false
-    const pole = box(scene, steel, 0.4, 8, 0.35, p.x, p.y + 4.65, p.z - 8.9)
+    // Keep the entire route open beneath the floating gate marker.
+    const lamp = bright(districtColor(id))
+    for (const s of [-1, 1]) box(billboard, lamp, 0.65, 0.08, 0.22, s * (width * 0.5 - 0.53), -1.35, -0.15)
     billboard.userData.update = (locked: boolean, compact: boolean, nearby: boolean) => {
-      billboard.visible = pole.visible = nearby
+      billboard.visible = nearby
       if (!nearby) return
       if (billboard.userData.locked === locked && billboard.userData.compact === compact) return
       // Keep neighboring markers low over their roofs, clear of the corner controls.
       const rise = compact ? 7 : 9.35
       billboard.position.y = p.y + rise
-      pole.position.y = billboard.position.y - 4.7
       billboard.scale.x = compact ? 2.45 / width : 1
       billboard.userData.compact = compact
       const texture = billboard.material.map!
@@ -320,11 +325,12 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
   weather.air = { value: weather.air.value.clone() }
   weather.radiance = { value: weather.radiance.value.clone() }
   bloom.setSky(weather)
-  const palette = levels.map((id) => new T.Color(courses[id].color))
-  // The map camera looks down across multiple docks. Keep just a trace
-  // of the race's valley haze and avoid a second layer of scene fog.
+  const palette = levels.map((id) => new T.Color(districtColor(id)))
+  // Separate the active miniature from the cabinets two rows behind it.
   bloom.post.uniforms.hazeStrength.value = 0.08
-  scene.background = weather.air.value
+  const distance = new T.Fog(0x060c20, 32, 89)
+  scene.fog = distance
+  scene.background = distance.color
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -352,6 +358,8 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
   scene.add(lanes.mesh, spill, key)
   const gantries: T.Object3D[] = []
   const rotors: T.Object3D[] = []
+  const drives: ((t: number) => void)[] = []
+  const machines = clusterModels(scene, view.clusterSources)
   const enamel = hardware()
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   let dirty = true
@@ -360,10 +368,12 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
     map.traverse((o) => {
       if (o.name.startsWith('Gantry')) gantries.push(o)
       if (o.name.startsWith('Axle_')) rotors.push(o)
+      const move = mapMotion(o)
+      if (move) drives.push(move)
       if (!(o instanceof T.Mesh)) return
       o.material = enamel
       o.receiveShadow = true
-      o.castShadow = !o.name.startsWith('Gantry') && !o.name.startsWith('Rotor')
+      o.castShadow = !move && !o.name.startsWith('Gantry') && !o.name.startsWith('Rotor')
     })
     dirty = true
   })
@@ -411,12 +421,12 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
         .setHex(dock.shop ? gold : dock.i > clears ? 0xff6483 : 0x64ffcf)
         .multiplyScalar(pilot.inRange ? 2.3 : 1.15)
     }
-    const focus = p.clone().add(vec(1.85, 2.75, -4.5))
+    const focus = p.clone().add(vec(0.5, 2.45, -4.64))
     const portrait = camera.aspect < 1
-    if (portrait) focus.x -= 1.35
+    if (portrait) focus.x -= 0.44
     const bob = Math.sin(elapsed * 0.58)
-    const offset = vec(-10.8 + pan + 0.7 * bob, 14.4 + 0.28 * bob, 26.5)
-    if (portrait) offset.multiplyScalar(1.24)
+    const offset = vec(-8.7 + pan + 0.66 * bob, 12.4 + 0.25 * bob, 22.35)
+    if (portrait) offset.multiplyScalar(1.27)
     // Move in behind the squad as the rail leaves the station.
     const heading = shortcut
       ? rail(shortcut.end).sub(rail(shortcut.start)).normalize()
@@ -458,14 +468,17 @@ export function skyline(canvas: HTMLCanvasElement, view: View) {
       b = skies[levels[to]]
     weather.air.value.lerpColors(a.air.value, b.air.value, blend)
     weather.radiance.value.lerpColors(a.radiance.value, b.radiance.value, blend)
+    distance.color.copy(weather.air.value).multiplyScalar(0.21)
     sun.color.copy(weather.radiance.value).lerp(warmLight, 0.42)
     lanes.uniforms.time.value = elapsed
     lanes.uniforms.powered.value = clears
     lanes.uniforms.accent.value.lerpColors(palette[from], palette[to], blend)
     spill.color.copy(lanes.uniforms.accent.value)
-    spill.position.copy(p).add(vec(-2.8, 4.2, -1.7))
+    spill.position.copy(p).add(vec(-2.8, 4.2, -4.7))
     key.position.copy(p).add(vec(2, 2.4, 1.2))
     for (const rotor of rotors) rotor.rotation.z = -elapsed * 1.66
+    for (const drive of drives) drive(elapsed)
+    machines(elapsed, p)
     for (const [i, { robot, jet, shadow }] of crew.entries()) {
       const t = index - direction * flight * i * 0.045
       const pos = pilot

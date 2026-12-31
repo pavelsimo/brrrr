@@ -29,24 +29,35 @@
 }
 #mapLoading {
   display: grid;
-  place-content: center start;
-  padding-left: 6vw;
+  place-content: start;
+  padding: max(68px, 26vh) 0 0 6vw;
   text-shadow: 0 2px 6px #002861;
-  font: italic 900 28px var(--display);
+  font: italic 900 clamp(18px, 3.6vw, 28px) var(--display);
   text-transform: uppercase;
   background:
-    linear-gradient(#03091ca3, transparent 40%, #03091cef),
-    url('/previews/launch.webp') left center / cover,
+    linear-gradient(#03091c44, transparent 40%, #03091c75),
+    url('/previews/launch.webp') 84% center / cover no-repeat,
     #030a1c;
 }
-@media (max-aspect-ratio: 4/3), (max-width: 720px) {
+@media (min-aspect-ratio: 19/10) {
+  #mapLoading {
+    --art-width: min(100vw, 198vh);
+    background:
+      linear-gradient(#03091c44, transparent 40%, #03091c75),
+      linear-gradient(90deg, #030a1c, transparent 18%) right center / var(--art-width) 100% no-repeat,
+      url('/previews/launch.webp') right 24% / var(--art-width) auto no-repeat,
+      #030a1c;
+  }
+}
+@media (orientation: portrait) {
   #mapLoading {
     place-content: start center;
-    padding: max(86px, 20vh) 0 0;
-    --art-height: min(100vh, 108vw);
+    padding: max(76px, 16vh) 0 0;
+    font-size: 28px;
+    --art-height: min(58vh, 108vw);
     background:
       linear-gradient(#03091c, transparent 26% 64%, #03091c) center / 100% var(--art-height) no-repeat,
-      url('/previews/launch.webp') 88% center / auto var(--art-height) no-repeat,
+      url('/previews/launch.webp') 95% center / auto var(--art-height) no-repeat,
       #03091c;
   }
 }
@@ -218,6 +229,13 @@
   top: auto;
   bottom: calc(max(var(--edge), 5%) + clamp(64px, 11vh, 106px) + 18px);
   translate: -50% 0;
+}
+@media (orientation: landscape) {
+  /* Leave 08 visible while the map is loading or unavailable. */
+  #cityTag:not(.mounted),
+  #cityTag:not(.mounted) ~ #deploy {
+    left: clamp(26%, 50% - 88px, 36%);
+  }
 }
 /* The rooftop sign carries the name once the 3D map is available. */
 #cityTag.mounted {

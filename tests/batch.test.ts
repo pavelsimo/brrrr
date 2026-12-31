@@ -151,13 +151,15 @@ test('instance banks only upload when the visible poses change, including on a c
   })
   const bank = visibleInstances(geo, new T.MeshBasicMaterial(), units)
   const camera = new T.PerspectiveCamera(60, 1, 0.1, 10)
-  function visible(yaw: number) {
+  function view(yaw: number) {
     camera.rotation.y = yaw
     camera.updateMatrixWorld()
-    const frustum = new T.Frustum().setFromProjectionMatrix(
+    return new T.Frustum().setFromProjectionMatrix(
       new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
-    assert.equal(bank.intersectsFrustum(frustum), bank.count > 0)
+  }
+  function visible(yaw: number) {
+    assert.equal(bank.intersectsFrustum(view(yaw)), bank.count > 0)
     return Array.from({ length: bank.count }, (_, i) => {
       const pose = new T.Matrix4()
       bank.getMatrixAt(i, pose)
@@ -172,4 +174,14 @@ test('instance banks only upload when the visible poses change, including on a c
   assert.deepEqual(visible(Math.PI), [3])
   assert.deepEqual(visible(0), [-4, -6])
   assert.equal(bank.instanceMatrix.version, version + 2)
+
+  // The shadow camera can look away from the bank after the main camera
+  // queued it for drawing. Its pass must leave the visible machines intact.
+  bank.castShadow = true
+  assert.deepEqual(visible(0), [-4, 3, -6])
+  const uploaded = bank.instanceMatrix.version
+  assert.equal(bank.intersectsFrustum(view(Math.PI / 2)), false)
+  assert.equal(bank.count, 3)
+  assert.deepEqual(visible(Math.PI), [-4, 3, -6])
+  assert.equal(bank.instanceMatrix.version, uploaded)
 })

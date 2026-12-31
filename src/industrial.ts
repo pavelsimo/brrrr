@@ -15,7 +15,7 @@ function at(x: number, y: number, z: number, yaw = 0, scale = 1) {
     .setPosition(x, y, -z)
 }
 
-function paint(hot: boolean, kit: DistrictKit) {
+export function industrialFinish(hot: boolean, kit: DistrictKit) {
   const skin = metal(0xffffff, hot ? 0.34 : 0.65, hot ? 0.36 : 0.265)
   skin.vertexColors = true
   skin.customProgramCacheKey = () => (hot ? 'kiln' : 'reservoir')
@@ -148,7 +148,7 @@ const waves = `
   float n=noiseSum(q+vec2(.36,-.94)*t+swell*2.5);
   float fine=noiseSum(q*2.6+vec2(-.61,.64)*t);
   float wave=(n-.5)*.8+(fine-.5)*.34;
-  vec3 ray=normalize(pos-cameraPosition);
+  vec3 ray=normalize(world-cameraPosition);
   ray.y=abs(ray.y)+wave*.32;
   ray.x+=.26*wave;
   float reach=(21.-min(20.,abs(pos.x)))/max(.06,abs(ray.x));
@@ -166,29 +166,37 @@ const waves = `
   color=mix(color,vec3(.006,.026,.067),smoothstep(28.,94.,range));
 `
 
-// Carry the coolant underneath the enclosed tunnel so it also reads from above.
-function channel(root: T.Group, kit: DistrictKit, start: number, end: number, hot: boolean) {
-  const material = new T.ShaderMaterial({
-    uniforms: { flow: kit.flow, tile: { value: grain } },
+// In the map model the channel is a small tank. Sample the course's flow
+// in local metres but keep reflections and haze in camera space.
+export function channelSurface(flow: DistrictKit['flow'], hot: boolean, tank = new T.Vector4(0, 0, 0, 1)) {
+  return new T.ShaderMaterial({
+    uniforms: { flow, tile: { value: grain }, tank: { value: tank } },
     vertexShader: `
-      varying vec3 pos;
+      varying vec3 world;
       void main(){
-        pos=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+        world=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }
     `,
     fragmentShader: `
-      varying vec3 pos;
+      varying vec3 world;
+      uniform vec4 tank;
       ${noise}
       void main(){
+        vec3 pos=(world-tank.xyz)*tank.w;
         float t=flow*.051;
-        float range=length(cameraPosition-pos);
+        float range=length(cameraPosition-world);
         ${hot ? metalFlow : waves}
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }
     `,
   })
+}
+
+// Carry the coolant underneath the enclosed tunnel so it also reads from above.
+function channel(root: T.Group, kit: DistrictKit, start: number, end: number, hot: boolean) {
+  const material = channelSurface(kit.flow, hot)
   add(
     root,
     new T.Mesh(new T.PlaneGeometry(hot ? 68 : 112, end - start).rotateX(-Math.PI / 2), material),
@@ -198,7 +206,7 @@ function channel(root: T.Group, kit: DistrictKit, start: number, end: number, ho
   )
 }
 
-function pour(root: T.Group, kit: DistrictKit, x: number, y: number, z: number) {
+export function pour(root: T.Group, kit: DistrictKit, x: number, y: number, z: number) {
   const flow = new T.ShaderMaterial({
     uniforms: { flow: kit.flow, tile: { value: grain } },
     vertexShader: `
@@ -262,7 +270,7 @@ function pour(root: T.Group, kit: DistrictKit, x: number, y: number, z: number) 
 
 export function foundry(g: T.Group, root: T.Group, kit: DistrictKit, game: Game) {
   const end = game.course.arena.z - 20
-  const skin = paint(true, kit)
+  const skin = industrialFinish(true, kit)
   const casters = pours.map(([x, y, z]) => at(x, y, z, x < 0 ? Math.PI : 0))
   for (const pose of casters) {
     const p = new T.Vector3().setFromMatrixPosition(pose)
@@ -306,7 +314,7 @@ export function foundry(g: T.Group, root: T.Group, kit: DistrictKit, game: Game)
 
 export function port(g: T.Group, root: T.Group, kit: DistrictKit, arena: Point) {
   const end = arena.z - 22
-  const skin = paint(false, kit)
+  const skin = industrialFinish(false, kit)
   const loops = pumps.map(([x, y, z, yaw]) => at(x, y, z, yaw))
   const carrier = at(ship.x, waterHeight - 0.08, ship.z, ship.yaw)
   moduleBank(g, kit.source, 'FlightDeck', skin, [carrier])
@@ -328,7 +336,7 @@ export function port(g: T.Group, root: T.Group, kit: DistrictKit, arena: Point) 
 
 // Rotate in the local XY plane around the exported shaft. The meshopt
 // position offset must be removed before turning a quantised vertex.
-function impellers(root: T.Group, kit: DistrictKit, loops: T.Matrix4[]) {
+export function impellers(root: T.Group, kit: DistrictKit, loops: T.Matrix4[]) {
   const mesh = kit.source.getObjectByName('Impeller')?.getObjectByProperty('isMesh', true)
   if (!(mesh instanceof T.Mesh)) return
   const pivot = mesh.worldToLocal(new T.Vector3())

@@ -64,7 +64,7 @@ function mask() {
   return new T.CanvasTexture(panel)
 }
 
-export function mirageScreens(root: T.Group) {
+export function mirageDisplay() {
   const signal = new T.ShaderMaterial({
     uniforms: { mask: { value: mask() }, clock: { value: 0 }, gaze: { value: 0 } },
     vertexShader: `
@@ -121,6 +121,11 @@ export function mirageScreens(root: T.Group) {
   batch(supports)
   batch(mast)
   add(mast, new T.Mesh(new T.PlaneGeometry(16, 8), signal))
+  return { mast, supports, signal }
+}
+
+export function mirageScreens(root: T.Group) {
+  const { mast, supports, signal } = mirageDisplay()
   const towers = add(root, new T.Group())
   const pairs = add(towers, new T.Group())
   const overhead = add(towers, new T.Group())

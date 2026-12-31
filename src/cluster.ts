@@ -3,7 +3,7 @@ import type { Game } from './sim.ts'
 import { courses, levels, worlds, type Level } from './levels.ts'
 import type { Storage } from './save.ts'
 import type { View } from './view.ts'
-import { accent } from './carousel.ts'
+import { districtAccent } from './cluster-parts.ts'
 import { Flight, cities, columnWidth, rowDepth, neighbor } from './flight.ts'
 import { skyline, rail } from './skyline.ts'
 import './cluster.css'
@@ -229,7 +229,7 @@ export function clusterMap(
     const name = dock.shop ? 'Crystal shop' : number(selected) + ' · ' + courses[id].name
     const bearing = Math.round((Math.atan2(dock.z - p.z, dock.x - p.x) * 4) / Math.PI)
     const direction = '→↘↓↙←↖↑↗'[(bearing + 8) % 8]
-    panel.style.setProperty('--chip', dock.shop ? '#ffcd52' : accent(id))
+    panel.style.setProperty('--chip', dock.shop ? '#ffcd52' : districtAccent(id))
     label(
       el('sector'),
       p.inRange ? 'In range' : 'Nearest · ' + direction + ' ' + Math.ceil(p.distance) + ' m',
@@ -284,7 +284,7 @@ export function clusterMap(
     index = departure = from
     elapsed = 0
     duration = storage.settings.reduced || i === from ? 0 : Math.min(1.45, 0.58 + 0.23 * Math.abs(from - i))
-    el('cluster').style.setProperty('--chip', accent(id))
+    el('cluster').style.setProperty('--chip', districtAccent(id))
     const course = courses[id]
     const world = worlds.find((w) => w.courses.some((c) => c === id))!
     el('sector').textContent = world.name

@@ -8,10 +8,7 @@ import { intakeAt } from './turbines.ts'
 
 type Part = 'Capacitor' | 'HeatSink' | 'Relay'
 
-// Build in card space. Gaps between banks frame the outer district and the sun.
-export function copperDistrict(root: T.Group, game: Game, { source, flow, surge }: DistrictKit) {
-  heatPipes(root, game)
-  const stations = boardStations(game)
+export function copperFinish({ flow, surge }: DistrictKit) {
   const finish = metal(0xffffff, 0.36, 0.34)
   finish.vertexColors = true
   finish.onBeforeCompile = (shader, renderer) => {
@@ -46,6 +43,14 @@ export function copperDistrict(root: T.Group, game: Game, { source, flow, surge 
     `,
       )
   }
+  return finish
+}
+
+// Build in card space. Gaps between banks frame the outer district and the sun.
+export function copperDistrict(root: T.Group, game: Game, kit: DistrictKit) {
+  heatPipes(root, game)
+  const stations = boardStations(game)
+  const finish = copperFinish(kit)
   const modules: Record<Part, T.Matrix4[]> = { Capacitor: [], HeatSink: [], Relay: [] }
   const place = (name: Part, x: number, z: number, width: number, height: number, angle: number) => {
     const pose = new T.Matrix4().makeRotationY(angle)
@@ -77,7 +82,7 @@ export function copperDistrict(root: T.Group, game: Game, { source, flow, surge 
     }
   }
   for (const name of Object.keys(modules) as Part[]) {
-    moduleBank(root, source, name, finish, modules[name])
+    moduleBank(root, kit.source, name, finish, modules[name])
   }
 }
 
