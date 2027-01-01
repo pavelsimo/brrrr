@@ -230,6 +230,10 @@ flythrough: {
 
 [Sky-Metro.blend](art/Sky-Metro.blend) assembles the cab, coach, glazing, coupling, roller and viaduct from linked parts. The game loads their compressed meshes only for Rubin. Rebuild the scene and GLB with `npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/sky_metro.py`.
 
+[City-Passes.blend](art/City-Passes.blend) has separate scenes for Tesla’s capsule, Ampere’s foundry trolley, Kepler’s whale, Maxwell’s tug and Turing’s jet. [The renderer](src/city-pass-view.ts) loads one compressed model per city and animates the parts by name. Keep the passenger origin at the centre of its seat and the whale’s long axis along X. The exporter bakes ambient occlusion into vertex alpha. [The materials](src/pass-material.ts) read it separately from paint and use full red or green for emissive inlays. Keep the glazing as separate meshes to preserve the views into the cabins. The [departure clock](src/city-passes.ts) drives the motion, camera framing and stereo effects once per run. Reduced motion keeps the scenery and skips each pass.
+
+Save manual edits separately before rebuilding the five models with `npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/city_passes.py`. Run `node --test tests/city-passes.test.ts` to check the timing on all five recorded routes.
+
 ## Local training and saves
 
 Run `node tests/student-perf.mjs` to benchmark one recorded route per course. It reports the median of five runs after a warmup. The columns measure total decision time over a race, full lesson validation including both simulations, and teammate setup on a retry with an unchanged lesson. Validation includes decision time.

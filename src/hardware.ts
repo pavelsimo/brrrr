@@ -10,6 +10,8 @@ import { splitArt } from './split-view.ts'
 import { atSpur, canCutHopper } from './rail-cuts.ts'
 import { bankMarkers } from './bank-view.ts'
 import { overclockArt } from './overclock-view.ts'
+import { cityPass } from './city-pass-view.ts'
+import { hasPass } from './city-passes.ts'
 import { express } from './freight.ts'
 import { horizon } from './horizon.ts'
 import { circuit, dome } from './dome.ts'
@@ -111,6 +113,7 @@ export class Hardware {
     const machines = cityMachinesView(root, game)
     if (machines) this.ticks.push(machines)
     if (game.level === 'rubin') this.freight = express(root, c.rails)
+    else if (hasPass(game.level)) this.freight = cityPass(root, game.level)
     circuit(root, game, fitted)
     this.ticks.push(trackArt(root, game))
     this.ticks.push(crewArt(root, game))

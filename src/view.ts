@@ -25,6 +25,7 @@ import { rescueRadius } from './rescue.ts'
 import { Firehawk } from './firehawk.ts'
 import { WallCamera } from './wall-camera.ts'
 import { inRoom } from './foes.ts'
+import { passTime, hasPass, passages } from './city-passes.ts'
 import { roofFrame, routeFrame } from './route-camera.ts'
 import { arenaRadius } from './arena.ts'
 import { battleCamera } from './battle-camera.ts'
@@ -2412,6 +2413,18 @@ export class View {
       arm -= 1.42 * dip
       lift -= 1.63 * dip
       offset += 0.048 * dip
+    }
+    // Clear the skyline while the crossing is in view. Ease the boom down
+    // and pitch up together so 07 keeps the same space below the landing.
+    const cityTime = passTime(g, settings.reduced)
+    if (cityTime !== undefined && !below && hasPass(g.level) && passages[g.level].lower) {
+      const weight =
+        T.MathUtils.smoothstep(cityTime, 0, 0.3) *
+        (1 - T.MathUtils.smoothstep(cityTime, 0.65, 1)) *
+        (1 - this.room)
+      const lower = weight * passages[g.level].lower
+      lift -= lower
+      offset += lower * 0.072 + weight * 0.056
     }
     const frame =
       below || g.glide || g.ride || g.split || rail

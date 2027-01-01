@@ -1,3 +1,4 @@
+import { passTime } from './city-passes.ts'
 import { carPitch, MetroTraffic } from './metro.ts'
 import type { Game } from './sim.ts'
 import { gateFor, openings } from './tunnel.ts'
@@ -167,6 +168,48 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
       coil()
     }
 
+    // The flyby and surge voices are idle between motors. Pan the Doppler
+    // sweeps across the rider, except for the tug in the left channel.
+    const passage = passTime(g, reduced)
+    if (passage !== undefined) {
+      const t = passage
+      const x = t * 2 - 1
+      const pan = Math.tanh(2.4 * x - g.p.x / 12)
+      const peak = Math.sin(Math.PI * t) ** 2
+      switch (g.level) {
+        case 'tesla': {
+          const release = Math.exp(-(((t - 0.82) * 18) ** 2))
+          surge(1030 - 480 * pan, peak * 0.29 + 0.34 * release, pan)
+          flyby(405 - 133 * pan, 0.036 * peak, pan)
+          return
+        }
+        case 'ampere': {
+          const clank = (0.5 + 0.5 * Math.cos(t * 102)) ** 6
+          surge(242 + 380 * clank, peak * (0.23 + 0.46 * clank), pan)
+          flyby(87 - 17 * pan, peak * 0.043, pan)
+          return
+        }
+        case 'kepler': {
+          const splash = Math.exp(-(((Math.abs(x) - 0.54) * 5.4) ** 2))
+          surge(363 + 498 * splash, peak * 0.09 + splash * 0.48, pan)
+          flyby(128 + 53 * peak - 21 * pan + 3 * Math.sin(t * 35), peak * 0.048, pan)
+          return
+        }
+        case 'maxwell': {
+          const beat = Math.cos(309 * t)
+          const strength = peak / (1 + ((107 - t * 59 - g.p.z) / 34) ** 2)
+          flyby(87 - 19 * pan + beat * 2, strength * (0.048 + 0.012 * beat), -0.62)
+          surge(211 + 53 * beat, strength * 0.46, -0.62)
+          return
+        }
+        case 'turing': {
+          const close = peak ** 3
+          flyby(678 - 209 * pan, close * 0.031, pan)
+          surge(485 - 251 * pan, 0.63 * close, pan)
+          return
+        }
+      }
+    }
     if (!metro) {
       surge()
       flyby()
