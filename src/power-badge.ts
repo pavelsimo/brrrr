@@ -1,6 +1,6 @@
-import { Color, ExtrudeGeometry, Group, Mesh, Shape } from 'three'
+import { Color, ExtrudeGeometry, Group, Mesh, Shape, Vector2 } from 'three'
 import { powerEnamel } from './energy.ts'
-import { add, batch, black, box, steel } from './geometry.ts'
+import { add, batch, black, box, bright, drum, hoop, metal, steel } from './geometry.ts'
 import type { Drive } from './track.ts'
 import type { CrewKind } from './crew-powers.ts'
 
@@ -32,9 +32,71 @@ function bolt() {
   })
 }
 
+// Three rays converge on the fracture point. Use the same 24-unit silhouette
+// as the small HUD mask, with a bright core inside the gold outer rays.
+function beamBadge() {
+  const badge = new Group()
+  const gold = bright(0xffbf14, 1.65)
+  const core = bright(0xfff8b4, 2)
+  const brass = metal(0xffa623, 0.38)
+  const disc = (material: typeof black, r: number, depth: number, z: number) => {
+    const plate = drum(badge, material, r, depth, 0, 48)
+    plate.rotation.x = Math.PI / 2
+    plate.position.z = z
+  }
+  disc(black, 0.86, 0.32, 0)
+  disc(brass, 0.825, 0.16, 0.14)
+  disc(black, 0.728, 0.09, 0.21)
+  hoop(badge, gold, 0.766, 0.043, 0, false).position.z = 0.227
+  for (let i = 0; i < 4; i++) {
+    const a = ((i + 0.5) * Math.PI) / 2
+    const x = Math.sin(a),
+      y = Math.cos(a)
+    box(badge, steel, 0.22, 0.23, 0.26, 0.769 * x, 0.769 * y, 0.163, 0.043).rotation.z = -a
+    box(badge, gold, 0.105, 0.084, 0.05, 0.777 * x, 0.777 * y, 0.293, 0.016).rotation.z = -a
+  }
+  const glyph = (points: [number, number][], light = gold) => {
+    const shape = new Shape(points.map(([x, y]) => new Vector2((x - 12) * 0.055, (12 - y) * 0.055)))
+    shape.closePath()
+    const geo = new ExtrudeGeometry(shape, { depth: 0.049, bevelEnabled: false })
+    add(badge, new Mesh(geo, light), 0, 0, 0.257)
+  }
+  glyph(
+    [
+      [1, 10],
+      [13, 10.6],
+      [15, 1],
+      [17.4, 8.2],
+      [22, 5],
+      [19.1, 10.2],
+      [24, 12],
+      [19.1, 13.8],
+      [22, 19],
+      [17.4, 15.8],
+      [15, 23],
+      [13, 13.4],
+      [1, 14],
+    ],
+    core,
+  )
+  glyph([
+    [3, 4],
+    [11.5, 9],
+    [3, 7.3],
+  ])
+  glyph([
+    [3, 20],
+    [11.5, 15],
+    [3, 16.7],
+  ])
+  batch(badge)
+  return badge
+}
+
 // The enamel shader reads the diamond's baked bevels in model space.
 // Scale the whole badge so the moving glint stays clear of the symbol.
 function makeBadge(kind: Badge) {
+  if (kind === 'beam') return beamBadge()
   const badge = new Group()
   const light = powerEnamel(new Color(powerColors[kind].enamel).multiplyScalar(1.76))
   box(badge, light, 1.23, 1.23, 0.48, 0, 0, 0, 0.14).rotation.z = Math.PI / 4
@@ -82,17 +144,13 @@ function makeBadge(kind: Badge) {
         line(s * 0.21, -0.18, s * 0.21, 0.045)
         line(s * 0.21, 0.045, s * 0.09, 0.045)
         line(s * 0.09, 0.045, s * 0.09, 0.195)
-      } else if (kind === 'runners') {
+      } else {
         line(s * 0.13, 0, s * 0.37, 0)
         for (const n of [-1, 1]) line(s * 0.37, 0, s * 0.25, n * 0.13)
-      } else {
-        line(-0.3, s * 0.2, -0.08, 0)
-        line(0.21, s * 0.13, 0.36, 0)
       }
     }
     if (kind === 'bridge') line(-0.09, 0.195, 0.09, 0.195)
-    else if (kind === 'runners') line(0, -0.17, 0, 0.17)
-    else line(-0.37, 0, 0.36, 0)
+    else line(0, -0.17, 0, 0.17)
   }
   batch(badge)
   return badge

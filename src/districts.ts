@@ -1,10 +1,10 @@
 import { rect, type Point, type Surface } from './course.ts'
 import { shape, spanAt } from './contours.ts'
 import type { Level } from './levels.ts'
-import type { FoeKind, FoeSpec } from './foes.ts'
+import { beamStation } from './crew-powers.ts'
 import type { CrewKind, Station } from './crew-powers.ts'
 import type { Strip } from './track.ts'
-import type { Beam } from './hazards.ts'
+import type { Layout } from './acts.ts'
 
 // Distances run from checkpoint centre to checkpoint centre. Mirror the
 // turn explicitly so editing one encounter never flips an unrelated one.
@@ -40,13 +40,7 @@ const railHeights: Partial<Record<Level, [number, number]>> = {
 } as const
 
 export type { CrewKind, Station } from './crew-powers.ts'
-type Layout = {
-  terrain: Surface[]
-  checkpoints: string[]
-  rings: Point[]
-  beams: Beam[]
-  foes: FoeSpec[]
-}
+
 export function districts(level: Level, layout: Layout, entry: Point) {
   const { terrain, checkpoints, rings, foes } = layout
   const stations: Station[] = []
@@ -80,12 +74,6 @@ export function districts(level: Level, layout: Layout, entry: Point) {
         }
       return s
     }
-    const sentry = (dx: number, dz: number, foe: FoeKind) => {
-      // Shield guards survive a collision. Keep their patrol in the middle
-      // so both shoulders remain escape routes for a missed beam.
-      if (kind === 'beam' && foe === 'conflict') foes.push({ ...at(0, dz), kind: foe, span: 0.8 })
-      else foes.push({ ...at(dx, dz), kind: foe, span: foe === 'leak' ? 1.5 : undefined })
-    }
     const socket = (kind: CrewKind, deck: Surface, dz: number, end: number, bend = 0) => {
       stations.push({ ...at(0, dz), kind, deck: deck.id, end: z + end, bend })
     }
@@ -99,6 +87,8 @@ export function districts(level: Level, layout: Layout, entry: Point) {
         // back towards the landing. The pad remains on the direct line.
         const outer = level === 'ada' || level === 'pascal' || level === 'turing'
         checkpoints.push(lip.id)
+        if (level === 'hopper') layout.blockers.push({ ...at(-0.5, 16), range: 0 })
+        if (level === 'ada') layout.blockers.push({ ...at(3.5, 80), range: 0.7 })
         socket('bridge', lip, 29, 64, sign * (level === 'hopper' ? 1.4 : 2.45))
         for (const dz of [13, 19]) ring(0, dz)
         for (const dz of [46.5, 57.5]) {
@@ -137,6 +127,17 @@ export function districts(level: Level, layout: Layout, entry: Point) {
         // while the team collects the two banks of rings below.
         if (level === 'blackwell') {
           strips[road.id] = { kind: 'cache', x: 3.2, z: 0, radius: 1.75 }
+          layout.beams.push(
+            { ...at(-3.25, 10), width: 6.5, phase: 220 },
+            { ...at(2.2, 32), width: 4.6, phase: 55 },
+            { ...at(-0.6, 50), width: 3.5, phase: 150 },
+            { ...at(2.75, 106), width: 6, phase: 60 },
+          )
+          layout.blockers.push({ ...at(-2.25, 76), range: 0 }, { ...at(3.75, 88), range: 0.35 })
+        } else {
+          // Jump the first fence, dodge the dive and pass the Collector before the second.
+          layout.beams.push({ ...at(0, 33), width: 8.5, phase: 0 }, { ...at(0, 93), width: 10, phase: 90 })
+          layout.enemies.push({ ...at(-0.5, 57), kind: 'collector', range: 0.6 })
         }
         for (const side of [-1, 1]) {
           const height = heights[side < 0 ? 0 : 1]
@@ -157,6 +158,47 @@ export function districts(level: Level, layout: Layout, entry: Point) {
         break
       }
       case 'beam': {
+        const wall = (row: Surface, id: string, pad: number, dz: number, width: number) =>
+          stations.push(beamStation(layout.syncs, at(0, pad), row.id, id, at(0, dz), width))
+        if (level === 'blackwell') {
+          // The wall hides the split. Leave a run-up to the first jump.
+          // Follow the airborne rings or take either shoulder.
+          const row = deck('Gallery', 8, 41, 18)
+          wall(row, 'gravitySeal', 16, 35, 18)
+          deck('WestLip', 41, 45, 7.5, 5.25)
+          deck('EastLip', 41, 45, 5, -6.5)
+          curve('Shutter', 45, 74, [
+            [0, 18],
+            [1, 16],
+            [0, 20],
+            [0, 20],
+          ])
+          deck('WestFin', 74, 78.5, 9.5, 5.25)
+          deck('EastFin', 74, 78.5, 5, -7.5)
+          deck('Catch', 78.5, end, 18)
+          for (const dz of [28, 50, 61, 83]) ring(-5.9, dz)
+          for (const dz of [43, 76.25]) {
+            ring(-1, dz - 4, 2)
+            ring(-1, dz, 3.5)
+            ring(-1, dz + 4, 2)
+          }
+          // Stagger the tethers beyond the firing line. Cross to the
+          // opposite shoulder between them or jump the second pair.
+          ring(-1, 102, 3.5)
+          foes.push({ ...at(5.4, 89), kind: 'divergence', span: 0.3 })
+          foes.push({ ...at(-3.6, 102), kind: 'divergence', span: 0.3 })
+          break
+        }
+        if (level === 'ampere') {
+          // Jump the casting gap or stay on either solid shoulder.
+          const row = deck('Gallery', 8, 41, 18)
+          wall(row, 'castingWall', 13, 35, 18)
+          for (const side of [-1, 1]) deck('Flank' + side, 41, 45, 5, side * 6.5)
+          deck('Pour', 45, end, 18)
+          layout.heat.push(at(0, 67))
+          for (const dz of [28, 39, 50, 61, 72, 83]) ring(-5.9, dz)
+          break
+        }
         const row = curve('Gallery', 8, end, [
           [0, 16],
           [0, 18],
@@ -164,19 +206,10 @@ export function districts(level: Level, layout: Layout, entry: Point) {
           [0, 18],
           [0, 16],
         ])
-        socket('beam', row, 18, end - 2)
-        // Bring the last target within range of a shot taken at a standstill.
-        // Leave both shoulders open if the player passes up the weapon.
-        if (level === 'maxwell') {
-          sentry(0, 48, 'conflict')
-          sentry(0, 64, 'scoreboard')
-        } else if (level === 'ampere') {
-          sentry(0, 48, 'conflict')
-          sentry(0, 64, 'interrupt')
-        } else {
-          sentry(0, 48, 'leak')
-          sentry(0, 64, 'divergence')
-        }
+        wall(row, 'freightWall', 13, 38, 20)
+        // Weave right of the inbound crane and back left for the tile pad.
+        layout.blockers.push({ ...at(-0.5, 44), range: 1 }, { ...at(3, 78), range: 1.25 })
+        layout.beams.push({ ...at(0, 91), width: 9, phase: 90 })
         for (let dz = 28; dz < end - 2; dz += 11) ring(-5.9, dz)
         break
       }

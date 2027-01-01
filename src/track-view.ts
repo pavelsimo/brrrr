@@ -57,7 +57,7 @@ export function trackArt(root: Group, game: Game) {
     add(root, pad, s.x, s.y + 0.085, -s.z)
     pads.push((g, t) => {
       pad.visible = Math.abs(s.z - g.p.z) < 105
-      if (pad.visible) power(g.crew.available(s, g.tick), t, g.p.x, g.p.z)
+      if (pad.visible) power(g.crew.available(s, g), t, g.p.x, g.p.z)
     })
   }
   return (g: Game, _: unknown, t: number) => {

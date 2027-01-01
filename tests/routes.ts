@@ -22,7 +22,7 @@ export const rail =
   '220 w,90 a,600,60 wdj,48 dgb,20 gb,51 dj,56 dgb,22 gb,184 w,46 wj,39 wgb,55 w,50 wj,36 wgb,45 w,92 wj,71 w,22 wdj,28 w,37 wgb,35 w,49 wj,36 wgb,21 w,40 awj,9 w,35 wgb,15 w,60 awj,25 wgb,18 w,51 wdj,142 w,100 wj,25 w,45 wgb,51 w,100 wj,190 w,70 wgb,105 w,46 wa,45 w,46 wd,88 w,70 wgb,237 w,1 wdj,48 wd,20 wdgb,24 wgb,86 w,1 wdj,10 wd,38 w,44 wgb,92 w,1 waj,64 wa,135 w,1 wdj,1 wd,47 w,44 wgb,68 w,1 wdj,48 w,44 wgb,89 w,1 wdj,283 w,180 w,' +
   '17,1 j,70,42 aw,9 a,6,1 w,12,1 a,19,1 j,70,' +
   chase
-// Two eye stomps, then leave the relay on the blue wing pad. Roll into
+// Cross both narrow decks, then leave on the blue wing pad. Roll into
 // the drones after the third gate and join the usual line at the merge.
 const blocks = rail.split(',')
 export const wings = [

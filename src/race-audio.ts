@@ -1,3 +1,4 @@
+import { carPitch, MetroTraffic } from './metro.ts'
 import type { Game } from './sim.ts'
 import { gateFor, openings } from './tunnel.ts'
 
@@ -66,8 +67,13 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
   motor.start()
   turbine.start()
 
+  let metro: MetroTraffic | undefined
   function update(g: Game, reduced: boolean) {
-    const { rail, link, v, tunnel, tight } = g
+    const { rail, v, tunnel, tight } = g
+    if (g.level === 'rubin') {
+      metro ??= new MetroTraffic(g.course.rails)
+      metro.update(g, reduced)
+    } else metro = undefined
     const bank = Math.tanh(v.x / 14)
     const speed = Math.min(1, Math.hypot(v.x, v.z) / 18)
     const lift = Math.min(1, Math.abs(v.y) / 17)
@@ -161,25 +167,34 @@ export function raceAudio(ctx: BaseAudioContext, master: GainNode, buffer: Audio
       coil()
     }
 
-    if (!link || reduced || g.level !== 'rubin') {
+    if (!metro) {
       surge()
       flyby()
       return
     }
-    // Same timetable as freight.ts. Each five-car train sweeps past in
-    // stereo. Signed radial speed drops the pitch as it recedes.
-    const elapsed = rail / link.speed
-    const inbound = !link.from.id.startsWith('railIn') && elapsed > 1.72 && link.to.y > link.from.y
-    const mid = link.path[Math.floor(link.path.length * 0.48)]
-    const direction = (mid.x < 0 ? -1 : 1) * (inbound ? -1 : 1)
-    const cab = inbound ? elapsed * 46 - 95 : elapsed * 42 - 30
-    const offset = cab - 2 * 6.96 - direction * g.p.x
-    const radial = offset / Math.hypot(offset, 10)
-    const pass = 1 / (1 + (offset / 14) ** 4)
-    const car = 0.85 + 0.15 * Math.cos((2 * Math.PI * offset) / 6.96)
-    const pan = radial * direction * 0.94
-    surge(480 - radial * 230, pass * car * 0.215, pan)
-    flyby((inbound ? 352 : 296) / (1 + 0.26 * radial), pass * 0.027, pan)
+    // Project the rider onto the beam for the wheel beat and Doppler shift.
+    // Pan in world X even when the beam approaches at an angle.
+    let loudest = 0
+    let pan = 0
+    let radial = 0
+    for (const line of metro.lines) {
+      if (!line.active) continue
+      const along = line.x * line.scale
+      const cos = Math.cos(line.angle)
+      const sin = Math.sin(line.angle)
+      const dx = along * cos - g.p.x
+      const dz = line.z + along * sin - g.p.z
+      const offset = dx * cos + dz * sin
+      const distance = Math.hypot(dx, line.y - g.p.y, dz)
+      const beat = 0.85 + 0.15 * Math.cos((2 * Math.PI * offset) / (carPitch * line.scale))
+      const level = beat / (1 + (distance / 21) ** 4)
+      if (level <= loudest) continue
+      loudest = level
+      pan = dx / Math.hypot(dx, 10)
+      radial = (line.direction * offset) / Math.max(distance, 1)
+    }
+    surge(480 - radial * 230, loudest * 0.215, pan)
+    flyby(296 / (1 + 0.26 * radial), loudest * 0.027, pan)
   }
 
   function stop() {

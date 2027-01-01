@@ -215,7 +215,11 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
         continue
       }
       const supported = slab(g, s, s.id === 'port' ? gold : rim, level)
-      if (level === 'blackwell' && s.id === 'sling') {
+      if (level === 'ampere' && s.id === 'sector0Gallery') {
+        inlay(g, x, y, z + s.d! / 2 - 2, 0, gold.color)
+      } else if (level === 'blackwell' && (s.id === 'sector1Gallery' || s.id === 'sector1Shutter')) {
+        inlay(g, x + 1, y, z + s.d! / 2 - 2, 0, gold.color)
+      } else if (level === 'blackwell' && s.id === 'sling') {
         for (const offset of [-1, 1]) {
           box(g, gold, 0.11, 0.08, 4.2, x - 5.6 + offset * 1.55, y + 0.04, -z)
           inlay(g, x - 5.6, y, z + offset * 1.3, 0, gold.color, 'forward', 2.45, 1.8)

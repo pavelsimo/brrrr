@@ -52,7 +52,7 @@ function record(level: Level, inputs: Iterable<Input>) {
   const taught = !!lesson?.passed && lesson.ticks === g.tick && lesson.lanes === g.lanes
   const actions = { runners: 'runners', beam: 'beamFire', bridge: 'buildBridge' }
   const complete =
-    g.breakers.count > 0 &&
+    (!g.breakers.targets.length || g.breakers.count > 0) &&
     g.course.stations.every((p) => used.has(actions[p.kind])) &&
     chain.best >= targets[level][1] &&
     g.tick < targets[level][0] * HZ

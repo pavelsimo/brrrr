@@ -5,6 +5,7 @@ import { attacks, pulseRadius, type ChaseSpec } from './chase.ts'
 import { HZ } from './course.ts'
 import type { Game } from './sim.ts'
 import { chaseTurn } from './wall-camera.ts'
+import { batch } from './batch.ts'
 
 const { lerp, smoothstep, clamp } = T.MathUtils
 // Take the side opposite the camera crane, then aim back across the road.
@@ -224,13 +225,62 @@ function reserveShark() {
   jaw.name = 'Mandible'
   jaw.position.set(0, 3, 1.5)
   root.add(jaw)
-  return { root, jaw }
+  return { root, port: jaw }
+}
+
+// Keep the same silhouette and tail emitter if Turing starts before
+// the skinned model arrives. Batch the rigid armour by finish.
+function reserveScorpion() {
+  const root = new T.Group()
+  const blue = new T.MeshStandardMaterial({ color: 0x224ad7, metalness: 0.5, roughness: 0.32 })
+  const shell = new T.MeshStandardMaterial({ color: 0x101539 })
+  const cyan = new T.MeshBasicMaterial({ color: new T.Color(0x21eaff).multiplyScalar(2) })
+  const hull = new T.SphereGeometry(1, 12, 8)
+  const spike = new T.ConeGeometry(1, 1, 8)
+  const lens = new T.TorusGeometry(0.61, 0.1, 6, 20)
+  function add(part: T.Object3D, x: number, y: number, z: number) {
+    part.position.set(x, y, z)
+    root.add(part)
+    return part
+  }
+  function plate(mat: T.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
+    const part = add(new T.Mesh(hull, mat), x, y, z)
+    part.scale.set(w, h, d)
+    return part
+  }
+  plate(blue, 0, 2, -0.5, 1.95, 1.32, 2.85)
+  plate(shell, 0, 2, 1.6, 1.8, 1, 1.32)
+  for (const s of [-1, 1]) {
+    plate(cyan, s * 0.76, 2.3, 2.72, 0.57, 0.17, 0.2).rotation.z = s * 0.34
+    for (let i = 0; i < 4; i++) {
+      const z = 1.35 - 1.27 * i
+      plate(blue, s * 2.1, 2.5, z, 1.5, 0.34, 0.42).rotation.z = s * 0.39
+      plate(cyan, s * 3.28, 2.9, z, 0.35, 0.35, 0.35)
+      const leg = add(new T.Mesh(spike, shell), s * 3.6, 1.45, z)
+      leg.scale.set(0.42, 3, 0.42)
+      leg.rotation.z = Math.PI + s * 0.23
+    }
+    plate(blue, s * 2.66, 2, 1.9, 0.55, 0.6, 2.15).rotation.y = s * 0.8
+    plate(blue, s * 4, 2.2, 3.6, 1.18, 1, 1.3)
+    add(new T.Mesh(lens, cyan), s * 4, 2.2, 4.7)
+    for (const h of [-1, 1]) plate(blue, s * 4, 2.2 + h * 0.8, 4.7, 0.59, 0.36, 1.26).rotation.x = h * 0.25
+  }
+  for (let i = 0; i <= 8; i++) {
+    const a = i * 0.46 - 0.67
+    plate(i % 2 ? cyan : blue, 0, 4.24 + 2.7 * Math.sin(a), -1.68 - 2.7 * Math.cos(a), 0.75, 0.79, 0.79)
+  }
+  plate(blue, 0, 4.65, 1.2, 1, 1, 1.5)
+  add(new T.Mesh(lens, cyan), 0, 4.65, 2.45)
+  const port = add(new T.Object3D(), 0, 4.65, 1.2)
+  port.name = 'Resonator'
+  batch(root)
+  return { root, port }
 }
 
 export class Pursuer {
   readonly group = new T.Group()
   private body = new T.Group()
-  private reserve?: ReturnType<typeof reserveShark>
+  private reserve?: { root: T.Group; port: T.Object3D }
   private mixer?: T.AnimationMixer
   private ports: T.Object3D[] = []
   private name: Monster
@@ -298,30 +348,32 @@ export class Pursuer {
     const time = reduced ? 0 : Math.max(0, z - entryZ) / run.speed
     const { side, scale } = design[name]
     const turn = chaseTurn(run, entryZ, z, reduced)
-    // Railjaw swims alongside until the actual reverse cut. An early
-    // turn behind the camera used to leave its last mines firing alone.
+    // Keep the shark and scorpion alongside until the actual reverse cut.
     const shark = name === 'Railjaw'
-    if (shark && !this.mixer && !this.reserve) {
-      this.reserve = reserveShark()
+    const scorpion = name === 'Pulseclaw'
+    const alongside = shark || scorpion
+    if (alongside && !this.mixer && !this.reserve) {
+      this.reserve = shark ? reserveShark() : reserveScorpion()
       this.body.add(this.reserve.root)
-      this.ports = [this.reserve.jaw]
+      this.ports = [this.reserve.port]
     }
-    const returning = shark ? (active ? 0 : 1) : reduced ? 0 : 1 - smoothstep(run.end - z, 1, 20)
+    const returning = alongside ? (active ? 0 : 1) : reduced ? 0 : 1 - smoothstep(run.end - z, 1, 20)
     const flank = turn * (1 - returning)
     const arc = Math.sin(flank * Math.PI)
     const end = smoothstep(exit, 0.05, 0.64)
     const body = this.body
     body.visible = !active || returning < 0.54
     const winged = name === 'Prismfang'
-    const narrow = shark ? 1 - smoothstep(aspect, 0.65, 1.42) : 0
-    const lateral = shark ? 12.8 - 1.6 * narrow : winged ? 12 : 11.1
+    const narrow = 1 - smoothstep(aspect, 0.65, 1.42)
+    const lateral = alongside ? 12.8 - 1.6 * narrow : winged ? 12 : 11.1
     body.position.set(
       run.x + side * (lateral * flank + (6 + 21 * returning) * arc),
-      run.y + flank * (name === 'Pulseclaw' ? 1.5 : 1),
-      p.z + lerp(g.chase.gap(g) + 5.5, shark ? -9 - 6 * narrow : -15, flank),
+      run.y + flank * (scorpion ? 1.5 : 1),
+      p.z + lerp(g.chase.gap(g) + 5.5, alongside ? -9 - 6 * narrow : -15, flank),
     )
-    body.rotation.set(0, side * (Math.PI + flank * (shark ? 2.24 : 1.98)), -side * 0.24 * arc, 'YXZ')
-    body.scale.setScalar(lerp(scale, shark ? 1.28 - 0.22 * narrow : winged ? 0.53 : 0.71, flank))
+    body.rotation.set(0, side * (Math.PI + flank * (alongside ? 2.24 : 1.98)), -side * 0.24 * arc, 'YXZ')
+    const size = shark ? 1.28 - 0.22 * narrow : scorpion ? 1 - 0.24 * narrow : winged ? 0.53 : 0.71
+    body.scale.setScalar(lerp(scale, size, flank))
     this.mixer?.setTime(time)
     // Cock the body on the existing warning and kick back on release.
     // Sample by distance so knockback, pauses and replays agree with the
@@ -338,7 +390,7 @@ export class Pursuer {
       }
     }
     if (this.rail) {
-      this.rail.visible = flank > 0.82 && body.visible && !!this.mixer
+      this.rail.visible = flank > 0.82 && body.visible
       this.rail.position.copy(body.position)
       this.rail.position.y -= 0.09
       this.rail.material.uniforms.travel.value = time * 12
@@ -349,7 +401,7 @@ export class Pursuer {
       body.position.y -= 4.6 * (1 - rise) + end * 8
       body.rotation.x += end * 1.2 - 0.34 * (1 - rise) + 0.073 * load - 0.16 * kick
       body.position.y += 0.44 * kick - 0.19 * load - flank * (1.3 - narrow)
-    } else if (name === 'Pulseclaw') {
+    } else if (scorpion) {
       body.rotation.x += end * 0.83 - 0.11 * load + 0.19 * kick
       body.scale.y *= 1 - 0.09 * load + 0.07 * kick
       body.position.y -= end * 3

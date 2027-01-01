@@ -6,6 +6,7 @@ import { airBuffer, raceAudio } from './race-audio.ts'
 import { MirageScore, samples, type Buffers } from './mirage-score.ts'
 
 type Track = Level | 'boss' | 'chase' | 'reunion'
+type Impact = 'hit' | 'shatter'
 
 export function musicFile(track: Track, level: Level) {
   return track === 'boss' ? `boss-${level}` : track
@@ -61,6 +62,7 @@ export class Audio {
   private level?: Level
   private track?: Track
   private buffers = new Map<Track, AudioBuffer>()
+  private impacts = new Map<Impact, AudioBuffer>()
   private request?: AbortController
   private layers?: Buffers
   private mirage?: MirageScore
@@ -120,6 +122,8 @@ export class Audio {
         this.master.connect(limit)
         limit.connect(c.destination)
         this.master.gain.value = this.muted ? 0 : 0.65 * this.volume
+        void this.loadImpact(c, 'hit')
+        void this.loadImpact(c, 'shatter')
         this.loadMusic()
       }
       if (this.paused || this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
@@ -195,6 +199,17 @@ export class Audio {
     if (!changed && !restart && track === this.track) return
     this.track = track
     this.switchMusic()
+  }
+
+  // Both clips fit in the offline shell and survive course changes.
+  private async loadImpact(ctx: AudioContext, name: Impact) {
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}sfx/${name}.mp3`)
+      if (!res.ok) throw new Error(res.statusText)
+      this.impacts.set(name, await ctx.decodeAudioData(await res.arrayBuffer()))
+    } catch (error) {
+      console.warn('Using synthesized impact for', name, error)
+    }
   }
 
   private loadMusic() {
@@ -375,7 +390,7 @@ export class Audio {
         t,
         type === 'land' ? 470 : 1470,
       )
-    if (type === 'loss' || type === 'crash' || type === 'glideMiss' || type === 'warning')
+    if (type === 'loss' || type === 'glideMiss' || type === 'warning')
       this.tone(1380 * variation, 0.2, 0.08, 'triangle', t, 485)
     if (type === 'parry' || type === 'shared' || type === 'charged')
       this.tone(820, 0.24, 0.1, 'sine', t, 1750)
@@ -462,8 +477,8 @@ export class Audio {
         this.tone(hz, 0.26, 0.095, 'triangle', t + i * 0.049)
     }
     if (type === 'bump') this.tone(185, 0.16, 0.16, 'triangle', t, 55)
-    if (type === 'breaker') {
-      const pitch = [523, 659, 784, 988][(value - 1) % 4]
+    if (type === 'breaker' || type === 'threadLock') {
+      const pitch = [523, 659, 784, 988][Math.max(0,value - 1) % 4]
       this.tone(178, 0.17, 0.18, 'triangle', t, 52)
       this.tone(pitch, 0.21, 0.11, 'triangle', t + 0.012, pitch * 1.5)
       this.tone(pitch * 2, 0.35, 0.085, 'sine', t + 0.085)
@@ -536,7 +551,6 @@ export class Audio {
         )
     }
     if (type === 'dodge') this.tone(330 * 2 ** (value / 6), 0.23, 0.13, 'sine', t, 1280)
-    if (type === 'crash') this.tone(185, 0.32, 0.21, 'sawtooth', t, 34)
     if (type === 'exit') this.tone(720, 0.62, 0.15, 'triangle', t, 130)
     if (type === 'slide') this.tone(88, 0.65, 0.14, 'triangle', t, 720)
     if (type === 'rail') this.tone(80, 0.35, 0.15, 'triangle', t, 380)
@@ -555,6 +569,26 @@ export class Audio {
       }
     }
     if (type === 'checkpoint') this.tone(410, 0.34, 0.15, 'sine', t, 610)
+    if ((type === 'sizzle' || type === 'splash') && this.effects) {
+      const hot = type === 'sizzle'
+      this.air ??= airBuffer(this.ctx)
+      const burst = new AudioBufferSourceNode(this.ctx, { buffer: this.air })
+      const filter = this.ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      filter.frequency.setValueAtTime(hot ? 680 : 3100, t)
+      filter.frequency.exponentialRampToValueAtTime(hot ? 6100 : 350, t + 0.38)
+      const env = this.ctx.createGain()
+      env.gain.setValueAtTime(0, t)
+      env.gain.linearRampToValueAtTime(0.32, t + 0.038)
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.81)
+      burst.connect(filter).connect(env).connect(this.effects)
+      burst.start(t, 0, 0.82)
+      this.tone(hot ? 119 : 185, 0.31, 0.23, 'sine', t, 38)
+      if (!hot)
+        for (let i = 0; i < 5; i++)
+          this.tone(240 + i * 64, 0.103, 0.057, 'sine', t + 0.19 + i * 0.079, 710 + i * 73)
+    }
+    if (type === 'respawn') this.tone(155, 0.24, 0.085, 'triangle', t, 975)
     if (type === 'fall') this.tone(685, 0.37, 0.11, 'triangle', t, 104)
     if (type === 'loss' || type === 'recover') this.tone(210, 0.32, 0.13, 'triangle', t, 55)
     if (type === 'packet') {
@@ -569,6 +603,10 @@ export class Audio {
       this.tone(98, 0.5, 0.14, 'sawtooth', t, 392)
       this.tone(784, 0.18, 0.06, 'square', t + 0.34, 392)
     }
+    if (type === 'captainHit') {
+      this.tone(155, 0.22, 0.17, 'triangle', t, 45)
+      this.tone(1250 - value * 200, 0.28, 0.1, 'sine', t + 0.03, 1750 - value * 200)
+    }
     if (type === 'ambush') {
       // Two stern alarm calls as the barrier rises.
       for (const beat of [0, 0.26]) {
@@ -576,7 +614,13 @@ export class Audio {
         this.tone(82, 0.24, 0.16, 'triangle', t + beat, 60)
       }
     }
-    if (type === 'sync') {
+    if (type === 'sync' && value) {
+      // A sharp fracture, then heavy plates tumbling away from the core.
+      this.tone(162, 0.48, 0.3, 'sine', t, 32)
+      this.tone(800, 0.095, 0.09, 'sawtooth', t, 68)
+      for (const [i, hz] of [617, 213, 475, 162, 335, 124].entries())
+        this.tone(hz, 0.13, 0.085 - i * 0.012, 'triangle', t + 0.028 * i ** 1.5, hz * 0.32)
+    } else if (type === 'sync') {
       ;[392, 587, 784, 1175].forEach((hz, i) => this.tone(hz, 0.42, 0.11, 'triangle', t + i * 0.055))
       this.tone(70, 0.5, 0.18, 'sine', t, 210)
     }
@@ -690,9 +734,27 @@ export class Audio {
       this.tone(341, 0.22, 0.079, 'sawtooth', t, 42)
     }
     if (type === 'smash' || type === 'shield') this.tone(80, 0.29, 0.26, 'triangle', t, 720)
-    if (type === 'snatch' || type === 'hit')
-      this.tone(type === 'hit' ? 180 : 560, 0.36, 0.15, 'sawtooth', t, 45)
-    if (type === 'hit') this.tone(135, 0.21, 0.26, 'sine', t, 38)
+    if (type === 'hit' || type === 'crash' || type === 'snatch' || type === 'shatter') {
+      const glass = type === 'shatter'
+      const buffer = this.impacts.get(glass ? 'shatter' : 'hit')
+      if (buffer && this.effects) {
+        const source = new AudioBufferSourceNode(this.ctx, {
+          buffer,
+          playbackRate: variation * (type === 'crash' ? 0.91 : type === 'snatch' ? 1.24 : 1),
+        })
+        const gain = this.ctx.createGain()
+        gain.gain.value = glass ? 0.83 : type === 'snatch' ? 0.38 : 0.62
+        source.connect(gain).connect(this.effects)
+        source.start(t)
+      } else {
+        // Never delay an impact to wait for a download or decode.
+        this.tone(152, 0.17, 0.22, 'sine', t, 48)
+        this.tone(1870 * variation, 0.07, 0.085, 'triangle', t, 530)
+        if (glass)
+          for (const [i, hz] of [3320, 4780, 2590, 3840].entries())
+            this.tone(hz, 0.16, 0.04, 'sine', t + 0.018 * i * i)
+      }
+    }
     if (type === 'bridge' || type === 'beam' || type === 'runners') {
       const pitch = type === 'bridge' ? 320 : type === 'beam' ? 210 : 490
       this.tone(pitch, 0.29, 0.12, 'triangle', t, pitch * 3)

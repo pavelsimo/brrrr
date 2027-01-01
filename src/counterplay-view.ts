@@ -32,14 +32,22 @@ const casing = metal(0xbc202b, 0.38, 0.24)
 function projectile(level: Level) {
   const shape = new T.Group()
   switch (level) {
-    case 'hopper':
-    case 'kepler': {
-      const frost = level === 'kepler'
+    case 'kepler':
+      // A hot fin stack drops onto the marked spot. Keep the seams
+      // luminous so the projectile reads against both the ice and the wall.
+      box(shape, black, 1.66, 0.35, 1.5, 0, -0.52, 0, 0.115)
+      box(shape, hot, 1.69, 0.105, 1.53, 0, -0.39, 0, 0.05)
+      for (let i = -2; i <= 2; i++) {
+        box(shape, casing, 0.213, 1.13, 1.35, i * 0.334, 0.18, 0, 0.064)
+        box(shape, rim, 0.117, 0.086, 1.26, i * 0.334, 0.749, 0, 0.04)
+      }
+      break
+    case 'hopper': {
       for (let i = 0; i < 5; i++) {
         const a = i * 1.256
         const tip = add(
           shape,
-          new T.Mesh(new T.OctahedronGeometry(1), frost ? casing : copper),
+          new T.Mesh(new T.OctahedronGeometry(1), copper),
           Math.cos(a) * 0.59,
           -0.32,
           Math.sin(a) * 0.59,
@@ -271,7 +279,7 @@ export function counterplayArt(parent: T.Group, level: Level, wings: T.Object3D[
         // the launch point so follow-through can't drag the shot back.
         if ((level === 'tesla' || level === 'kepler') && !parried && age < 0) {
           const frost = level === 'kepler'
-          // Frostbite releases the cluster as the fans scissor forwards.
+          // Frostbite releases the heat sink as the fans scissor forwards.
           const travel = frost ? clamp(1 + age / (land - start - 28)) : flight
           const side = frost ? (b.damage ? 1 : -1) : b.damage > 0 && b.damage < b.pips - 1 ? 1 : -1
           if (!travel || loaded !== shot) {

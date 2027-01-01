@@ -770,11 +770,16 @@ try {
     }
     let expected = 0
     await toggleReplaySettings()
-    for (const [name, dock] of Object.entries({ rail: '02', pads: '06', tunnel: '04' })) {
+    // Rail earns Warp and Time with an eight-chain. Pads earns the missing Chain medal.
+    for (const [name, dock, earned, fresh] of [
+      ['rail', '02', 2, 2],
+      ['pads', '06', 3, 1],
+      ['tunnel', '04', 3, 0],
+    ]) {
       await replay(page, route(name), name)
       assert.ok(await page.locator('#summary').isVisible())
-      assert.equal(await page.locator('#earned .earned').count(), 3)
-      assert.equal(await page.locator('#earned .fresh').count(), name === 'rail' ? 3 : 0)
+      assert.equal(await page.locator('#earned .earned').count(), earned)
+      assert.equal(await page.locator('#earned .fresh').count(), fresh)
       assert.equal(await page.locator('#runDetails').isVisible(), false)
       assert.equal(await page.locator('#delivery').isVisible(), name !== 'rail')
       assert.ok(await page.locator('#rank').isVisible())
@@ -831,8 +836,8 @@ try {
       await page.keyboard.press('f')
       await page.keyboard.press('ArrowRight')
       assert.equal(await selected(), 'Hopper')
-      assert.equal(await page.locator('#medalTotal').textContent(), '3 / 36')
-      assert.equal(await page.locator('#list .current .earned').count(), 3)
+      assert.equal(await page.locator('#medalTotal').textContent(), earned + ' / 36')
+      assert.equal(await page.locator('#list .current .earned').count(), earned)
       await page.keyboard.press('Enter')
       await advance(1)
       assert.deepEqual(await read(), best)
@@ -948,6 +953,10 @@ try {
     assert.match(await page.locator('#highlight').textContent(), /09 unlocked/)
     const duo = Math.max(clears.blackwell.ticks, ticks('right'))
     assert.equal(await gridResult(), '64 / 64 threads Grid time ' + elapsed(duo))
+    // The right route falls short of Blackwell's chain target. The first clear still counts.
+    await click('showDetails')
+    assert.equal(await page.locator('#earned .goalChain.prior small').textContent(), 'Prior run')
+    assert.ok(await page.locator('#earned .goalChain.prior .pinCheck').isHidden())
     await page.reload()
     await loaded()
     await page.keyboard.press('f')
@@ -966,8 +975,8 @@ try {
     const bestChain = stats('blackwell', route('core')).chain
     assert.equal(await page.locator('#bestChain').textContent(), String(bestChain))
     await click('showDetails')
-    assert.equal(await page.locator('#earned .goalChain.earned small').textContent(), 'Prior run')
-    assert.ok(await page.locator('#earned .goalChain.prior .pinCheck').isHidden())
+    assert.equal(await page.locator('#earned .goalChain.earned small').textContent(), 'Collected')
+    assert.ok(await page.locator('#earned .goalChain .pinCheck').isVisible())
     assert.ok(await page.locator('#earned .goalWarp .pinCheck').isVisible())
     assert.equal(await gridResult(), '96 / 96 threads Grid time ' + elapsed(Math.max(duo, ticks('core'))))
     assert.equal(
@@ -1055,14 +1064,15 @@ try {
   await advance(139)
   await page.keyboard.press('Space')
   await page.keyboard.press('Shift')
-  await advance(41)
-  assert.match(await page.locator('#coach').textContent(), /Gather to catch the blue spark/)
-  await advance(83)
-  assert.match(await page.locator('#coach').textContent(), /Spread to fire/)
+  await advance(55)
+  assert.match(await page.locator('#coach').textContent(), /Stomp it before it grows/)
+  await advance(69)
+  assert.match(await page.locator('#coach').textContent(), /Run onto the coil/)
   await page.keyboard.press('Shift')
   await advance(26)
   await page.keyboard.up('w')
-  assert.equal(await page.locator('#lanes').textContent(), '20')
+  // The Pop clears the Leak and frees its captive.
+  assert.equal(await page.locator('#lanes').textContent(), '21')
   await page.reload()
   await loaded()
   const beforeTutorial = await saved()

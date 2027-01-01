@@ -70,6 +70,17 @@ GPU=1 node art/previews.mjs ampere maxwell
 node --test tests/carriers.test.ts
 ```
 
+### Liquid falls
+
+[Plunge.blend](art/Plunge.blend) previews 07 and the splash at 60 fps. Frame 12 is contact, 22 is the crest, and 66 is the cut back to the checkpoint. The [game](src/plunge.ts) applies the `Pilot` transform to the equipped robot and plays the `Crown` shape keys over the course’s channel shader. Preserve the crest UVs for the bright edge. The [channel bounds](src/cooling.ts) determine both the size of the surface and which falls start the shot. Race ticks and replay inputs pause together during the close-up.
+
+To regenerate the scene and game asset with Blender 5.3, save any manual edits separately and run
+
+```sh
+npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/plunge.py
+node --test tests/plunge.test.ts
+```
+
 ## Course machinery
 
 [Silicon.blend](art/Silicon.blend) supplies nine more sets of hardware. The [layout](src/workstations.ts) measures each side of the route independently, including rail curves, banked turns, lift strokes, fan intakes and [Mirage’s screens](src/screen-layout.ts). Each pair of machines faces inward. The height follows the decks and slides. At the lift, place the final pair relative to the elevated arena. Ada already has vault walls around Mirage.
@@ -122,19 +133,21 @@ Every hit goes through `lose` in [sim.ts](src/sim.ts). It never takes 07 and han
 
 [Gold rings](src/collectible.ts) draw four instanced segments per site. The simulation tracks banked credits separately from contact so the magnet upgrade cannot change a recorded route. The wallet retains the original `brrrr.crystals` save key. [Reward tests](tests/crystals.test.ts) cover one payout per site and upgrade compatibility.
 
-[Track features](src/track.ts) use offsets from named surfaces. [Rendering](src/track-view.ts) and contact follow the same moving deck. Crossing a strip consumes it once per run. Ampere rearms the forge on recovery until the practice ram succeeds. [Track tests](tests/track.test.ts) cover placement and activation.
+[Track features](src/track.ts) use offsets from named surfaces. [Rendering](src/track-view.ts) and contact follow the same moving deck. Crossing a strip consumes it once per run. Ampere rearms the forge when the player respawns at dispatch. [Track tests](tests/track.test.ts) cover placement and activation.
 
 [Districts](src/districts.ts) supply eight short sections across the campaign. Author the city machinery in [acts.ts](src/acts.ts), [interchanges.ts](src/interchanges.ts) and the three world modules. [Architecture](src/architecture.ts) measures from the previous checkpoint centre. Start eight metres beyond it and finish eight metres before the next centre. Keep surface IDs unique within a course, including lifts.
 
 Mark a roof with `overpass`. The collision and camera systems need the actual deck height and live position. Include the catch floor and its approach in [landing tests](tests/landings.test.ts). For Sync fights, associate enemies with the gate ID via `wave`. Merge stacked routes before every Sync room. Its width and depth describe the combat floor. The front plane blocks every lane and height until release. A destructible shutter accepts Beam or a close Pop. [Adversarial tests](tests/adversarial.test.ts) exercise missed pads, rear walls, solo attempts, drops and checkpoint safety.
 
+Mark one Sync room per course with `captain: true`. [The course builder](src/kernel.ts) adds the Captain and two escorts from [the city roster](src/captains.ts). Use a flat landing shared by both routes and keep the checkpoint outside the fight. Omit `duration` and `destructible`. Only the third plate releases the gate. The room-wide Warp Pop after 14 seconds belongs to Ada’s separate final wave.
+
 Register pads on the layout. Collision, guidance and rendering read the merged `course.stations`. Keep a route off the pad playable. [Crew powers](src/crew-powers.ts) track each simulation’s bridge, runner targets and beam separately. Check eight plate seams, the far landing and the abort path after changing span, rise or bend. The [effects](src/crew-view.ts) use the same positions and timing.
 
-Lesson layout 58 rechecks old demonstrations before offering them as race partners. Course revision 6 retires incompatible ghosts and keeps earned medals under their original thresholds. Preserve the revision 4 table in [save.ts](src/save.ts) when tuning current medals.
+Lesson layout 66 rechecks demonstrations against the Sync Captains. Course revision 10 retires the earlier ghosts and preserves earned medals. Lesson layout 65 rechecks saved runs after an Interrupt replaced Tesla’s practice socket. Lesson layout 64 rechecks saved controls after Thread Locks changed patrol encounters and boss rescues. Lesson layout 63 rechecks saved runs after live patrols replaced practice beetles on five courses. Lesson layout 62 rechecks earlier demonstrations because Kepler’s approach no longer has crystals that refill shared memory. Course revision 6 retires incompatible ghosts and keeps earned medals under their original thresholds. Preserve the revision 4 table in [save.ts](src/save.ts) when tuning current medals.
 
 ## Targets and gliders
 
-[Breakers](src/breakers.ts) attaches one-shot targets to the terrain, slides and moving lifts. [Glide](src/glide.ts) defines the launch pads, bank and fold patterns, roll timing and landing checkpoints. The glider, gates and drones share a curved flight path. Rolling through a spread gate awards ten credits per gate per run, except at the last gate before the drone pair. Both systems use the normal 120 Hz inputs and the same simulation for players and students. [Glide tests](tests/glide.test.ts) exercise every pad and replay a full Hopper flight with both 07 and 08.
+[Breakers](src/breakers.ts) attach one-shot targets to the terrain and moving lifts. [Patrols](src/patrols.ts) place live enemies relative to their decks. [Thread Locks](src/thread-locks.ts) place one Snap Socket and one Memory Slot on each course. Check both landings with [the patrol tests](tests/thread-locks.test.ts). [Lock models](src/lock-models.ts) share a captive with the Turbo Fans in boss arenas. [Counterstrike](src/counterstrike.ts) animates the flight and rebound on the boss clock. [Glide](src/glide.ts) defines the launch pads, bank and fold patterns, roll timing and landing checkpoints. The glider, gates and drones share a curved flight path. Rolling through a spread gate awards ten credits per gate per run, except at the last gate before the drone pair. Both systems use the normal 120 Hz inputs and the same simulation for players and students. [Glide tests](tests/glide.test.ts) exercise every pad and replay a full Hopper flight with both 07 and 08.
 
 [Warp Split](src/warp-split.ts) runs above Hopper’s fork from dispatch to join0. The [Blender pad](art/Warp-Split.blend) on the right of dispatch exports to [warp-split.glb](public/warp-split.glb) via [warp-split.py](art/warp-split.py). Both formations use the same steering input and separate according to Gather. The [gates](src/split-view.ts) follow the same arc as the pilots. Launch speed is 22 units per second. Each pair adds 4, with 8 for a perfect final pair. A miss resets speed to 19. Lesson layout 53 replays earlier demonstrations to check that their timing still works on the open paths. It resamples layout 50’s Warp Split controls between each pair of gates. [Thread tests](tests/threads.test.ts) cover both pilots, delayed steering, missed pairs, Thread Block and Perfect Gather.
 
@@ -213,7 +226,9 @@ flythrough: {
 
 [Chain](src/chain.ts) reads the complete event list after each simulation tick. A loss on the landing tick takes priority over a new link. [Act tests](tests/acts.test.ts) replay a clear of all twelve courses and check it beats the gold time in [medals.ts](src/medals.ts). Each course saves its fastest time, full delivery and best chain independently from the throughput record.
 
-[Splits](src/splits.ts) compares both runs at the same 15 Hz sample points. It records the first crossing of each tenth of the course so retries and different routes stay comparable. [Race audio](src/race-audio.ts) reads the interpolated frame’s game state. Keep its stereo pass timing in sync with [freight.ts](src/freight.ts) when changing train speeds.
+[Splits](src/splits.ts) compares both runs at the same 15 Hz sample points. It records the first crossing of each tenth of the course so retries and different routes stay comparable. [Race audio](src/race-audio.ts) reads the interpolated frame’s game state. Rubin’s stereo passes and [Sky Metro renderer](src/freight.ts) use the same [timetable](src/metro.ts). A rail catch dispatches a train on the race clock. Each pass continues across the station after a jump. Reduced motion keeps the viaducts and suppresses passing trains and their sounds.
+
+[Sky-Metro.blend](art/Sky-Metro.blend) assembles the cab, coach, glazing, coupling, roller and viaduct from linked parts. The game loads their compressed meshes only for Rubin. Rebuild the scene and GLB with `npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/sky_metro.py`.
 
 ## Local training and saves
 
@@ -249,18 +264,18 @@ Run `node tests/pilot/hesitation.ts` for the slower companion check. It tries th
 
 | Course | Time | Threads |
 | --- | ---: | ---: |
-| Tesla | 62.783 s | 32 |
-| Hopper | 57.025 s | 32 |
-| Volta | 59.842 s | 32 |
-| Ampere | 68.808 s | 32 |
-| Kepler | 54.333 s | 32 |
-| Rubin | 68.750 s | 32 |
-| Fermi | 61.350 s | 32 |
-| Maxwell | 80.992 s | 32 |
-| Pascal | 63.733 s | 32 |
-| Turing | 91.200 s | 32 |
-| Blackwell | 84.092 s | 32 |
-| Ada Lovelace | 86.083 s | 32 |
+| Tesla | 67.892 s | 32 |
+| Hopper | 59.233 s | 32 |
+| Volta | 66.683 s | 32 |
+| Ampere | 74.792 s | 32 |
+| Kepler | 59.475 s | 32 |
+| Rubin | 77.075 s | 32 |
+| Fermi | 63.125 s | 32 |
+| Maxwell | 88.933 s | 32 |
+| Pascal | 74.950 s | 32 |
+| Turing | 104.817 s | 32 |
+| Blackwell | 87.992 s | 32 |
+| Ada Lovelace | 92.475 s | 32 |
 
 For alternate routes and dock choices, use the [full input logs](tests/pilot/routes.json) with [recording tests](tests/recordings.test.ts).
 
@@ -295,6 +310,7 @@ Run `OUT=test-results/cast node tests/cast.mjs` to replay the twelve input logs 
 | `public/mirage.glb` | [Mirage.blend](art/Mirage.blend) stages the vault and all three forms. [mirage.py](art/mirage.py) builds the scene and exports its reusable parts. |
 | `public/warden.glb` | Mirage’s head and both wings, exported separately from the other guardians. |
 | `public/guardians.glb` | Historical rigs from [Guardians.blend](art/Guardians.blend). The live cast uses [the first six builders](src/founders.ts) and [the last six builders](src/headliners.ts). The historical file is excluded from offline installation. |
+| `public/frostbite.glb` | [Frostbite.blend](art/Frostbite.blend) supplies the ice banks. The orbit uses Turbo Fans and hot vents. Icefall drops a heat sink. Rebuild with `npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/frostbite.py`. [The shader](src/frostbite.ts) uses flat normals and the baked face colors. |
 | `public/firehawk.glb` | Articulated raptor for the Ampere chase. Generated with [firehawk.py](art/firehawk.py) and compressed with Meshopt. |
 | `public/city-enemies.glb.gz` | [City enemies](#city-enemies) for the twelve courses, packed with Meshopt and gzip. |
 | `public/enemies.glb` | [Malware.blend](art/Malware.blend) supplies the packets and arena cores. |
@@ -307,7 +323,8 @@ Run `OUT=test-results/cast node tests/cast.mjs` to replay the twelve input logs 
 | Additional stages, bots and pickups | Procedural Three.js geometry built in this project. |
 | `public/music/*.{ogg,m4a}` | Eight arranged course themes, twelve guardian mixes and the shared chase theme from the [ElevenLabs music workflow](art/music.ts). Hopper, Volta, Fermi, Maxwell and the reunion dance retain their [synthesized scores](art/score.py). |
 | `public/music/mirage/*.{ogg,m4a}` | Four instrumental stems separated from the BRRRR Mirage recording, a glass loop, five synthesized accents and a recorded victory fanfare. [MirageScore](src/mirage-score.ts) mixes them during the fight. |
-| Audio and sunrise | Synthesized effects and procedural pixel art. |
+| `public/sfx/*.mp3` | ElevenLabs sound effects. The player hit layers a steel strike over an armor impact. Turing’s NVLink iris layers a window breaking with the sound of scattering shards. |
+| Other effects and sunrise | Synthesized sounds and procedural pixel art. |
 | Fonts | Space Grotesk and Barlow Condensed from Fontsource, SIL Open Font License 1.1. |
 | Renderer and decoder | Three.js and meshoptimizer under MIT. Dependency and font notices ship in `public/licenses/`. |
 

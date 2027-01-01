@@ -145,13 +145,13 @@ test('a swarm on a narrow deck does not tell 07 to spread', () => {
   assert.equal(briefing(g, 'C')?.[1], 'Gather for the narrow landing')
 })
 
-test('Volta keeps the blue spark instructions visible on the approach to a launch coil', () => {
+test('Volta calls out the growing Leak, then the launch coil', () => {
   const g = new Game('volta')
   for (let i = 0; i < 383; i++) {
     g.step({ z: 1, jump: i === 120 || i === 259, gather: i >= 259 })
     if (i !== 299 && i !== 382) continue
-    assert.equal(g.breakers.hint, i === 299 ? 'Gather to catch the blue spark' : 'Spread to fire')
-    assert.equal(briefing(g, 'C'), undefined)
-    assert.equal(coach(g, false, 'Z', 'C'), undefined)
+    assert.equal(g.breakers.hint, undefined)
+    if (i === 299) assert.equal(briefing(g, 'C')?.[0], 'Memory Leak')
+    else assert.deepEqual(coach(g, false, 'Z', 'C'), ['W', 'Run onto the coil'])
   }
 })

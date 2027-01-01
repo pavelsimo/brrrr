@@ -172,7 +172,14 @@ enamel.onBeforeCompile = (shader, renderer) => {
   shader.uniforms.fold = fold
   shader.uniforms.dial = dial
   deckReflections(shader)
-  const panel = 'varying vec4 vPlate; varying vec3 vInk, vDeck; varying vec2 vTrim;\n'
+  // Grate counts must agree across the whole lid, even at a rounding
+  // boundary like Ada's 20 × 30 prismSocket. Swept decks still vary in width.
+  const panel = `
+    varying vec4 vPlate;
+    varying vec3 vInk, vDeck;
+    varying vec2 vTrim;
+    flat varying vec2 vGrateSize;
+  `
   shader.vertexShader =
     panel +
     'attribute vec4 plate; attribute vec4 ink;\n' +
@@ -180,6 +187,7 @@ enamel.onBeforeCompile = (shader, renderer) => {
       '#include <begin_vertex>',
       `#include <begin_vertex>
       vPlate = plate; vInk = ink.rgb; vTrim=vec2(ink.w,max(0.,normal.y));
+      vGrateSize = abs(plate.zw);
       #ifdef USE_INSTANCING
       vDeck = (modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
       #else
@@ -202,13 +210,13 @@ enamel.onBeforeCompile = (shader, renderer) => {
         '#include <map_fragment>',
         `
       vec2 p = vPlate.xy;
-      vec2 halfSize = abs(vPlate.zw);
       float finish = vTrim.x;
       #ifdef COPPER_DECK
       float route = floor((finish+.25)/32.);
       finish -= route*32.;
       #endif
       float grate = floor((finish+.25)*.5);
+      vec2 halfSize = grate>.5 ? vGrateSize : abs(vPlate.zw);
       float serial = finish-grate*2.;
       bool disc = vPlate.z < 0.;
       float aa = clamp(.54*max(fwidth(p.x),fwidth(p.y)),.002,.16);

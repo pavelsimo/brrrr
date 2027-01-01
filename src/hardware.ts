@@ -1,3 +1,4 @@
+import type { ArenaModels } from './frostbite.ts'
 import { trackArt } from './track-view.ts'
 import { crewArt } from './crew-view.ts'
 import { linkMaterial } from './energy.ts'
@@ -91,13 +92,13 @@ export class Hardware {
   tunnelShell?: T.Group
   grid: ReturnType<typeof gridView>
   ticks: ((g: Game, b: Student | undefined, t: number, third?: Student) => void)[] = []
-  private freight?: ReturnType<typeof express>
+  readonly freight?: ReturnType<typeof express>
   private combat: ReturnType<typeof dome>
   atmosphere: ReturnType<typeof horizon>
   constructor(
     game: Game,
     model: T.Object3D,
-    relay: T.Mesh,
+    models: ArenaModels,
     splitDeck: T.Group,
     mirage?: T.Group,
     fitted = false,
@@ -109,10 +110,10 @@ export class Hardware {
     if (c.pulses) this.ticks.push(pulseArt(root, game, plaque))
     const machines = cityMachinesView(root, game)
     if (machines) this.ticks.push(machines)
-    if (game.level === 'rubin') this.freight = express(root)
+    if (game.level === 'rubin') this.freight = express(root, c.rails)
     circuit(root, game, fitted)
     this.ticks.push(trackArt(root, game))
-    this.ticks.push(crewArt(root))
+    this.ticks.push(crewArt(root, game))
     if (game.hopper) {
       const railGroup = add(root, new T.Group())
       for (const rail of c.rails) railArt(railGroup, rail)
@@ -141,7 +142,7 @@ export class Hardware {
         update(g, t)
       })
     }
-    this.combat = dome(root, game, model, relay, mirage)
+    this.combat = dome(root, game, model, models, mirage)
     if (game.hopper) {
       const gate = c.gates[0]
       const rail = plaque(root, hopperRoutes.rail, 4.4, '#73ffcd', -6.3, 5.6, -deck.z)
@@ -367,7 +368,7 @@ export class Hardware {
     })
   }
   update(game: Game, student: Student | undefined, reduced: boolean, third?: Student, preview = false) {
-    this.freight?.(game, reduced)
+    this.freight?.update(game, reduced)
     this.combat(game, reduced ? 0 : (game.tick + game.boss.introAge) / HZ, preview, reduced)
     this.grid.rack.visible = preview || game.p.z > game.course.finish - 92
     const t = reduced ? 0 : game.tick / HZ

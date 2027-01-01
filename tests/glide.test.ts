@@ -155,14 +155,13 @@ test('normal jumps are preserved, recovery cancels flight, and replaying gates c
   assert.ok(!g.events.some((e) => e.type === 'jet'))
 })
 
-test('07 and a trained student both deliver the full pack after two stomps, a perfect flight and a roll', () => {
+test('07 and a trained student both deliver the full pack after the narrow jumps, a perfect flight and a roll', () => {
   const route = frames(wings)
   const demo = new Demonstration()
   const g = new Game()
   for (const frame of route) {
     demo.record(frame)
     g.step(frame)
-    if (g.tick === 1600) assert.equal(g.breakers.count, 2)
     if (g.finished) break
   }
   assert.ok(g.finished)
@@ -176,7 +175,7 @@ test('07 and a trained student both deliver the full pack after two stomps, a pe
   assert.ok(trained.game.finished)
   assert.equal(trained.game.tick, g.tick)
   assert.equal(trained.game.lanes, g.lanes)
-  assert.equal(trained.game.breakers.count, g.breakers.count)
+  assert.equal(trained.game.encounters.smashed, g.encounters.smashed)
   assert.deepEqual(trained.game.paths[0].ranked, g.paths[0].ranked)
   const replay = new Game()
   for (const action of route) replay.step(action)

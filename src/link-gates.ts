@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { HZ } from './course.ts'
 import { add, batch, black, box, bright, copper, halo, hoop, metal, steel, tau } from './geometry.ts'
-import { aperture, freightHalfWidth, irisAngle, packetRadius, type Gate } from './tunnel.ts'
+import { aperture, freightHalfWidth, irisAngle, packetRadius, type Gate, type TunnelRun } from './tunnel.ts'
 
 const mint = bright(0x71ffbf, 1.65)
 const hot = bright(0xffeb9b, 1.85)
@@ -62,20 +63,70 @@ function bulkhead(panel: T.Group, wall: Gate, trim: T.Material) {
   }
 }
 
+// Stagger the seams between rings. Each triangle retains its original dial
+// coordinates for shading but can tumble independently around its centroid.
+function irisPlate() {
+  const segments = 18
+  const rings = new T.RingGeometry(0, 6.6, segments, 5)
+  const pos = rings.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const r = Math.hypot(pos.getX(i), pos.getY(i))
+    const row = Math.floor(i / (segments + 1))
+    const a = Math.atan2(pos.getY(i), pos.getX(i)) + (row * Math.PI) / segments
+    pos.setXY(i, r * Math.cos(a), r * Math.sin(a))
+  }
+  const plate = rings.toNonIndexed()
+  const vertices = plate.attributes.position
+  const pivots = new T.BufferAttribute(new Float32Array(vertices.count * 2), 2)
+  for (let i = 0; i < vertices.count; i += 3) {
+    const x = (vertices.getX(i) + vertices.getX(i + 1) + vertices.getX(i + 2)) / 3
+    const y = (vertices.getY(i) + vertices.getY(i + 1) + vertices.getY(i + 2)) / 3
+    for (let j = 0; j < 3; j++) pivots.setXY(i + j, x, y)
+  }
+  return plate.setAttribute('pivot', pivots)
+}
+
 // Two independent readings of the same mechanism. The white rim is where
 // the iris is now. The indexed mint reticle is where it will meet 07.
 function iris(panel: T.Group, wall: Gate, trim: T.Material) {
   const r = wall.portRadius
   const target = aperture(wall)
   const dial = new T.ShaderMaterial({
-    uniforms: { hole: { value: new T.Vector2() }, sweep: { value: 0 }, radius: { value: r } },
+    side: T.DoubleSide,
+    uniforms: {
+      hole: { value: new T.Vector2() },
+      sweep: { value: 0 },
+      radius: { value: r },
+      impact: { value: new T.Vector2() },
+      age: { value: 0 },
+    },
     vertexShader: `
+      attribute vec2 pivot;
+      uniform vec2 impact;
+      uniform float age;
+      varying vec3 seam;
       varying vec2 p;
       void main() {
         p = position.xy;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        vec3 shard = position;
+        seam = vec3(0.);
+        if (age > 0.) {
+          seam[gl_VertexID % 3] = 1.;
+          vec2 away = pivot - impact;
+          float seed = sin(dot(pivot,vec2(37.1,81.7)));
+          float spin = age * (9. + seed * 14.);
+          vec2 local = (p - pivot) * (1. - smoothstep(0., .38, age));
+          // Open the sightline at contact, flinging the inner pieces forward.
+          float kick = 1. - smoothstep(0., 6., length(away));
+          shard.xy = pivot + vec2(local.x, local.y * cos(spin))
+            + away / max(.1, length(away)) * (.25 + age * (9. + 6. * kick + 3. * seed));
+          shard.z = local.y * sin(spin) - age * (5. + 14. * kick + 4. * seed);
+        }
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(shard,1.);
       }`,
     fragmentShader: `
+      uniform float age;
+      varying vec3 seam;
       varying vec2 p;
       uniform vec2 hole;
       uniform float sweep,radius;
@@ -94,11 +145,16 @@ function iris(panel: T.Group, wall: Gate, trim: T.Material) {
         color+=vec3(.27,.53,.98)*step(.54,tick)*step(5.58,r);
         color+=vec3(.26,.65,1.)*exp(-abs(r-5.3)*35.);
         color+=vec3(.47,.68,.94)*exp(-abs(d-radius)*4.);
+        if (age > 0.) {
+          float edge = min(seam.x,min(seam.y,seam.z));
+          float heat = 1. - smoothstep(.04,.33,age);
+          color += vec3(2.4,.53,.065) * heat * (.08 + exp(-edge * 25.));
+        }
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`,
   })
-  add(panel, new T.Mesh(new T.CircleGeometry(6.6, 64), dial))
+  add(panel, new T.Mesh(irisPlate(), dial))
   const moving = add(panel, new T.Group())
   hoop(moving, black, r + 0.14, 0.16, 0, false)
   hoop(moving, bright(0xe4f6ff, 1.6), r + 0.06, 0.073, 0, false).position.z = 0.12
@@ -114,7 +170,11 @@ function iris(panel: T.Group, wall: Gate, trim: T.Material) {
       box(aim, mint, 1.5, 0.28, 0.12, sign * 0.55, 0, 0.28).rotation.z = -sign * 0.62
   }
   batch(aim)
-  return (z: number) => {
+  return (z: number, t: number, _active: Gate, impact?: TunnelRun['impact']) => {
+    moving.visible = aim.visible = !impact
+    // Show cracks even during hitstop. Reduced motion holds one broken pose.
+    dial.uniforms.age.value = impact ? (t ? t - impact.tick / HZ + 0.025 : 0.12) : 0
+    if (impact) dial.uniforms.impact.value.set(impact.x, impact.y)
     const { x, y } = aperture(wall, z)
     moving.position.set(x, y, 0.09)
     dial.uniforms.hole.value.set(x, y)

@@ -68,6 +68,7 @@ for (const level of levels) {
     const seen = new Set<string>()
     const powers = new Map<string, number>()
     const gunners = new Set()
+    const plates: number[] = []
     for (const input of decode(tape)) {
       g.step(input)
       chain.update(g)
@@ -76,7 +77,8 @@ for (const level of levels) {
           if (f.spec.sentry && f.shot?.tick === g.tick) gunners.add(f)
         }
       }
-      for (const { type } of g.events) {
+      for (const { type, value } of g.events) {
+        if (type === 'captainHit') plates.push(value)
         seen.add(type)
         if (['runners', 'beamFire', 'buildBridge'].includes(type))
           powers.set(type, (powers.get(type) ?? 0) + 1)
@@ -85,6 +87,7 @@ for (const level of levels) {
     }
     assert.ok(g.finished)
     assert.equal(g.tick, ticks)
+    assert.deepEqual(plates, [2, 1, 0])
     assert.ok(gunners.size >= 2, 'at least two distinct roadside guns fired on the approach')
     assert.equal(g.lanes, lanes)
     // A real run can earn both the time and chain medals.
@@ -97,7 +100,8 @@ for (const level of levels) {
     }
     assert.equal(g.recoveries, 0)
     assert.equal(g.lanes, 32)
-    assert.ok(g.breakers.count >= 1)
+    if (!g.breakers.targets.length) assert.ok(!seen.has('breaker'))
+    else assert.ok(g.breakers.count >= 1)
     const { armed, opened } = g.encounters.foes
     for (const gate of g.course.syncs) {
       assert.ok(armed.has(gate.id) && opened.has(gate.id), gate.id)
@@ -133,19 +137,23 @@ test('Ada can harvest both levels and return the first volley before touching th
   assert.equal(g.lanes, 32)
 })
 
-test('the campaign has six required Sync fights and distinct sequences', () => {
+test('each city has one required Sync Captain and a distinct sequence', () => {
   const kinds = new Set<string>()
   const shapes = new Set<string>()
   for (const level of levels) {
     const c = courses[level]
     assert.ok(c.finish > c.elevator.z && c.checkpoints.length >= 5, level)
-    assert.equal(
-      c.syncs.filter((s) => !s.destructible).length,
-      Number(['hopper', 'volta', 'ampere', 'fermi', 'pascal', 'ada'].includes(level)),
-    )
+    const rooms = c.syncs.filter((s) => s.captain)
+    assert.equal(rooms.length, 1, level)
+    const [room] = rooms
+    assert.ok(!room.destructible && !room.duration)
+    const wave = c.foes.filter((f) => f.wave === room.id)
+    assert.equal(wave.filter((f) => f.captain).length, 1)
+    assert.equal(wave.filter((f) => f.escort).length, 2)
+    assert.equal(c.syncs.filter((s) => !s.destructible && !s.captain).length, Number(level === 'ada'))
     for (const gate of c.syncs) {
       if (gate.destructible) {
-        assert.equal(level, 'rubin')
+        assert.ok(c.stations.some((pad) => pad.kind === 'beam' && pad.wall === gate.id))
         continue
       }
       assert.ok(c.foes.some((f) => f.wave === gate.id))

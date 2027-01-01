@@ -44,7 +44,7 @@ const bosses: Record<Level, [string, string, string]> = {
     'Stand by gold. Run when it locks red!',
   ],
   kepler: [
-    'Gather and skate through blue ice!',
+    'Gather and skate through blue fans!',
     'Skate clear of the red circle!',
     'Gather through blue to clear the guard!',
   ],
@@ -64,7 +64,7 @@ const bosses: Record<Level, [string, string, string]> = {
     'Track it through the swap, then jump!',
   ],
   tesla: [
-    'Gather inside mint until it fills!',
+    'Gather inside the mint fan until it fills!',
     'Stay inside the mint ring.',
     'Gather and hold still in mint!',
   ],
@@ -88,7 +88,7 @@ const bosses: Record<Level, [string, string, string]> = {
 function tactic(g: Game, direct: boolean) {
   const b = g.boss
   if (b.sealed)
-    return b.waves === 1 ? 'Jump the ring to open his prism!' : b.waves + ' rings! Jump or parry each one!'
+    return b.waves === 1 ? 'Jump the ring to open the fan!' : b.waves + ' rings! Jump or parry each one!'
   if (g.hopper && b.hits === 1)
     return direct ? 'Run at the sweep. Gather on impact!' : 'It sweeps in from the side!'
   if (g.hopper && b.hits === 2)
@@ -104,8 +104,8 @@ function tactic(g: Game, direct: boolean) {
 // The second act swaps the rules, so 08 names the new game once.
 const panics: Record<Style, string> = {
   wave: 'It called for backup! Clear them out!',
-  stampede: 'Let that bull hit the cores for us!',
-  relay: 'Grab the Tensor Cores! Jump for gold!',
+  stampede: 'Let that bull hit the fans for us!',
+  relay: 'Grab the Turbo Fans! Jump for gold!',
   breakpoints: 'Stomp or Warp Pop when it turns mint!',
 }
 
@@ -165,7 +165,7 @@ export class Companion {
     let closest = 21
     let advice: FoeKind | undefined
     for (const f of g.encounters.foes.list) {
-      if (!this.near(g, f, closest)) continue
+      if (f.spec.captain || f.spec.escort || !this.near(g, f, closest)) continue
       closest = Math.hypot(f.p.x - g.p.x, f.p.z - g.p.z)
       advice = f.kind
     }
@@ -213,9 +213,9 @@ export class Companion {
           if (!this.seen.has(key)) {
             let line = panics[this.style]
             if (g.hammer && this.style === 'wave') line = 'Gather till gold. Spread for a hammer!'
-            if (g.level === 'volta') line = 'Dodge the guards! Grab the Tensor Cores!'
-            if (g.level === 'ampere') line = 'Warp Pop the guards and the mint core!'
-            if (g.level === 'fermi' && this.style === 'relay') line = 'Sidestep! Jump for the Tensor Core!'
+            if (g.level === 'volta') line = 'Dodge the guards! Grab the Turbo Fans!'
+            if (g.level === 'ampere') line = 'Warp Pop the guards and the mint fan!'
+            if (g.level === 'fermi' && this.style === 'relay') line = 'Sidestep! Jump for the Turbo Fan!'
             this.say(g, key, line)
           }
         } else if (panic.style === 'wave' && g.tick >= this.until) this.enemy(g)
@@ -246,7 +246,11 @@ export class Companion {
     if (g.tick < 2 * HZ || (this.until && g.tick < this.until + HZ * 1.5)) return
     if (!g.chase.active) this.enemy(g)
     if (this.until > g.tick) return
-    for (const { type } of g.events) {
+    for (const { type, value } of g.events) {
+      if (type === 'ambush' && value) {
+        this.say(g, 'captain', 'Three gold plates! Let’s knock them off!')
+        return
+      }
       if (this.seen.has(type)) continue
       let line = reactions[type]
       if (type === 'ambush') {
@@ -255,7 +259,8 @@ export class Companion {
         else line = 'Hold on! Clear the guards to leave early!'
       }
       if (type === 'sync' && g.level === 'hopper') line = 'Cyan pad! Let’s ride those steps up!'
-      if (type === 'sync' && g.level === 'ada') line = 'We broke through! Here comes Prismfang!'
+      if (type === 'sync' && g.level === 'ada' && g.encounters.foes.opened.has('prismLock'))
+        line = 'We broke through! Here comes Prismfang!'
       if (type === 'exit' && g.course.tunnel?.kind === 'orbit') line = 'NVLink! Beat you to the last switch!'
       if (type === 'wake' && g.lanes === 32) line = 'All 32! Now that’s a warp.'
       if (type === 'dock' && g.shared) line = 'Shared memory! Four saves in the bank.'

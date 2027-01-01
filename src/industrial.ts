@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { moduleBank, visibleInstances, type DistrictKit } from './batch.ts'
 import { add, black, box, bright, copper, localLights, metal, steel } from './geometry.ts'
-import { pumps, ship, waterHeight } from './cooling.ts'
+import { channels, pumps, ship, waterHeight } from './cooling.ts'
 import type { Game } from './sim.ts'
 import { intakeAt } from './turbines.ts'
 import type { Point } from './course.ts'
@@ -168,9 +168,14 @@ const waves = `
 
 // In the map model the channel is a small tank. Sample the course's flow
 // in local metres but keep reflections and haze in camera space.
-export function channelSurface(flow: DistrictKit['flow'], hot: boolean, tank = new T.Vector4(0, 0, 0, 1)) {
+export function channelSurface(
+  flow: DistrictKit['flow'],
+  hot: boolean,
+  tank = new T.Vector4(0, 0, 0, 1),
+  impact?: T.IUniform<number>,
+) {
   return new T.ShaderMaterial({
-    uniforms: { flow, tile: { value: grain }, tank: { value: tank } },
+    uniforms: { flow, tile: { value: grain }, tank: { value: tank }, ...(impact && { impact }) },
     vertexShader: `
       varying vec3 world;
       void main(){
@@ -181,12 +186,39 @@ export function channelSurface(flow: DistrictKit['flow'], hot: boolean, tank = n
     fragmentShader: `
       varying vec3 world;
       uniform vec4 tank;
+      uniform float impact;
       ${noise}
       void main(){
         vec3 pos=(world-tank.xyz)*tank.w;
         float t=flow*.051;
         float range=length(cameraPosition-world);
+        ${
+          impact
+            ? `
+        float distanceFromHit=length(world.xz);
+        float age=max(0.,impact);
+        float r=distanceFromHit+.18*(noiseSum(world.xz*3.+t)-.5);
+        float lead=r-.56-age*${hot ? '3.7' : '5.1'};
+        float echo=r-.36-max(0.,age-.43)*3.9;
+        float force=smoothstep(.0,.06,age)*(1.-smoothstep(.42,.94,age));
+        float sink=smoothstep(.43,.58,age);
+        float ring=exp(-abs(lead)*3.5)*sin(lead*15.)*force+exp(-abs(echo)*5.)*sin(echo*21.)*sink;
+        pos.xz+=world.xz/max(.01,distanceFromHit)*ring*.41;
+        `
+            : ''
+        }
         ${hot ? metalFlow : waves}
+        ${
+          impact
+            ? `
+        float wall=exp(-abs(lead)*14.)*force+.56*exp(-abs(echo)*19.)*sink;
+        float pool=exp(-r*r*1.35);
+        color*=1.-.7*pool*(1.-sink);
+        vec3 rim=${hot ? 'vec3(2.6,.72,.027)' : 'vec3(.16,.94,1.66)'};
+        color+=rim*(wall+max(0.,ring)*.64+pool*(.16+.56*force+.25*sink));
+        `
+            : ''
+        }
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }
@@ -195,13 +227,14 @@ export function channelSurface(flow: DistrictKit['flow'], hot: boolean, tank = n
 }
 
 // Carry the coolant underneath the enclosed tunnel so it also reads from above.
-function channel(root: T.Group, kit: DistrictKit, start: number, end: number, hot: boolean) {
+function channel(root: T.Group, kit: DistrictKit, end: number, hot: boolean) {
+  const { start, width, y } = hot ? channels.ampere : channels.maxwell
   const material = channelSurface(kit.flow, hot)
   add(
     root,
-    new T.Mesh(new T.PlaneGeometry(hot ? 68 : 112, end - start).rotateX(-Math.PI / 2), material),
+    new T.Mesh(new T.PlaneGeometry(width, end - start).rotateX(-Math.PI / 2), material),
     0,
-    hot ? -6 : waterHeight,
+    y,
     -(start + end) / 2,
   )
 }
@@ -269,7 +302,7 @@ export function pour(root: T.Group, kit: DistrictKit, x: number, y: number, z: n
 }
 
 export function foundry(g: T.Group, root: T.Group, kit: DistrictKit, game: Game) {
-  const end = game.course.arena.z - 20
+  const end = game.course.arena.z - channels.ampere.setback
   const skin = industrialFinish(true, kit)
   const casters = pours.map(([x, y, z]) => at(x, y, z, x < 0 ? Math.PI : 0))
   for (const pose of casters) {
@@ -308,12 +341,12 @@ export function foundry(g: T.Group, root: T.Group, kit: DistrictKit, game: Game)
   }
   moduleBank(g, kit.source, 'Caster', skin, casters)
   moduleBank(g, kit.source, 'Kiln', skin, kilns)
-  channel(root, kit, -20, end, true)
+  channel(root, kit, end, true)
   bulkhead(g, end, windows)
 }
 
 export function port(g: T.Group, root: T.Group, kit: DistrictKit, arena: Point) {
-  const end = arena.z - 22
+  const end = arena.z - channels.maxwell.setback
   const skin = industrialFinish(false, kit)
   const loops = pumps.map(([x, y, z, yaw]) => at(x, y, z, yaw))
   const carrier = at(ship.x, waterHeight - 0.08, ship.z, ship.yaw)
@@ -329,7 +362,7 @@ export function port(g: T.Group, root: T.Group, kit: DistrictKit, arena: Point) 
     }
   }
   moduleBank(g, kit.source, 'Radiator', skin, radiators)
-  channel(root, kit, -24, end, false)
+  channel(root, kit, end, false)
   bulkhead(g, end, bright(0x5de9f5))
   return waterline(root, kit, loops, carrier)
 }

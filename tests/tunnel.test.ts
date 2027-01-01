@@ -206,6 +206,41 @@ test('Turing rotates the iris onto the predicted mark even on the two hands-off 
   assert.equal(run.next, 6)
 })
 
+test('Turing breaks the iris at contact, drains threads once and resets on a clean gate', () => {
+  const g = launch('turing')
+  const run = g.tunnel!
+  g.lanes = g.awake = 12
+  for (let i = 0; i < 210; i++) g.step({ x: 1 })
+  assert.deepEqual(run.impact, { tick: g.tick, x: bank, y: 0 })
+  assert.deepEqual(g.events, [{ type: 'crash', value: 4 }])
+  assert.equal(g.lanes, 8)
+  const contact = { ...run.impact }
+  for (let i = 0; i < 119; i++) g.step()
+  assert.deepEqual(run.impact, contact)
+  g.step()
+  assert.equal(run.impact, undefined)
+  assert.deepEqual(g.events, [{ type: 'dodge', value: 2 }])
+  assert.equal(run.hits, 1)
+  assert.equal(g.lanes, 8)
+})
+
+test('Turing still shatters the iris with armor or only the last thread left', () => {
+  for (const armored of [true, false]) {
+    const g = launch('turing')
+    g.lanes = g.awake = armored ? 8 : 1
+    for (let i = 0; i < 209; i++) g.step()
+    if (armored) g.encounters.activate(g, 'mega')
+    g.step()
+    assert.ok(g.tunnel!.impact)
+    assert.deepEqual(g.events, [{ type: armored ? 'shield' : 'crash', value: 0 }])
+    assert.equal(g.lanes, armored ? 8 : 1)
+    g.recover()
+    g.step({ z: 1 })
+    assert.ok(g.tunnel)
+    assert.equal(g.tunnel.impact, undefined)
+  }
+})
+
 test('the fastest coil and harbor lines need only one change of steering', () => {
   for (const level of ['volta', 'maxwell'] as const) {
     const g = launch(level)

@@ -118,40 +118,50 @@ test('Pulseclaw’s damage front grows from impact to the edge of the warning', 
   assert.ok(g.encounters.hazards.tripped.has(q))
 })
 
-test('Railjaw keeps its mouth in frame until the reverse cut, even with a late model', async () => {
-  const g = chase('maxwell')
-  const run = g.chase.active!
-  const actor = new Pursuer('Railjaw')
-  const camera = new WallCamera()
-  const file = readFileSync(new URL('../public/railjaw.glb', import.meta.url))
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const asset = await loader.parseAsync(new Uint8Array(file).buffer, '')
-  const body = actor.group.children[0]
-  for (const loaded of [false, true]) {
-    if (loaded) actor.install(asset)
-    for (const aspect of [390 / 844, 0.95, 16 / 9]) {
-      const base = new PerspectiveCamera(49, aspect, 0.08, 300)
-      for (const reduced of [false, true]) {
-        for (const dx of [-5.7, 5.7]) {
-          for (const z of [...run.shots.map((q) => q.z - attacks.Railjaw.descent), run.end - 0.1]) {
-            g.p.x = run.x + dx
-            g.p.z = z
-            g.chase.z = z - 10
-            const p = new Vector3(g.p.x, g.p.y, -z)
-            actor.update(g, p, reduced, reduced, aspect)
-            const lens = camera.frame(g, p, base, reduced, 1 / 60)!
-            lens.updateMatrixWorld()
-            assert.ok(actor.group.visible && body.visible)
-            assert.equal(body.children.length, 1)
-            const jaw = body.getObjectByName('Mandible')!
-            const tip = jaw.localToWorld(new Vector3(0, 0, 3.54)).project(lens)
-            assert.ok(
-              Math.abs(tip.x) < 0.94 && Math.abs(tip.y) < 0.94 && Math.abs(tip.z) < 1,
-              [loaded, aspect, reduced, dx, z, tip.x, tip.y].join(' '),
-            )
+for (const [level, name, pivot, offset] of [
+  ['maxwell', 'Railjaw', 'Mandible', 3.54],
+  ['turing', 'Pulseclaw', 'Resonator', 1.7],
+] as const) {
+  test(name + ' keeps its weapon in frame until the reverse cut, even with a late model', async () => {
+    const g = chase(level)
+    const run = g.chase.active!
+    const actor = new Pursuer(name)
+    const camera = new WallCamera()
+    const file = readFileSync(new URL('../public/' + name.toLowerCase() + '.glb', import.meta.url))
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const asset = await loader.parseAsync(new Uint8Array(file).buffer, '')
+    const body = actor.group.children[0]
+    for (const loaded of [false, true]) {
+      if (loaded) actor.install(asset)
+      for (const aspect of [390 / 844, 0.75, 0.95, 16 / 9]) {
+        const base = new PerspectiveCamera(49, aspect, 0.08, 300)
+        for (const reduced of [false, true]) {
+          for (const dx of [-5.7, 5.7]) {
+            function check(z: number, joint: string, depth: number, gap: number) {
+              g.p.x = run.x + dx
+              g.p.z = z
+              g.chase.z = z - gap
+              const p = new Vector3(g.p.x, g.p.y, -z)
+              actor.update(g, p, reduced, reduced, aspect)
+              const lens = camera.frame(g, p, base, reduced, 1 / 60)!
+              lens.updateMatrixWorld()
+              assert.ok(actor.group.visible && body.visible)
+              assert.equal(body.children.length, 1)
+              const port = body.getObjectByName(joint)!
+              const tip = port.localToWorld(new Vector3(0, 0, depth)).project(lens)
+              assert.ok(
+                Math.abs(tip.x) < 0.94 && Math.abs(tip.y) < 0.94 && Math.abs(tip.z) < 1,
+                [loaded, aspect, reduced, dx, z, tip.x, tip.y].join(' '),
+              )
+            }
+            if (loaded && name === 'Pulseclaw' && !reduced) {
+              for (let z = run.turnZ; z < run.turnZ + 13.3; z += 0.5) check(z, 'Visor', 0, 11)
+            }
+            for (const q of run.shots) check(q.z - attacks[name].descent, pivot, offset, 10)
+            check(run.end - 0.1, pivot, offset, 10)
           }
         }
       }
     }
-  }
-})
+  })
+}

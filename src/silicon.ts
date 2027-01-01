@@ -1,16 +1,44 @@
 import * as T from 'three'
 import { moduleBank, visibleInstances, type DistrictKit } from './batch.ts'
 import { add, batch, black, box, copper, localLights, metal, steel } from './geometry.ts'
+import { grain } from './deck.ts'
+import { fractures } from './ice-field.ts'
 import type { Game } from './sim.ts'
 import { machines, onSilicon, workstations, type District } from './workstations.ts'
 
-// The glTF has three reserved enamel swatches. Mix the LED rails here
+// The ice shares the cryostat draw call. Work in the decoded mesh's local
+// coordinates so the miniature on the map has the same frost and fractures.
+const frozenPour = `
+      if(coat.b>.97 && coat.r>.025){
+        vec2 face=pour.xy+pour.z*vec2(.29,-.54);
+        face.x+=.29*sin(.48*pour.y+pour.x);
+        float snow=floe(face*4.5);
+        float fleck=speck(face*61.);
+        float ridge=floe(face*vec2(1.7,.19));
+        float stria=speck(vec2(face.x*17.+ridge*6.,face.y*.44));
+        float frost=smoothstep(.36,1.08,coat.r+.35*rim+.79*max(0.,N.y)+.52*(snow-.5)+.28*(fleck-.5));
+        vec2 fault=fracture(vec2(.11*face.x, .113*face.y-.068*face.x)+vec2(.018*snow,.03*ridge));
+        float aa=max(.001,fwidth(fault.x));
+        float crack=(1.-smoothstep(.0,.004+aa,fault.x))*.004/(.004+aa)*(1.-frost);
+        float shine=smoothstep(.52,.98,reflect(-eye,N).y);
+        float value=.06+1.1*(ridge-.35)+.1*stria+.45*rim+.32*shine+.29*N.y+.26*N.z;
+        vec3 body=mix(vec3(.003,.051,.157),vec3(.14,.51,.76),clamp(value,0.,1.));
+        vec3 crust=mix(vec3(.12,.39,.61),vec3(.85,.96,1.),snow+.49*(fleck-.5));
+        vec3 blue=mix(body,crust,frost);
+        diffuseColor.rgb=blue*.55;
+        metalnessFactor=.05;
+        roughnessFactor=mix(.26,.64,frost);
+        totalEmissiveRadiance=blue*.51+vec3(.19,.34,.45)*rim+vec3(.94,1.3,1.5)*crack;
+      }else`
+
+// The glTF has reserved enamel swatches. Mix the LED rails here
 // rather than baking a new mesh whenever an accent changes.
 function enamel(level: District, kit: DistrictKit) {
   const spec = machines[level]
   const skin = metal(0xffffff, 0.56, 0.31)
   skin.vertexColors = true
-  skin.customProgramCacheKey = () => (level === 'fermi' ? 'meter' : 'enamel')
+  const frozen = level === 'kepler'
+  skin.customProgramCacheKey = () => (frozen ? 'cryostat' : level === 'fermi' ? 'meter' : 'enamel')
   skin.onBeforeCompile = (shader, renderer) => {
     localLights(shader, renderer)
     Object.assign(shader.uniforms, {
@@ -19,19 +47,27 @@ function enamel(level: District, kit: DistrictKit) {
       primaryInk: { value: new T.Color(spec.main) },
       secondaryInk: { value: new T.Color(spec.secondary) },
     })
-    const header = 'varying vec3 station; varying float phase;\n'
+    const header = 'varying vec3 station; varying float phase;\n' + (frozen ? 'varying vec3 pour;\n' : '')
+    if (frozen) {
+      const mesh = kit.source.getObjectByName(spec.part)!.getObjectByProperty('isMesh', true)!
+      shader.uniforms.decode = { value: mesh.matrixWorld }
+      shader.uniforms.crystals = { value: grain }
+    }
     shader.vertexShader =
       header +
+      (frozen ? 'uniform mat4 decode;\n' : '') +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       station=(instanceMatrix*vec4(position,1.)).xyz;
       phase=instanceMatrix[3].z;
+      ${frozen ? 'pour=(decode*vec4(position,1.)).xyz;' : ''}
     `,
       )
     shader.fragmentShader =
       header +
+      (frozen ? fractures : '') +
       'uniform vec3 primaryInk, secondaryInk; uniform float bus, surge;\n' +
       shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
@@ -44,6 +80,7 @@ function enamel(level: District, kit: DistrictKit) {
       float rim=pow(1.-clamp(dot(N,eye),0.,1.),3.);
       float load=.5+.5*cos(.32*(station.z+bus)-station.y*1.1);
       totalEmissiveRadiance+=coat*.062+primaryInk*(rim*.043+wave*.047);
+      ${frozen ? frozenPour : ''}
       if(coat.b>.97){
         diffuseColor.rgb=vec3(.009,.015,.04);
         vec3 hue=mix(primaryInk,secondaryInk,coat.r);
@@ -160,42 +197,15 @@ const effects = {
     vec3 rgb=mix(vec3(.03,.24,.92),vec3(.98,.04,.34),step(.0,cos(a*3.)));
     rgb*=(exp(-edge*38.)+.23*exp(-slash*4.)+.86*exp(-r*6.))*(1.-smoothstep(.85,1.,r));
   `,
-  kepler: `
-    float d=abs(uv.x-.5)*2.;
-    float y=uv.y*4.+t;
-    float stream=sin(uv.x*66.+sin(y*4.)*.73);
-    float spray=pow(.5+.5*sin(uv.x*112.+sin(y*19.)*.8),5.);
-    float streak=pow(.5+.5*cos(y*8.+stream+uv.x*33.),4.);
-    vec3 rgb=mix(vec3(.009,.13,.43),vec3(.16,.76,.98),.16+spray*.4+streak*.32);
-    rgb*=smoothstep(.0,.48,uv.y)*(1.-smoothstep(.65,.97,d))*(1.+.33*stream);
-  `,
 }
 
 function field(root: T.Group, level: keyof typeof effects, flow: DistrictKit['flow'], stations: T.Matrix4[]) {
-  const jet = level === 'kepler',
-    dark = level === 'blackwell',
+  const dark = level === 'blackwell',
     bolt = level === 'volta'
   const radius = bolt ? 2 : dark ? 6.6 : 2.69
-  const geo = jet ? new T.PlaneGeometry(3.21, 24, 1, 24) : new T.PlaneGeometry(radius * 2, radius * 2)
-  const poses = stations.flatMap((p) =>
-    jet
-      ? [0, 1, 2].map((i) =>
-          p.clone().multiply(new T.Matrix4().makeTranslation((i - 1) * 4.4, -4.1 + 3 * i, 4.24)),
-        )
-      : [
-          p
-            .clone()
-            .multiply(new T.Matrix4().makeTranslation(0, bolt ? 15.7 : dark ? 5 : 4, bolt ? -0.4 : 1.04)),
-        ],
-  )
-  if (jet) {
-    // A laminar jet leaves each outlet horizontally and falls under gravity.
-    const pos = geo.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      const u = 1 - geo.attributes.uv.getY(i)
-      pos.setXYZ(i, pos.getX(i) * (1 + 0.36 * u), 12 - 24 * u * u, 6 * u)
-    }
-  }
+  const geo = new T.PlaneGeometry(radius * 2, radius * 2)
+  const mount = new T.Matrix4().makeTranslation(0, bolt ? 15.7 : dark ? 5 : 4, bolt ? -0.4 : 1.04)
+  const poses = stations.map((p) => p.clone().multiply(mount))
   const mat = new T.ShaderMaterial({
     uniforms: { flow },
     transparent: !dark,
@@ -238,8 +248,7 @@ function field(root: T.Group, level: keyof typeof effects, flow: DistrictKit['fl
 export function stationBank(root: T.Group, level: District, kit: DistrictKit, stations: T.Matrix4[]) {
   moduleBank(root, kit.source, machines[level].part, enamel(level, kit), stations)
   if (level === 'hopper' || level === 'pascal') actuator(root, kit, stations, level === 'hopper')
-  if (level === 'kepler' || level === 'blackwell' || level === 'volta' || level === 'turing')
-    field(root, level, kit.flow, stations)
+  if (level === 'blackwell' || level === 'volta' || level === 'turing') field(root, level, kit.flow, stations)
 }
 
 export function silicon(root: T.Group, game: Game, kit: DistrictKit) {

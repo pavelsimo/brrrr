@@ -113,6 +113,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       block(-3, 28)
       block(-5.4, 36, 1.7)
       bot(4.5, 19, 1.5)
+      beam(5.5, 29, 5, 0)
       break
     case 'deadlock':
       road('key', 0, 8, 20, 5)
@@ -173,6 +174,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       break
     case 'bandwidth':
       road('ram', 0, 8, 40, 16)
+      bot(1.6, 25, 1, 0, 'collector')
       break
     // A chain of coils flanks the two rising sockets. Both routes
     // emerge at the same height for a crossing on the upper terrace.
@@ -200,6 +202,8 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       road('westCurl', -2, 20, 30, 6)
       road('westHook', -5, 30, 40, 6.5)
       road('blueRun', 6, 8, 40, 8.6)
+      bot(-2, 15, 1)
+      bot(9.5, 31, 0.75, 0, 'collector')
       break
     case 'frost':
       road('frozenLake', 0, 8, 40, 16)

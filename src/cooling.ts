@@ -29,3 +29,16 @@ export function coolerAt(side: number, z: number, margin = 0) {
   if (side > 0 && Math.abs(z - ship.z) < 25 + margin) return true
   return pumps.some(([x, , at]) => side * x > 0 && Math.abs(z - at) < 15 + margin)
 }
+
+// Course-space bounds of the two open channels. The bulkhead closes
+// each one before the boss lift, leaving the arena and exit over air.
+export const channels = {
+  ampere: { y: -6, width: 68, start: -20, setback: 20 },
+  maxwell: { y: waterHeight, width: 112, start: -24, setback: 22 },
+}
+
+export function channelAt(level: string, arenaZ: number, x: number, z: number) {
+  if (level !== 'ampere' && level !== 'maxwell') return
+  const channel = channels[level]
+  if (Math.abs(x) <= channel.width / 2 && z >= channel.start && z <= arenaZ - channel.setback) return channel
+}

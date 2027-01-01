@@ -1,84 +1,148 @@
 import * as T from 'three'
-import { add, batch, black, box, bright, copper, metal, steel } from './geometry.ts'
-import { HZ } from './course.ts'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { add, localLights, metal } from './geometry.ts'
+import { carPitch, MetroTraffic } from './metro.ts'
+import type { Rail } from './course.ts'
 import type { Game } from './sim.ts'
 
-// A high-speed interconnect passing between the banks. One train serves all
-// four crossings. Its timetable starts as the rider enters a switchback.
-export function express(root: T.Group) {
-  const train = add(root, new T.Group())
-  const shell = metal(0xff5029, 0.32, 0.38)
-  const ceramic = metal(0xffdfbd, 0.28, 0.36)
-  const window = bright(0x71ebff, 1.14)
-  const lamp = bright(0xffdd85, 1.5)
-  const visor = metal(0x133667, 0.31, 0.16)
-  // Low cab, high glass canopy and a string of coupled memory carriages.
-  box(train, ceramic, 6.65, 1.96, 2.9, 0, 0, 0, 0.68)
-  box(train, shell, 7.36, 1.02, 3.01, 0.22, -0.41, 0, 0.41)
-  box(train, visor, 5.84, 1.01, 3.02, 0.27, 0.39, 0, 0.48)
-  box(train, shell, 4.14, 0.42, 2.47, -0.74, 0.94, 0, 0.17)
-  for (const s of [-1, 1]) {
-    box(train, lamp, 0.34, 0.23, 0.74, 3.83, -0.35, s * 0.65, 0.1)
-    box(train, window, 0.18, 0.48, 0.41, 3.15, 0.42, s * 0.61, 0.07)
-    box(train, lamp, 4.52, 0.092, 0.13, -0.54, -0.48, s * 1.48)
-    box(train, window, 2.24, 0.15, 0.13, 0.89, 0.53, s * 1.48)
+// Use the same enamel for the station, suspension and train. Only the
+// lamp and glass swatches in sky_metro.py have a full red channel.
+function enamel() {
+  const skin = metal(0xffffff, 0.24, 0.31)
+  skin.vertexColors = true
+  skin.onBeforeCompile = (shader, renderer) => {
+    localLights(shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+       vec3 paint = vColor.rgb;
+       vec3 n = normalize(normal * mat3(viewMatrix));
+       vec3 eye = normalize(vViewPosition * mat3(viewMatrix));
+       vec3 r = reflect(-eye, n);
+       float edge = pow(1.0 - clamp(dot(n,eye),0.,1.), 3.);
+       float strip = smoothstep(.91,.995,dot(r,normalize(vec3(.1,.92,-.52))));
+       float lamp = step(.989,paint.r);
+       totalEmissiveRadiance += paint * (.09 + 1.42*lamp);
+       totalEmissiveRadiance += (.14*edge + .33*strip)*vec3(.42,.67,1.);
+       if (lamp > .5) diffuseColor.rgb *= .12;`,
+    )
+    // Keep blue stage lights as edge highlights on the warm lacquer.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `outgoingLight = totalDiffuse + min(totalSpecular, vec3(.51,.42,.36)) + totalEmissiveRadiance;
+       #include <opaque_fragment>`,
+    )
   }
-  for (let j = 1; j <= 4; j++) {
-    const x = -j * 6.96
-    box(train, black, 7.18, 1.48, 2.21, x, 0, 0)
-    box(train, ceramic, 6.67, 2.25, 2.83, x, 0, 0, 0.36)
-    box(train, shell, 6.75, 0.93, 2.92, x, -0.53, 0, 0.26)
-    box(train, visor, 6.48, 0.85, 2.94, x, 0.41, 0, 0.19)
-    for (let i = 0; i < 5; i++) {
-      box(train, window, 0.84, 0.42, 2.98, x + (i - 2) * 1.16, 0.41, 0, 0.11)
-      box(train, steel, 0.49, 0.21, 1.88, x + (i - 2) * 0.73, 1.17, 0)
-    }
-    for (const s of [-1, 1]) {
-      box(train, lamp, 5.96, 0.1, 0.13, x, -0.5, s * 1.41)
-      box(train, black, 6.41, 0.2, 0.53, x, -1.1, s * 0.72)
-      box(train, window, 5.8, 0.07, 0.29, x, -1.21, s * 0.72)
-      box(train, copper, 0.21, 1.73, 2.97, x + 3.1 * s, -0.08, 0)
+  return skin
+}
+
+// Tinted panoramic glass reflects long light strips from the surrounding
+// server racks. The cabin, passengers' seats and lights are behind the pane.
+function glazing() {
+  const glass = new T.MeshBasicMaterial({ transparent: true, depthWrite: false })
+  glass.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec3 reflection; varying float edge;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+      vec3 n = normalize(normalMatrix * mat3(instanceMatrix) * normal);
+      vec3 v = normalize(-mvPosition.xyz);
+      reflection = reflect(-v,n) * mat3(viewMatrix);
+      edge = pow(1.-clamp(dot(n,v),0.,1.),3.);`,
+      )
+    shader.fragmentShader =
+      'varying vec3 reflection; varying float edge;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `vec3 r=normalize(reflection);
+       float b=r.x+r.y*.32;
+       float glint = 1.-smoothstep(.049,.064,abs(b-.412));
+       glint += .7*(1.-smoothstep(.007,.012,abs(b-.51)));
+       glint += .58*(1.-smoothstep(.024,.037,abs(b+.532)));
+       float sky = smoothstep(.1,.84,r.y);
+       diffuseColor = vec4(mix(vec3(.95,.205,.011),vec3(.68,.27,.12),sky)+glint*vec3(.65,.97,1.3),
+                           .22+.13*sky+.18*edge+.18*glint);`,
+      )
+  }
+  return glass
+}
+
+// Each Blender module is one mesh. Keep its quantization transform inside
+// the placement matrix, so only the ten roller matrices change during a pass.
+function assemble(source: T.Group) {
+  source.updateMatrixWorld()
+  const skin = enamel()
+  const panes = glazing()
+  const mesh = (name: string) => source.getObjectByName(name)!.getObjectByProperty('isMesh', true) as T.Mesh
+  const span = mesh('Viaduct')
+  span.material = skin
+  const train = new T.Group()
+  function place(name: string, offsets: number[], material: T.Material = skin) {
+    const part = mesh(name)
+    const copies = add(train, new T.InstancedMesh(part.geometry, material, offsets.length))
+    const pose = new T.Matrix4()
+    for (const [i, offset] of offsets.entries()) {
+      pose.makeRotationY(offset === -2 ? Math.PI : 0)
+      pose.setPosition(offset * carPitch, 0, 0)
+      copies.setMatrixAt(i, pose.multiply(part.matrixWorld))
     }
   }
-  batch(train)
-  train.visible = false
-  // The return train runs in the opposite direction above the second bank.
-  // Its last car clears the skyline just as the landing deck comes into view.
-  const inbound = train.clone()
-  root.add(inbound)
-  let launched: Game['link']
-  let start = 0
-  return (g: Game, reduced: boolean) => {
-    if (!g.tick || reduced || g.tick < start) {
-      launched = undefined
-      train.visible = inbound.visible = false
-      return
+  place('Cab', [-2, 2])
+  place('Windshield', [-2, 2], panes)
+  place('Coach', [-1, 0, 1])
+  place('Glass', [-1, 0, 1], panes)
+  place('Bellows', [-1.5, -0.5, 0.5, 1.5])
+  const wheel = mesh('Roller')
+  const pose = new T.Matrix4()
+  return (parent: T.Group, cars: T.Group) => {
+    parent.add(span.clone())
+    cars.add(train.clone())
+    const rollers = add(cars, new T.InstancedMesh(wheel.geometry, skin, 10))
+    rollers.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    // The full train fits within this sphere for every wheel rotation.
+    rollers.boundingSphere = new T.Sphere(new T.Vector3(0, 4.24, 0), 16)
+    return (x: number) => {
+      for (let i = 0; i < 10; i++) {
+        const axle = (Math.floor(i / 2) - 2) * carPitch + (i % 2 ? 0.91 : -0.91)
+        pose.makeRotationZ(-x / 0.72).setPosition(axle, 4.24, 0)
+        rollers.setMatrixAt(i, pose.multiply(wheel.matrixWorld))
+      }
+      rollers.instanceMatrix.needsUpdate = true
     }
-    if (g.link && g.rail >= 0 && g.link !== launched) {
-      launched = g.link
-      // Start offscreen even when a shortcut joins partway down the line.
-      // Backdating the crossing can spawn a carriage between 07 and the eye.
-      start = g.tick
-      const up = launched.to.y > launched.from.y
-      const mid = launched.path[Math.floor(launched.path.length * 0.48)]
-      train.position.set(0, mid.y + (up ? 7.65 : -6.75), -mid.z)
-      train.rotation.y = mid.x < 0 ? Math.PI : 0
-      const high = launched.path[Math.floor(launched.path.length * 0.91)]
-      // Leave headroom for the chase arm as it rises over the landing deck.
-      inbound.position.set(0, Math.max(high.y + 6.95, launched.to.y + 15.6), -high.z)
-      inbound.rotation.y = train.rotation.y + Math.PI
-    }
-    if (!launched) return
-    const elapsed = (g.tick - start) / HZ
-    const x = elapsed * 42 - 30
-    train.visible = x < 65
-    train.position.x = x * Math.cos(train.rotation.y)
-    const crossing = elapsed * 46 - 95
-    inbound.visible =
-      !launched.from.id.startsWith('railIn') &&
-      launched.to.y > launched.from.y &&
-      crossing > -31 &&
-      crossing < 63
-    inbound.position.x = crossing * Math.cos(inbound.rotation.y)
+  }
+}
+
+export function express(root: T.Group, rails: Rail[]) {
+  const traffic = new MetroTraffic(rails)
+  const stations = traffic.lines.map((line) => {
+    const station = add(root, new T.Group(), 0, line.y, -line.z)
+    station.rotation.y = line.angle
+    station.scale.setScalar(line.scale)
+    const train = add(station, new T.Group())
+    train.visible = false
+    return { station, train, line, spin: undefined as ((x: number) => void) | undefined }
+  })
+  const ready = new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .loadAsync(import.meta.env.BASE_URL + 'sky-metro.glb')
+    .then(({ scene }) => {
+      const install = assemble(scene)
+      for (const item of stations) item.spin = install(item.station, item.train)
+    })
+    .catch((error) => console.warn('Sky Metro unavailable', error))
+  return {
+    ready,
+    update(g: Game, reduced: boolean) {
+      traffic.update(g, reduced)
+      for (const { station, train, line, spin } of stations) {
+        station.visible = line.z > g.p.z - 40 && line.z < g.p.z + 240
+        train.visible = line.active
+        if (!train.visible) continue
+        train.position.x = line.x
+        spin?.(line.x)
+      }
+    },
   }
 }

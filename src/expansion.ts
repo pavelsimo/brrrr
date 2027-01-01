@@ -97,6 +97,7 @@ function descent(pulse: boolean): Course {
   // single shutter on the armoured lines and no double walls.
   const slalom = pulse
     ? [
+        [0, 22, -2.5],
         [1, 18, -1.65],
         [2, 20, 1.5],
         [3, 9, -1.15],

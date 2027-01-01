@@ -5,6 +5,8 @@
   <g stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
     <path transform="translate(48)" d="M2 16H6V11H10V6H14V11H18V16H22M6 16V19M18 16V19"/>
     <path transform="translate(72)" d="M2 12H8M5 8L2 12 5 16M12 6V18M16 12H22M19 8L22 12 19 16"/>
-    <path transform="translate(96)" d="M3 5L10 12 3 19M2 12H22M17 7L22 12 17 17"/>
   </g>
+  <path id="beam" transform="translate(96)"
+    d="M1 10L13 10.6 15 1 17.4 8.2 22 5 19.1 10.2 24 12 19.1 13.8 22 19 17.4 15.8 15 23 13 13.4 1 14Z
+       M3 4L11.5 9 3 7.3Z M3 20L11.5 15 3 16.7Z"/>
 </svg>

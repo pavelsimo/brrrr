@@ -116,7 +116,7 @@ function spot(g: Game): Spot | undefined {
           if (radius <= 0.45) continue
         }
         const q = { x, y: s.y, z, radius }
-        if (!clear(g, q) || (barrier?.duration && !inRoom(barrier, q))) continue
+        if (!clear(g, q) || ((barrier?.duration || barrier?.captain) && !inRoom(barrier, q))) continue
         const short = dist(p, q) < reach + 0.4
         const direct = dx < reach + 0.4
         // Prefer a detour about nine metres ahead. Keep closer spots as a

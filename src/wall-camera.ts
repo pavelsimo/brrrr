@@ -89,9 +89,13 @@ export class WallCamera {
         run.y + rise * portrait + shake * Math.cos(t * 93),
         p.z - (9 + 1.25 * push) * face * lerp(1, portrait, forward),
       )
+      // Frame the side rail as well as the road once the camera turns.
+      const scorpion = run.pursuer === 'Pulseclaw'
+      const across = run.pursuer === 'Railjaw' ? 1.55 : scorpion ? -1.8 : 0
+      const liftAim = run.pursuer === 'Stingwing' ? 1.65 : scorpion ? 2.4 : 0
       this.target.set(
-        pivot - x * 0.12 * (1 - turn) + (run.pursuer === 'Railjaw' ? 1.55 * forward : 0),
-        run.y + lerp(flying ? 2.95 : 1.38, 0.53, turn) + (run.pursuer === 'Stingwing' ? 1.65 * arc : 0),
+        pivot - x * 0.12 * (1 - turn) + across * forward,
+        run.y + lerp(flying ? 2.95 : 1.38, 0.53, turn) + liftAim * arc,
         p.z + 1.6 * (1 - turn) - ahead * forward,
       )
       lens.lookAt(this.target)
@@ -100,7 +104,7 @@ export class WallCamera {
       lens.rotateZ(reduced ? 0 : side * arc * 0.045 + forward * this.lean * 0.035)
       lens.fov = Math.max(
         62 + turn * (3 + 4 * rush + pressure * 4) + arc * (flying ? 11 : 5) - (flying ? 12 : 0) * (1 - turn),
-        radToDeg(2 * Math.atan(0.51 / aspect)),
+        radToDeg(2 * Math.atan((scorpion ? 0.57 : 0.51) / aspect)),
       )
       this.blur = forward * rush * (0.48 + 0.52 * pressure) * smoothstep(aspect, 0.65, 1.2)
     }

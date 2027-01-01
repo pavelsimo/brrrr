@@ -1,3 +1,4 @@
+import { channelAt } from './cooling.ts'
 import { strips } from './track.ts'
 import { CrewPowers } from './crew-powers.ts'
 import { CityMachines, flowerRow, isFlower, onShoe, shoeReady } from './city-machines.ts'
@@ -13,6 +14,7 @@ import { splitRoute, WarpSplit, onSplitPad } from './warp-split.ts'
 import { flightPaths, padUnder, takeOff, type Glide, type FlightPath } from './glide.ts'
 import { fallCost, landingCap, regroup, scatter, type Loose } from './rescue.ts'
 import { Breakers } from './breakers.ts'
+import { ThreadLocks } from './thread-locks.ts'
 import { banks } from './banking.ts'
 import { atSpur, canCutHopper, crossToMint, cutHopper, cutRubin } from './rail-cuts.ts'
 import { Overclock } from './overclock.ts'
@@ -358,6 +360,7 @@ export class Game {
     }
   }
   breakers: Breakers
+  locks: ThreadLocks
   encounters: Encounters
   moving: Surface[]
   lifts: Surface[]
@@ -372,6 +375,7 @@ export class Game {
     this.encounters = new Encounters(this.course, { ...strips[level], ...this.course.district.strips })
     this.lifts = this.course.lifts(0)
     this.breakers = new Breakers(this)
+    this.locks = new ThreadLocks(this)
     if (this.hopper) this.splitRoute = splitRoute(this)
     this.paths = flightPaths(this)
     this.encounters.advance(0, this.lifts)
@@ -808,7 +812,8 @@ export class Game {
     this.shuffle = undefined
     this.footing = Infinity
     this.breakers.reset()
-    if (this.level === 'ampere' && this.breakers.targets[0].hit < 0) this.encounters.used.delete('forge')
+    this.locks.reset()
+    if (this.level === 'ampere' && id === 'dispatch') this.encounters.used.delete('forge')
     this.encounters.foes.calm(this)
     this.touched.clear()
     this.chase.reset()
@@ -994,6 +999,7 @@ export class Game {
         ? predicted.decks
         : this.course.lifts(this.tick, this.craneAt, this.machines)
     this.encounters.advance(this.tick, this.lifts)
+    this.locks.update(this)
     this.crew.step(this)
     if (this.ascending) {
       this.p.y = this.course.elevator.y + liftHeight * liftTravel(++this.liftAge)
@@ -1219,6 +1225,7 @@ export class Game {
     if (this.buffer) this.buffer--
     const before = { ...p }
     move(p, v, before, this.tick, this.shuffle, this.hopper, !!this.ground)
+    this.crew.guardLift(this)
     if (!this.detach && v.z > 0 && v.y <= 0) {
       for (const link of this.course.rails) {
         const sample = railSample(link, p, this.ground)
@@ -1293,6 +1300,9 @@ export class Game {
       this.emit('fall')
     }
     if (this.fell()) {
+      const { x, z } = this.p
+      const pool = channelAt(this.level, this.course.arena.z, x, z)
+      if (pool) this.events.push({ type: 'plunge', value: -this.v.y, source: { x, y: pool.y, z } })
       const lost = this.lose(fallCost, false)
       this.recover(lost)
       scatter(this, lost)
@@ -1403,6 +1413,7 @@ export class Game {
     if ((s.id === 'stamp0' || s.id === 'stamp4') && this.machines.latch(this, s))
       this.forecastLifts.length = 0
     this.ground = s.id
+    this.locks.touch(this, impact)
     if (s.id === 'skyCrane' && this.craneAt === undefined) this.setCraneStart(this.tick)
     if (s.id === 'elevator') {
       this.liftAge = 0

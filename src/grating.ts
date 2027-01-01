@@ -163,7 +163,7 @@ export const grating = `
     float stud;
     float seatLine;
     if(wheel){
-      float rows = max(1.,round(size.y/size.x));
+      float rows = max(1.,floor(size.y/size.x+.5));
       float stepZ = 2.*size.y/rows;
       q.y -= (floor((p.y+size.y)/stepZ)+.5)*stepZ-size.y;
       radius = min(bay.x,stepZ*.5-1.32);

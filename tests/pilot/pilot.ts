@@ -94,7 +94,7 @@ const value = (g: Game, falls: number) => {
         // Include split Leaks as well as the original wave.
         let nearest = Infinity
         for (const foe of g.encounters.foes.list)
-          if (!foe.dead && foe.spec.y >= b.center.y)
+          if (!foe.dead && foe.spawnedInArena(b.center))
             nearest = Math.min(nearest, Math.hypot(g.p.x - foe.p.x, g.p.z - foe.p.z))
         if (Number.isFinite(nearest)) v -= 5 * nearest
       }
@@ -135,7 +135,13 @@ const value = (g: Game, falls: number) => {
     if (gate) {
       const remaining = foes.list.filter((f) => !f.dead && f.spec.wave === gate.id)
       const distance = Math.min(20, ...remaining.map((f) => Math.hypot(f.p.x - g.p.x, f.p.z - g.p.z)))
-      v -= 160 + distance * 5 + remaining.length * 32
+      const captain = remaining.find((f) => f.spec.captain)
+      if (captain) {
+        // Reward progress rather than penalizing entry (or rewarding a fall).
+        v += (3 - captain.plates) * 220 + (22 - Math.hypot(captain.p.x - g.p.x, captain.p.z - g.p.z)) * 14
+        if (captain.state === 'open') v += 40
+        v += g.coherence.charge * 24
+      } else v -= 160 + distance * 5 + remaining.length * 32
       if (g.coherence.popReady) v += 18
     }
     v +=
@@ -155,6 +161,7 @@ const value = (g: Game, falls: number) => {
       Math.abs(g.p.x) * 0.05
   }
   v += g.overclock || g.rail >= 0 || g.tunnel || g.ride || g.glide ? 14 : 0
+  if (g.course.syncs.some((s) => s.captain && g.encounters.foes.opened.has(s.id))) v += 1050
   return v - falls * 180
 }
 export function pilot(

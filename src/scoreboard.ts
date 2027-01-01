@@ -71,7 +71,7 @@ export class Gun {
   pose(g: Game, f: Foe, reduced: boolean) {
     const tick = f.dead ? f.burstAt : g.tick
     const rate = reload / chargeTicks(f)
-    const age = f.seen < 0 ? 0 : Math.min(reload, (tick - f.since) * rate)
+    const age = f.seen < 0 || f.state === 'stun' ? 0 : Math.min(reload, (tick - f.since) * rate)
     const shot = f.shot ? tick - f.shot.tick : Infinity
     const reset = f.cancelled
     // Fold back through the same poses when someone jumps out of range.

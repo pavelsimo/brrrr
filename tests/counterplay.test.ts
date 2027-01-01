@@ -315,7 +315,8 @@ test('skating through the final blue crystal cancels the turret, its packet and 
   for (let i = 0; i < 185; i++) g.step()
   const foes = g.encounters.foes
   assert.equal(foes.packets.length, 1)
-  assert.equal(foes.packets[0].owner?.kind, 'scoreboard')
+  const turret = foes.packets[0].owner
+  assert.ok(turret && turret.kind === 'scoreboard')
   assert.ok(b.volley[0].land > b.phase)
   const q = b.crystal(4)
   g.p = { x: b.center.x + q.x, z: b.center.z + q.z, y: b.center.y }
@@ -325,7 +326,7 @@ test('skating through the final blue crystal cancels the turret, its packet and 
   assert.ok(b.switching)
   assert.equal(b.volley.length, 0)
   assert.equal(foes.packets.length, 0)
-  assert.ok(foes.list.every((f) => f.spec.y < b.center.y || f.dead))
+  assert.ok(turret.dead)
 })
 
 test('Surge stamps a Thread Block on a timed parry, never on a long hold', () => {

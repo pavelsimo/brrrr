@@ -26,7 +26,7 @@ export type Act = {
     | 'glacier'
     | 'concourse'
     | 'winchHouse'
-    | 'socketRun'
+    | 'guardRun'
     | 'ringRun'
     | 'highRail'
     | 'summit'
@@ -61,7 +61,7 @@ const a = (kind: Act['kind'], tier: Act['tier'] = 1, flip = false, ...foes: FoeK
 // Stage acts before the final city section, before the district and (optionally)
 // after the district. Keep the last chase close to the lift when it closes the run.
 export const acts: Record<Level, [Act[], Act[], Act[]?]> = {
-  tesla: [[], [a('ringRun')], [a('chase'), a('socketRun')]],
+  tesla: [[], [a('ringRun')], [a('chase'), a('guardRun')]],
   hopper: [[a('train'), a('concourse')], []],
   volta: [[], [a('garden')]],
   ampere: [[a('press'), a('foundry')], [a('chase', 2)]],
@@ -99,7 +99,7 @@ export function stageAct(
         [hand * 1.6, width + 3.2],
         [0, width],
       ])
-    } else if (kind === 'socketRun') {
+    } else if (kind === 'guardRun') {
       shape(deck, [
         [0, 14],
         [1.8, 13],
@@ -183,9 +183,11 @@ export function stageAct(
     case 'reflections':
     case 'cadence':
       return stageCity(kind, c, o, tag)
-    case 'socketRun': {
-      // The chase camera has time to settle before the first live socket.
+    case 'guardRun': {
       road(0, 8, 40, 14)
+      // The guard winds up after the chase camera settles, before the beam.
+      foe('interrupt', 3, 26)
+      beam(0, 33, 9, 120)
       ring(0, 13)
       ring(0, 35)
       return { length: 48, rise: 0 }

@@ -24,9 +24,9 @@ export class Tutorial {
   prepare(g: Game) {
     // Keep the practice lane clear. Leave the shared Hopper layout intact.
     this.game = g
-    g.breakers.targets = []
     g.encounters.strips = {}
     g.encounters.bots = []
+    g.locks.list = []
   }
 
   // Use the nearest live pad for both the movement cue and the world marker.

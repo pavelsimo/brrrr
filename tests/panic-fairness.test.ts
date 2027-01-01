@@ -28,7 +28,7 @@ for (const level of ['volta', 'rubin', 'ada'] as const) {
     const relay = b.panic!
     // On Ada the first mirror shot takes over the HUD within a second.
     const { x, z, high } = relay.beacon
-    assert.match(b.cue(g).action, high ? /Jump.*Tensor Core/ : /Run.*Tensor Core/)
+    assert.match(b.cue(g).action, high ? /Jump.*Turbo Fan/ : /Run.*Turbo Fan/)
     for (let t = 0; t < HZ; t++) g.step()
     assert.equal(relay.progress, 0)
     assert.match(b.cue(g).action, high ? /Jump/ : /Run/)
@@ -44,7 +44,7 @@ for (const level of ['volta', 'rubin', 'ada'] as const) {
   })
 }
 
-test('Arc Flash fires at a stationary player without adding more guards or moving the Tensor Core', () => {
+test('Arc Flash fires at a stationary player without adding more guards or moving the Turbo Fan', () => {
   const g = arena('volta')
   const relay = g.boss.panic!
   const target = relay.beacon
@@ -58,7 +58,7 @@ test('Arc Flash fires at a stationary player without adding more guards or movin
   )
 })
 
-test('Volta adds one group per Tensor Core and clears guards and live shots on the final pickup', () => {
+test('Volta adds one group per Turbo Fan and clears guards and live shots on the final pickup', () => {
   const g = arena('volta')
   const { center, panic } = g.boss
   const relay = panic!
@@ -147,7 +147,7 @@ test('the wave counter includes both halves of a split Leak', () => {
   assert.equal(p.progress, 2)
 })
 
-test('Discord guards the high Tensor Core with one charger and a firing turret until the jump', () => {
+test('Discord guards the high Turbo Fan with one charger and a firing turret until the jump', () => {
   const g = arena('fermi')
   const b = g.boss
   const p = b.panic!
@@ -180,7 +180,7 @@ test('Discord guards the high Tensor Core with one charger and a firing turret u
   assert.ok(p.foes.every((f) => f.kind === 'miss'))
 })
 
-test('a breakpoint only tells 07 to attack after its petals open', () => {
+test('a breakpoint only tells 07 to attack after the fan turns mint', () => {
   const g = arena('fermi')
   const b = g.boss
   for (let i = 0; i < openTicks; i++) g.step()

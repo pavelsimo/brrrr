@@ -264,7 +264,8 @@ export function shieldPose(
   reduced: boolean,
 ) {
   const recoil = reduced ? 0 : 0.65 * sin(age * 0.17) * (1 - ease(age, 6, 32))
-  const open = f.state === 'open' ? ease(age, 0, 12) * (1 - ease(age, 100, 120)) : 0
+  const exposed = f.spec.captain && f.plates <= 1
+  const open = exposed ? 1 : f.state === 'open' ? ease(age, 0, 12) * (1 - ease(age, 100, 120)) : 0
   const a = (1.7 + recoil) * open
   const load = f.state === 'windup' ? ease(age, 0, 62) : 0
   const bash = f.state === 'charge' ? 1 - ease(age, 10, 26) : 0

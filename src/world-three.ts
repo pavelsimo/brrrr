@@ -1,4 +1,5 @@
 import type { Layout } from './acts.ts'
+import { beamStation } from './crew-powers.ts'
 import { architecture } from './architecture.ts'
 import { shape } from './contours.ts'
 import { rect, upperDeck, type Point } from './course.ts'
@@ -138,6 +139,23 @@ export function gravityWell(c: Layout, o: Point) {
   whip.drop = -12
   whip.bank = -4
   c.slides.push(dive, whip)
+  // Block the straight chord across each bank, leaving room along the rim.
+  c.blockers.push({ ...at(0, 59), range: 0 }, { ...at(-3.35, 153), range: 0 })
+  // Cut back from the right wall before the trough flattens out.
+  // The return patrol covers the inside shortcut over the bank.
+  for (const [slide, distance, offset] of [
+    [dive, 43, 3.55],
+    [whip, 33, 4.5],
+  ] as const) {
+    const row = section(slide, slide.z + distance)
+    c.enemies.push({
+      kind: 'dropout',
+      x: row.x + offset,
+      y: row.y,
+      z: row.z,
+      range: slide === dive ? 0.35 : 0.6,
+    })
+  }
   for (const ramp of [dive, whip]) {
     for (let z = ramp.z + 3; z < ramp.end; z += 7) {
       const row = section(ramp, z)
@@ -159,6 +177,7 @@ export function prismLock(c: Layout, o: Point) {
   // Send runners across both reflections before choosing a side.
   c.stations.push({ ...at(0, -1), kind: 'runners', deck: 'sector0', end: o.z + 64, height: upperDeck + 6 })
   floor('prismLip', 0, 8, 18, 18)
+  guard('conflict', 0, 14, 0, { span: 0.75 })
   coil('prismSpring', -5, 19, 0, 4).launchRise = upperDeck
   const low = floor('prismLow', 0, 18, 64, 22)
   shape(
@@ -172,6 +191,7 @@ export function prismLock(c: Layout, o: Point) {
     ],
     true,
   )
+  c.enemies.push({ ...at(4, 31), kind: 'collector', range: 2 })
   const high = floor('prismHigh', 0, 33, 49, 21, upperDeck)
   shape(
     high,
@@ -204,10 +224,9 @@ export function prismLock(c: Layout, o: Point) {
   const lip = floor('prismSocket', 0, 64, 94, 20)
   c.checkpoints.push(lip.id)
   ring(2, 72)
-  c.stations.push({ ...at(0, 86), kind: 'beam', deck: lip.id, end: o.z + 133 })
+  c.stations.push(beamStation(c.syncs, at(0, 86), lip.id, 'prismWall', at(0, 103), 30))
 
-  // A centred shot cuts the two shields. Aim outwards instead and the
-  // same shot can take a gun as well. Both facets are one jump up.
+  // Breaking the wall reveals the two gun decks. The volley starts on entry.
   const wave = 'prismLock'
   const court = floor('prismCourt', 0, 94, 113, 30)
   shape(
@@ -227,11 +246,9 @@ export function prismLock(c: Layout, o: Point) {
     ring(x, 115, 1.7)
     ring(side * 6, 117)
     ring(side * 5, 130)
-    guard('scoreboard', side * 10, 123, 1.7, { wave })
+    guard('scoreboard', side * 10, 123, 1.7, { wave, sentry: true })
   }
-  guard('conflict', -1, 111, 0, { wave, span: 0.8 })
-  guard('conflict', 1, 122, 0, { wave, span: 0.8 })
-  c.syncs.push({ ...at(0, 134), id: wave, width: 30, depth: 40, burst: 2.5 })
+  c.syncs.push({ ...at(0, 134), id: wave, width: 30, depth: 30, burst: 2.5 })
   const fan = floor('prismFan', 0, 138, 159, 20)
   shape(
     fan,

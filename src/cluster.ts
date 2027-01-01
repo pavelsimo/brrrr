@@ -25,7 +25,7 @@ const story: Record<Level, string> = {
   pascal: 'Find the transmitter above the lifts.',
   turing: 'The copies are decoys. 08 traced the original!',
   blackwell: 'One link left. Break the blackout.',
-  ada: 'Shatter Mirage’s prisms to free the captives.',
+  ada: 'Free the threads in Mirage’s Turbo Fans.',
 }
 
 export function clusterMap(

@@ -467,7 +467,7 @@ test('layout 59 demonstrations retain the training generation after revalidation
   values.set(hopper, JSON.stringify({ ...legacy(rail, '02'), layout: 59 }))
   const plan = new Storage().plan
   assert.ok(plan?.passed)
-  assert.equal(plan.layout, 61)
+  assert.equal(plan.layout, 66)
   assert.equal(plan.version, 7)
   assert.deepEqual(new Storage().plan, plan)
 })

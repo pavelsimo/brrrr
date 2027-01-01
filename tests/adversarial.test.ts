@@ -26,54 +26,130 @@ function start(level: Level, p: Point, lanes = 1) {
   return g
 }
 
-function enter(level: Level, lanes = 1) {
-  const s = new Game(level).course.syncs.find((q) => !q.destructible)!
-  const g = start(level, { ...s, z: s.z - 22 }, lanes)
+function enter(level: Level, lanes = 1, captain = true) {
+  const s = new Game(level).course.syncs.find((q) => !q.destructible && !!q.captain === captain)!
+  const g = start(level, { ...s, z: s.z - 20 }, lanes)
   g.step()
   const foes = g.encounters.foes
   assert.equal(foes.armed.get(s.id), g.tick, s.id)
   return { s, g, foes }
 }
 
-test('each live Sync holds a jumping crew at the seal until a paid clear', () => {
-  assert.equal(rooms.length, 6)
-  for (const level of rooms)
-    for (const lanes of sizes) {
-      const { g, s, foes } = enter(level, lanes)
-      const armed = g.tick
-      const deadline = s.duration ?? popOffer + HZ + 1
-      let blocked = false
-      for (let i = 0; i < deadline && !foes.opened.has(s.id); i++) {
-        g.step({ z: 1, jump: i % 100 === 0, gather: i >= popOffer && i < popOffer + HZ })
-        if (!foes.opened.has(s.id)) {
-          assert.ok(g.p.z <= s.z - 0.7, s.id)
-          blocked ||= g.p.z === s.z - 0.7
-        }
-        assert.equal(g.recoveries, 0, s.id)
-        assert.equal(g.coherence.overheat, 0, s.id)
+test('Ada’s final volley holds a jumping crew until the earned room-wide Pop', () => {
+  const level = 'ada'
+  for (const lanes of sizes) {
+    const { g, s, foes } = enter(level, lanes, false)
+    const armed = g.tick
+    const deadline = s.duration ?? popOffer + HZ + 1
+    let blocked = false
+    for (let i = 0; i < deadline && !foes.opened.has(s.id); i++) {
+      g.step({ z: 1, jump: i % 100 === 0, gather: i >= popOffer && i < popOffer + HZ })
+      if (!foes.opened.has(s.id)) {
+        assert.ok(g.p.z <= s.z - 0.7, s.id)
+        blocked ||= g.p.z === s.z - 0.7
       }
-      assert.ok(blocked, s.id)
-      assert.equal(foes.opened.get(s.id), armed + deadline, s.id)
-      assert.ok(
-        g.events.some((e) => e.type === 'sync'),
-        s.id,
-      )
-      assert.equal(g.shared, 4)
-      assert.ok(g.lanes >= 9)
-      assert.equal(g.encounters.effect, 'cache')
-      assert.equal(g.encounters.until - g.tick, Math.round(s.burst! * HZ))
-      for (let i = 0; i < 30; i++) {
-        g.step({ z: 1 })
-        assert.ok(!g.events.some((e) => e.type === 'sync'))
-      }
-      assert.ok(g.p.z > s.z, s.id)
+      assert.equal(g.recoveries, 0, s.id)
+      assert.equal(g.coherence.overheat, 0, s.id)
     }
+    assert.ok(blocked, s.id)
+    assert.equal(foes.opened.get(s.id), armed + deadline, s.id)
+    assert.ok(
+      g.events.some((e) => e.type === 'sync'),
+      s.id,
+    )
+    assert.equal(g.shared, 4)
+    assert.ok(g.lanes >= 9)
+    assert.equal(g.encounters.effect, 'cache')
+    assert.equal(g.encounters.until - g.tick, Math.round(s.burst! * HZ))
+    for (let i = 0; i < 30; i++) {
+      g.step({ z: 1 })
+      assert.ok(!g.events.some((e) => e.type === 'sync'))
+    }
+    assert.ok(g.p.z > s.z, s.id)
+  }
 })
 
-test('timed Sync rear cages resist backing out to wait safely outside', () => {
+test('no timer, crash or remote Pop releases a captain, even with one thread', () => {
+  assert.equal(rooms.length, levels.length)
   for (const level of rooms) {
     const { g, s, foes } = enter(level)
-    if (!s.duration) continue
+    const boss = foes.list.find((f) => f.spec.captain)!
+    assert.equal(foes.list.filter((f) => f.spec.wave === s.id && !f.dead).length, 3)
+    for (const enemy of foes.list) if (enemy.spec.wave === s.id) foes.kill(g, enemy, false)
+    for (let i = 0; i < popOffer + HZ; i++) {
+      g.step({ z: 1 })
+      assert.ok(g.p.z <= s.z - 0.7 && !foes.opened.has(s.id), level)
+    }
+    assert.equal(boss.plates, 3, level)
+    g.p = { x: s.x, y: s.y, z: s.z - 20 }
+    boss.p = { x: s.x, y: s.y, z: s.z - 5 }
+    foes.pop(g)
+    assert.equal(boss.plates, 3, level)
+    assert.ok(!boss.dead)
+    assert.equal(g.recoveries, 0)
+  }
+})
+
+test('three separate hits release each seal and dismiss escorts exactly once', () => {
+  for (const level of rooms) {
+    const { g, s, foes } = enter(level)
+    const boss = foes.list.find((f) => f.spec.captain)!
+    for (const left of [2, 1, 0]) {
+      g.tick += HZ
+      g.p = { ...boss.p }
+      if (boss.kind === 'conflict' && left) {
+        foes.pop(g)
+        assert.equal(boss.state, 'open')
+        assert.equal(boss.plates, left + 1)
+      }
+      foes.pop(g)
+      foes.pop(g)
+      assert.equal(boss.plates, left)
+      foes.step(g, g.p)
+      assert.equal(foes.opened.has(s.id), !left)
+      if (left && boss.kind === 'leak')
+        assert.equal(foes.list.filter((f) => f.spec.escort && !f.dead).length, 2)
+    }
+    assert.ok(foes.list.every((f) => f.spec.wave !== s.id || f.dead))
+    assert.equal(g.shared, 4)
+    assert.ok(g.lanes >= 9)
+    assert.equal(g.encounters.effect, 'cache')
+    foes.step(g, g.p)
+    assert.equal(g.events.filter((e) => e.type === 'sync').length, 1)
+  }
+})
+
+test('a solo arrival can beat every Captain with Gather and steering alone', () => {
+  for (const level of rooms) {
+    const { g, s, foes } = enter(level)
+    const boss = foes.list.find((f) => f.spec.captain)!
+    const gun = boss.kind === 'scoreboard'
+    let returns = 0
+    for (let i = 0; i < 12 * HZ && !foes.opened.has(s.id); i++) {
+      if (gun) {
+        // Stand still and catch the shots just before impact.
+        const gather = foes.packets.some((q) => !q.returned && dist(g.p, q.p) < 3)
+        g.step({ gather })
+        if (g.events.some((e) => e.type === 'parry')) returns++
+      } else {
+        // Chase into Pop range, leaving time to cool down after each release.
+        const d = dist(g.p, boss.p)
+        const aim = d < 1.6 ? 0 : 1 / d
+        g.step({ x: (boss.p.x - g.p.x) * aim, z: (boss.p.z - g.p.z) * aim, gather: i % 112 < 98 })
+      }
+    }
+    assert.ok(foes.opened.has(s.id), level)
+    assert.equal(g.recoveries, 0, level)
+    if (gun) {
+      assert.equal(returns, 3, level)
+      assert.equal(g.warpPops, 0, level)
+    }
+  }
+})
+
+test('captain rooms resist backing out to wait safely outside', () => {
+  for (const level of rooms) {
+    const { g, s, foes } = enter(level)
     for (let i = 0; i < HZ; i++) {
       g.step({ z: -1 })
       assert.ok(g.p.z >= s.z - (s.depth ?? cageDepth), s.id)
@@ -104,7 +180,7 @@ test('a fall clears each unfinished encounter and its packets, then arms a fresh
 })
 
 test('Ada replaces a wholly crashed wave on solid ground and accepts a mercy Pop between arrivals', () => {
-  const { g, s, foes } = enter('ada')
+  const { g, s, foes } = enter('ada', 1, false)
   const wave = () => foes.list.filter((f) => f.spec.wave === s.id && !f.dead)
   const armed = g.tick
   for (const f of wave()) foes.kill(g, f, false)
@@ -131,14 +207,14 @@ test('Ada replaces a wholly crashed wave on solid ground and accepts a mercy Pop
   assert.equal(foes.opened.get(s.id), armed + popOffer + 1)
 })
 
-test('a swept crossing above or to either side still hits every Sync seal', () => {
+test('a swept crossing hits every Sync seal and cannot jump or sidestep a beam wall', () => {
   for (const level of levels)
     for (const s of new Game(level).course.syncs) {
       for (const dx of [-s.width, 0, s.width]) {
         const g = new Game(level)
         const foes = g.encounters.foes
         g.tick = HZ
-        g.p = { x: s.x + dx, y: s.y + (dx ? 0 : 20), z: s.z - 1 }
+        g.p = { x: s.x + dx, y: s.y + (dx ? 0 : s.destructible ? 4 : 20), z: s.z - 1 }
         g.v.z = 24
         for (let i = 0; i < 12; i++) {
           const from = { ...g.p }
@@ -260,6 +336,35 @@ test('Rubin shutter opens by beam or close Pop, and blocks a run around it witho
     if (route === 'beam') assert.ok(g.p.z === pad.z && !g.warpPops)
     if (route === 'pop') assert.equal(g.warpPops, 1)
   }
+})
+
+test('Hopper lift guards both edges through the bend and meets the full width of the exit', () => {
+  const pad = new Game('hopper').course.stations.find((s) => s.deck === 'trackBed')!
+  for (const offset of [-2, 0, 2]) {
+    for (const drift of [-0.25, 0, 0.25]) {
+      const g = start('hopper', { ...pad, x: pad.x + offset }, 32)
+      for (let i = 0; i < 5 * HZ && g.p.z < pad.end + 12; i++) {
+        g.step({ z: 1, x: g.ground === pad.deck ? 0 : drift, gather: i === 0 })
+        assert.ok(g.ground, `offset ${offset}, drift ${drift}, z ${g.p.z}`)
+      }
+      assert.equal(g.ground, 'signalBox')
+      assert.equal(g.recoveries, 0)
+      assert.equal(g.crew.tiles.length, 0)
+    }
+  }
+})
+
+test('07 can jump over a lift guard', () => {
+  const pad = new Game('hopper').course.stations.find((s) => s.deck === 'trackBed')!
+  const g = start('hopper', pad, 32)
+  for (let i = 0; i < 2 * HZ && g.ground !== 'span2'; i++) g.step({ z: 1, gather: true })
+  assert.equal(g.ground, 'span2')
+  for (let i = 0; i < HZ / 2; i++) g.step({ x: 1 })
+  assert.equal(g.ground, 'span2')
+  const edge = g.p.x
+  for (let i = 0; i < HZ / 3; i++) g.step({ x: 1, jump: i === 0 })
+  assert.ok(g.p.x > edge + 1)
+  assert.equal(g.ground, '')
 })
 
 test('Tile Bridge hoists the crew smoothly to the signal box, including a stop and reversal', () => {

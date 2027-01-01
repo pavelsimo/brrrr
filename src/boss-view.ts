@@ -1,5 +1,6 @@
+import { frostbiteOrbit } from './frostbite.ts'
 import { trackPad } from './track-view.ts'
-import { crystal as cutCrystal, crystalMaterial } from './energy.ts'
+import { turboFan } from './lock-models.ts'
 import { foldMoth } from './turing-guardian.ts'
 import { cores } from './panic.ts'
 import { arenaRadius } from './arena.ts'
@@ -54,14 +55,12 @@ import {
   reveal,
   shuffled,
   towers,
-  iceTicks,
 } from './boss.ts'
 import type { Game } from './sim.ts'
 
 const glow = bright(mint, 1.5),
   scarlet = bright(0xff314c, 2),
-  yellow = bright(gold, 1.7),
-  blue = bright(0x43caff, 1.7)
+  yellow = bright(gold, 1.7)
 const smooth = (t: number) => T.MathUtils.smoothstep(t, 0, 1)
 type Update = (g: Game, time: number, reduced?: boolean) => void
 
@@ -74,13 +73,7 @@ function summoningGuard(g: Game) {
 
 // Build only the moving parts required by this course. Each cached model
 // goes back to its neutral pose on a retry or when shown in the flythrough.
-export function encounterArt(
-  arena: T.Group,
-  game: Game,
-  core: T.Object3D,
-  wings: T.Object3D[],
-  relay: T.Mesh,
-): Update {
+export function encounterArt(arena: T.Group, game: Game, core: T.Object3D, wings: T.Object3D[]): Update {
   const parts = add(arena, new T.Group())
   const perform = guardianRig(arena, core, wings, game)
   const level = game.level
@@ -101,12 +94,7 @@ export function encounterArt(
           for (const side of [-1, 1]) box(floor, black, 0.65, 0.16, 2.4, side * 1.35, 0.08, -1.06)
           batch(floor)
         }
-        const prism = add(parts, relay.clone())
-        const jewel = new T.Color()
-        if (level === 'ada') {
-          prism.material = crystalMaterial(jewel)
-        }
-        const glow = halo(parts, gold, 5, 0.46, 0, 0, 0)
+        const fan = piano ? undefined : turboFan(parts)
         return (g, time, reduced) => {
           const b = g.boss
           const { x, z, high, gather } = b.socket
@@ -130,13 +118,13 @@ export function encounterArt(
             color,
             ready ? 1 : 0.38,
           )
-          prism.visible = glow.visible = ready && level === 'ada'
-          prism.position.set(x, b.elevation(x, z) + (high ? 2.45 : 0.68), -z)
-          prism.scale.setScalar(high ? 1 : 0.54)
-          prism.rotation.y = reduced ? 0 : time * 1.7
-          glow.position.copy(prism.position)
-          glow.material.color.setHex(color)
-          jewel.setHex(color).multiplyScalar(2.15)
+          if (fan) {
+            fan.root.visible = visible && !b.resting
+            fan.root.position.set(x, b.elevation(x, z) + (high ? 2.23 : 0.44), -z)
+            fan.root.rotation.x = high ? 0.92 : 0.28
+            fan.root.scale.setScalar(ready ? 0.92 : 0.64)
+            fan.update(reduced ? 0 : time, color, ready, false, g.gathering)
+          }
         }
       }
       case 'rubin':
@@ -754,9 +742,6 @@ export function encounterArt(
       case 'blackwell': {
         const brass = metal(0xd38b34, 0.58, 0.28)
         const enamel = metal(0x483454, 0.36, 0.34)
-        const crystal = crystalMaterial(new T.Color(0xffb523).multiplyScalar(1.91))
-        const charged = crystalMaterial(new T.Color(0xff2844).multiplyScalar(2.45))
-        const stone = cutCrystal().scale(0.73, 0.84, 0.73)
         const nodes = towers.map(() => {
           const tower = add(parts, new T.Group())
           const lamps = bright(gold, 0.94)
@@ -815,15 +800,16 @@ export function encounterArt(
           hoop(tower, yellow, 0.78, 0.076, 2.06)
           batch(tower)
           // Retract the whole winding into a low pad, preserving its
-          // footprint under 07 and the floating lock-on jewel above it.
+          // footprint under 07 and the floating fan above it.
           const winding = add(tower, new T.Group())
           winding.add(...tower.children.filter((child) => child instanceof T.Mesh))
           // Textured contact planes must be added after batching, which
           // discards UVs on the solid meshes.
           contactShadow(tower, 5.64, 5.46)(0, 0, 0)
-          const gem = add(tower, new T.Mesh(stone, crystal), 0, 2.89)
+          const fan = turboFan(tower)
+          fan.root.rotation.x = 0.96
           const glow = halo(tower, gold, 5, 0.65, 0, 2.62)
-          return { tower, winding, gem, glow, lamps }
+          return { tower, winding, fan, glow, lamps }
         })
         const track = target(parts, 3.2, gold)
         const armed = target(parts, 2.13, mint)
@@ -871,26 +857,25 @@ export function encounterArt(
           const power = clamp((b.phase - lockTick) / (blastTick - lockTick))
           const tint = locked ? 0xff2444 : gold
           const aim = b.phase ? b.targetedTower : -1
-          nodes.forEach(({ tower, winding, gem, glow, lamps }, i) => {
+          nodes.forEach(({ tower, winding, fan, glow, lamps }, i) => {
             const q = towers[i]
             tower.position.set(q.x, 0, -q.z)
             tower.visible = live && !b.broken.has(i)
             const focus = i === aim
-            // The socket sinks under the player. Its floating crystal stays
+            // The socket sinks under the player. Its floating fan stays
             // above their head, keeping both silhouettes clear at lock-on.
             const gap = Math.hypot(p.x - b.center.x - q.x, p.z - b.center.z - q.z)
             const sink = 1 - T.MathUtils.smoothstep(gap, 1.65, 3.75)
             // The camera passes just above the middle socket on the way in.
-            // Raise its crystal with the crane shot as the fight opens.
+            // Raise its fan with the crane shot as the fight opens.
             const reveal = b.charging && !reduced && q.z < 0 ? T.MathUtils.smoothstep(b.charge, 0.7, 0.97) : 1
             tower.position.y = b.elevation(q.x, q.z) - (1 - reveal) * 4.2
             winding.scale.y = 1 - 0.93 * sink
             glow.position.y = 2.62 + 0.99 * sink
             lamps.color.setHex(focus && locked ? 0xff5235 : gold).multiplyScalar(focus ? 1.32 : 0.93)
-            gem.material = focus && locked ? charged : crystal
-            gem.scale.setScalar(focus ? 1.26 : 1)
-            gem.position.y = 2.92 + 0.99 * sink + (reduced ? 0 : 0.19 * Math.sin(time * 5 + i))
-            gem.rotation.y = reduced ? 0 : time * 2.7
+            fan.root.scale.setScalar(focus ? 0.85 : 0.71)
+            fan.root.position.y = 2.83 + 0.99 * sink
+            fan.update(reduced ? 0 : time, focus ? tint : gold, true, false, focus)
             glow.material.opacity = reveal * (focus ? 0.98 : 0.56)
             glow.material.color.setHex(focus ? tint : gold)
           })
@@ -965,45 +950,10 @@ export function encounterArt(
           0.07,
         )
         ice.rotation.x = -Math.PI / 2
-        const track = hoop(parts, blue, 8.5, 0.045, 0.11)
-        track.position.z = 2
-        const dangerIce = metal(0xf4174a, 0.19, 0.26)
-        dangerIce.emissive.setHex(0x910e24)
-        const shards = Array.from({ length: 6 }, (_, i) => {
-          const g = add(parts, new T.Group()),
-            mat = i % 2 ? scarlet : blue
-          if (i % 2) {
-            for (const sign of [-1, 1]) {
-              const spike = add(g, new T.Mesh(new T.OctahedronGeometry(1), dangerIce), sign * 0.38, 1.03)
-              spike.scale.set(0.51, 1.56, 0.54)
-              spike.rotation.z = -sign * 0.44
-              box(g, mat, 0.19, 1.58, 0.2, 0, 1.08, 0.54, 0.055).rotation.z = sign * 0.76
-            }
-          }
-          hoop(g, mat, 1.45, 0.055, 0.15)
-          halo(g, i % 2 ? 0xff3049 : 0x00ddff, 5, 0.65, 0, 1.1)
-          batch(g)
-          if (!(i % 2)) add(g, relay.clone(), 0, 1.5)
-          return g
-        })
-        return ({ boss: b }, time, reduced) => {
-          // Keep the orbit readable while the shield is up, but retract
-          // both colors until skating through them counts again.
-          const rise = b.resting ? (reduced ? 0 : smooth(1 - (b.restUntil - b.age) / 32)) : 1
-          const blue = b.resting
-            ? 0
-            : reduced
-              ? Number(b.phase >= iceTicks)
-              : smooth(1 - (iceTicks - b.phase) / 32)
-          track.visible = b.lift < 0.055
-          ice.material.opacity = 0.23 * (1 - smooth(b.lift / 0.35))
-          shards.forEach((s, i) => {
-            const q = b.crystal(i)
-            s.visible = !b.switching && !b.broken.has(i)
-            s.scale.y = 0.1 + (i % 2 ? rise : blue) * 0.9
-            s.position.set(q.x, b.elevation(q.x, q.z), -q.z)
-            if (!(i % 2)) s.rotation.y = reduced ? 0 : time * 2
-          })
+        const orbit = frostbiteOrbit(parts)
+        return (g, time, reduced) => {
+          ice.material.opacity = 0.23 * (1 - smooth(g.boss.lift / 0.35))
+          orbit(g, time, reduced)
         }
       }
       case 'maxwell':

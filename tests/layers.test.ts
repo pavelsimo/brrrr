@@ -231,7 +231,7 @@ test('Runners harvest both layers relative to 07, leaving a ring beyond their re
   assert.equal(g.taken.size, 3)
 })
 
-test('a pitched beam clips a high shot and an elevated shutter but leaves the low patrol intact', () => {
+test('a pitched beam breaks an elevated wall without damaging patrols or clearing packets', () => {
   const g = scene([road()])
   g.course.stations.push({ ...g.p, deck: 'road', kind: 'beam', end: 170, length: 68, slope: 0.15 })
   const high = { x: 0, y: 19, z: 160 }
@@ -240,8 +240,8 @@ test('a pitched beam clips a high shot and an elevated shutter but leaves the lo
   const [a, b] = foes.add({ ...high, kind: 'scoreboard' }, { ...high, y: 10, kind: 'scoreboard' })
   foes.packets.push({ p: { ...high }, v: { x: 0, y: 0, z: 0 }, born: g.tick, returned: false })
   for (let i = 0; i < 2 * HZ; i++) g.step({ gather: i === 0 })
-  assert.equal(foes.packets.length, 0)
-  assert.ok(a.dead && !b.dead)
+  assert.equal(foes.packets.length, 1)
+  assert.ok(!a.dead && !b.dead)
   assert.ok(foes.opened.has('grate'))
 })
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { Foe, reload } from '../src/foes.ts'
+import { chargeTicks, Foe, reload } from '../src/foes.ts'
 import { Gun, Scoreboards } from '../src/scoreboard.ts'
 import { Game } from '../src/sim.ts'
 
@@ -76,12 +76,47 @@ test('the gun spreads its feet and draws back before all six lamps lock onto the
   assert.equal(signals.instanceColor!.getX(0), 2)
 })
 
-test('rushing the gun cuts its sight immediately, then it folds without shooting', () => {
+test('moving beside a charging gun keeps its aim and it keeps firing at close range', () => {
+  const { g, f, advance, draw, signals } = gallery()
+  g.lanes = 12
+  advance(reload - 1)
+  g.p.x = f.p.x + 3
+  g.p.z = f.p.z
+  advance(1)
+  draw()
+  assert.ok(signals.visible)
+  advance(1)
+  assert.equal(f.shot?.tick, f.seen + reload)
+  assert.ok(f.shot.velocity.x > 0)
+  advance(20)
+  assert.equal(g.lanes, 9)
+  advance(reload)
+  assert.equal(g.lanes, 6)
+})
+
+test('a roadside gun can start firing beside the runner and track them just past its post', () => {
+  const { g, f, advance } = gallery()
+  f.spec.sentry = true
+  g.lanes = 12
+  g.p.x = f.p.x - 5
+  g.p.z = f.p.z
+  advance(1 + chargeTicks(f) + 32)
+  assert.equal(g.lanes, 9)
+  g.p.z += 1
+  advance(reload)
+  assert.equal(g.lanes, 6)
+  g.p.z += 10
+  advance(reload)
+  assert.equal(g.lanes, 6)
+})
+
+test('rushing the gun interrupts its charge, but stopping there lets it fire again', () => {
   const { g, f, foes, gun, signals, advance, draw } = gallery()
   advance(reload - 1)
   draw()
   assert.ok(signals.visible)
   g.p.z = f.p.z - 3
+  g.v.z = 12
   advance(1)
   draw()
   assert.ok(!signals.visible)
@@ -91,7 +126,7 @@ test('rushing the gun cuts its sight immediately, then it folds without shooting
   assert.equal(gun.brace, 0)
   assert.equal(gun.kick, 0)
   assert.equal(foes.packets.length, 0)
-  g.p.z -= 10
+  g.v.z = 0
   advance(reload)
   assert.equal(foes.packets.length, 1)
 })

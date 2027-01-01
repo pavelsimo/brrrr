@@ -57,6 +57,8 @@ export type TunnelRun = {
   tube: Tunnel
   next: number
   hits: number
+  // Contact on the last iris, in its local plane. Keep it fixed as the pilot banks away.
+  impact?: { tick: number; x: number; y: number }
   start: number
   z: number
   packet: number // Index of the next pickup, or -1 on a port-only route.
@@ -311,13 +313,15 @@ export function fly(g: Game, input: Input) {
       g.emit('peerCopy', ++run.streak)
     } else run.streak = 0
     run.armed = run.loaded = false
-    if (clear || g.armored) g.emit('dodge', run.next)
-    else {
+    run.impact =
+      !clear && wall.kind === 'iris'
+        ? { tick: g.tick, x: g.p.x - axis.x, y: g.p.y + 0.8 - axis.y }
+        : undefined
+    if (!clear && !g.armored) {
       run.hits++
-      const lost = Math.min(4, g.lanes - 1)
-      g.lanes -= lost
-      g.emit('crash', lost)
-    }
+      g.emit('crash', g.lose(4, false))
+    } else if (run.impact) g.emit('shield')
+    else g.emit('dodge', run.next)
   }
   if (z >= end) {
     g.tunnel = undefined

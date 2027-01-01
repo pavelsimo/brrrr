@@ -1,7 +1,8 @@
 import type { Layout } from './acts.ts'
+import { beamStation } from './crew-powers.ts'
 import { architecture } from './architecture.ts'
 import { shape } from './contours.ts'
-import { HZ, rect, upperDeck, type Point } from './course.ts'
+import { rect, upperDeck, type Point } from './course.ts'
 import { chute, section } from './slides.ts'
 
 export function glacier(c: Layout, o: Point) {
@@ -32,6 +33,7 @@ export function glacier(c: Layout, o: Point) {
   guard('conflict', 7.5, 85, -5, { span: 1 })
   ring(1, 80, -5)
   ring(2, 89, -5)
+  c.enemies.push({ ...at(-0.75, 85, -5), kind: 'dropout', range: 0.55 })
   // Launch on the left. The suspended cornice cuts across the turn
   // twice, shedding a full bank of height onto the next runout.
   coil('iceVault', -3, 101, -4.88).launchRise = upperDeck
@@ -58,8 +60,7 @@ export function glacier(c: Layout, o: Point) {
   ])
     ring(x, z, h)
   bank('slideCrevasse', 108, 176, 3, 0, -5, 9, 11)
-  // Pull the line tight over the crystal and slip past the Collector
-  // on the inside. A rider on the shelf passes overhead.
+  // Cut inside the Collector at the apex. A rider on the shelf passes overhead.
   const apex = section(c.slides.at(-1)!, o.z + 141)
   c.enemies.push({ kind: 'collector', x: apex.x - 2.2, y: apex.y, z: apex.z, range: 0.35 })
   const basin = floor('iceBasin', 0, 176, 194, 20, -10)
@@ -104,8 +105,7 @@ export function skyline(c: Layout, o: Point) {
   c.checkpoints.push(subway.id)
   const junction = floor('centralJunction', 0, 172, 218, 20, 0)
   // Both the roof run and the rail feed the same firing line.
-  c.stations.push({ ...at(0, 187), kind: 'beam', deck: junction.id, end: o.z + 217 })
-  c.syncs.push({ ...at(0, 214), id: 'metroShutter', destructible: true, width: 20, depth: 38 })
+  c.stations.push(beamStation(c.syncs, at(0, 187), junction.id, 'metroShutter', at(0, 214), 20))
   c.railLinks.push([subway.id, junction.id, 5])
   for (let i = 0; i < 3; i++) {
     const x = [-4, 2, -3][i],
@@ -173,7 +173,7 @@ export function rhythm(c: Layout, o: Point) {
   ring(0, 179, 4.5)
   floor('orchestra', 0, 194, 232, 21, 4.5)
   const wave = 'fermata'
-  c.syncs.push({ ...at(0, 228, 4.5), width: 34, duration: 7 * HZ, id: wave, burst: 2.4 })
+  c.syncs.push({ ...at(0, 228, 4.5), width: 34, captain: true, id: wave, burst: 2.4 })
   // Sprint up either gallery to face the horn or stay centre to
   // parry it. Cross the tether in the gap between incoming packets.
   for (const side of [-1, 1]) {
@@ -184,9 +184,6 @@ export function rhythm(c: Layout, o: Point) {
     floor('choir' + side, 15.3 * side, 194, 232, 2.4, 5.62)
     ring(14.5 * side, 205, 5.62)
   }
-  guard('scoreboard', 14.5, 218, 5.62, { wave })
-  guard('divergence', -2, 213, 4.5, { wave, span: 2.2 })
-  guard('interrupt', -6, 222, 4.5, { wave })
   const exit = floor('downbeat', 0, 232, 258, 33, 4.5)
   shape(
     exit,
@@ -197,6 +194,8 @@ export function rhythm(c: Layout, o: Point) {
     ],
     true,
   )
+  // The downbeat releases a speed burst. Leap the duet or pass right.
+  guard('divergence', 2, 248, 4.5, { span: 0.8 })
   for (const z of [235, 244, 253]) ring(0, z, 4.5)
   return { length: 266, rise: 4.5 }
 }

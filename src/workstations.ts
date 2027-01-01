@@ -7,7 +7,7 @@ import type { Game } from './sim.ts'
 import type { Level } from './levels.ts'
 
 // Stations face the running line. Pitch provides space for the whole
-// rotating assembly, including the stroke of the press and the ice jets.
+// rotating assembly, including the stroke of the press and the frozen falls.
 export const machines = {
   hopper: { part: 'Oscillator', start: 58, pitch: 37, main: 0xffaa33, secondary: 0x43faff },
   volta: { part: 'Inductor', start: 15, pitch: 29, main: 0x12ffbd, secondary: 0x9ca5ff },
@@ -65,7 +65,7 @@ export function workstations(game: Game) {
       }
       const chase = c.chases[0]
       if (chase && z > chase.z - 20) edge = Math.max(edge, 14)
-      const width = level === 'kepler' ? 10 : level === 'turing' ? 12 : 9
+      const width = level === 'kepler' ? 12.5 : level === 'turing' ? 12 : 9
       const x = Math.max(20 + 2 * offset, edge + width * scale + 3, outer ? 34 : 0)
       const y = floor.y + offset * 2 + (outer ? 5 : 0) - (level === 'rubin' ? 6 : 0)
       place(s * x, y, z, -s * (0.96 + 0.24 * offset), scale)
@@ -73,8 +73,10 @@ export function workstations(game: Game) {
     // A final pair rises with the lift to frame the guardian and the exit.
     // Mirage has her own vault walls and projection screens here.
     if (level !== 'ada') {
-      place(c.arena.x + s * 29, c.arena.y - 6, c.arena.z + 9, -s * 0.92, 1.08)
-      place(c.arena.x + s * 19, c.arena.y - 4, c.finish + 9, -s * 0.58, 0.86)
+      // The ice collector projects beyond the elbow at both end stations.
+      const extra = level === 'kepler' ? 5 : 0
+      place(c.arena.x + s * (29 + extra), c.arena.y - 6, c.arena.z + 9, -s * 0.92, 1.08)
+      place(c.arena.x + s * (19 + extra), c.arena.y - 4, c.finish + 9, -s * 0.58, 0.86)
     }
   }
   return stations

@@ -14,7 +14,7 @@ Blue **08** [speaks up as you run](docs/playing.md#your-companion-08). Watch for
 
 ## Three ways to put your crew to work
 
-Before the boss lift, watch for [round power-up pads](docs/playing.md#track-features). On **Tile Bridge**, tap **Gather** to lay a path across the gap. **Ring Runners** sends threads flying down both side lanes to collect gold rings. In a crowd, tap **Gather** on **Reduction Beam** to spin the crew into a ring and fire straight down the track.
+Before the boss lift, watch for [round power-up pads](docs/playing.md#track-features). On **Tile Bridge**, tap **Gather** to lay a path across the gap. **Ring Runners** sends threads flying down both side lanes to collect gold rings. Tap **Gather** on a gold **Reduction Beam** pad to shatter the wall and reveal the road ahead.
 
 ## Routes to try
 
@@ -46,7 +46,7 @@ In a boss fight, tap **Shift** when a red volley marker turns amber to parry.
 
 Each course is a run of set pieces taken from how a GPU works. Memory banks switch on and off underfoot. Run across the three suspended loads in Maxwell or jump off the back of Hopper’s train and catch the front car by crossing the clock face. Each of the [seven chases](docs/playing.md#outrun-the-seven-pursuers) has its own pursuer. Dodge the Memory Wall’s bolts on Tesla, escape Nullkraken’s gravity wells on Blackwell and weave between Prismfang’s lasers on Ada Lovelace. Follow the rings by steering left and right.
 
-[Six enemies](docs/playing.md#enemies) each need a different answer. Sidestep an Interrupt, bat a Scoreboard's packet back at it, or stomp a Memory Leak before it grows. Bring eight threads into the later [boss acts](docs/playing.md#three-acts) to form a shield and turn Warp Pop into a hammer.
+[Six enemies](docs/playing.md#enemies) each need a different answer. Sidestep an Interrupt, bat a Scoreboard's packet back at it, or stomp a Memory Leak before it grows. Each course has a [Sync Captain](docs/playing.md#sync-gates) with two helpers and three gold plates to break. Bring eight threads into the later [boss acts](docs/playing.md#three-acts) to form a shield and turn Warp Pop into a hammer.
 
 ## Play locally
 

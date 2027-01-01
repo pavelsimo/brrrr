@@ -4,7 +4,7 @@ import { HZ, on } from '../src/course.ts'
 import { Game } from '../src/sim.ts'
 import { levels } from '../src/levels.ts'
 import type { CrewKind } from '../src/districts.ts'
-import { spinTicks, shotTicks, tileCount } from '../src/crew-powers.ts'
+import { beamReach, spinTicks, shotTicks, tileCount } from '../src/crew-powers.ts'
 import { briefing } from '../src/briefing.ts'
 import { frames } from './routes.ts'
 import routes from './pilot/routes.json' with { type: 'json' }
@@ -46,11 +46,6 @@ test('each course is streamlined and crew powers vary across the campaign', () =
         assert.ok(c.checkpoints.includes(s.deck))
         assert.ok(deck.z < s.z - 2.1)
       }
-      if (s.kind === 'beam') {
-        const pack = c.foes.filter((f) => f.z > s.z && f.z < s.end)
-        assert.ok(new Set(pack.map((f) => f.kind)).size >= 2)
-        assert.ok(pack.every((f) => !f.wave))
-      }
     }
   }
   assert.ok(plans.size >= 9)
@@ -84,18 +79,48 @@ test('a straight run can cross each bridge with one tap and collect both side la
   }
 })
 
-test('a centered shot from a standing start reaches every guard in the gallery', () => {
+test('every Reduction Beam opens one solid wall on impact and leaves the next encounter intact', () => {
+  const galleries = []
   for (const level of levels) {
     const g = new Game(level)
-    const pad = g.course.district.stations.find((s) => s.kind === 'beam')
+    const pad = g.course.stations.find((s) => s.kind === 'beam')
     if (!pad) continue
+    galleries.push(level)
+    const wall = g.course.syncs.find((s) => s.id === pad.wall)!
+    assert.ok(wall.destructible && wall.z === pad.end && wall.z > pad.z)
+    assert.ok(!g.course.foes.some((f) => f.z > pad.z && f.z <= wall.z && f.y === pad.y))
     g.tick = HZ
     g.ground = pad.deck
     g.p = { x: pad.x, y: pad.y, z: pad.z }
-    const pack = g.encounters.foes.list.filter((f) => f.spec.z > pad.z && f.spec.z < pad.end)
-    for (let i = 0; i <= spinTicks + shotTicks; i++) g.step({ gather: true })
-    assert.ok(pack.length && pack.every((foe) => foe.dead), level)
+    const foes = g.encounters.foes
+    let breaks = 0
+    for (let i = 0; i <= spinTicks + shotTicks; i++) {
+      g.step({ gather: i === 0 })
+      if (g.events.some((e) => e.type === 'sync')) breaks++
+      assert.equal(foes.opened.has(wall.id), beamReach(i - spinTicks) >= wall.z - pad.z, level)
+      assert.ok(!g.events.some((e) => e.type === 'ambush'))
+    }
+    assert.equal(breaks, 1)
+    assert.deepEqual([...foes.opened.keys()], [wall.id])
+    assert.equal(g.encounters.smashed, 0)
+    assert.ok(foes.list.every((f) => !f.dead))
+    g.recover()
+    assert.ok(foes.opened.has(wall.id))
+    assert.ok(!g.crew.available(pad, g))
+    assert.ok(!new Game(level).encounters.foes.opened.has(wall.id))
   }
+  assert.deepEqual(galleries, ['ampere', 'rubin', 'maxwell', 'pascal', 'blackwell', 'ada'])
+})
+
+test('a late Gather still fires after the intact wall stops the crew', () => {
+  const { g, s } = atPad('beam')
+  for (let i = 0; i < 3 * HZ; i++) g.step({ z: 1 })
+  assert.equal(g.p.z, s.end - 0.7)
+  assert.equal(g.crew.active, s)
+  assert.ok(!g.encounters.foes.opened.has(s.wall!))
+  for (let i = 0; i < spinTicks + 20; i++) g.step({ z: 1, gather: i === 0 })
+  assert.ok(g.encounters.foes.opened.has(s.wall!))
+  assert.ok(g.p.z > s.end)
 })
 
 test('each pier route lets a full crew skip the pad at base speed and full flow', () => {
@@ -140,7 +165,7 @@ test('each pier route lets a full crew skip the pad at base speed and full flow'
   }
 })
 
-test('both shoulders of every beam encounter can be run without a shot, stomp or jump', () => {
+test('both shoulders stay blocked until a close Warp Pop breaks the wall', () => {
   for (const level of levels) {
     for (const pad of new Game(level).course.district.stations) {
       if (pad.kind !== 'beam') continue
@@ -150,13 +175,49 @@ test('both shoulders of every beam encounter can be run without a shot, stomp or
         g.lanes = g.awake = 32
         g.ground = pad.deck
         g.p = { x: pad.x + side * 6, y: pad.y, z: pad.z - 5 }
-        for (let i = 0; i < 10 * HZ && g.p.z < pad.end + 4 && !g.recoveries; i++) g.step({ z: 1 })
+        const wall = g.course.syncs.find((s) => s.id === pad.wall)!
+        for (let i = 0; i < 10 * HZ && g.p.z < pad.end + 4 && !g.recoveries; i++) {
+          const ahead = wall.z - g.p.z
+          if (!g.encounters.foes.opened.has(wall.id)) assert.ok(ahead >= 0.69)
+          g.step({ z: 1, gather: ahead < 16 && ahead > 2 })
+        }
+        assert.ok(g.encounters.foes.opened.has(wall.id))
         assert.ok(!g.recoveries && g.p.z >= pad.end + 4, level + '/' + pad.deck + ' side ' + side)
         assert.equal(g.crew.spent, undefined)
       }
     }
   }
 })
+
+for (const level of ['ampere', 'blackwell'] as const) {
+  test(level + ' lets a full warp fire the beam and jump straight down the middle to the lift', () => {
+    for (const flow of [0, 1]) {
+      const g = new Game(level)
+      const pad = g.course.stations.find((s) => s.kind === 'beam')!
+      g.tick = HZ
+      g.flow = flow
+      g.lanes = g.awake = 32
+      g.ground = pad.deck
+      g.p = { x: pad.x + (level === 'blackwell' ? 1 : 0), y: pad.y, z: pad.z }
+      const takeoffs = level === 'blackwell' ? [23, 56, 78] : [26, 50]
+      const landings: string[] = []
+      for (let i = 0; i < 9 * HZ && !g.ascending && !g.recoveries; i++) {
+        const jump = takeoffs.length > 0 && g.p.z >= pad.z + takeoffs[0]
+        if (jump) takeoffs.shift()
+        const airborne = !g.ground
+        g.step({ z: 1, gather: i === 0, jump, jumpHeld: true })
+        if (airborne && g.ground) landings.push(g.ground)
+      }
+      if (level === 'blackwell') {
+        assert.ok(g.encounters.foes.opened.has('gravitySeal'))
+        assert.deepEqual(landings, ['sector1Shutter', 'sector1Catch', 'elevator'])
+      } else assert.deepEqual(landings, ['sector0Pour', 'sector0Pour'])
+      assert.ok(g.ascending)
+      assert.equal(g.lanes, 32)
+      assert.equal(g.recoveries, 0)
+    }
+  })
+}
 
 function atPad(kind: CrewKind, lanes = 32) {
   const g = new Game(kind === 'bridge' ? 'hopper' : kind === 'runners' ? 'volta' : 'ampere')
@@ -191,7 +252,7 @@ test('the bridge waits for Gather, stays under a stopped player and resets at th
 test('walking away, missing the pad and falling without using it all leave a route back', () => {
   const { g, s } = atPad('bridge')
   for (let i = 0; i < HZ && g.p.z > s.z - 6; i++) g.step({ z: -1 })
-  assert.ok(g.crew.available(s, g.tick))
+  assert.ok(g.crew.available(s, g))
   g.p.x = s.x + 4
   for (let i = 0; i < 2 * HZ && g.p.z < s.z + 4; i++) g.step({ z: 1 })
   assert.match(briefing(g, 'Shift')![1], /cyan pad/)
@@ -199,10 +260,10 @@ test('walking away, missing the pad and falling without using it all leave a rou
   for (let i = 0; i < 3 * HZ && !g.recoveries; i++) g.step({ z: 1 })
   assert.equal(g.recoveries, 1)
   assert.equal(g.ground, s.deck)
-  assert.ok(g.p.z < s.z && g.crew.available(s, g.tick))
+  assert.ok(g.p.z < s.z && g.crew.available(s, g))
   for (let i = 0; i < 3 * HZ && g.recoveries === 1; i++) g.step({ z: 1 })
   assert.equal(g.recoveries, 2)
-  assert.ok(g.crew.available(s, g.tick))
+  assert.ok(g.crew.available(s, g))
   for (let i = 0; i < 3 * HZ && !g.crew.tiles.length; i++) g.step({ z: 1, gather: true })
   assert.equal(g.crew.tiles.length, tileCount)
 })
@@ -249,22 +310,30 @@ test('a solo player receives a helper to start retrieving rings', () => {
   assert.ok(g.lanes > 1)
 })
 
-test('one Gather tap spins up a forward beam, clears a mixed pack and recharges the socket', () => {
+test('one Gather tap locks onto the wall while steering and the beam ends at its face', () => {
   const { g, s } = atPad('beam')
-  const foes = g.encounters.foes.list
-  const pack = foes.filter((f) => f.p.z > s.z && f.p.z < s.end)
-  const alive = foes.filter((f) => !f.dead && !pack.includes(f))
   g.step({ z: 1, gather: true })
   assert.equal(g.crew.spinning, g.tick)
-  for (let i = 0; i < spinTicks - 1; i++) g.step({ z: 1 })
-  assert.ok(pack.every((f) => !f.dead))
+  for (let i = 0; i < spinTicks - 1; i++) g.step({ z: 1, x: 1 })
+  assert.equal(g.encounters.foes.opened.size, 0)
   g.step({ z: 1 })
-  assert.equal(g.crew.shot?.start, g.tick)
-  for (let i = 0; i < shotTicks; i++) g.step({ z: 1 })
-  assert.equal(g.encounters.smashed, 2)
-  assert.ok(pack.every((f) => f.dead))
-  assert.ok(alive.every((f) => !f.dead))
-  assert.equal(g.crew.available(s, g.tick), false)
-  for (let i = 0; i < 4 * HZ && !g.crew.active; i++) g.step({ z: -1 })
-  assert.equal(g.crew.active, s)
+  const shot = g.crew.shot!
+  assert.equal(shot.start, g.tick)
+  assert.ok(shot.x > s.x + 3)
+  for (let i = 0; i < shotTicks; i++) g.step()
+  assert.equal(shot.stop, s.end - shot.z)
+  assert.ok(Math.abs(shot.x + shot.drift * shot.stop! - s.x) < 0.01)
+  assert.ok(g.encounters.foes.opened.has(s.wall!))
+})
+
+test('Pascal’s overhead freight line clears the intact motor hall wall', () => {
+  const g = new Game('pascal')
+  const s = g.course.syncs.find((q) => q.id === 'motorWall')!
+  const deck = g.course.terrain.find((d) => d.id === 'crownBeam')!
+  g.tick = HZ
+  g.p = { x: deck.x, y: deck.y, z: s.z - 1 }
+  g.ground = deck.id
+  for (let i = 0; i < 36; i++) g.step({ z: 1 })
+  assert.ok(g.p.z > s.z && g.ground === deck.id)
+  assert.ok(!g.encounters.foes.armed.has(s.id))
 })

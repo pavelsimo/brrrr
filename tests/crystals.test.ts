@@ -45,21 +45,6 @@ test('magnet collects early without taking the ring or changing the wake reward'
   assert.equal(g.events.filter((e) => e.type === 'credits').length, 1)
 })
 
-test('Kepler gather targets pay credits once on a successful break', () => {
-  const g = new Game('kepler')
-  g.tick = 1
-  g.p = { ...g.breakers.targets[0].base }
-  g.breakers.update(g)
-  assert.equal(g.events.length, 0)
-  g.tight = 1
-  g.breakers.update(g)
-  g.breakers.update(g)
-  assert.deepEqual(
-    g.events.filter((e) => e.type === 'credits'),
-    [{ type: 'credits', value: ringCredits }],
-  )
-})
-
 test('outfits unlock for both groups and save independently', () => {
   const wallet = new Wallet()
   assert.ok(wallet.equip('friends', 'Wings'))

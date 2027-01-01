@@ -1,3 +1,4 @@
+import type { ArenaModels } from './frostbite.ts'
 import { finishLight } from './frame.ts'
 import { arenaRadius } from './arena.ts'
 import { pipeKey } from './arena-relief.ts'
@@ -69,7 +70,7 @@ function scrim(arena: T.Group, color: number) {
 type Motor = (time: number, kick: number, power: number, boss: Boss, reduced: boolean) => void
 
 // All silhouettes sit behind the playable circle, facing inward.
-export function scenery(arena: T.Group, game: Game, relay: T.Mesh) {
+export function scenery(arena: T.Group, game: Game, models: ArenaModels) {
   const color = finishLight(game)
   const accent = accents[game.level]
   const lead = bright(color, 0.37)
@@ -212,33 +213,10 @@ export function scenery(arena: T.Group, game: Game, relay: T.Mesh) {
         break
       }
       case 'kepler': {
-        const crystal = metal(0x2d98c2, 0.24, 0.28)
-        crystal.flatShading = true
-        crystal.emissive.setHex(0x083b6a)
-        for (let j = 0; j < 7; j++) {
-          const a = j - 3
-          const y = 6.9 - 1.08 * Math.abs(a) + Math.sin(j * 2.7)
-          const shard = add(
-            motor,
-            new T.Mesh(new T.OctahedronGeometry(1), j % 3 === 1 ? steel : crystal),
-            a * 1.08,
-            -1.7,
-            -0.66 + Math.cos(j * 2.9),
-          )
-          shard.rotation.z = -a * 0.16
-          shard.scale.set(1.48, y, 1.62)
-          const glint = add(
-            motor,
-            new T.Mesh(new T.OctahedronGeometry(1), j % 2 ? lead : secondary),
-            a * 1.08,
-            -1.7,
-            -0.11 + Math.cos(j * 2.9),
-          )
-          glint.rotation.z = -a * 0.16
-          glint.scale.set(0.36, y * 0.96, 1.18)
-        }
+        const bank = add(assembly, models.frost.bank.clone(), 0, -1.7, 0.66)
+        bank.scale.x = s
         motors.push((t, k) => {
-          motor.position.y = 0.1 * Math.sin(1.2 * t) + 0.21 * k
+          bank.position.y = -1.7 + 0.1 * Math.sin(1.2 * t) + 0.21 * k
         })
         break
       }
@@ -430,14 +408,6 @@ export function scenery(arena: T.Group, game: Game, relay: T.Mesh) {
     }
     batch(base)
     batch(motor)
-    // Keep the vertex-painted insets out of the flat-colour metal batches.
-    if (game.level === 'rubin' || game.level === 'turing') {
-      const jewel = add(assembly, relay.clone(), 0, 0, game.level === 'rubin' ? 0 : 1.13)
-      jewel.scale.setScalar(game.level === 'rubin' ? 1.68 : 1.35)
-      motors.push((t) => {
-        jewel.rotation.y = s * t * 0.51
-      })
-    }
     halo(assembly, color, 12, 0.3, 0, 0, 0.68)
   }
   return (t: number, u: number, hit: number, warning: boolean, b: Boss, reduced: boolean) => {

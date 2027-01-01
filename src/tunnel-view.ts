@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { HZ } from './course.ts'
 import { target } from './boss-signals.ts'
 import { powerBadge, powerColors } from './power-badge.ts'
 import { add, batch, black, box, bright, copper, halo, hoop, steel, tau } from './geometry.ts'
@@ -546,12 +547,16 @@ export function buildTunnel(root: T.Group, tube: Tunnel, level: Game['level']) {
     panels.forEach(({ panel, animate }, i) => {
       const distance = walls[i].z - g.p.z
       const next = run?.next ?? 0
+      const impact = i === next - 1 ? run?.impact : undefined
+      const breaking = impact && g.tick - impact.tick < HZ * (t ? 0.36 : 0.12)
       const passed = !!t && !!run && i === next - 1 && distance > -4 && !walls[i].portRadius
       const ahead = forge ? 2 : spiral ? 1 : 0
       panel.visible =
-        passed || (distance > 0 && distance < (forge ? 101 : 65) && i >= next && i <= next + ahead)
+        breaking ||
+        passed ||
+        (distance > 0 && distance < (forge ? 101 : 65) && i >= next && i <= next + ahead)
       if (!panel.visible) return
-      animate?.(g.p.z, t, i === next && wall ? wall : walls[i])
+      animate?.(g.p.z, t, i === next && wall ? wall : walls[i], impact)
       if (!walls[i].portRadius)
         for (const part of panel.children)
           part.visible = !passed || (part instanceof T.Mesh && part.material === field)

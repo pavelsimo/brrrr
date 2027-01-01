@@ -75,7 +75,6 @@ function edge(g: Game, pad: boolean, jump: string, touch: boolean) {
     return [pad ? (right ? '→' : '←') : right ? 'D' : 'A', right ? 'Steer right' : 'Steer left']
   }
   if (course.pads.includes(next.id) && gap <= 1.1 && Math.abs(next.y - s.y) < 0.1)
-    // Keep an active breaker instruction (such as releasing a caught spark) visible.
     return g.breakers.hint ? undefined : [pad ? '↑' : 'W', 'Run onto the coil']
   // Shallow steps can be run straight up.
   if (gap < 0.6 && next.y - s.y < 0.3) return

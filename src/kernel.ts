@@ -1,3 +1,4 @@
+import { captainWave } from './captains.ts'
 import { patrols } from './patrols.ts'
 import { strips } from './track.ts'
 import { districts } from './districts.ts'
@@ -79,6 +80,24 @@ export function extend(level: Level, course: Course) {
       y += rise
       hub('hub' + act++)
     }
+  }
+  // Put the seal on solid ground after alternate routes merge. Keep
+  // both checkpoint centres outside the net, even on a running jump.
+  function captainCourt() {
+    if (level === 'blackwell') {
+      // The chase has its own run-up. Hand off over a short landing.
+      terrain.push(rect('captainCourt', x, z + 21.5, y, 23, 27))
+      syncs.push({ id: 'captain', captain: true, x, y, z: z + 32, depth: 24, width: 22, burst: 2 })
+      z += 35
+      terrain.push(rect('captainExit', x, z + 4, y, 16, 8))
+      checkpoints.push('captainExit')
+      rings.push({ x, z: z + 4, y: y + 1 })
+      return
+    }
+    terrain.push(rect('captainCourt', x, z + 26, y, 23, 36))
+    syncs.push({ id: 'captain', captain: true, x, y, z: z + 40, width: 22, burst: 2 })
+    z += 52
+    hub('captainExit')
   }
   function binaryStars() {
     const origin = { x, y, z }
@@ -191,6 +210,7 @@ export function extend(level: Level, course: Course) {
   for (const [i, section] of programs[level].entries()) {
     // The Overclock ramp lands on the second hub, so acts start after it.
     if (i === last) {
+      if (level === 'turing') captainCourt()
       perform(acts[level][0])
       if (['ampere', 'rubin', 'fermi', 'maxwell', 'pascal', 'ada'].includes(level)) {
         const departure = checkpoints.at(-1)!
@@ -232,7 +252,10 @@ export function extend(level: Level, course: Course) {
     z += 48
     hub('join' + id)
   }
+  if (['tesla', 'kepler', 'rubin', 'maxwell', 'blackwell'].includes(level)) captainCourt()
   perform(acts[level][1])
+  if (level === 'ada') captainCourt()
+  for (const room of syncs) if (room.captain) foes.push(...captainWave(level, room))
   const district = districts(level, layout, { x, y, z })
   z = district.z
   y = district.y

@@ -117,22 +117,32 @@ test('folding leaves remain navigable on the centre line over the entire cycle',
   }
 })
 
-test('Surge practice needs active Thread Block and an inward ram, with a second chance after a fall', () => {
+test('the forge powers a smash through a live shield, with room to bypass on the left', () => {
+  for (const aim of [-2, 2.6]) {
+    const g = atDispatch('ampere')
+    const forge = g.course.terrain.find((s) => s.id === 'forge')!
+    const guard = g.encounters.foes.list.find((f) => f.kind === 'conflict' && on(f.p, forge, 0))!
+    const end = guard.spec.z + 5
+    let warned = false
+    while (g.tick < 500 && g.p.z < end) {
+      const offset = aim - g.p.x - g.v.x * 0.08
+      g.step({ z: 1, x: Math.abs(offset) > 0.16 ? Math.sign(offset) : 0 })
+      warned ||= guard.state === 'windup'
+    }
+    assert.ok(warned && g.p.z >= end)
+    assert.equal(g.recoveries, 0)
+    assert.equal(g.lanes, 32)
+    assert.equal(g.mega, aim > 0)
+    assert.equal(guard.dead, aim > 0)
+    assert.equal(g.encounters.smashed, aim > 0 ? 1 : 0)
+  }
+})
+
+test('recovering at dispatch restores the forge for another run at the shield', () => {
   const g = atDispatch('ampere')
-  const q = g.breakers.targets[0]
-  assert.equal(g.encounters.strips.forge.kind, 'mega')
   g.encounters.used.add('forge')
   g.recover()
   assert.equal(g.encounters.used.has('forge'), false)
-  g.p = { ...q.base, z: q.base.z - 1 }
-  g.v.z = 12
-  assert.ok(!q.update(g))
-  g.encounters.activate(g, 'mega')
-  g.p.x = q.p.x
-  for (const speed of [-12, 0, 8, 12]) {
-    g.v.z = speed
-    assert.equal(q.update(g), speed > 8)
-  }
 })
 
 test('Tesla can thread both outside contacts and release on the boulevard with all 32', () => {
@@ -147,16 +157,16 @@ test('Tesla can thread both outside contacts and release on the boulevard with a
   const floors = new Set<string>()
   let hop = 0,
     popped = false
-  for (let i = 0; i < 6 * HZ && g.p.z < 406; i++) {
-    const z = g.p.z
-    const goal = z < 366 ? -6.2 : z < 377 ? -8.6 : z < 385 ? -5.7 : 2
+  for (let i = 0; i < 6 * HZ && g.p.z < s.z + 58; i++) {
+    const z = g.p.z - s.z
+    const goal = z < 18 ? -6.2 : z < 29 ? -8.6 : z < 37 ? -5.7 : 2
     const offset = goal - g.p.x - g.v.x * 0.08
-    const jump = !!(g.ground && z > [366, 377, 385][hop])
+    const jump = !!(g.ground && z > [18, 29, 37][hop])
     if (jump) hop++
     g.step({
       z: 1,
       x: Math.abs(offset) < 0.26 ? 0 : Math.sign(offset),
-      gather: z > 357 && z < 398,
+      gather: z > 9 && z < 50,
       jump,
       jumpHeld: true,
     })

@@ -56,7 +56,7 @@ export function summon(b: Boss, g: Game, kinds: FoeKind[], size?: number) {
   const next = g.encounters.foes.add(
     ...kinds.map((kind, i) => {
       // Leave both ice orbits clear. A solo turret takes the flank. In
-      // Discord's pair the charger needs that lane, clear of the Tensor Core.
+      // Discord's pair the charger needs that lane, clear of the Turbo Fan.
       const skating = b.level === 'kepler' && b.act !== 2
       const q = skating
         ? { x: away * 11, z: kind === 'interrupt' ? -5 : 1 }
@@ -72,7 +72,7 @@ export function summon(b: Boss, g: Game, kinds: FoeKind[], size?: number) {
 
 export function clearSummons(b: Boss, g: Game) {
   const foes = g.encounters.foes
-  for (const f of foes.list) if (f.spec.y >= b.center.y && !f.dead) foes.kill(g, f, false)
+  for (const f of foes.list) if (!f.dead && f.spawnedInArena(b.center)) foes.kill(g, f, false)
   foes.packets = []
 }
 
@@ -84,7 +84,7 @@ export const cores = [
 export const coreRadius = 1.5
 export const relayRadius = 2.1
 export const relayReadyTicks = 24
-// A breakpoint core unlocks its petals after a short boot.
+// A breakpoint fan turns mint after a short boot.
 export const openTicks = 115
 export class Panic {
   get style(): Style {
@@ -95,7 +95,7 @@ export class Panic {
   scored = 0
   broken = new Set<number>()
   foes: Foe[] = []
-  // Set when the next Tensor Core would light up right beside 07.
+  // Set when the next Turbo Fan would light up right beside 07.
   private mirrored = false
   // Alternate a ground-level sprint and an aerial intercept. A missed jump
   // leaves the same beacon in play, with no reset or incoming projectile.
@@ -132,10 +132,14 @@ export class Panic {
   }
   // Count split Leaks and airborne Misses as well as the original summons.
   private remaining(b: Boss, g: Game) {
-    return g.encounters.foes.list.reduce((count, f) => count + Number(!f.dead && f.spec.y >= b.center.y), 0)
+    return g.encounters.foes.list.reduce(
+      (count, f) => count + Number(!f.dead && f.spawnedInArena(b.center)),
+      0,
+    )
   }
   private score(b: Boss, g: Game, x: number, z: number) {
     const previous = this.style
+    const fanHeight = previous === 'wave' ? undefined : previous === 'relay' && this.beacon.high ? 3.2 : 1.4
     this.progress++
     this.scored = b.age
     this.mirrored = false
@@ -143,10 +147,11 @@ export class Panic {
       const { x, z } = this.beacon
       this.mirrored = Math.hypot(g.p.x - b.center.x - x, g.p.z - b.center.z - z) < 6
     }
-    b.confirm(g, x, z)
-    // Each successful counter rescues a small group from the guardian.
+    b.confirm(g, x, z, fanHeight)
+    // Preserve the four-thread regroup. Reserve one place for a returning fan pilot.
+    const regroup = previous === 'wave' ? 4 : 3
     if (g.awake > g.lanes) {
-      const rescued = g.join(Math.min(4, g.awake - g.lanes))
+      const rescued = g.join(Math.min(regroup, g.awake - g.lanes))
       if (rescued) g.emit('regroup', rescued)
     }
     if (this.done || this.style !== previous) {
@@ -302,21 +307,21 @@ export class Panic {
         )
         const aligned = this.linedUp(b) >= 0
         return [
-          'Bull vs cores · ' + Math.min(3, this.progress + 1) + ' / 3',
-          locked ? 'Sidestep now!' : aligned ? 'Gold target · Hold steady' : 'Hide behind a mint core',
+          'Bull vs fans · ' + Math.min(3, this.progress + 1) + ' / 3',
+          locked ? 'Sidestep now!' : aligned ? 'Gold target · Hold steady' : 'Hide behind a mint fan',
           locked,
         ]
       }
       case 'breakpoints':
         return [
-          'Breakpoint ' + Math.min(3, this.progress + 1) + ' / 3',
+          'Turbo Fan ' + Math.min(3, this.progress + 1) + ' / 3',
           this.open(b) ? 'Warp Pop or stomp mint' : 'Wait for mint',
           false,
         ]
       case 'relay':
         return [
           'Power relay · ' + (this.progress + 1) + ' / 3',
-          this.beacon.high ? 'Jump for the Tensor Core' : 'Run into the Tensor Core',
+          this.beacon.high ? 'Jump for the Turbo Fan' : 'Run into the Turbo Fan',
           false,
         ]
     }

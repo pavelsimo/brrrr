@@ -1,5 +1,6 @@
+import { captains, escorts, guarded, hitPause } from './captains.ts'
 import { arenaPoint } from './arena.ts'
-import { HZ, dist, on, type Point } from './course.ts'
+import { HZ, dist, on, type Point, type Surface } from './course.ts'
 import type { Bot } from './encounters.ts'
 import type { Game } from './sim.ts'
 import { section, under } from './slides.ts'
@@ -12,15 +13,24 @@ import { section, under } from './slides.ts'
 // conflict    Hides behind a riot shield. Warp Pop it, or stomp twice.
 // miss        A squadron dives in three beats. Dodge the mark or spread to sweep.
 export type FoeKind = 'interrupt' | 'scoreboard' | 'divergence' | 'leak' | 'conflict' | 'miss'
-export type FoeSpec = Point & { kind: FoeKind; sentry?: boolean; wave?: string; span?: number; size?: number }
+export type FoeSpec = Point & {
+  kind: FoeKind
+  captain?: boolean
+  escort?: boolean
+  sentry?: boolean
+  wave?: string
+  span?: number
+  size?: number
+}
 export type SyncSpec = Point & {
   id: string
   width: number
+  captain?: boolean
   duration?: number // survival time in ticks
   height?: number
   depth?: number
   burst?: number // seconds of Warp Boost after release
-  destructible?: boolean // beam shutter, also vulnerable to a close Warp Pop
+  destructible?: boolean // beam wall, also vulnerable to a close Warp Pop
 }
 export type Packet = { p: Point; v: Point; owner?: Foe; returned: boolean; born: number }
 // A frozen contact point for the renderer. The player can cover a platform
@@ -42,7 +52,8 @@ export const windup = 54
 export const reload = 168
 // A runner can cross the entire firing lane during the normal windup.
 // Roadside gunners start with a shorter fuse, then reload at arena speed.
-export const chargeTicks = (f: Foe) => (f.spec.sentry && !f.shot ? 96 : reload)
+export const chargeTicks = (f: Foe) =>
+  f.spec.sentry && !f.shot ? 96 : f.spec.captain && f.plates === 1 ? HZ : reload
 export const packetReturnSpeed = 34
 export const stunned = 120
 export const tapWindow = 24
@@ -88,6 +99,9 @@ export class Foe {
   kind: FoeKind
   p: Point
   previous: Point
+  plates = 0
+  lastPlate = -Infinity
+  followUp = false
   burstAt = -1
   crashed = false
   strike?: Strike
@@ -100,12 +114,12 @@ export class Foe {
   seen = -1
   passed = false
   flight?: Flight
-  // Keep the launch direction for recoil, even if the player immediately
-  // reflects the packet or steps inside the gun's minimum range.
+  // Keep the launch direction for recoil even after an immediate reflection.
   shot?: { tick: number; velocity: Point }
   // An interrupted charge folds up without producing a muzzle flash.
   cancelled?: { tick: number; age: number }
   constructor(spec: FoeSpec) {
+    this.plates = spec.captain ? 3 : 0
     this.spec = spec
     this.kind = spec.kind
     this.p = { x: spec.x, y: spec.y, z: spec.z }
@@ -115,11 +129,18 @@ export class Foe {
   get dead() {
     return this.burstAt >= 0
   }
+  spawnedInArena(arena: Surface) {
+    // An overpass can be higher than the dome. Check the original post, even for a moving swarm.
+    const origin = this.flight?.origin ?? this.spec
+    return origin.y >= arena.y && on(origin, arena, 0)
+  }
   get radius() {
     return body[this.kind][0] * this.size
   }
   get height() {
-    return body[this.kind][1] * this.size
+    // The top of the gold armour must remain within an ordinary jump.
+    const top = body[this.kind][1] * this.size
+    return this.spec.captain ? Math.min(2.42, top) : top
   }
   // Half the distance between a divergent pair.
   gap(tick: number) {
@@ -147,7 +168,7 @@ type Flight = {
   gate?: SyncSpec
 }
 function swarm(spec: FoeSpec): Foe[] {
-  return [0, -1, 1, -2, 2].map((slot) => {
+  return (spec.escort ? [0] : [0, -1, 1, -2, 2]).map((slot) => {
     const rank = Math.abs(slot)
     const f = new Foe({
       ...spec,
@@ -315,6 +336,7 @@ export class Foes {
       Object.assign(f.p, { x: f.spec.x, y: f.spec.y, z: f.spec.z })
       if (f.flight) f.dir = { x: 0, z: -1 }
       f.shot = f.cancelled = undefined
+      f.followUp = false
       f.seen = -1
       f.passed = false
       f.set('idle', g.tick)
@@ -326,6 +348,29 @@ export class Foes {
   }
   kill(g: Game, f: Foe, clean = true, move: Strike['move'] | undefined = clean ? 'smash' : undefined) {
     if (f.dead) return
+    if (f.spec.captain) {
+      // Only a deliberate attack inside the live room can remove a plate.
+      const id = f.spec.wave!
+      if (!clean || !this.armed.has(id) || g.tick - f.lastPlate < hitPause) return
+      if (guarded(f)) {
+        f.set('open', g.tick)
+        g.emit('bump')
+        return
+      }
+      f.lastPlate = g.tick
+      f.followUp = false
+      g.emit('captainHit', --f.plates)
+      const room = g.course.syncs.find((s) => s.id === id)!
+      if (f.kind === 'leak' || !f.plates) {
+        for (const other of this.list)
+          if (other.spec.wave === id && other !== f) this.kill(g, other, false, 'crash')
+        if (f.plates) this.add(...escorts(g.level, room))
+      }
+      if (f.plates) {
+        f.set('stun', g.tick)
+        return
+      }
+    }
     f.burstAt = g.tick
     f.crashed = !clean
     if (f.flight) f.flight.side = Math.sign(f.p.x - g.p.x) || f.flight.side
@@ -355,13 +400,19 @@ export class Foes {
     for (const f of [...this.list]) {
       // After a prolonged fight, one deliberate Warp Pop can reach a
       // straggler anywhere in this room.
-      const gate = f.spec.wave && g.course.syncs.find((s) => s.id === f.spec.wave)
-      if (gate && inRoom(gate, g.p) && g.tick - (this.armed.get(gate.id) ?? g.tick) > popOffer) {
+      const gate = f.spec.wave ? g.course.syncs.find((s) => s.id === f.spec.wave) : undefined
+      if (
+        gate &&
+        !gate.captain &&
+        inRoom(gate, g.p) &&
+        g.tick - (this.armed.get(gate.id) ?? g.tick) > popOffer
+      ) {
         this.kill(g, f)
         continue
       }
+      if (gate?.captain && !this.armed.has(gate.id)) continue
       if (!inBlast(g, f, radius)) continue
-      if (f.size > giant && f.kind === 'interrupt') f.set('stun', g.tick)
+      if (!f.spec.captain && f.size > giant && f.kind === 'interrupt') f.set('stun', g.tick)
       else this.kill(g, f)
     }
   }
@@ -369,9 +420,7 @@ export class Foes {
     const arena = g.boss.active
     for (const f of [...this.list]) {
       if (f.dead) continue
-      // Only summons belong on the upper deck. Applying arena movement
-      // to patrols below the lift pulls them under the player.
-      if (arena && f.spec.y < g.boss.center.y) continue
+      if (arena && !f.spawnedInArena(g.boss.center)) continue
       const ahead = f.p.z - g.p.z
       if (!arena && (ahead > 40 || ahead < -30 || g.tick < this.quiet)) continue
       // An ambush holds its fire until the barrier is up.
@@ -381,7 +430,8 @@ export class Foes {
         f.seen = g.tick
         f.since = g.tick
       }
-      this.think(g, f, arena)
+      if (f.spec.captain) this.captain(g, f)
+      else this.think(g, f, arena)
       if (!f.dead) this.touch(g, f, from)
     }
     this.fly(g)
@@ -418,6 +468,72 @@ export class Foes {
       Object.assign(f.p, next)
       this.contain(g, f)
     } else if (this.supported(g, next)) Object.assign(f.p, next)
+  }
+  private captain(g: Game, f: Foe) {
+    const room = g.course.syncs.find((s) => s.id === f.spec.wave)!
+    const age = g.tick - f.since
+    const { speed } = captains[g.level]
+    const last = f.plates === 1
+    const p = f.p
+    const d = Math.max(0.01, dist(p, g.p))
+    if (f.state === 'stun' || f.state === 'open') {
+      if (age >= (f.state === 'open' || f.since !== f.lastPlate ? stunned : hitPause)) f.set('idle', g.tick)
+      return
+    }
+    // Keep charges on the combat floor. Ampere's side dies move
+    // independently, so the crab stays on the central casting bed.
+    const span = Math.min(room.width / 2 - f.radius, g.level === 'ampere' ? 5 : 8)
+    const contain = () => {
+      const x = clamp(p.x, room.x - span, room.x + span)
+      const z = clamp(p.z, room.z - (room.depth ?? cageDepth) + 3, room.z - 3)
+      const hit = p.x !== x || p.z !== z
+      p.x = x
+      p.z = z
+      return hit
+    }
+    if (f.kind === 'scoreboard') {
+      if (d > 11 || g.p.z > p.z + 1) this.walk(g, f, speed, false)
+      this.think(g, f, false)
+      contain()
+      return
+    }
+    const shield = f.kind === 'conflict'
+    if (f.kind === 'leak') {
+      f.size = Math.min(2.15, 1.65 + age / (4 * HZ))
+      if (!last) {
+        this.walk(g, f, speed, false)
+        contain()
+        return
+      }
+    }
+    if (f.state === 'charge') {
+      const rush = shield ? (last ? 21 : 15) : f.kind === 'leak' ? 18 : speed
+      p.x += f.dir.x * rush * dt
+      p.z += f.dir.z * rush * dt
+      if (contain() || age >= (shield ? 32 : HZ)) {
+        if (last && f.kind === 'interrupt' && !f.followUp) {
+          f.followUp = true
+          f.set('windup', g.tick)
+          sound(g, 'warning', p)
+        } else {
+          f.followUp = false
+          f.set(shield ? 'open' : 'stun', g.tick)
+        }
+      }
+      return
+    }
+    if (f.state === 'idle') {
+      this.walk(g, f, shield ? speed : 2, false)
+      contain()
+      if (age >= 48 && (!shield || d < 7)) {
+        f.set('windup', g.tick)
+        sound(g, 'warning', p)
+      }
+      return
+    }
+    const delay = shield ? 78 : windup
+    if (age < delay - 28 && d > 0.1) f.dir = { x: (g.p.x - p.x) / d, z: (g.p.z - p.z) / d }
+    if (age >= delay) f.set('charge', g.tick)
   }
   private think(g: Game, f: Foe, arena: boolean) {
     const { p } = f
@@ -464,15 +580,13 @@ export class Foes {
       case 'scoreboard': {
         f.dir = { x: dx / d, z: dz / d }
         const outOfRange = f.spec.sentry
-          ? Math.abs(g.p.y - p.y) >= 5.5 ||
-            g.tunnel ||
-            g.glide ||
-            g.overclock ||
-            g.ride ||
-            g.rail >= 0 ||
-            dz > -7
+          ? Math.abs(g.p.y - p.y) >= 5.5 || g.tunnel || g.glide || g.overclock || g.ride || g.rail >= 0
           : !level
-        if (outOfRange || d < 3.5 || d > 34 || (!arena && dz > 0 && !f.spec.wave)) {
+        // Sprinting past can interrupt a charge. Stopping beside the gun
+        // leaves it free to reload and fire, even just beyond the post.
+        const rushing = (d < 3.5 || (f.spec.sentry && dz > -7)) && g.currentSpeed > 8
+        const passed = !arena && !f.spec.wave && dz > 0 && d > 7
+        if (outOfRange || d > 34 || rushing || passed) {
           if (age > 1) f.cancelled = { tick: g.tick, age }
           f.since = g.tick
           break
@@ -638,6 +752,19 @@ export class Foes {
     }
     if (d >= reach || p.y > top + 0.1 || p.y < f.p.y - 1.6) return
     const stomp = g.v.y < 0 && from.y >= top - 0.35
+    if (f.spec.captain) {
+      if (stomp) {
+        p.y = top + 0.12
+        g.launch(11)
+        this.kill(g, f, true, 'stomp')
+      } else if (f.state === 'charge' || (f.state === 'idle' && f.kind === 'leak')) {
+        if (this.hurt(g, 3) && g.ground) {
+          g.v.x = (9 * dx) / Math.max(d, 0.1)
+          g.v.z = (9 * dz) / Math.max(d, 0.1)
+        }
+      }
+      return
+    }
     // Only the giant bull is too big to smash. A grown Leak still pops.
     if (g.armored && (f.kind !== 'interrupt' || f.size <= giant)) this.kill(g, f)
     else if (stomp) {
@@ -767,41 +894,43 @@ export class Foes {
       g.encounters.activate(g, 'cache')
       g.encounters.until = g.tick + Math.round(HZ * s.burst)
     }
-    g.emit('sync')
+    g.emit('sync', s.destructible ? 1 : 0)
   }
-  // An aimed beam can break a seal from the approach. Only the marked
-  // shutters accept this, ordinary Sync encounters still require a clear.
+  // A wall awards momentum once, even if a Pop and the beam land together.
   breakSeal(g: Game, s: SyncSpec) {
     if (!s.destructible || this.opened.has(s.id)) return
     if (!this.armed.has(s.id)) this.armed.set(s.id, g.tick)
-    for (const f of this.list) if (f.spec.wave === s.id) this.kill(g, f, false)
+    g.flow = Math.min(1, g.flow + 0.16)
     this.release(g, s)
   }
   // A synchronization barrier. Nobody moves on until the wave has arrived.
   private barriers(g: Game, from: Point) {
     for (const s of g.course.syncs) {
       if (this.opened.has(s.id)) continue
+      // A runner on the overhead freight line can pass above a solid wall.
+      if (s.destructible && g.p.y > s.y + (s.height ?? 6)) continue
       const to = s.z - g.p.z
       const depth = s.depth ?? cageDepth
       const plane = s.z - 0.7
       const crossing = from.z <= plane && g.p.z > plane
-      // Test a timed cage's rear wall before culling the room. A runner
+      // Test the rear wall before culling the room. A runner
       // stepping back over the line is already outside at the new position.
-      if (s.duration && this.armed.has(s.id)) {
+      const enclosed = s.captain || s.duration
+      if (enclosed && this.armed.has(s.id)) {
         if (from.z >= s.z - depth && g.p.z < s.z - depth) {
           g.p.z = s.z - depth
           g.v.z = Math.max(0, g.v.z)
         }
       }
       if (!crossing && (to > depth + 1 || to < 0)) continue
-      if ((crossing || to <= depth - (s.duration ? 3 : 0)) && !this.armed.has(s.id)) {
+      if ((crossing || to <= depth - (enclosed ? 3 : 0)) && !this.armed.has(s.id)) {
         this.armed.set(s.id, g.tick)
-        g.emit('ambush')
+        if (!s.destructible) g.emit('ambush', s.captain ? 1 : 0)
       }
       const armed = this.armed.get(s.id)
       if (armed === undefined) continue
       const wave = this.list.filter((f) => f.spec.wave === s.id)
-      if (s.duration && g.p.z >= s.z - depth) {
+      if (enclosed && g.p.z >= s.z - depth) {
         const side = Math.sign(g.p.x - s.x)
         const limit = s.width / 2 - 0.7
         if (Math.abs(g.p.x - s.x) > limit) {
@@ -812,10 +941,12 @@ export class Foes {
       if (s.duration && g.tick - armed >= s.duration) {
         for (const f of wave) this.kill(g, f, false)
       }
-      let left = s.destructible || wave.some((f) => !f.dead)
+      let left = s.captain
+        ? !wave.some((f) => f.spec.captain && f.dead && !f.plates)
+        : s.destructible || wave.some((f) => !f.dead)
       // A room cannot be won by letting every attacker crash. Keep one
       // opponent in reach, even if the whole first wave went over the edge.
-      if (!s.duration && !left && wave.length && wave.every((f) => f.crashed)) {
+      if (!enclosed && !left && wave.length && wave.every((f) => f.crashed)) {
         const since = this.emptied.get(s.id)
         // The offered Warp Pop counts even between two arrivals.
         const popped = g.tick - armed > popOffer && g.tick - g.warpPopTick <= 1

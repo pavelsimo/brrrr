@@ -24,6 +24,7 @@ import { restTicks } from '../src/boss.ts'
 const context = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
 Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => context }) } })
 const { guardian } = await import('../src/guardian-kit.ts')
+const { frostbiteModels } = await import('../src/frostbite.ts')
 const { encounterArt } = await import('../src/boss-view.ts')
 Reflect.deleteProperty(globalThis, 'document')
 
@@ -33,13 +34,19 @@ const { scene: warden } = await loader.parseAsync(
   '',
 )
 
+const { scene: ice } = await loader.parseAsync(
+  new Uint8Array(readFileSync(new URL('../public/frostbite.glb', import.meta.url))).buffer,
+  '',
+)
+const frost = frostbiteModels(ice)
+
 function rig(g: Game) {
   const arena = new Group()
   const core = guardian(g.level, warden)
   arena.add(core)
   arena.position.set(g.boss.center.x, g.boss.center.y, -g.boss.center.z)
   const wings = ['Left', 'Right'].map((side) => core.getObjectByName(g.level + side)!)
-  const draw = encounterArt(arena, g, core, wings, new Mesh(undefined, new MeshStandardMaterial()))
+  const draw = encounterArt(arena, g, core, wings)
   return {
     arena,
     core,
@@ -49,6 +56,39 @@ function rig(g: Game) {
     },
   }
 }
+
+test('Frostbite’s fans and vents fit their orbit and disappear on contact in both motion modes', () => {
+  for (const mesh of Object.values(frost)) {
+    assert.ok(mesh.geometry.hasAttribute('color'), mesh.name)
+    assert.ok(mesh.geometry.hasAttribute('normal'), mesh.name)
+  }
+  const g = new Game('kepler')
+  const { arena, pose } = rig(g)
+  const b = g.boss
+  b.age = b.phase = 120
+  const p = new Vector3()
+  for (const still of [false, true]) {
+    b.broken.clear()
+    pose(still)
+    for (const [i, name] of ['Turbo Fan', 'Hot Vent'].entries()) {
+      const q = b.crystal(i)
+      const group = arena.getObjectsByProperty('name', name)
+      assert.equal(group.length, 3)
+      const target = group[0]
+      arena.worldToLocal(target.getWorldPosition(p))
+      assert.ok(Math.hypot(p.x - q.x, p.z + q.z) < 0.001)
+      const size = new Box3().setFromObject(target, true).getSize(p)
+      assert.ok(size.x < 3.1 && size.z < 3.1 && size.y > 1.1)
+      b.broken.add(i)
+      pose(still)
+      const visible: Object3D[] = []
+      arena.traverseVisible((obj) => {
+        if (obj.name === name) visible.push(obj)
+      })
+      assert.deepEqual(visible, group.slice(1))
+    }
+  }
+})
 
 test('Mirage retains all 96 trailer parts at their original mounts and the red prism gaze', async () => {
   const { scene } = await loader.parseAsync(

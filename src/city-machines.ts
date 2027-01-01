@@ -184,13 +184,9 @@ export function stageCity(kind: CityAct, c: Layout, o: Point, tag: string) {
         y: o.y - 5,
         z: o.z + 206,
         width: 21,
-        duration: 5 * HZ,
+        captain: true,
         burst: 3.5,
       })
-      c.foes.push(
-        { kind: 'scoreboard', x: o.x + 3, z: o.z + 198, y: o.y - 5, wave },
-        { kind: 'leak', x: o.x - 4, z: o.z + 194, y: o.y - 5, wave, span: 5 },
-      )
       c.enemies.push({ kind: 'collector', x: o.x - 3, z: o.z + 128, y: o.y - 5, range: 1.2 })
       return { length: 218, rise: -5 }
     }
@@ -227,6 +223,10 @@ export function stageCity(kind: CityAct, c: Layout, o: Point, tag: string) {
         const rise = 0.23 * (i + 1)
         road('cadence' + i, x, z, z + 7.5, 12, rise)
         ring(x, z + 3.75, rise)
+        // The two accents alternate. Run through green to play the note
+        // or skip over a red one without breaking stride.
+        if (i === 3 || i === 6)
+          c.beams.push({ x: o.x + x, y: o.y + rise, z: o.z + z + 3.75, width: 9, phase: i === 3 ? 0 : 150 })
       }
       return { length: 76, rise: 1.84 }
     }

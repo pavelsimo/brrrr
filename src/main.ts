@@ -1,3 +1,4 @@
+import { captains, captainHint, hitPause } from './captains.ts'
 import { forms } from './mirage.ts'
 import { drives } from './track.ts'
 import { inRoom } from './foes.ts'
@@ -462,6 +463,8 @@ function restart(course?: Level, target: Mode | 'tutorial' = !course && tutorial
   gatherOn = false
   recenter()
   criticalUntil = hitstop = 0
+  if (view.plunge) view.plunge.active = false
+  canvas.style.opacity = ''
   resumeStick = undefined
   lastSmash = -Infinity
   forwardHeld = false
@@ -1198,8 +1201,8 @@ function updatePowerTimer() {
         ? 'Threads fetch nearby rings'
         : kind === 'beam'
           ? pending
-            ? 'Gather to fire'
-            : 'Aim down the track'
+            ? 'Gather to break the wall'
+            : 'Firing at the wall'
           : pending
             ? 'Gather to build'
             : 'Cross the cyan tiles',
@@ -1425,6 +1428,10 @@ function hud() {
       // Hopping straight ahead is no help if the next tile is off to one side.
       if (tip?.[0] === 'Cache lines' && lineUp) tip = undefined
       caption = !!tip && tip[0] !== gatherKey && tip[0] !== 'Spread'
+      if (!tip && !move && game.locks.hint) {
+        tip = game.locks.hint
+        caption = true
+      }
       if (!tip && move) tip = move
       if (!tip && !game.ride && !game.glide && game.breakers.hint) {
         tip = ['Breaker', game.breakers.hint]
@@ -1434,23 +1441,33 @@ function hud() {
   }
   const guards = game.encounters.foes
   const room = game.course.syncs.find(
-    (s) => guards.armed.has(s.id) && !guards.opened.has(s.id) && inRoom(s, game.p),
+    (s) => !s.destructible && guards.armed.has(s.id) && !guards.opened.has(s.id) && inRoom(s, game.p),
   )
   const barrier = el('syncStatus')
   hudVisible(barrier, !!room && !intro)
   if (room) {
-    const age = game.tick - guards.armed.get(room.id)!
-    const count = guards.list.filter((f) => !f.dead && f.spec.wave === room.id).length
-    hudText(
-      'syncCount',
-      room.destructible
-        ? 'Beam or Warp Pop'
-        : room.duration
+    const captain = room.captain && guards.list.find((f) => f.spec.captain && !f.dead)
+    if (captain) {
+      tip = undefined
+      const plates = '◆'.repeat(captain.plates) + '◇'.repeat(3 - captain.plates)
+      hudText('syncTitle', captains[game.level].name + '   ' + plates)
+      hudText(
+        'syncCount',
+        game.tick - captain.lastPlate < hitPause ? 'Plate broken!' : captainHint(captain, gatherKey),
+      )
+    } else {
+      const age = game.tick - guards.armed.get(room.id)!
+      const count = guards.list.filter((f) => !f.dead && f.spec.wave === room.id).length
+      hudText('syncTitle', 'Synchronized barrier')
+      hudText(
+        'syncCount',
+        room.duration
           ? 'Clear or survive ' + Math.max(0, (room.duration - age) / HZ).toFixed(1) + 's'
           : count
             ? 'Defeat ' + count + (count === 1 ? ' enemy' : ' enemies')
             : 'One more incoming',
-    )
+      )
+    }
   }
   const chased = !!game.chase.active
   const alarm = el('wall')
@@ -1649,9 +1666,9 @@ function message(type: string, value: number) {
       return (name === 'Memory Wall' ? 'Outran the Memory Wall' : 'Escaped ' + name) + '! · Shared Memory ×4'
     }
     case 'ambush':
-      return 'Sync barrier · Fight to open'
+      return value ? 'Sync Captain · Break three plates' : 'Sync barrier · Fight to open'
     case 'sync':
-      return 'Synchronized! · Barrier open'
+      return value ? 'Wall shattered!' : 'Synchronized! · Barrier open'
     case 'panic':
       return game.boss.crewShield ? 'Kernel Panic · Thread shield ready' : 'KERNEL PANIC!'
     case 'overdrive':
@@ -1660,6 +1677,8 @@ function message(type: string, value: number) {
       return 'Dodged! · Flow up'
     case 'bonus':
       return 'Amber lane! · 4 thread saves'
+    case 'threadLock':
+      return !value ? 'Thread freed!' : value === 1 ? 'Snap Socket · Beam fired!' : 'Memory Slot · Triple shot!'
     case 'breaker':
       return 'Breaker ×' + value + ' · Shared Memory ×4'
     case 'decoy':
@@ -1673,8 +1692,6 @@ function message(type: string, value: number) {
     case 'charged':
       return 'Perfect! · Shared Memory full'
     case 'coalesce':
-      if (game.breakers.targets.some((q) => q.kind === 'eye' && q.hit >= 0 && game.tick - q.hit < 36))
-        return 'Stomp! + Perfect Gather'
       return 'Perfect Gather!'
     case 'splitMiss':
       return 'Missed pair'
@@ -1696,6 +1713,7 @@ function message(type: string, value: number) {
     case 'shield':
       return 'Impact blocked'
     case 'crash':
+      if (game.tunnel?.impact) return value ? 'Impact! −' + threads(value) : 'Impact! Last thread'
       return dropped ? 'Impact! · Grab loose threads' : 'Impact!'
     case 'exit':
       return 'Transfer complete · ' + value + ' / ' + game.course.tunnel!.walls.length
@@ -1775,7 +1793,7 @@ function showThreadChange(delta: number) {
 }
 function step(input: Input) {
   // The lift can dock on the first of several physics ticks in one frame.
-  if (game.finished || film.open) return
+  if (game.finished || film.open || view.plunge?.active) return
   view.last.set(game.p.x, game.p.y, -game.p.z)
   const raw = { ...input, ...pending }
   pending = {}
@@ -1839,6 +1857,10 @@ function step(input: Input) {
       })
     audio.play({ type: 'chain', value: n })
   }
+  // The iris also breaks under armor. Keep the shield confirmation and
+  // replace only the generic crash on the exact frame the panel fractures.
+  const shatter = game.tunnel?.impact?.tick === game.tick
+  if (shatter) audio.play({ type: 'shatter', value: 0 })
   for (const { type, value, source } of game.events) {
     if (
       device === 'gamepad' &&
@@ -1855,7 +1877,18 @@ function step(input: Input) {
         })
         .catch(() => {})
     }
-    if (type === 'recover' && !settings.reduced) {
+    if (type === 'plunge' && source && view.plunge) {
+      hitstop = 0
+      view.plunge.start(
+        source,
+        value,
+        game.level === 'ampere',
+        view.power.uniforms.flow.value,
+        settings.reduced,
+      )
+      continue
+    }
+    if (type === 'recover' && !settings.reduced && !view.plunge?.active) {
       canvas.animate([{ opacity: 0.18 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })
     }
     if (type === 'credits' && !tutorial) {
@@ -1907,7 +1940,7 @@ function step(input: Input) {
     const covered =
       (crew || type === 'ring') &&
       game.events.some((e) => e.type === 'fullWarp' || (type === 'ring' && e.type === 'wake'))
-    if (!covered)
+    if (!covered && !(shatter && type === 'crash'))
       audio.play(
         { type, value: crew ? game.lanes : value, source },
         game.p,
@@ -1955,10 +1988,10 @@ function step(input: Input) {
           'splitMiss',
         ].includes(type),
       )
-      // Make room for 08's explanation of the new attack.
+      // Clear the impact before the next iris, and make room for 08's attack cues.
       const changingAct = type === 'panic' || type === 'overdrive'
       const duration =
-        game.glide || type === 'splitMiss' ? 0.4 : changingAct && settings.dialogue ? 0.75 : 1.65
+        game.glide || type === 'splitMiss' ? 0.4 : shatter || (changingAct && settings.dialogue) ? 0.75 : 1.65
       toastUntil = game.tick + Math.round(HZ * duration)
       if (notice.classList.contains('loss') || type === 'shared' || type === 'glideMiss')
         criticalUntil = Math.min(toastUntil, game.tick + Math.round(0.8 * HZ))
@@ -2074,19 +2107,42 @@ function animate(now: number) {
       audio.launchAt(intro.progress * intro.seconds)
       if (intro.progress >= 1) showIntro(false)
     }
-    if (hitstop > 0) {
+    if (hitstop > 0 && !view.plunge?.active) {
       hitstop = Math.max(0, hitstop - dt)
       view.render(game, settings, 0, 1, tutorial ? undefined : storage.ghost, student, grid.reserve, intro)
       requestAnimationFrame(frame)
       return
     }
-    const alpha = intro
+    // Finish the shot on a stationary checkpoint frame before sampling
+    // fresh input. Neither the race nor its recording consumes these frames.
+    const plunge = view.plunge
+    const hold = intro || plunge?.active
+    if (plunge?.active) {
+      if (plunge.advance(dt)) audio.play({ type: game.level === 'ampere' ? 'sizzle' : 'splash', value: 0 })
+      if (!plunge.active) {
+        canvas.style.opacity = ''
+        audio.play({ type: 'respawn', value: 0 })
+        if (!settings.reduced) {
+          canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 225, easing: 'ease-out' })
+          view.respawn(game)
+        }
+        pending = {}
+      }
+    }
+    const alpha = hold
       ? 1
       : clock.advance(
           dt,
           () => step(input),
           () => wallTickLength(game, settings.reduced),
         )
+    if (plunge?.active) {
+      radio.hidden = true
+      view.draw()
+      audio.drive(game, settings.reduced)
+      requestAnimationFrame(frame)
+      return
+    }
     hud()
     // Resizing clears the WebGL buffer. Paint the new size in this frame.
     if (!intro && game.tick > HZ) view.adapt(dt)

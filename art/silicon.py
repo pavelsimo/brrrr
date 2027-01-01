@@ -222,53 +222,122 @@ def induction():
     return store("Inductor")
 
 
+# The blue channel marks ice for the Kepler shader. Red adds frost to the
+# hanging tips and faceted shelf, leaving the pour itself deep blue.
+ice, rime, shelf = "409fff", "d3f4ff", "86d1ff"
+
+
+def frozen_pour(x, lip, i):
+    # Sweep from inside the nozzle, turning the top of the stream outwards
+    # as it falls. Each section gives forward reach, height, pitch, and radii.
+    reach = 6.85 + 0.18 * i
+    sections = [(3.94, lip - 0.45, 0, 1.12, 0.64)]
+    for j in range(9):
+        a = j * pi / 16
+        sections.append(
+            (
+                4.3 + (reach - 4.3) * sin(a),
+                lip - 0.45 - 3.2 * (1 - cos(a)),
+                a,
+                1.17 + 0.46 * sin(a),
+                0.71 + 0.24 * sin(a),
+            )
+        )
+    for j in range(1, 7):
+        t = j / 6
+        sections.append(
+            (
+                reach + 0.34 * sin(pi * t),
+                (lip - 3.65) * (1 - t) - 0.7 * t,
+                pi / 2,
+                1.63 - 0.33 * sin(pi * t),
+                0.95 - 0.12 * sin(pi * t),
+            )
+        )
+    sections.extend(
+        [
+            (reach + 0.07, -1.68, pi / 2, 1.53, 1.11),
+            (reach + 0.08, -2.32, pi / 2, 1.87, 1.56),
+            (reach + 0.11, -2.89, pi / 2, 2.26, 2.11),
+        ]
+    )
+    rows = []
+    for j, (d, h, pitch, w, depth) in enumerate(sections):
+        row = []
+        flow = min(1, j / 7)
+        for k in range(28):
+            a = tau * k / 28
+            # Offset the flutes down the face, flattening the waterline in the pipe.
+            phase = 7 * a + 1.8 * i + 0.31 * j
+            flute = flow * (0.105 * sin(phase) + 0.088 * cos(4 * a - 0.4 * j))
+            u = w * cos(a) * (1 + flute) + 0.16 * flow * sin(0.52 * j + i)
+            v = depth * (sin(a) * (1 + flute) - (1 - flow) * 0.42 * max(0, sin(a)) ** 2)
+            row.append((x + u, -d - v * sin(pitch), h + v * cos(pitch)))
+        rows.append(row)
+    loft(rows, ice, True)
+
+    # Grow the icicles from the sides of the overhang, away from the curtain.
+    for side in (-1, 1):
+        for j in range(5):
+            u, v, h = rows[2 + j][0 if side > 0 else 14]
+            length = 0.86 + 2.61 * sin(4 * j + i + side) ** 4
+            loft(
+                [
+                    [
+                        (u + side * offset + r * cos(k * tau / 6), v + r * sin(k * tau / 6), h + dz)
+                        for k in range(6)
+                    ]
+                    for offset, r, dz in [
+                        (0.38, 0.014, -length),
+                        (0.24, 0.17, -0.5),
+                        (-0.04, 0.34, 0),
+                    ]
+                ],
+                rime,
+            )
+
+    # A broken, snow-covered foot spreads out over the collector.
+    rows = []
+    for h, radius in [(-4.05, 2.81), (-2.8, 2.43), (-2.58, 2.15), (-2.02, 1.24)]:
+        row = []
+        for j in range(18):
+            a = tau * j / 18
+            r = radius * (1 + 0.085 * sin(5 * a + i) + 0.06 * cos(8 * a))
+            row.append(
+                (x + r * cos(a), -reach + r * sin(a), h + 0.22 * sin(3 * a + i) + 0.11 * cos(7 * a))
+            )
+        rows.append(row)
+    loft(rows, shelf)
+
+
 def cryogen():
     bed(15, 9)
+    slab(0, -5.84, -5.68, 15, 7.64, 3.91, pcb, 0.89, 0.15)
+    slab(0, -5.84, -3.74, 14.76, 7.49, 0.32, shelf, 0.87, 0.11)
     for i in range(3):
         x = (i - 1) * 4.4
         z = 7.6 + 3 * i
         post(x, 1, -7.7, z - 2.1, 1.87, pcb)
         for j in range(13):
             collar(x, 1, z - 3.3 - j * 0.61, 2.13, 0.26, steel if j % 4 else edge, 12)
-        # Nickel elbow turning over the edge of the cold plate.
-        for r, p in [(1.74, edge), (1.22, ink)]:
-            pipe(
-                [(x, 1, -6), (x, 1, z - 2.3)]
-                + [
-                    (x, -1.6 + 2.6 * cos(a * pi / 12), z - 2.3 + 2.6 * sin(a * pi / 12))
-                    for a in range(1, 7)
-                ]
-                + [(x, -4.21, z + 0.3)],
-                r,
-                p,
-                16,
-            )
+        # Recess the dark bore behind the lip. The two pipe caps used to coincide.
+        pipe(
+            [(x, 1, -6), (x, 1, z - 2.3)]
+            + [
+                (x, -1.6 + 2.6 * cos(a * pi / 12), z - 2.3 + 2.6 * sin(a * pi / 12))
+                for a in range(1, 7)
+            ]
+            + [(x, -3.94, z + 0.3)],
+            1.74,
+            edge,
+            16,
+        )
+        pipe([(x, -3.9, z + 0.3), (x, -4.08, z + 0.3)], 1.51, ink, 24)
         for y in [-1.6, -2.33, -3.92]:
             wheel(x, y, z + 0.3, 1.8, 0.51, 0.49, pcb, 24)
             wheel(x, y - 0.19, z + 0.3, 2.02, 0.13, 0.14, signal, 24)
-        wheel(x, -4.23, z + 0.3, 1.36, 0.41, 0.13, edge, 24)
-        for j in range(5):
-            a = pi * (1.09 + j * 0.2)
-            u = x + 1.53 * cos(a)
-            h = z + 0.3 + 1.53 * sin(a)
-            lathe(u, -4.27, [(h - 1.4 - 0.7 * cos(j * 4), 0.02), (h, 0.23)], glass, 5)
-    for i in range(12):
-        x = 6.9 * sin(i * 7)
-        h = 6 + 4 * cos(i * 7)
-        loft(
-            [
-                [
-                    (x + dx + r * cos(a * tau / 5), -2 + r * sin(a * tau / 5), z)
-                    for a in range(5)
-                ]
-                for dx, r, z in [
-                    (0, 1.51, -7.3),
-                    (x * 0.12, 1, -6 + h),
-                    (x * 0.17, 0.08, -3 + h),
-                ]
-            ],
-            glass,
-        )
+        wheel(x, -4.18, z + 0.3, 1.43, 0.42, 0.21, edge, 24)
+        frozen_pour(x, z + 0.3, i)
     return store("Cryostat")
 
 

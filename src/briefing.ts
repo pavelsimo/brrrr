@@ -129,11 +129,12 @@ export function briefing(
         ahead < -11 ||
         Math.abs(p.y - pad.y) > 5 ||
         Math.abs(p.x - pad.x) > 9 ||
-        !g.crew.available(pad, g.tick)
+        !g.crew.available(pad, g)
       )
         continue
       const title = crewNames[pad.kind]
       if (ahead >= 0) {
+        if (pad.kind === 'beam') return [title, 'Tap ' + gather + ' on gold to break the wall']
         if (liftingBridge(pad)) return [title, 'Tap ' + gather + ' on cyan · Ride the steps up']
         if (pad.kind === 'runners') return [title, 'Hit the pad to send out threads']
         return [title, 'Step on the pad and tap ' + gather]
@@ -142,14 +143,29 @@ export function briefing(
         return [title, 'Back to the cyan pad, then tap ' + gather]
     }
   }
+  const { foes } = g.encounters
+  const gate = g.course.syncs.find((s) => foes.armed.has(s.id) && !foes.opened.has(s.id) && inRoom(s, p))
+  if (gate?.captain) return
+  if (gate?.destructible) {
+    if (g.crew.active?.kind === 'beam' || g.crew.shot) return
+    if (g.coherence.popReady && gate.z - p.z <= g.blastRadius)
+      return ['Warp Pop', gather === 'Gather' ? 'Tap Blast to break the wall' : 'Spread to break the wall']
+    return ['Break the wall', 'Charge a Warp Pop up close']
+  }
   if (g.level === 'hopper' && g.ground === 'hub0')
-    return ['Ticket hall', 'Clear the guards to power up the climb']
+    return ['Ticket hall', 'Dodge the train and stomp its roof']
   if (g.level === 'kepler' && g.ground === 'neve')
     return ['Cornice', 'Vault left or steer into the ice chute']
   if (g.level === 'turing' && g.ground === 'hub0')
     return ['Iris bridge', 'Left for folding wings · Right for tiles']
   if (g.level === 'blackwell' && g.ground === 'hub0')
     return ['Gravity well', 'Left coil to orbit · Dive straight ahead']
+  if (
+    (g.level === 'ampere' && g.ground === 'sector0Gallery' && foes.opened.has('castingWall')) ||
+    (g.level === 'blackwell' && g.ground === 'sector1Gallery' && foes.opened.has('gravitySeal')) ||
+    (g.ground === 'sector1Shutter' && g.encounters.foes.opened.has('gravitySeal'))
+  )
+    return ['Split track', 'Jump at the gold arrows or take either side']
   if (g.level === 'ada' && g.ground === 'sector0')
     return ['Prism lock', 'Leap left for the roof · Cut right below']
   if (g.level === 'hopper') {
@@ -167,7 +183,6 @@ export function briefing(
   if (g.level === 'tesla') {
     if (g.ground === 'bus' && g.drainingCoherence && g.coherence.popReady && p.z < 67)
       return ['Warp Pop', gather === 'Gather' ? 'Tap Blast for speed' : 'Spread for speed']
-    if (g.ground === 'k2x0' && g.breakers.hint) return ['Mint socket', g.breakers.hint]
     const patrol = g.encounters.bots[0]
     if ((g.ground === 'byte' || g.ground === 'runout') && patrol && !patrol.dead && p.z < patrol.p.z)
       return g.gathering
@@ -263,10 +278,7 @@ export function briefing(
     }
     if (front < -2) return
   }
-  const { foes } = g.encounters
-  const gate = g.course.syncs.find((s) => foes.armed.has(s.id) && !foes.opened.has(s.id) && inRoom(s, p))
   if (gate) {
-    if (gate.destructible) return ['Beam shutter', 'Fire the beam or Warp Pop up close']
     const rest = foes.list.filter((f) => !f.dead && f.spec.wave === gate.id)
     if (g.tick - foes.armed.get(gate.id)! > popOffer) return ['Sync barrier', 'Warp Pop to clear the room']
     if (!rest.length) return ['Sync barrier', 'One more incoming']

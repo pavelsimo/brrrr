@@ -1,7 +1,7 @@
 import type { Layout } from './acts.ts'
 import { architecture } from './architecture.ts'
 import { shape } from './contours.ts'
-import { HZ, rect, upperDeck, type Point } from './course.ts'
+import { rect, upperDeck, type Point } from './course.ts'
 import { pressStroke } from './city-machines.ts'
 
 export function copperLoop(c: Layout, o: Point) {
@@ -28,7 +28,8 @@ export function copperLoop(c: Layout, o: Point) {
     [1, 9],
     [-2, 8],
   ])
-  const second = floor('anode', 0, 150, 170, 10, upperDeck - 0.4)
+  const anodeHeight = upperDeck - 0.4
+  const second = floor('anode', 0, 150, 170, 10, anodeHeight)
   second.overpass = true
   for (const [x, z] of [
     [5, 118],
@@ -51,28 +52,28 @@ export function copperLoop(c: Layout, o: Point) {
   ])
     ring(x, z)
   guard('interrupt', -2, 134)
-  guard('miss', 1, 177)
+  // Meet the jump head-on. A swarm below the drop wakes up behind the runner.
+  guard('miss', 0, 166, anodeHeight)
   return { length: 198, rise: 0 }
 }
 
 export function foundry(c: Layout, o: Point) {
-  const { floor, at, ring, guard } = architecture(c, o)
+  const { floor, at, ring } = architecture(c, o)
   // Charge down the feed belt, or ride either side die to flank the gun.
   // Never move the floor directly underneath a waiting pilot.
   const belt = floor('feedBelt', 0, 8, 38, 16)
   belt.mech = { kind: 'belt', x: 0, z: 3.2 }
+  c.blockers.push({ ...at(0, 13), range: 0 })
   floor('dieBed', 0, 38, 66, 14)
   // A missed flank jump should meet the catch lip, even while the gate is closed.
   for (const side of [-1, 1]) floor('dieExit' + side, side * 10, 60, 66, 6)
   const wave = 'dieCast'
-  c.syncs.push({ ...at(0, 64), id: wave, width: 26, depth: 30, duration: 6 * HZ, burst: 2 })
+  c.syncs.push({ ...at(0, 64), id: wave, width: 26, depth: 30, captain: true, burst: 2 })
   for (const side of [-1, 1]) {
     const ram = rect('flankDie' + side, o.x + 10 * side, o.z + 49, o.y, 6, 22)
     c.moving.push((t) => ({ ...ram, y: o.y + 2.2 * pressStroke(t, side === 1 ? 0 : 3) }))
     ring(10 * side, 49, 2.2)
   }
-  guard('conflict', -2, 46, 0, { wave, span: 1 })
-  guard('scoreboard', 2, 57, 0, { wave })
   for (const z of [13, 20, 31, 41]) ring(-2, z)
   const line = floor('mould', 0, 66, 87, 20)
   c.stations.push({ ...at(0, 78), deck: line.id, kind: 'bridge', end: o.z + 115, span: 28, rise: 2, bend: 2 })
@@ -83,6 +84,7 @@ export function foundry(c: Layout, o: Point) {
     ring(-8, 92 + i * 9, i * 0.75)
   }
   floor('tempered', 0, 115, 137, 19, 2)
+  c.heat.push(at(0, 125, 2))
   for (const z of [94, 105, 121, 130]) ring(2, z, Math.min(2, (z - 87) / 14))
   return { length: 145, rise: 2 }
 }

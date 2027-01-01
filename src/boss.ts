@@ -19,6 +19,7 @@ import {
   whiffTicks,
   type Volley,
 } from './counterplay.ts'
+import { rescueThread } from './thread-locks.ts'
 import { HZ, type Surface } from './course.ts'
 import type { Level } from './levels.ts'
 import type { Game } from './sim.ts'
@@ -30,7 +31,7 @@ const guardians = {
     opening: 'Gather inside mint',
     hp: 3,
     sides: 6,
-    tip: 'Gather inside each mint socket until it fills. Move on as soon as the charge fires.',
+    tip: 'Gather inside each mint fan until it fills. Move on as soon as the charge fires.',
   },
   fermi: {
     name: 'Discord',
@@ -44,7 +45,7 @@ const guardians = {
     opening: 'Jump on amber',
     hp: 3,
     sides: 5,
-    tip: 'Time your jump or Gather with the prism blast. Dodge the copies. Jump or parry every red ring.',
+    tip: 'Time your jump or Gather with the fan blast. Dodge the copies. Jump or parry every red ring.',
   },
   rubin: {
     name: 'Helix',
@@ -79,14 +80,14 @@ const guardians = {
     opening: 'Lure the beam to gold',
     hp: 3,
     sides: 8,
-    tip: 'Lure the crosshair over a gold shield tower. Once it locks red, run out of the blast.',
+    tip: 'Lure the crosshair over a gold fan tower. Once it locks red, run out of the blast.',
   },
   kepler: {
     name: 'Frostbite',
-    opening: 'Gather for blue ice',
+    opening: 'Gather for blue fans',
     hp: 3,
     sides: 5,
-    tip: 'Gather and skate through blue crystals to clear guards. Dodge Icefall or tap Gather when the circle turns amber.',
+    tip: 'Gather and skate through blue fans to clear guards. Dodge Icefall or tap Gather when the circle turns amber.',
   },
   maxwell: {
     name: 'Riptide',
@@ -112,6 +113,8 @@ const guardians = {
 } as const
 
 export const powerUpTicks = Math.round(1.0 * HZ)
+export const fanHitTicks = 26
+export const fanReturnTicks = 84
 export const returnTicks = 24
 export const restTicks = 144
 export const reductionTicks = 174
@@ -141,7 +144,7 @@ export const beamStart = 54
 const beamTravel = 2 * (arenaRadius + 1)
 const beamEdge = 0.55
 const jumpWarning = Math.round(HZ * 0.45)
-// Frostbite's blue crystals stay sunk this long while 07 builds up speed.
+// Frostbite's blue fans stay sunk this long while 07 builds up speed.
 export const iceTicks = 96
 export const lockTick = 132,
   // Leave time to react to red, accelerate and clear the 3.2-unit blast.
@@ -238,11 +241,17 @@ export class Boss {
     if (!this.acts || this.defeated) return false
     return (this.act === 1 && this.hits === this.spec.hp) || (this.act === 2 && !!this.panic?.done)
   }
-  confirm(g: Game, x: number, z: number) {
-    this.replyTicks = 0
-    this.impact = { x, z, y: 1.4 }
+  // Fast relay legs can overlap the previous thread's rebound.
+  fanFlights: { x: number; y: number; z: number; start: number }[] = []
+  private releaseFan(x: number, z: number, height: number) {
+    this.fanFlights.push({ x, z, y: this.elevation(x, z) + height, start: this.age })
+  }
+  confirm(g: Game, x: number, z: number, fanHeight?: number) {
+    this.replyTicks = fanHeight === undefined ? 0 : fanHitTicks
+    this.impact = { x, z, y: fanHeight ?? 1.4 }
     this.lastHit = this.age
-    g.emit('strike', this.damage)
+    if (fanHeight !== undefined) this.releaseFan(x, z, fanHeight)
+    else g.emit('strike', this.damage)
   }
   damageFrom(g: Game) {
     this.hurt(g)
@@ -251,7 +260,8 @@ export class Boss {
     this.volley.length = 0
     this.wheel = undefined
     this.phase = this.caught = this.launched = this.chargeTicks = this.crossed = 0
-    if (this.contactAge < (this.level === 'ada' ? 100 : 56)) return
+    if ((this.act === 2 ? this.age - this.lastHit : this.contactAge) < (this.level === 'ada' ? 100 : 56))
+      return
     this.crewShield = g.lanes >= 8
     this.actAt = this.age
     this.echo.length = 0
@@ -385,7 +395,7 @@ export class Boss {
     this.arm(g)
     const ice = this.level === 'kepler'
     if (this.act === 3 && this.level !== 'volta' && this.level !== 'ampere' && !ice) return
-    // Rams and crystal chases have no timeout. Keep firing until the hit.
+    // Rams and fan chases have no timeout. Keep firing until the hit.
     const reflections = this.level === 'ada' && this.act === 2
     const cast = reflections
       ? this.phase % reflectionInterval === 55
@@ -675,7 +685,7 @@ export class Boss {
     const arc = Math.sin(u * Math.PI)
     return { x: 6 * (i - 1 + (to - i) * (0.5 - 0.5 * Math.cos(u * Math.PI))), z: 1 + 3 * (i - 1) * arc }
   }
-  // Leave time after the last wave to reach a moving prism.
+  // Leave time after the last wave to reach a moving fan.
   get prismDeadline() {
     return this.waves ? 295 + (this.waves - 1) * echoDelay : 300
   }
@@ -728,7 +738,14 @@ export class Boss {
       this.level === 'blackwell' ||
       this.level === 'kepler' ||
       (this.level === 'maxwell' && !this.volley.some((shot) => shot.parried))
-    this.replyTicks = this.level === 'volta' ? returnTicks : remote ? 26 : 0
+    if (
+      this.level === 'tesla' ||
+      this.level === 'ada' ||
+      this.level === 'blackwell' ||
+      this.level === 'kepler'
+    )
+      this.releaseFan(x, z, y)
+    this.replyTicks = this.level === 'volta' ? returnTicks : remote ? fanHitTicks : 0
     this.impact = { x, z, y }
     this.lastHit = this.age
     this.volley.length = 0
@@ -801,7 +818,11 @@ export class Boss {
     const carried = this.lift && g.ground === 'dome'
     this.age++
     if (carried || (this.lift && g.ground === 'dome')) g.p.y = this.support(g.p).y
-    if (this.replyTicks && this.contactAge === 0) g.emit('strike', this.hits)
+    while (this.fanFlights.length && this.age - this.fanFlights[0].start >= fanReturnTicks) {
+      this.fanFlights.shift()
+      rescueThread(g)
+    }
+    if (this.replyTicks && this.contactAge === 0) g.emit('strike', this.act === 2 ? this.damage : this.hits)
     if (this.defeated) {
       if (this.clear) g.emit('clear')
       return
@@ -842,7 +863,7 @@ export class Boss {
       case 'tesla':
       case 'fermi':
       case 'ada': {
-        // Warden detonates the prism before it can score, even if 07
+        // Warden blasts the fan before it can score, even if 07
         // was in position during the shield. A timed counter scores on impact.
         if (this.prismCharging) break
         if (this.sealed) {
@@ -1013,7 +1034,7 @@ export class Boss {
           if (distance(x, z, this.lock) < 3.2) this.hurt(g)
           if (i >= 0) {
             this.broken.add(i)
-            this.strike(g, this.lock.x, this.lock.z)
+            this.strike(g, towers[i].x, towers[i].z, 3.2)
           } else {
             g.emit('miss')
             this.retry()
@@ -1022,7 +1043,7 @@ export class Boss {
         break
       case 'kepler':
         // Teach Icefall alone, then guard each new opening once. A quick
-        // skater can break the crystal before the guard finishes winding up.
+        // skater can break the fan before the guard finishes winding up.
         if (t === 1 && this.hits)
           summon(this, g, [this.act === 3 || this.hits === 1 ? 'interrupt' : 'scoreboard'])
         for (let i = 0; i < 6; i++) {
@@ -1258,7 +1279,7 @@ export class Boss {
     switch (this.level) {
       case 'tesla':
         return hint(
-          'Mint socket',
+          'Mint fan',
           this.chargeTicks ? 'Stay gathered' : 'Gather inside mint',
           this.chargeTicks / socketCharge,
         )
@@ -1266,8 +1287,8 @@ export class Boss {
         return hint('Gold key', g.ground ? 'Spread and sprint through' : 'Land running on gold', t / 300)
       case 'ada':
         return this.socket.high
-          ? hint('High prism', 'Jump into gold', t / this.prismDeadline)
-          : hint('Mint prism', 'Gather on the ground', t / this.prismDeadline)
+          ? hint('High fan', 'Jump into gold', t / this.prismDeadline)
+          : hint('Mint fan', 'Gather on the ground', t / this.prismDeadline)
       case 'rubin': {
         const { high, x, z, radius } = this.hoop
         // Half a second to react and rise, including the stationary windup
@@ -1355,8 +1376,8 @@ export class Boss {
           : hint('Armor required', 'Use pink forge', 1)
       case 'kepler':
         return hint(
-          'Avoid red ice',
-          t < iceTicks - 8 ? 'Build speed on the ice' : 'Gather through blue',
+          'Avoid red vents',
+          t < iceTicks - 8 ? 'Build speed on the ice' : 'Gather through blue fans',
           g.tight,
         )
       case 'maxwell':

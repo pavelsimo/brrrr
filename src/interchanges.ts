@@ -1,7 +1,8 @@
 import type { Layout } from './acts.ts'
+import { beamStation } from './crew-powers.ts'
 import { architecture } from './architecture.ts'
 import { shape } from './contours.ts'
-import { HZ, rect, upperDeck, type Point } from './course.ts'
+import { rect, upperDeck, type Point } from './course.ts'
 
 export function concourse(c: Layout, o: Point) {
   const { at, floor, ring, guard } = architecture(c, o)
@@ -14,27 +15,30 @@ export function concourse(c: Layout, o: Point) {
     [0, 23],
     [0, 19],
   ])
+  // Peel off the local belt before the queue splits at the turnstiles.
+  c.blockers.push({ ...at(-1, 16), range: 0.75 })
   const wave = 'turnstiles'
   c.syncs.push({
     ...at(0, 62),
     width: 23,
     id: wave,
-    duration: 6 * HZ,
+    captain: true,
     burst: 3,
   })
-  guard('interrupt', -5, 50, 0, { wave })
-  guard('scoreboard', 4, 56, 0, { wave })
   for (const z of [18, 25, 32]) ring(3, z)
   const lip = floor('trackBed', -2, 66, 92, 16)
   c.checkpoints.push(lip.id)
+  const box = floor('signalBox', -5, 122, 135, 8, 14)
+  box.overpass = true
+  const ringX = -4
   c.stations.push({
     ...at(-2, 83),
     kind: 'bridge',
     deck: lip.id,
     end: o.z + 122,
     span: 30,
-    bend: -2,
-    rise: 14,
+    endX: o.x + ringX,
+    rise: box.y - lip.y,
   })
   // Long enough for the speed burst from the fight. A slower player
   // can run to the edge of each sleeper before jumping.
@@ -47,9 +51,7 @@ export function concourse(c: Layout, o: Point) {
   }
   // Separate the two landings laterally. The sleepers feed the right
   // shoulder while the lift reaches the signal box on the left.
-  const box = floor('signalBox', -5, 122, 135, 8, 14)
-  box.overpass = true
-  for (const z of [125, 130, 134]) ring(-4, z, box.y - o.y)
+  for (const z of [125, 130, 134]) ring(ringX, z, box.y - o.y)
   const platform = floor('platformNine', 0, 122, 160, 20, 1.5)
   shape(
     platform,
@@ -70,7 +72,7 @@ export function concourse(c: Layout, o: Point) {
 }
 
 export function winchHouse(c: Layout, o: Point) {
-  const { at, floor, coil, ring, guard } = architecture(c, o)
+  const { at, floor, coil, ring } = architecture(c, o)
   const base = floor('motorHall', 0, 8, 81, 20)
   shape(
     base,
@@ -83,8 +85,8 @@ export function winchHouse(c: Layout, o: Point) {
     ],
     true,
   )
-  // The inner freight line is guarded. On the outside two consecutive
-  // shoes climb past the guns to a suspended beam above the hall.
+  // The motor wall seals the inner freight line. On the outside two consecutive
+  // shoes climb above the wall to a suspended beam above the hall.
   const crown = upperDeck + 6
   coil('shunt', -5, 16, 0.12).launchRise = upperDeck
   const balcony = floor('truss', -6, 26, 36, 9, upperDeck)
@@ -112,10 +114,10 @@ export function winchHouse(c: Layout, o: Point) {
     ring(x, z, y)
   for (const z of [13, 21, 36, 47, 63, 75]) ring(3, z)
 
-  c.stations.push({ ...at(3, 27), kind: 'beam', deck: base.id, end: o.z + 80 })
-  guard('conflict', 3, 53, 0, { span: 1 })
-  guard('scoreboard', 4, 70)
-  guard('leak', 0, 62, 0, { span: 3 })
+  c.stations.push(beamStation(c.syncs, at(3, 27), base.id, 'motorWall', at(2, 51), 22))
+  // Keep the high route clear. The live half of the hall swaps sides
+  // between the beam shot and the return spring.
+  c.beams.push({ ...at(4, 58), width: 9, phase: 210 }, { ...at(-3, 69), width: 8, phase: 60 })
 
   // Up the switchback, or stay in the rafters and board the trolley.
   coil('returnSpring', 1, 84, 0.12, 4)
@@ -163,11 +165,8 @@ export function winchHouse(c: Layout, o: Point) {
   for (const z of [170, 181, 190]) ring(2, z, 12.3)
 
   const wave = 'headstock'
-  c.syncs.push({ ...at(0, 214, 12.3), id: wave, width: 23, duration: 7 * HZ, burst: 1.8 })
-  guard('conflict', -4, 205, 12.3, { wave, span: 1 })
-  guard('interrupt', 5, 202, 12.3, { wave })
+  c.syncs.push({ ...at(0, 214, 12.3), id: wave, width: 23, captain: true, burst: 1.8 })
   floor('operator', 14, 204, 212, 5, 14)
-  guard('scoreboard', 12.5, 208, 14, { wave })
   // Leave through the high window before boarding the crane.
   coil('cupola', 0, 222, 12.4, 4.5)
   for (const side of [-1, 1]) {

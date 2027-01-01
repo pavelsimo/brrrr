@@ -1,3 +1,6 @@
+import { Plunge } from './plunge.ts'
+import { channelAt } from './cooling.ts'
+import { frostbiteModels, type ArenaModels } from './frostbite.ts'
 import { spanAt } from './contours.ts'
 import { reunion } from './reunion.ts'
 import { victoryEyes } from './grid-view.ts'
@@ -13,6 +16,7 @@ import { carve } from './overclock-view.ts'
 import { ShuffleView } from './shuffle-view.ts'
 import { GlideView } from './glide-view.ts'
 import { BreakerView } from './breaker-view.ts'
+import { ThreadLockView } from './thread-lock-view.ts'
 import { silicon } from './silicon.ts'
 import { onSilicon } from './workstations.ts'
 import { isMonster, Pursuer } from './pursuers.ts'
@@ -262,6 +266,7 @@ export class View {
   private room = 0
   private inletZ = -100
   breakers = new BreakerView()
+  locks = new ThreadLockView()
   glide = new GlideView()
   private mirage!: T.Group
   private warden!: T.Group
@@ -277,7 +282,7 @@ export class View {
       silicon: this.silicon?.source,
     }
   }
-  relay!: T.Mesh
+  arenaModels!: ArenaModels
   hardware = new Map<Level, Hardware>()
   private cullStage?: ReturnType<typeof stage>['cull']
   private frustum = new T.Frustum()
@@ -397,6 +402,7 @@ export class View {
     this.scene.add(
       this.hopperRoot,
       this.breakers.root,
+      this.locks.root,
       this.glide.root,
       this.hero,
       this.ghost,
@@ -572,7 +578,7 @@ export class View {
       hw = new Hardware(
         g,
         guardian(g.level, this.warden),
-        this.relay,
+        this.arenaModels,
         this.splitDeck,
         g.level === 'ada' ? this.mirage : undefined,
         fitted,
@@ -591,6 +597,7 @@ export class View {
     return { art, hw }
   }
 
+  plunge?: Plunge
   private prepared = new Set<Level>()
   cached(level: Level) {
     return this.hardware.has(level)
@@ -601,6 +608,7 @@ export class View {
     this.compiling.add(level)
     try {
       const { hw, art } = this.prepare(new Game(level))
+      if (hw.freight) await hw.freight.ready
       // Three counts visible lights when choosing shader variants, but
       // compiles every material, even in hidden subtrees. Give it just the
       // shared actors and the incoming course. Borrow child references for
@@ -649,6 +657,8 @@ export class View {
       try {
         this.renderer.setRenderTarget(this.bloom.sceneTarget)
         compiling = this.renderer.compileAsync(preview, this.camera)
+        if (this.plunge && (level === 'ampere' || level === 'maxwell'))
+          this.plunge.warm(this.renderer, level === 'ampere')
       } finally {
         this.renderer.setRenderTarget(previous)
       }
@@ -668,13 +678,13 @@ export class View {
       'lane',
       'shop',
       'enemies',
-      'relay',
       'firehawk',
       'stingwing',
       'mirage',
       'warden',
       'headgear',
       'warp-split',
+      'frostbite',
     ].map((n) => loader.loadAsync(import.meta.env.BASE_URL + n + '.glb'))
     // Course signs are baked into textures when the first course is built.
     const display = document.fonts.load('italic 900 102px "Barlow Condensed"').catch(() => undefined)
@@ -688,12 +698,13 @@ export class View {
       }
     }
     const [
-      [lane, shop, malware, relay, hawk, wasp, mirage, warden, headgear, splitDeck],
+      [lane, shop, malware, hawk, wasp, mirage, warden, headgear, splitDeck, frost],
       ,
       copperWorks,
       carriers,
       siliconKit,
       cities,
+      plunge,
     ] = await Promise.all([
       Promise.all(assets),
       display,
@@ -701,6 +712,9 @@ export class View {
       kit('carriers'),
       kit('silicon'),
       CityEnemies.load(loader),
+      loader.loadAsync(import.meta.env.BASE_URL + 'plunge.glb').catch((error) => {
+        console.warn('Using standard checkpoint recovery', error)
+      }),
     ])
     this.silicon = siliconKit
     this.copperWorks = copperWorks
@@ -718,19 +732,7 @@ export class View {
     this.mirage = mirage.scene
     this.warden = warden.scene
     this.splitDeck = splitDeck.scene
-    this.relay = relay.scene.getObjectByName('Relay') as T.Mesh
-    const sapphire = metal(0xffffff, 0.32, 0.18)
-    sapphire.vertexColors = true
-    sapphire.onBeforeCompile = (shader, renderer) => {
-      localLights(shader, renderer)
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        float edge = pow(1.-abs(dot(normal,normalize(vViewPosition))), 3.);
-        totalEmissiveRadiance += vColor.rgb * (.53 + 1.8*edge);`,
-      )
-    }
-    this.relay.material = sapphire
+    this.arenaModels = { frost: frostbiteModels(frost.scene) }
     this.glide.cities = this.actors.cities = cities
     this.threats.load(malware.scene, cities)
     const model = lane.scene
@@ -827,6 +829,7 @@ export class View {
           part.renderOrder = (group === this.hero ? this.fallWindow : this.locator).renderOrder + 1
       })
     halo(this.hero, amber, 0.75, 0.66, 0, 0.12)
+    if (plunge && carriers) this.plunge = new Plunge(plunge, this)
     hoop(this.pulse, bright(0xffe2a2), 1, 0.038)
     const guide = bright(0xffda73, 1.6)
     for (let j = 0; j < 4; j++) {
@@ -983,8 +986,14 @@ export class View {
     )
     this.renderer.setSize(innerWidth, innerHeight, false)
   }
+  private respawnTime = -99
+  respawn(game: Game) {
+    this.respawnTime = game.tick / HZ
+    this.sparks.fire('respawn', this.respawnTime, world(game.p))
+  }
   signal(type: string, t: number, z: number, value = 12, origin?: Game['p']) {
     if (type === 'recover') {
+      this.respawnTime = -99
       this.finishPose = undefined
       this.syncTime = -99
       this.rings.splitAt.clear()
@@ -1140,8 +1149,15 @@ export class View {
     this.flight.sample(g, !settings.reduced && !intro, !!support, t - this.springTime, t - this.landTime)
     this.actors.update(g, student, settings.reduced, reserve, merged, vote ? vote.risk : 0, this.flight.worry)
     this.breakers.update(g, settings.reduced)
+    this.locks.update(g, settings.reduced)
     const p = world(g.p).lerp(this.last, 1 - alpha)
     if (this.resetCamera) p.copy(world(g.p))
+    // At low checkpoints the physics cutoff can be below the liquid.
+    // Ease into the close-up without letting the chase view lose 07.
+    if (p.y < 0 && !g.ground && !support && g.v.y < 0 && !g.tunnel && !g.glide && this.plunge) {
+      const pool = channelAt(g.level, g.course.arena.z, p.x, -p.z)
+      if (pool && p.y < pool.y + 3) p.y = pool.y + 3 * Math.exp((p.y - pool.y - 3) / 3)
+    }
     art?.breakawayDeck?.update(g, -p.z, settings.reduced)
     this.firehawk.update(g, p, settings.reduced, settings.low)
     this.wasp.update(g, p, settings.reduced, settings.low)
@@ -1284,7 +1300,7 @@ export class View {
         ? T.MathUtils.smoothstep(rest, 1.4, 2) * (1 - T.MathUtils.smoothstep(rest, 3.5, 4.2))
         : 0
     this.lookBack += (glance - this.lookBack) * mix(9)
-    this.hero.rotation.y = this.face + Math.PI * this.lookBack
+    this.hero.rotation.set(0, this.face + Math.PI * this.lookBack, 0)
     this.hull.position.y =
       this.pivot + (moving ? m.hover + 0.1 * landing.brace - 0.11 * m.land : 0) - transfer * 0.26
     this.hull.rotation.set(
@@ -1330,6 +1346,13 @@ export class View {
     this.locator.position.y += g.mega ? 1.95 : this.hull.position.y
     this.lanes.visible = merged < 1
     this.hero.scale.setScalar(1 + 1.25 * merged + (g.mega ? 0.54 : -0.14) * Math.sin(Math.PI * merged))
+    const restore = t - this.respawnTime
+    if (moving && restore >= 0 && restore < 0.35) {
+      const appear = T.MathUtils.smoothstep(restore, 0, 0.18)
+      const settle = Math.sin(Math.PI * T.MathUtils.smoothstep(restore, 0.12, 0.35))
+      this.hero.scale.multiplyScalar(0.36 + 0.64 * appear + 0.1 * settle)
+      this.hero.position.y += 0.59 * (1 - appear) + 0.15 * settle
+    }
     if (g.boss.active && !g.mega) {
       const portrait = T.MathUtils.smoothstep(1 - this.camera.aspect, 0, 0.4)
       this.hero.scale.multiplyScalar(1 + 0.18 * portrait + (g.boss.act === 2 ? 0.18 : 0))
@@ -2256,6 +2279,24 @@ export class View {
     if (g.split) aim.x = (p.x + g.split.right) * 0.5
     if (g.hopper && start) aim.x += (this.tutorial ? 0.6 : 1.55) * start
 
+    // Pull back over an ambush so the whole room fits in the shot.
+    const room = g.course.syncs.find((s) => {
+      const { armed, opened } = g.encounters.foes
+      return (
+        !s.destructible &&
+        inRoom(s, g.p) &&
+        armed.has(s.id) &&
+        (!opened.has(s.id) || g.tick - opened.get(s.id)! < 30)
+      )
+    })
+    // Track a charging captain past the crew. Keep the controls facing
+    // down-course while bringing the space behind 07 into view.
+    const captain = room?.captain && g.encounters.foes.list.find((f) => f.spec.captain && !f.dead)
+    const behind = captain ? Math.max(0, g.p.z - captain.p.z) : 0
+    if (captain) {
+      aim.x += (captain.p.x - g.p.x) * 0.36
+      aim.z += behind * 0.45
+    }
     if (this.resetCamera) this.focus.copy(aim)
     else this.focus.lerp(aim, mix(settings.reduced ? 16 : 9))
     // Follow fast drops soon enough to keep the feet and the projected landing visible.
@@ -2272,11 +2313,6 @@ export class View {
       arm -= 2.85 * greeting
       lift -= 2.25 * greeting
     }
-    // Pull back over an ambush so the whole room fits in the shot.
-    const room = g.course.syncs.find((s) => {
-      const { armed, opened } = g.encounters.foes
-      return inRoom(s, g.p) && armed.has(s.id) && (!opened.has(s.id) || g.tick - opened.get(s.id)! < 30)
-    })
     this.room += (Number(!!room) - this.room) * (this.resetCamera || settings.reduced ? 1 : mix(3))
     // Keep both guns on screen at the prism seal. In the grove a higher
     // angle separates the charging pair from the fence behind them.
@@ -2284,6 +2320,10 @@ export class View {
     const extraLift = prism ? 4.5 : g.level === 'volta' ? 2.4 : 0
     arm += this.room * ((prism ? 7 : 4.4) + 4 * (1 - T.MathUtils.smoothstep(this.camera.aspect, 0.45, 0.95)))
     lift += this.room * (2.6 + extraLift)
+    if (captain) {
+      arm += behind * 0.48
+      lift += 2.4 + behind * 0.58
+    }
     let offset = below
       ? -0.18
       : ((g.level === 'kepler' || g.level === 'turing') && !moving
@@ -2316,6 +2356,7 @@ export class View {
     // chassis on descent. Pitch with the boom, never with steering input.
     offset -= 0.075 * start
     offset -= this.room * (prism ? 0.31 : g.level === 'volta' ? 0.17 : 0)
+    if (captain) offset -= this.room * (0.13 + 0.24 * T.MathUtils.smoothstep(behind, 0, 9))
     offset += 0.02 * drive - 0.206 * air - 0.5 * this.line.grade * follow
     if (g.hopper && !below && (falling || g.ground === vent.id)) {
       // Shorten the boom over the far lip of the turntable. Hold that
@@ -2637,6 +2678,7 @@ export class View {
     this.draw()
   }
   draw(camera = this.camera, speedBlur = 0) {
+    if (this.plunge?.active) return this.plunge.draw(this)
     this.bloom.post.uniforms.speedBlur.value = speedBlur
     this.bloom.post.uniforms.practiceFocus.value = this.tutorial
       ? camera.position.distanceTo(this.hero.position) + 6

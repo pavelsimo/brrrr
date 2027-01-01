@@ -91,7 +91,7 @@ function refitTunnel(level: Level, trace: number[], version = 1) {
 
 // A short cut can leave the finish at exactly the old coordinates. Only
 // display ghosts recorded on this geometry. Keep every legacy score.
-const courseRevision = (level: Level) => (level === 'ampere' ? 7 : level === 'maxwell' ? 8 : 9)
+const courseRevision = 10
 // Both the longer and shorter builds wrote revision 4. A validated finish
 // near the earlier port is the only way to distinguish the longer run.
 // Each row holds short time/chain, long time/chain and long port Z.
@@ -147,7 +147,7 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
   ) {
     const run = { ticks: r.ticks, lanes: r.lanes, trace: r.trace }
     if (level) refitTunnel(level, run.trace, r.nvlink)
-    if (level && r.courseRevision !== courseRevision(level)) previousLayout.set(run, r.courseRevision ?? 0)
+    if (level && r.courseRevision !== courseRevision) previousLayout.set(run, r.courseRevision ?? 0)
     return run
   }
 }
@@ -519,7 +519,7 @@ export class Storage {
         const previous = this.forkGhosts[level]
         if (!previous || throughput(r) > throughput(previous)) {
           this.forkGhosts[level] = r
-          this.write(forkKey(level), { ...r, courseRevision: courseRevision(level), nvlink: 3 })
+          this.write(forkKey(level), { ...r, courseRevision, nvlink: 3 })
         }
       }
       this.clearAdventure(level)
@@ -530,7 +530,7 @@ export class Storage {
     try {
       const record = {
         ...r,
-        courseRevision: courseRevision(level),
+        courseRevision,
         ...(courses[level].tunnel && { nvlink: 3 }),
       }
       window.localStorage.setItem(recordKey(this.level), JSON.stringify(record))

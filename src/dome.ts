@@ -1,3 +1,4 @@
+import type { ArenaModels } from './frostbite.ts'
 import { vault } from './mirage-view.ts'
 import { motherboard, socket } from './landmarks.ts'
 import { arenaRange } from './atmosphere.ts'
@@ -73,7 +74,7 @@ export function circuit(root: T.Group, game: Game, fitted = false) {
   goal(root, game)
 }
 
-export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh, mirage?: T.Group) {
+export function dome(root: T.Group, game: Game, model: T.Object3D, models: ArenaModels, mirage?: T.Group) {
   const c = game.course,
     arena = add(root, new T.Group())
   arena.position.copy(world(c.arena))
@@ -81,14 +82,14 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
   const lift = arenaLift(arena, game)
   const debris = aftershock(arena, game)
   const reply = counterstrike(arena, game)
-  const machines = mirage ? undefined : scenery(arena, game, relay)
+  const machines = mirage ? undefined : scenery(arena, game, models)
   const core = add(arena, model, 0, 4.7, -8.7)
   const surface = deck(arena, game, core.position)
   const wings = ['Left', 'Right'].map((s) => core.getObjectByName(game.level + s)!)
   const iris = aperture(arena, game.boss.spec.sides, c.color)
   const appear = materialize(core, game.level)
   const charge = powerUp(arena, game)
-  const encounter = encounterArt(arena, game, core, wings, relay)
+  const encounter = encounterArt(arena, game, core, wings)
   const prison = mirage && vault(arena, mirage, core, wings)
   const visor = game.level === 'pascal' ? core.getObjectByName('pascalHead') : undefined
   const lens = new T.Vector3()
@@ -132,7 +133,7 @@ export function dome(root: T.Group, game: Game, model: T.Object3D, relay: T.Mesh
       lens.z = -lens.z
     }
     debris(g, reduced, direct ? lens : undefined)
-    reply(b, reduced, core.position)
+    reply(g, reduced, core.position)
     // At each reduction stage adjacent values meet halfway. Only one
     // partial sum per pair continues into the next stage.
     const u = Math.min(1, since / (end ? duration : 40))

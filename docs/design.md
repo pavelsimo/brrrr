@@ -15,7 +15,7 @@ The best moment in BRRRR is landing all 32 threads on a strip that looked too sm
 
 ## Give the last stretch a job
 
-Decide what the player should carry into the lift. On Ampere, the feed belt lines up a ram and the final Beam gallery teaches aim before Surge. On Kepler, the payoff is speed. The tight final bank runs straight onto the lift approach. Leave that turn free of pickups that demand a new input.
+Decide what the player should carry into the lift. On Ampere, the feed belt lines up a ram and the Beam breaks the casting wall to reveal a split track before Surge. On Kepler, the payoff is speed. The tight final bank runs straight onto the lift approach. Leave that turn free of pickups that demand a new input.
 
 Choose a crew power when it changes the route or gives the player a useful break. In Hopper the crew can turn the gap into a moving staircase to the signal box. Players who take the sleepers get a lower line with two running jumps. On Fermi the runners collect rings while the player takes a breath between two drum patterns. Try the section without the power and check that the other path is still worth taking.
 
@@ -29,7 +29,9 @@ Put the enemy where the intended counter has room to work. A charging guard need
 
 ## Give the gate an exit
 
-Five fights accept a fast clear or a timed defence. Every route meets before the gate. Hopper opens the ticket hall to both trains and Volta gives both paths a landing before the roots. Ampere puts the ram on a belt, Fermi splits the fight across a stage and gallery, and Pascal lets the player climb through the exit. Ada requires defeating the wave. Aim a Beam between the raised facets, then deal with the guns. A deliberate Pop can finish a stalled wave after fourteen seconds.
+All routes on each course meet at one Sync Captain. A larger city enemy leads two helpers. The three gold plates above its head show how many hits remain. The gate stays locked until the last plate breaks, then clears the helpers and their shots. The camera pulls back so a charge past the crew stays in view.
+
+Ada has a separate final wave. The Beam breaks the wall at the court entrance. Give players time to see the two raised gun decks before the first volley. A deliberate Pop can finish a stalled wave after fourteen seconds.
 
 The seven pursuits still get a clean reveal. Avoid adding another generic circuit after the escape. Blackwell earns its exception by turning the pursuer’s gravity into the player's next move.
 
@@ -104,13 +106,13 @@ Gold rings mark running lines and launch points. Their placement shows a line th
 | Recover lost threads | The missing robots wait inside a gold rescue ring. One pass brings the group back. |
 | Protect a landing | Gather at an SM dock or in an amber lane to earn four Shared Memory saves. |
 | Accelerate | A green lightning bolt floats over a round pad. Keep the next stretch of track visible behind it. |
-| Form a Thread Block | The pink face uses the same diamond frame and round pad on Ampere’s practice deck and in Surge’s arena. |
+| Form a Thread Block | The pink face uses the same diamond frame and round pad on Ampere’s forge deck and in Surge’s arena. |
 
 ## Edit the course around the payoff
 
-**Tesla as a first run.** Both docks launch to the same broad deck. The player can practice a narrow landing, Pop through a patrol, then choose the mint path or Overclock. Gather on the dock to earn Shared Memory. Keep the track clear of boost strips, conveyors and mandatory combat stops. The Memory Wall leads to a practice socket that uses the same hold as Short Circuit.
+**Tesla as a first run.** Both docks launch to the same broad deck. The player can practice a narrow landing, Pop through a patrol, then choose the mint path or Overclock. Gather on the dock to earn Shared Memory. Keep the track clear of boost strips, conveyors and mandatory combat stops. After the Memory Wall, an Interrupt charges from the right before the final beam.
 
-**Ampere as a consistency check.** Preserve the low road, carriers and Firehawk. The pink forge forms a Thread Block for the moving practice target. As with Surge, check armor, speed and approach direction. Reactivate the forge if the player falls before landing the hit. At the presses, route the two outer latches left then right. Each raises its row over 24 ticks, keeps it flush through tick 210 and releases over 42 ticks. Leave the center free for players timing their Pops.
+**Ampere as a consistency check.** Preserve the low road, carriers and Firehawk. The pink forge forms a Thread Block that can smash the shield guard. Keep the left lane clear for a bypass and reactivate the forge on recovery at dispatch. At the presses, route the two outer latches left then right. Each raises its row over 24 ticks, keeps it flush through tick 210 and releases over 42 ticks. Leave the center free for players timing their Pops.
 
 **Maxwell as a pacing check.** Keep the water block crossings, coolant NVLink, a heat sequence and the chase. Use the mint seam to show the actual walkable overlap. The guard rides the second load, leaving a clear right lane. The long glide starts after the transfer.
 
