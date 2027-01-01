@@ -69,28 +69,14 @@ for name, shot in json.loads((root / "game.json").read_text()).items():
             [cache / "gameplay" / name / f"{i:05}.jpg" for i in range(last + 1)],
         )
 
-for name, first, last in [
-    ("team", 214, 389),
-    ("approach", 394, 599),
-    ("ignition", 605, 699),
-    ("portal", 703, 864),
-    ("title", 1, 220),
-]:
-    if len(sys.argv) == 1 or name in sys.argv:
-        encode(
-            name,
-            [
-                cache / ("title" if name == "title" else "portal") / f"{i:04}.jpg"
-                for i in range(first, last + 1)
-            ],
-        )
+if len(sys.argv) == 1 or "title" in sys.argv:
+    encode("title", [cache / "title" / f"{i:04}.jpg" for i in range(1, 221)])
 
-# Mirage is a single Blender timeline with four independently replaceable shots.
+# The fourth shot comes from the longer Encounter performance below.
 for name, first, last in [
     ("lockdown", 1, 68),
     ("warden", 69, 150),
     ("incoming", 151, 204),
-    ("challenge", 205, 337),
 ]:
     if len(sys.argv) == 1 or name in sys.argv:
         encode(
@@ -101,17 +87,9 @@ for name, first, last in [
             ],
         )
 
-# Original Overdrive Blender renders from the First Contact opening.
-for name, first, last in [("ping", 1, 391), ("descent", 392, 601)]:
-    if len(sys.argv) == 1 or name in sys.argv:
-        encode(
-            name,
-            [
-                cache / "contact" / "frames" / f"{i:04}.jpg"
-                for i in range(first, last + 1)
-            ],
-        )
-
+# Original Overdrive render used in Blackout.
+if len(sys.argv) == 1 or "ping" in sys.argv:
+    encode("ping", [cache / "contact" / "frames" / f"{i:04}.jpg" for i in range(1, 392)])
 
 # The three GPU-Cluster shots cut on the camera markers, excluding the handles.
 for name, first, last in [("array", 392, 601), ("iris", 607, 698), ("bore", 709, 864)]:

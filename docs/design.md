@@ -93,7 +93,7 @@ Chases, NVLink and Overclock belong in BRRRR. Each gives the player a different 
 
 The other six use that distance for [playable city machinery](../src/crossings.ts). Ampere gives room to build ramming speed. Kepler continues the carve. Maxwell gives three suspended loads time to come together. Turing keeps the center of the bridge while the outside folds. Blackwell trades a broad arc for a narrow speed line. Ada sends two reflections around the same gap.
 
-A shortcut may bypass a lesson. Keep a second chance on the main route or in the opening of the arena. The [campaign board](../output/gauntlet/index.html) shows those joins, both recorded approaches and the corresponding guardian move.
+A shortcut may bypass a lesson. Keep a second chance on the main route or in the opening of the arena. Compare the [recorded clears](../tests/pilot/clears.json) with the [alternate routes](../tests/pilot/routes.json) to check where they rejoin.
 
 ## Give each reward a job
 
@@ -120,7 +120,7 @@ For any boss, start with the move the player practiced. Change the timing, angle
 
 ## How we decide whether it worked
 
-The [replay audit](../output/level-review/evidence.md) records the routes before the Tesla pass. In an additional heat check, none of the twelve scripted clears reached the warning. A player who forgets Gather is on will teach us more about the heat penalty than a perfect replay.
+The [campaign pacing review](pacing.md) measures how far a player can run by holding forward on the main and alternate routes. A player who forgets Gather is on will teach us more about the heat penalty than a perfect replay.
 
 - **First run.** Without prompting, can the player predict a landing, fire one intentional Pop and recognize the cause of the first lost thread? Test touch and keyboard separately.
 - **Recovery.** Can a player who overheats keep steering, release the charge and see where to recover the crew? Watch for accidental repeat losses and unavoidable penalties on scripted transitions.

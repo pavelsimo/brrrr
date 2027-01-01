@@ -92,7 +92,7 @@ test('Frostbite’s fans and vents fit their orbit and disappear on contact in b
 
 test('Mirage retains all 96 trailer parts at their original mounts and the red prism gaze', async () => {
   const { scene } = await loader.parseAsync(
-    new Uint8Array(readFileSync(new URL('../public/guardians.glb', import.meta.url))).buffer,
+    new Uint8Array(readFileSync(new URL('./fixtures/guardians.glb', import.meta.url))).buffer,
     '',
   )
   const archive = scene.getObjectByName('ada')!

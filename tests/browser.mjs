@@ -1067,7 +1067,9 @@ try {
   await advance(55)
   assert.match(await page.locator('#coach').textContent(), /Stomp it before it grows/)
   await advance(69)
-  assert.match(await page.locator('#coach').textContent(), /Run onto the coil/)
+  // Movement hints retire after the first clear. The long replay already cleared Volta.
+  if (long) assert.ok(await page.locator('#coach').isHidden())
+  else assert.match(await page.locator('#coach').textContent(), /Run onto the coil/)
   await page.keyboard.press('Shift')
   await advance(26)
   await page.keyboard.up('w')

@@ -25,7 +25,6 @@ export default defineConfig({
           (path) =>
             !path.endsWith('.mp4') &&
             path !== 'hopper.glb' &&
-            path !== 'guardians.glb' &&
             !path.startsWith('music/') &&
             !path.startsWith('cluster/'),
         )

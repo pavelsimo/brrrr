@@ -1,4 +1,4 @@
-# BRRRR desktop preview
+# BRRRR development
 
 Use Node 26. The Vite base URL is `/brrrr/`.
 
@@ -303,13 +303,21 @@ Run `OUT=test-results/cast node tests/cast.mjs` to replay the twelve input logs 
 
 ## Asset inventory
 
+Vite copies every file in `public/` into the release. Keep game assets and their licenses there. The build downloads both films on demand. The full [trailer](docs/trailer.mp4), poster and GIF stay in `docs/`.
+
+Keep editable film sources in [output/opening](output/opening/) and [output/trailer/edit](output/trailer/edit/). Save playtest captures and experiments under `test-results/`. Generated masters, chapter renders and local music sessions stay outside Git. Only `dist/` goes to GitHub Pages.
+
 | Runtime files | Source and terms |
 | --- | --- |
-| `public/shop.glb`, `public/shop/*.png` | Four crystal cuts and four robot accessories modeled and rendered with Baku and Blender 5.3 in [Shop.blend](art/Shop.blend). The game uses mesh names, local origins and face colors baked into vertex colors. |
+| `public/shop.glb`, `public/shop/*.png` | Four robot accessories modeled and rendered with Baku and Blender 5.3 in [Shop.blend](art/Shop.blend). The game uses mesh names, local origins and face colors baked into vertex colors. |
 | `public/headgear.glb`, `public/shop/*.png` | Ten additional accessories and their thumbnails. Run `blender -b art/Shop.blend --python-exit-code 1 -P art/headgear.py` from the repository root. The script reuses the showroom lights and compresses the meshes with gltfpack. |
 | `public/mirage.glb` | [Mirage.blend](art/Mirage.blend) stages the vault and all three forms. [mirage.py](art/mirage.py) builds the scene and exports its reusable parts. |
 | `public/warden.glb` | Mirage’s head and both wings, exported separately from the other guardians. |
-| `public/guardians.glb` | Historical rigs from [Guardians.blend](art/Guardians.blend). The live cast uses [the first six builders](src/founders.ts) and [the last six builders](src/headliners.ts). The historical file is excluded from offline installation. |
+| Guardian models | [Founders](src/founders.ts) and [headliners](src/headliners.ts) build the live cast. The [mount test](tests/guardian-gesture.test.ts) compares Mirage with [the historical rig](tests/fixtures/guardians.glb). |
+| `public/plunge.glb`, `public/sky-metro.glb` | [Splash and recovery](art/Plunge.blend) and [city trains](art/Sky-Metro.blend). |
+| `public/cluster/` | Adventure map and Mirage artwork. |
+| `public/warp-split.glb` | [Warp Split deck](art/Warp-Split.blend). |
+| `public/stingwing.glb`, `railjaw.glb`, `pulseclaw.glb`, `nullkraken.glb`, `prismfang.glb` | [Stingwing](art/Stingwing.blend) and [the four other modeled pursuers](art/pursuers/). |
 | `public/frostbite.glb` | [Frostbite.blend](art/Frostbite.blend) supplies the ice banks. The orbit uses Turbo Fans and hot vents. Icefall drops a heat sink. Rebuild with `npx --yes --package=gltfpack@1.3.0 -- blender -b --factory-startup --python-exit-code 1 -P art/frostbite.py`. [The shader](src/frostbite.ts) uses flat normals and the baked face colors. |
 | `public/firehawk.glb` | Articulated raptor for the Ampere chase. Generated with [firehawk.py](art/firehawk.py) and compressed with Meshopt. |
 | `public/city-enemies.glb.gz` | [City enemies](#city-enemies) for the twelve courses, packed with Meshopt and gzip. |
@@ -395,7 +403,7 @@ To rebuild the scene from the original pilots, Mirage and the vault, run `blende
 
 Use the [trailer edit and export instructions](output/trailer/README.md) to change a scene or rebuild the master. The gameplay uses [recorded clears](tests/pilot/clears.json), [trailer recordings](output/trailer/edit/runs.json) and the [wings and splitRun routes](tests/pilot/routes.json) with the HUD hidden. The simulation runs at 120 Hz, advancing two ticks per video frame at normal speed and one at half speed.
 
-The sharing export updates the README video, [loop](docs/trailer.gif) and [poster](docs/trailer.webp) in `docs/`. It also refreshes `public/blackout.mp4` from trailer chapters 01–04. Only the opening goes into the game build. See the [trailer archive](archive/trailers/README.md) for previous edits.
+The sharing export updates the README video, [loop](docs/trailer.gif) and [poster](docs/trailer.webp) in `docs/`. It also refreshes `public/blackout.mp4` from trailer chapters 01–04. The game ships Blackout and The Last Signal. Earlier trailer cuts remain available in Git history.
 
 ## Distribution
 

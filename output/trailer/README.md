@@ -1,6 +1,6 @@
 # BRRRR trailer
 
-**[Watch the official trailer (1:59)](../../docs/trailer.mp4)** · [Scene sheet](Scenes.jpg) · [Timings](edit/index.tsv) · [Earlier cuts](../../archive/trailers/README.md)
+**[Watch the official trailer (1:59)](../../docs/trailer.mp4)** · [Scene sheet](Scenes.jpg) · [Timings](edit/index.tsv)
 
 The trailer opens with the full Blackout story. At 1:08 the crew starts picking up threads to the action score. The 20 chapters run 118.68 seconds at 1920 × 1080 and 60 fps.
 
@@ -9,10 +9,10 @@ The trailer opens with the full Blackout story. At 1:08 the crew starts picking 
 | File | Purpose |
 | --- | --- |
 | [docs/trailer.mp4](../../docs/trailer.mp4) | Official video for the README and sharing |
-| [BRRRR.mp4](BRRRR.mp4) | Local high-quality master with the continuous stereo mix |
-| [BRRRR-share.mp4](BRRRR-share.mp4) | Local two-pass H.264 export, identical to the official video |
+| `BRRRR.mp4` | Local high-quality master with the continuous stereo mix |
+| `BRRRR-share.mp4` | Local two-pass H.264 export, identical to the official video |
 | [edit/](edit/) | Editable shots, sound, Blender projects and scripts |
-| [parts/](parts/) and [review/](review/) | Local chapter renders and previews for checking cuts |
+| `parts/` | Local chapter renders for rebuilding individual scenes |
 
 Run commands from the repository root. After rebuilding the master, run `bash output/trailer/edit/share.sh`. This preserves the master’s audio and chapter markers, then runs [trailer.sh](../../art/opening/trailer.sh) to copy the export to `docs/trailer.mp4` and derive the GIF, poster and [in-game intro](../../public/blackout.mp4) from that same video. To refresh the README files and intro from an existing sharing export, run `bash art/opening/trailer.sh`.
 
@@ -22,7 +22,7 @@ Use the number on the scene sheet. For example, 09 shows the charge and 10 shows
 
 The clean source videos are in `edit/sources/`. The shot list and captions live in `edit/timeline.py`. Each shot gives the source name, first frame starting at zero, output frame count and an optional frame stride. A stride of 2 uses every other source frame. To keep the music and downstream cuts in sync, match the part length in `edit/index.tsv`. Place a new 1080p60 Rec.709 clip in the sources folder and change the shot entry, or edit just its caption.
 
-The current workspace has the required Python packages under `test-results/movie/env`. A fresh environment needs Python 3.13, NumPy, OpenCV, SciPy and Pillow. FFmpeg and ffprobe must be on the path. Set `CPU=1` for software encoding in `cut.py`.
+The commands below assume a local virtual environment at `test-results/movie/env`. Install Python 3.13, NumPy, OpenCV, SciPy and Pillow. FFmpeg and ffprobe must be on the path. Set `CPU=1` for software encoding in `cut.py`.
 
 ```sh
 PY=test-results/movie/env/bin/python
@@ -38,7 +38,7 @@ To change sound, edit `edit/mix.py`, run it, then run `cut.py audio` to replace 
 
 ## Scene 19 · Stop Mirage
 
-[Watch scene 19](parts/19-mirage.mp4) · [Ending preview](review/18-20.mp4) · [First three shots](edit/Mirage.blend) · [Extended standoff](edit/Encounter.blend)
+[First three shots](edit/Mirage.blend) · [Extended standoff](edit/Encounter.blend)
 
 Shots A–C use the original Mirage.blend timing. Shot D uses the last camera from Encounter.blend and runs for 3.10 seconds. Scene 19 lasts 6.50 seconds. The score returns as 07 faces Mirage and retains the original lead-in to the title.
 
@@ -62,11 +62,9 @@ blender -b "$EDIT/Encounter.blend" -P "$EDIT/optix.py" -o "$PWD/test-results/cut
 bash "$EDIT/share.sh"
 ```
 
-To rebuild the entire Blender scene from the original Overdrive and Guardians assets, run `blender -b -P output/trailer/edit/mirage.py`. To regenerate the extended project, run `blender -b output/trailer/edit/Mirage.blend -P output/trailer/edit/encounter.py`. These commands replace their respective Blender files, including any manual edits. The former fight shots are still in `edit/sources/emerge.mp4` and `edit/sources/strike.mp4`.
+To rebuild the entire Blender scene from the original Overdrive and Guardians assets, run `blender -b -P output/trailer/edit/mirage.py`. To regenerate the extended project, run `blender -b output/trailer/edit/Mirage.blend -P output/trailer/edit/encounter.py`. These commands replace their respective Blender files, including any manual edits.
 
 ## Opening and GPU cluster
-
-[Rush hour](parts/01-rush-hour.mp4) · [Capture](parts/02-capture.mp4) · [First reply](parts/03-first-reply.mp4) · [GPU cities](parts/04-gpu-cities.mp4)
 
 Chapters 01–04 supply the [opening film](../../public/blackout.mp4). The sharing export copies their picture and audio through the last map frame without re-encoding. The first 25 seconds use native 60 fps animation. [Thread City](edit/city.py) uses the heat sinks, capacitors and relay towers from [Tesla’s Copper Works](../../art/Copper.blend), the same hardware seen in Wake the Crew. The original lighting and radio timing carry through the blackout. Parts 02 and 03 keep the original 24 fps cadence. Part 04 uses the three 60 fps cluster shots and a 4K map capture downsampled to 1080p60. The pilot flies into the map at 1:06 and the first gameplay shot starts at 1:08. The sharing encode reserves extra detail for this transition.
 
@@ -105,13 +103,11 @@ blender -b "$EDIT/GPU-Cluster.blend" -o "$PWD/test-results/cut/cluster/frames/##
 bash "$EDIT/share.sh"
 ```
 
-To reconstruct the cluster from the earlier portal rig, run `blender -b output/trailer/edit/Rescue.blend --python-exit-code 1 -P output/trailer/edit/cluster.py`. This replaces the saved GPU-Cluster.blend and any manual changes. The older descent, ignition and portal clips are still in `edit/sources/`. The First Contact clean clip `ping` uses frames 1–391 from Overdrive in `test-results/cut/contact/frames`. The title uses frames 1–220 from `edit/Signoff.blend` in `test-results/cut/title`. The source packing script uses NVIDIA NVENC.
+To reconstruct the cluster from the earlier portal rig, run `blender -b output/trailer/edit/Rescue.blend --python-exit-code 1 -P output/trailer/edit/cluster.py`. This replaces the saved GPU-Cluster.blend and any manual changes. The First Contact clean clip `ping` uses frames 1–391 from Overdrive in `test-results/cut/contact/frames`. The title uses frames 1–220 from `edit/Signoff.blend` in `test-results/cut/title`. The source packing script uses NVIDIA NVENC.
 
 ## Gameplay
 
-[Gameplay cut](review/05-18.mp4) · [Landing through Ada rail](review/04-07.mp4) · [NVLink](parts/08-thread-the-needle.mp4) · [Sync barrier and Warp Pop](review/09-10.mp4) · [Flight through Firehawk](review/14-16.mp4) · [Firehawk through Mirage](review/16-19.mp4)
-
-The gameplay spans frames 4080–6510 inclusive. It uses the current levels, the game's own renderer and replay inputs with the HUD hidden. The Firehawk chase, Mirage standoff and title retain their existing renders. Keep `edit/sound/mix.wav` and the part lengths fixed for picture changes.
+The gameplay spans frames 4080–6510 inclusive. The included source clips preserve the gameplay recorded for this cut. Check replay timings against the latest levels before recapturing. The Firehawk chase, Mirage standoff and title retain their existing renders. Keep `edit/sound/mix.wav` and the part lengths fixed for picture changes.
 
 [game.json](edit/game.json) maps each camera shot to a [recorded clear](../../tests/pilot/clears.json), a named [Hopper route](../../tests/pilot/routes.json) or a [trailer input recording](edit/runs.json) marked with `"run": true`. Each take lists points in the form `[output frame, simulation tick, optional event]`. Frames start at zero in each source. [capture.mjs](edit/capture.mjs) advances the game at 120 Hz, interpolates between points and checks the marked events against the replay. If a level changes, move the tick to the matching action and keep the output frame fixed.
 

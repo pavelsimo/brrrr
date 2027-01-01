@@ -5,10 +5,16 @@ test-results/
 __pycache__/
 *.blend1
 .env*
-/output/music/
 
-# Local trailer backups and render products. The release lives in docs/.
-/archive/trailers/local/
+# Keep working captures and backups out of the release repository.
+/archive/
+/output/*
+!/output/opening/
+!/output/trailer/
+/output/opening/*.mp4
+/output/opening/effects.wav
+/output/trailer/edit/chapters.txt
+/output/trailer/edit/playlist.ffconcat
 /output/trailer/BRRRR*.mp4
 /output/trailer/parts/
 /output/trailer/review/
