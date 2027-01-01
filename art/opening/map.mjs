@@ -55,14 +55,15 @@ try {
     const draw = Bloom.prototype.draw
     Bloom.prototype.draw = function (renderer, scene, camera, ...args) {
       const { x, y, z } = pilot
-      const angle = 2.24 * q + 0.25
-      const distance = 6.7 + 6.6 * q
+      // Start on the visor and pull up to reveal the courses behind the pilot.
+      const angle = 2.42 * q + 0.14
+      const distance = 6.25 + 11.6 * q
       camera.position.set(
         x + distance * Math.cos(angle),
-        y + 3 + 8 * q,
+        y + 2.4 + 14 * q,
         z + 1.65 + distance * Math.sin(angle),
       )
-      camera.lookAt(x + 1.4 * q, y + 1.6 - 3 * q, z + 0.9 - 2.5 * q)
+      camera.lookAt(x + 2.4 * q, y + 1.55 - 4.2 * q, z + 0.9 - 4.5 * q)
       camera.rotateZ(0.1 - 0.2 * q)
       camera.updateMatrixWorld()
       return draw.call(this, renderer, scene, camera, ...args)

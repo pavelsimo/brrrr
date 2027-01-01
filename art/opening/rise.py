@@ -74,37 +74,112 @@ for i in range(430):
         (U(-65, 65), U(18, 55), U(-8, 45)),
         U(0.009, 0.058),
     )
-group("02   /   Evacuation")
-for i in range(-5, 6):
-    for j in range(-5, 6):
-        r = (i * i + j * j) ** 0.5
-        if r > 5.3 or (j < 0 and i == 0):
-            continue
-        x, y = i * 1.1, j * 1.1
-        height = 4.8 if not r else U(1, 3.9) * (0.45 + 0.63 * (1 - r / 5.5))
-        w = 0.96 if not r else U(0.47, 0.89)
-        tower = obj("Sector", p=(x, y, 0.03))
-        box(steel, (0, 0, height / 2), (w, w, height), tower)
-        box(carbon, (0, 0, height * 0.56), (w + 0.03, w * 0.7, height * 0.94), tower)
-        box(brass, (0, 0, height), (w + 0.04, w + 0.04, 0.08), tower)
-        box(azure, (0, 0, height + 0.06), (w + 0.06, w + 0.06, 0.05), tower)
-        box(steel, (0, 0, height + 0.22), (0.046, 0.046, 0.48), tower)
-        ball(amber, (0, 0, height + 0.5), 0.041, tower)
-        for k in range(1, int(height * 5.5)):
-            box(
-                rng.choice([azure, opal, opal, opal, amber, snow]),
-                (0, 0, k * 0.175),
-                (w + 0.042, w + 0.01, 0.034),
-                tower,
-            )
+group("02   /   Thread City")
 
-        # Each bank lights up as the field travels out from the spire.
-        arrival = 11.94 + r * 0.16
-        for z in [height + 0.08, height * 0.58, height * 0.24]:
-            band = box(pink, (0, 0, z), (1, 1, 1), tower)
-            pose(band, arrival - 0.05, k=0)
-            pose(band, arrival + 0.08, k=(w + 0.095, w + 0.095, 0.12))
-            pose(band, arrival + 0.36, k=(w + 0.09, w + 0.09, 0.046))
+
+# Light travels from the receiver down the trunk and out along the buses.
+def circuit(name, arrival):
+    m = material(name, ice, 3)
+    change(m, arrival - 0.06, 3, ice)
+    change(m, arrival + 0.04, 12, (1, 0.45, 0.68))
+    change(m, arrival + 0.17, 5, red)
+    return m
+
+
+def radial(parent, r, a):
+    root = obj("Bay", p=(r * cos(a), r * sin(a), 0), parent=parent)
+    root.rotation_euler.z = a
+    return root
+
+
+trunk = circuit("Signal trunk", 12.02)
+receiver = circuit("Receiver", 11.91)
+# Stacked copper socket with a recessed luminous lens and a castellated rim.
+for m, radius, z, h in [
+    (steel, 1.77, 0.18, 0.35),
+    (brass, 1.66, 0.39, 0.08),
+    (carbon, 1.49, 0.61, 0.4),
+    (trunk, 1.5, 0.74, 0.045),
+    (steel, 1.19, 1.05, 0.5),
+    (brass, 1.15, 1.33, 0.09),
+    (carbon, 0.94, 2.85, 3.08),
+    (steel, 1.1, 4.13, 0.25),
+    (trunk, 1.12, 4.26, 0.06),
+    (brass, 1.18, 4.36, 0.14),
+    (carbon, 1.24, 4.64, 0.43),
+    (steel, 1.19, 4.86, 0.07),
+    (carbon, 0.89, 4.92, 0.08),
+    (receiver, 0.63, 4.99, 0.075),
+]:
+    disc(m, (0, 0, z), (radius, radius, h))
+for i in range(16):
+    bay = radial(None, 0, tau * i / 16)
+    box(steel, (0.945, 0, 2.76), (0.2, 0.29, 2.84), bay, 0.035)
+    box(trunk, (1.052, 0, 2.74), (0.023, 0.074, 2.49), bay)
+    box(brass, (1.2, 0, 4.71), (0.22, 0.29, 0.47), bay, 0.044)
+    box(receiver, (1.32, 0, 4.72), (0.017, 0.18, 0.23), bay)
+    box(steel, (1.01, 0, 4.98), (0.34, 0.24, 0.32), bay, 0.033)
+    if i % 2:
+        box(brass, (1.19, 0, 1.99), (0.27, 0.24, 2.76), bay, 0.06)
+        box(amber, (1.19, 0, 3.4), (0.13, 0.13, 0.07), bay)
+for z in [1.71, 2.39, 3.55, 3.7]:
+    arc(brass, (0, 0, z), 1.063, 0.048)
+for r in [0.26, 0.77, 1.4]:
+    arc(receiver, (0, 0, 5.13), r, 0.023)
+ball(receiver, (0, 0, 5.05), 0.39)
+wires = [circuit(f"Bus {k}", 12.11 + 0.15 * k) for k in range(6)]
+for i in range(12):
+    bus = radial(None, 0, i * tau / 12)
+    box(carbon, (5, 0, 0.16), (7.4, 0.41, 0.29), bus, 0.07)
+    for side in (-1, 1):
+        box(brass, (5, side * 0.16, 0.31), (7.34, 0.05, 0.044), bus)
+    for k, wire in enumerate(wires):
+        box(wire, (2.34 + 1.15 * k, 0, 0.315), (1.1, 0.066, 0.05), bus)
+        box(steel, (2.92 + 1.15 * k, 0, 0.33), (0.075, 0.46, 0.1), bus)
+
+# Share the meshes of the fins, windows and crown panels between all banks.
+for row, (r, count, h, depth, width) in enumerate(
+    [
+        (2.38, 12, 3.54, 0.91, 0.73),
+        (3.77, 24, 2.47, 1.22, 0.68),
+        (5.16, 36, 1.74, 1.08, 0.61),
+        (6.38, 48, 0.81, 0.86, 0.58),
+    ]
+):
+    trace = circuit(f"Grid {row}", 12.2 + 0.18 * row)
+    arc(trace, (0, 0, 0.24), r + depth * 0.58, 0.034)
+    for i in range(count):
+        a = tau * (i + 0.5) / count
+        tower = radial(None, r, a)
+        tower.scale = (depth, width, h * (0.8 + 0.19 * cos(i * 4.19 + row)))
+        box(carbon, (0, 0, 0.5), (1, 1, 1), tower, 0.064)
+        box(steel, (0, 0, 0.93), (1.056, 1.076, 0.14), tower, 0.035)
+        box(trace, (0, 0, 0.87), (1.064, 1.08, 0.036), tower)
+        box(brass, (0, 0, 1), (0.87, 0.91, 0.053), tower, 0.02)
+        if i % 3 == 1:
+            disc(steel, (0, 0, 1.055), (0.4, 0.4, 0.08), tower)
+            arc(trace, (0, 0, 1.1), 0.3, 0.034, tower)
+            disc(carbon, (0, 0, 1.1), (0.22, 0.22, 0.054), tower)
+        else:
+            for j in range(-2, 3):
+                box(steel, (j * 0.162, 0, 1.065), (0.092, 0.74, 0.125), tower, 0.018)
+            box(amber, (0.38, -0.39, 1.05), (0.09, 0.09, 0.05), tower)
+        for side in (-1, 1):
+            box(brass, (0.51, 0.42 * side, 0.47), (0.09, 0.09, 0.75), tower)
+            for k in range(1, 7):
+                if (i * 3 + k + side) % 7 > 1:
+                    box(
+                        trace if i % 5 else amber,
+                        (0.505, side * 0.19, k * 0.118 + 0.05),
+                        (0.03, 0.24, 0.039),
+                        tower,
+                    )
+        if row < 2:
+            box(steel, (0, 0.51, 0.47), (0.65, 0.088, 0.71), tower)
+            box(trace, (0, 0.56, 0.49), (0.084, 0.036, 0.65), tower)
+            disc(brass, (0.34, 0.37, 1.17), (0.035, 0.046, 0.34), tower)
+            ball(amber, (0.34, 0.37, 1.34), 0.053, tower)
+light((0, -3, 8), (0.36, 0.6, 1), 370, 5, (0, 0, 3))
 
 group("03   /   Event horizon")
 # A clock of concentric, counter-rotating rings opens behind him.
@@ -174,6 +249,15 @@ for t, y, z, k in [
     (13.75, 3.1, 10.66, 1.12),
 ]:
     pose(boss, t, (0, y, z), k=k)
+# Drift across the skyline during the wide shot. Keep the receiver clear
+# of the wings and the bolt visible in profile from both cameras.
+drift = obj("Flank the city")
+boss.parent = drift
+for ring in [o for o in s.objects if o.name.startswith("Aperture") and not o.parent]:
+    ring.parent = drift
+pose(drift, 10.75, (0, 0, 0))
+pose(drift, 11.83, (-2.67, 4.15, 0.06))
+pose(drift, 13, (-3.15, 4.81, 0.54))
 for t, r in [
     (0.0, (0.72, 0, -0.22)),
     (3.2, (0.46, 0.11, -0.18)),
@@ -254,33 +338,64 @@ for t, k in [
 pulse = light((0, 0, 0), red, 0, 1, parent=charge)
 for t, k in [(9.4, 0), (10, 127), (11.69, 1450), (12.52, 0)]:
     key(pulse, "energy", t, k)
-beams = [disc(m, (0, 0, 0), (1, 1, 1)) for m in (pink, corona)]
+# Local +Z runs from the emitter to the receiver. Wind hot filaments
+# around an exposed white core, with travelling collars along the shaft.
+plasma = material("Plasma", (1, 0.63, 0.79), 22)
+magenta = material("Ion wake", (1, 0.008, 0.23), 11)
+axis = obj("Capture bolt")
+disc(plasma, (0, 0, 0.5), (0.111, 0.111, 1), axis)
+twist = obj("Field", parent=axis)
+for i in range(6):
+    strand = arc(
+        magenta if i % 2 else pink, (0, 0, 0), 1, 0.025 + 0.014 * (i % 2), twist
+    )
+    pts = strand.data.splines[0].points
+    for j, pt in enumerate(pts):
+        u = j / (len(pts) - 1)
+        a = i * tau / 6 + u * tau * (1.38 if i % 2 else -1.05)
+        r = 0.134 + (0.24 if i % 2 else 0.13) * sin(pi * u) ** 2
+        pt.co = (r * cos(a), r * sin(a), u, 1)
+pose(twist, 11.6, r=(0, 0, 0))
+pose(twist, 13, r=(0, 0, 15))
+for n in range(5):
+    wave = arc(corona, (0, 0, 0), 0.64, 0.021, axis)
+    start = 11.7 + 0.188 * n
+    for dt, z, k in [(0, 0, 0), (0.08, 0.18, 1), (0.25, 0.74, 0.67), (0.37, 1, 0)]:
+        pose(wave, start + dt, (0, 0, z), k=(k, k, 0.24))
+# Keep the rotation continuous across the -pi/pi boundary under motion blur.
+rotation = axis.rotation_euler.copy()
 for f in range(274, 314):
     s.frame_set(f + 1)
     a = charge.matrix_world.translation
     t = f / 24
-    dest = Vector((0, 0, 5.28))
-    v = (dest - a) * min(1, max(0, (t - 11.65) / 0.27))
-    for i, ray in enumerate(beams):
-        r = (0.24 - i * 0.08) * min(1, max(0, (t - 11.65) * 7), max(0, (12.93 - t) * 4))
-        pose(
-            ray,
-            t,
-            a + v * 0.5,
-            (-v).to_track_quat("Z", "Y").to_euler(),
-            (r, r, v.length * 1.04),
-        )
-# The spire broadcasts the pulse through the intact city.
-for n in range(4):
-    wave = arc(pink if n else corona, (0, 0, 0), 1, 0.009)
+    v = Vector((0, 0, 5.28)) - a
+    reach = min(1, max(0, (t - 11.65) / 0.27))
+    r = min(1, reach * 2, max(0, (12.82 - t) * 4)) * (1 + 0.12 * sin(f * 2.4))
+    rotation = v.to_track_quat("Z", "Y").to_euler("XYZ", rotation)
+    pose(axis, t, a, rotation, (r, r, reach * v.length))
+# The impact splashes upward and showers the banks with hot particles.
+for i in range(146):
+    a = U(0, tau)
+    speed, vz = U(2.5, 10.5), U(1, 6)
+    start, life = U(11.9, 12.29), U(0.31, 0.84)
+    spark = ball(rng.choice([corona, magenta, amber, plasma]), (0, 0, 0), 1)
+    size = U(0.018, 0.048)
+    for f in [0, 0.17, 0.49, 0.75, 1]:
+        t = f * life
+        v = Vector((speed * cos(a), speed * sin(a), vz - 19 * t))
+        p = (t * v.x, t * v.y, 5.34 + t * (vz - 9.5 * t))
+        w = size * sin(f * pi) ** 0.5
+        pose(spark, start + t, p, v.to_track_quat("Z", "Y").to_euler(), (w, w, w * 4))
+for n in range(3):
+    wave = arc(magenta if n else corona, (0, 0, 0), 1, 0.007)
     for t, r, z in [
         (11.9, 0, 5.28),
-        (12.08, 1.52, 4.1),
-        (12.47, 4.1, 2.4),
-        (12.97, 7.85, 0.89),
+        (12.08, 1.77, 4.77),
+        (12.47, 4.3, 2.85),
+        (12.97, 8.67, 0.85),
         (13.25, 10, 0.64),
     ]:
-        pose(wave, t + n * 0.067, (0, 0, z + 0.1 * n), k=r)
+        pose(wave, t + n * 0.083, (0, 0, z + 0.1 * n), k=r)
 flash = light((0, -0.55, 5.4), red, 0, 1.4)
 for t, p in [(11.7, 0), (11.95, 3300), (12.18, 940), (12.88, 140)]:
     key(flash, "energy", t, p)
@@ -290,8 +405,8 @@ s.camera = shot(
     "Gravity",
     26,
     [
-        (0, (-2.2, -6.8, 2.94), (0, 0, 3.7), -0.21),
-        (1.1, (-1.6, -7.5, 3.7), (0, 2, 6.1), -0.12),
+        (0, (-2.2, -8.7, 3.2), (0, 0, 3.93), -0.21),
+        (1.1, (-1.6, -8.35, 3.85), (0, 2, 6.1), -0.12),
         (3, (1, -8.5, 5.3), (0, 3, 9.03), 0.06),
     ],
 )
@@ -328,15 +443,15 @@ shot(
     21,
     [
         (10.75, (-13, -12, 7.9), (0, 1, 6.84), -0.11),
-        (11.92, (-11, -11, 6.1), (0, 1, 6.72), -0.05),
-        (12.14, (-11, -12, 6.95), (0, 1, 6.32), -0.09),
+        (11.92, (-10.2, -10.7, 7.5), (-1.42, 2.45, 6.88), -0.05),
+        (12.14, (-9.55, -9.7, 7.3), (-1.47, 2.31, 6.53), -0.09),
     ],
 )
 shot(
     "Broadcast",
     26,
     [
-        (12.25, (-7, -8, 10), (0, 0, 2.2), -0.15),
+        (12.25, (-6, -7.5, 9.5), (0, 0, 3.67), -0.15),
         (13, (1, -10, 11.4), (0, 0, 1.14), 0.04),
     ],
 )

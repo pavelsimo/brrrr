@@ -21,31 +21,31 @@ parts = [
     (
         "06-gather",
         [("gather", 0, 123)],
-        [(0, 122, "top", "GATHER", "Bring the crew together", mint)],
+        [(0, 122, "top", "GATHER", "Build a Tile Bridge", mint)],
     ),
-    ("07-ada-rail", [("bank", 0, 189)], []),
+    ("07-rubin-rail", [("bank", 0, 189)], []),
     (
         "08-thread-the-needle",
         [("coolant", 0, 118), ("volt", 8, 117)],
         [],
     ),
     (
-        "09-sync-barrier",
+        "09-reduction-beam",
         [("guards", 0, 108)],
         [
             (
                 0,
                 108,
                 "top",
-                "SYNC BARRIER",
-                "Clear the ambush",
+                "REDUCTION BEAM",
+                "Break through the wall",
                 mint,
             )
         ],
     ),
     (
         "10-warp-pop",
-        # Continuous Blackwell run. Change camera at frame 45 and hit at 91.
+        # Finish Ampere's wall break. Cut to Turing at frame 45 and hit at 91.
         [("guards", 108, 45), ("clash", 0, 137)],
         [(0, 89, "bottom", "WARP POP", "Unleash all 32 threads", gold)],
     ),

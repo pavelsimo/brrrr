@@ -144,7 +144,8 @@ def polish(im, i, n):
             t = ease((n - begin) / 10)
             o = ease((end - n) / 9)
             if place == "crew":
-                count = 4 + 4 * sum(n >= f for f in wake_frames)
+                # The parry saves one extra thread just before the third pickup.
+                count = min(32, 4 + 4 * sum(n >= f for f in wake_frames) + (n >= 59))
                 b = f"{count:02d} / 32 {b}"
                 if count == 32:
                     col = "#56fff0"
@@ -192,7 +193,7 @@ def decoded(src, first, count, stride=1):
 
 
 def pictures(shots):
-    # Both NVLink gates burst at the splice. Carry the outgoing sparks
+    # Match the ice landing to the NVLink gate. Carry the spray
     # across the first six incoming frames, with 07 centred in both cameras.
     if [shot[0] for shot in shots] == ["coolant", "volt"]:
         (src, first, count), incoming = shots

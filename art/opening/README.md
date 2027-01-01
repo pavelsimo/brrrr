@@ -8,12 +8,12 @@ The 24 fps Blender edit supplies the radio captions and the middle two chapters.
 
 | Time | Picture | Source |
 | --- | --- | --- |
-| 0–25 s | The commute, the catch and Mirage taking over three screens | [Thread City](../../output/trailer/edit/city.py) and [60 fps animation](../../output/trailer/edit/rush60.py) over [rush.blend](rush.blend) |
-| 25–38 s | Mirage fires a beam into the central tower | [rise.blend](rise.blend), frames 1–312 |
+| 0–25 s | The commute, 08’s gift to 07 and Mirage taking over three screens | [Thread City](../../output/trailer/edit/city.py) and [60 fps animation](../../output/trailer/edit/rush60.py) over [rush.blend](rush.blend) |
+| 25–38 s | Mirage strikes the tower’s core and the circuits turn red | [rise.blend](rise.blend), frames 1–312 |
 | 38–43.58 s | The pulse cuts the fleeing Threads’ thrusters and lifts them into cells | [capture.blend](capture.blend), frames 1–134 |
 | 43.58–45.5 s | The warden | [Trailer prison](../../output/trailer/edit/Mirage.blend) |
 | 45.5–49.5 s | 08 loses contact | [reply.blend](reply.blend), frames 1–96 |
-| 49.5–52.5 s | 07 sends a ping | [Overdrive](../Overdrive.blend) |
+| 49.5–52.5 s | 07 traces the signal from 08’s gift | [Overdrive](../Overdrive.blend) |
 | 52.5–58.5 s | The packet opens 08’s cell and three threads answer | [reply.blend](reply.blend), frames 97–240 |
 | 58.5–66 s | Flight to the processor | [Trailer cluster](../../output/trailer/edit/GPU-Cluster.blend) |
 | 66–68 s | Arrival on the map | [4K flight capture](map.mjs) with `--trailer` |

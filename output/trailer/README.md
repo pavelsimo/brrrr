@@ -18,7 +18,7 @@ Run commands from the repository root. After rebuilding the master, run `bash ou
 
 ## Replace one scene
 
-Use the number on the scene sheet. For example, 09 shows the charge and 10 shows Warp Pop inside the sync barrier. The same run spans both parts.
+Use the number on the scene sheet. For example, 09 shows the Reduction Beam breaking through the wall. The same shot runs through the first 45 frames of 10, then cuts to Warp Pop in Turing’s dome.
 
 The clean source videos are in `edit/sources/`. The shot list and captions live in `edit/timeline.py`. Each shot gives the source name, first frame starting at zero, output frame count and an optional frame stride. A stride of 2 uses every other source frame. To keep the music and downstream cuts in sync, match the part length in `edit/index.tsv`. Place a new 1080p60 Rec.709 clip in the sources folder and change the shot entry, or edit just its caption.
 
@@ -66,7 +66,9 @@ To rebuild the entire Blender scene from the original Overdrive and Guardians as
 
 ## Opening and GPU cluster
 
-Chapters 01–04 supply the [opening film](../../public/blackout.mp4). The sharing export copies their picture and audio through the last map frame without re-encoding. The first 25 seconds use native 60 fps animation. [Thread City](edit/city.py) uses the heat sinks, capacitors and relay towers from [Tesla’s Copper Works](../../art/Copper.blend), the same hardware seen in Wake the Crew. The original lighting and radio timing carry through the blackout. Parts 02 and 03 keep the original 24 fps cadence. Part 04 uses the three 60 fps cluster shots and a 4K map capture downsampled to 1080p60. The pilot flies into the map at 1:06 and the first gameplay shot starts at 1:08. The sharing encode reserves extra detail for this transition.
+Chapters 01–04 supply the [opening film](../../public/blackout.mp4). The sharing export copies their picture and audio through the last map frame without re-encoding. The first 25 seconds use native 60 fps animation. [Thread City](edit/city.py) uses the heat sinks, capacitors and relay towers from [Tesla’s Copper Works](../../art/Copper.blend), the same hardware seen in Wake the Crew. The original lighting and radio timing carry through the blackout. Parts 02 and 03 keep the original 24 fps cadence. Part 04 uses the three 60 fps cluster shots and a 4K map capture downsampled to 1080p60. At 1:06 the camera pulls back from 07’s visor to reveal the routes across the map. The first gameplay shot starts at 1:08. The sharing encode reserves extra detail for this transition.
+
+For a map-only update, run `node art/opening/map.mjs --trailer`, then `bash output/trailer/edit/film.sh map` and rebuild chapter 04.
 
 The source clips are included. To regenerate the trailer-specific clips and rebuild those chapters, run the following from the repository root. The sharing step refreshes the in-game film and leaves the 24 fps source plates intact.
 
@@ -107,28 +109,30 @@ To reconstruct the cluster from the earlier portal rig, run `blender -b output/t
 
 ## Gameplay
 
-The gameplay spans frames 4080–6510 inclusive. The included source clips preserve the gameplay recorded for this cut. Check replay timings against the latest levels before recapturing. The Firehawk chase, Mirage standoff and title retain their existing renders. Keep `edit/sound/mix.wav` and the part lengths fixed for picture changes.
+The gameplay spans frames 4080–6510 inclusive. The included source clips preserve the gameplay recorded for this cut. Check replay timings against the latest levels before recapturing. The gameplay includes the Firehawk chase. The Mirage standoff and title use their original Blender renders. Keep `edit/sound/mix.wav` and the part lengths fixed for picture changes.
 
-[game.json](edit/game.json) maps each camera shot to a [recorded clear](../../tests/pilot/clears.json), a named [Hopper route](../../tests/pilot/routes.json) or a [trailer input recording](edit/runs.json) marked with `"run": true`. Each take lists points in the form `[output frame, simulation tick, optional event]`. Frames start at zero in each source. [capture.mjs](edit/capture.mjs) advances the game at 120 Hz, interpolates between points and checks the marked events against the replay. If a level changes, move the tick to the matching action and keep the output frame fixed.
+[game.json](edit/game.json) maps each camera shot to a [recorded clear](../../tests/pilot/clears.json), a named [Hopper route](../../tests/pilot/routes.json) or a [trailer input recording](edit/runs.json) marked with `"run": true`. An optional `finish` pair keeps the first indicated number of input ticks and replaces the rest with the supplied input string. Each take lists points in the form `[output frame, simulation tick, optional event]`. Frames start at zero in each source. [capture.mjs](edit/capture.mjs) advances the game at 120 Hz, interpolates between points and checks the marked events against the replay. If a level changes, move the tick to the matching action and keep the output frame fixed.
 
 In `runs.json`, a string holds the key presses. A recording with a `tape` field can also include `x` and `z` curves. Each curve gives pairs of simulation tick and stick position. The capture interpolates between them, leaving the key presses in effect outside the curve. Tesla uses a single sweeping turn through the rings.
 
 | Part | Action | Cue in the part at 60 fps |
 | --- | --- | --- |
 | 05 | One continuous Tesla run builds the crew from 4 to 32 | Pickups at 16, 44, 60, 99, 127, 143 and 159 |
-| 06 | Perfect Gather over Fermi’s bank pads | Land at 72 and run across the next pad |
-| 07–08 | Ada banks into three rings and rides the rail to the deck, then Maxwell’s water crossing leads into Volta’s NVLink helix | Rings at 51, 79 and 103 in part 07. The two gates align at frame 118 in part 08 |
-| 09–10 | Blackwell’s sync barrier | Charge ready at 34 in part 09. The barrier rises at 45 in part 10. All 32 threads clear six enemies at 91 (1:23.433) |
+| 06 | Gather builds Hopper’s Tile Bridge | Land on the pad at 24 and reach the first rising step at 72 |
+| 07 | Ride the Rubin rail under the sky metro | Engage at 24, take the three rings at 51, 79 and 103, reach the roof at 127 |
+| 08 | Jump beneath Kepler’s whale and enter Volta’s NVLink helix | Jump at 64. Match the ice landing to the gate at 118 |
+| 09 | Fire Ampere’s Reduction Beam | Charge at 12, fire at 71, hit the wall at 84 and follow the panels as they break apart |
+| 10 | Warp Pop in Turing’s dome | Cut to the summoned drones at 45. All 32 threads hit the guardian and clear five drones at 91 (1:23.433) |
 | 11 | Hopper's splitRun | Split at 23, gates at 89, 127 and 164, reunion at 217 |
 | 12–13 | One Volta run through the halfpipe and off the ramp | Strips at 3, 42, 66 and 132. Slow motion starts at the lip at 144 in part 12. Collect the ring at 134 and land at 137 in part 13 |
 | 14–15 | Hopper glider from takeoff through the barrel roll | First gate at 89 in part 14. Second and third gates at 47 and 103 in part 15. Roll at 104 and drone hit at 114 |
 | 16 | Firehawk on Ampere | Firehawk and flame at 0 (1:37.900), camera cut at 104, strikes at 118, 196 and 275 |
 | 17 | Turing drone swarm | Ring at 54 and drone hits at 95, 113 and 126 |
-| 18 | Surge in Ampere’s dome | Pick up Mega on the pink forge at 40 and smash the fists at 102 and 157 |
+| 18 | Surge in Ampere’s dome | Pick up Mega at 40, stay in front of Surge and hit the fists at 102 and 157 |
 
-Tesla starts just past the join2 hub ring with four threads. Blackwell starts with 32 at join1 so 07 can charge before crossing the final gap. The current level layout omits the original sync barrier, so the trailer capture server adds Blackwell’s six-enemy cage from the earlier layout. The game still simulates the approach, charge and simultaneous knockouts. The capture fails if any of the six enemies survives the blast or if the barrier stays closed. The playable courses are unchanged.
+Tesla starts with four threads just past the `captainExit` ring. A parry at frame 59 frees one extra thread, so the final ring supplies three. The other shots use the playable courses from spawn. The capture checks the first stair, the beam impact and the five simultaneous knockouts on the Warp Pop beat.
 
-The Maxwell and Volta shots centre 07 as the gates burst. Part 08 uses six extra frames at the end of `coolant` to blend the sparks into `volt`. Parts 14 and 15 use 250 consecutive frames from `arc`. The plane finishes its roll on the last beat before the cut to Firehawk.
+Part 08 uses six extra frames at the end of `coolant` to blend the ice spray into the sparks in `volt`. Parts 14 and 15 use 250 consecutive frames from `arc`. The plane finishes its roll on the last beat before the cut to Firehawk.
 
 To rebuild all gameplay with Node 26, Playwright Chromium and NVIDIA hardware encoding, run the following from the repository root. The final commands assume the six film parts are already rendered. For a fresh checkout, omit the part numbers from the `cut.py` command to rebuild all 20.
 

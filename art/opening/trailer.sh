@@ -19,13 +19,14 @@ clip() {
 }
 {
   clip 17.75 10  # Rush hour
-  clip 32.40 9   # Mirage
-  clip 38.10 11  # Capture
+  clip 32.40 6   # Mirage
+  clip 38.10 7   # Capture
   clip 69.20 8   # Crew
-  clip 74.10 8   # Ada rail
+  clip 71.57 8   # Tile Bridge
+  clip 75.33 8   # Rubin sky metro
+  clip 76.95 11  # Kepler whale
+  clip 80.98 8   # Reduction Beam
   clip 83.10 10  # Warp Pop
-  clip 104.05 9  # Swarm
-  clip 107.08 11 # Surge
   clip 113.45 10 # Standoff
   clip 116.50 9  # Title
 } | ffmpeg -v error -f rawvideo -s 544x306 -pix_fmt rgb24 -r 10 -i - \

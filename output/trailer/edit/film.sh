@@ -12,9 +12,11 @@ pack() {
   test "$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 "$output")" = "$frames"
 }
 color='scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p'
-pack rush60 540 jpg "$color,fade=in:0:25"
-pack catch60 588 jpg "$color" 541 rush60
-pack hijack60 372 jpg "$color" 1129 rush60
+if [[ ${1:-} != "map" ]]; then
+  pack rush60 540 jpg "$color,fade=in:0:25"
+  pack catch60 588 jpg "$color" 541 rush60
+  pack hijack60 372 jpg "$color" 1129 rush60
+fi
 if [[ ${1:-} != "city" ]]; then
   pack map60 120 png 'scale=1920:1080:flags=lanczos+accurate_rnd:out_color_matrix=bt709:out_range=tv,format=yuv420p,fade=in:0:15:color=white,fade=out:80:40'
 fi

@@ -403,7 +403,7 @@ bash art/vault/encode.sh
 
 To rebuild the scene from the original pilots, Mirage and the vault, run `blender -b --python-exit-code 1 -P art/vault/arrival.py` after mixing and before rendering. [The generator](art/vault/arrival.py) replaces the Blender file and packs the new mix.
 
-[The official trailer](docs/trailer.mp4) runs 1:59 at 1080p60. The full Blackout opening crossfades into the action score as the crew reaches the map. Gameplay starts at 1:08. The two NVLink tunnels lead to a trailer-only staging of Blackwell’s original sync barrier. Warp Pop lands at 1:23.433. After Overclock, one continuous flight ends on the cut to Firehawk at 1:37.900. The crew takes Mega and breaks both of Surge’s fists at 1:45–1:48. The Mirage standoff starts at 1:49.
+[The official trailer](docs/trailer.mp4) runs 1:59 at 1080p60. The full Blackout opening crossfades into the action score as the crew reaches the map. Gameplay starts at 1:08. Hopper’s Tile Bridge leads into Rubin’s sky metro and Kepler’s breaching whale. After the Volta helix, Ampere’s Reduction Beam breaks the wall. Warp Pop hits five drones and the guardian in Turing’s dome at 1:23.433. After Overclock, one continuous flight ends on the cut to Firehawk at 1:37.900. The crew takes Mega and breaks both of Surge’s fists at 1:45–1:48. The Mirage standoff starts at 1:49.
 
 Use the [trailer edit and export instructions](output/trailer/README.md) to change a scene or rebuild the master. The gameplay uses [recorded clears](tests/pilot/clears.json), [trailer recordings](output/trailer/edit/runs.json) and the [wings and splitRun routes](tests/pilot/routes.json) with the HUD hidden. The simulation runs at 120 Hz, advancing two ticks per video frame at normal speed and one at half speed.
 

@@ -13,17 +13,6 @@ const keys = process.argv.slice(2)
 const width = preview ? 768 : 2560,
   height = preview ? 432 : 1440
 const server = await createServer({
-  // Stage the original six-enemy Blackwell sync room in the capture build only.
-  plugins: [
-    {
-      name: 'trailer-sync-room',
-      enforce: 'pre',
-      transform(code, id) {
-        if (id.endsWith('/src/acts.ts'))
-          return code + "\nacts.blackwell[1].unshift({kind:'cage',tier:3,flip:true,foes:['conflict','miss']})"
-      },
-    },
-  ],
   server: { host: '127.0.0.1', port: 4620, hmr: false, watch: null },
   logLevel: 'error',
 })
@@ -171,10 +160,23 @@ try {
           )
         }
       }
-      if (window.id === 'coolant' || window.id === 'volt') {
-        // Match 07's screen position through the two lit gates. Ease back to
-        // Volta's banking camera as the first helix turns away.
-        const v = window.id === 'volt' ? 1 - smooth((frame - 12) / 30) : smooth((frame - 87) / 28)
+      if (window.id === 'coolant') {
+        // Hold the whale's breach over the ice, then centre 07 for the gate cut.
+        const lift = smooth((frame - 16) / 55)
+        const land = smooth((frame - 88) / 31)
+        shot(
+          2.5 - 4.5 * t,
+          3.6 - 1.65 * lift + 3 * land,
+          10.4 + lift,
+          -2.6 * (1 - t),
+          2.45 + 1.55 * lift - 3.25 * land,
+          -6.5 * (1 - land),
+          60 + 7 * lift - 6 * land,
+          0.075 - 0.14 * t,
+        )
+      }
+      if (window.id === 'volt') {
+        const v = 1 - smooth((frame - 12) / 30)
         const original = cam.quaternion.clone()
         cam.lookAt(p.x, p.y + 0.75, p.z)
         cam.quaternion.slerp(original, 1 - v)
@@ -182,32 +184,33 @@ try {
         cam.updateProjectionMatrix()
       }
       if (window.id === 'guards') {
-        // Drop in behind the charged pack on the way down to the barrier.
-        const chase = smooth((frame - 52) / 96)
+        // Swing off axis to see the beam connect with the gallery wall.
+        const fire = smooth((frame - 32) / 43) - smooth((frame - 103) / 58)
         shot(
-          4.6 - 5.8 * t,
-          5.8 - 3.5 * chase,
-          9.6 - 4.1 * chase,
+          3.2 - 11.6 * fire,
+          5.2 - 1.3 * fire,
+          9.5 - 4.9 * fire,
           0,
-          0.92,
-          -3.4,
-          58 + 14 * chase,
-          0.09 - 0.14 * t,
+          1.75,
+          -4.8,
+          58 + 7 * fire,
+          0.08 - 0.15 * t,
         )
       }
       if (window.id === 'clash') {
-        // Bank up as the two wings converge. Widen on the wave itself.
+        // Bank up over the summoned drones. Widen on the wave itself.
         const attack = smooth((frame - 7) / 44)
         const blast = smooth((frame - 46) / 36)
         const a = -0.22 - 0.49 * attack + 0.86 * smooth((frame - 52) / 95)
-        const d = 5.7 + 3.8 * attack + 2.7 * blast
+        const dive = smooth((frame - 83) / 62)
+        const d = 5.7 + 3.8 * attack + 2.7 * blast - 5.3 * dive
         shot(
           d * Math.sin(a),
-          2.3 + 7.3 * attack + 1.3 * blast,
+          2.3 + 7.3 * attack + 1.3 * blast - 7.7 * dive,
           d * Math.cos(a),
           0,
           0.95,
-          -3.4 + 3.2 * attack,
+          -3.4 + 3.2 * attack + 1.45 * dive,
           72 - 17 * attack + 6 * blast,
           -0.05 + 0.13 * attack - 0.14 * blast,
         )
@@ -216,23 +219,24 @@ try {
         shot(-3.8 + 6 * t, 6.6 - 2 * t, 11.4 - 1.7 * t, 0, 0.8, -3.3, 57, 0.09 - 0.16 * t)
       }
       if (window.id === 'gather') {
-        const a = 0.85 - 4.12 * smooth(u / 0.96)
-        const d = 7.6 + 3.7 * Math.sin(u * Math.PI)
+        // Climb with the eight plates as they rise out of the track bed.
+        const build = smooth((frame - 9) / 72)
         shot(
-          d * Math.sin(a),
-          5.1 + 4.3 * Math.sin(u * 2.7),
-          -d * Math.cos(a),
+          3.1 + 8.6 * build,
+          5.3 + 2.1 * build,
+          10 + 3.4 * build,
           0,
-          0.76,
-          1,
-          55 + 5 * Math.sin(Math.PI * u),
-          -0.1 + 0.22 * t,
+          1.2 + 3.8 * build,
+          -4.3 - 4 * build,
+          58 + 6 * build,
+          -0.07 + 0.14 * t,
         )
       }
       if (window.id === 'bank') {
-        // Follow the game's rail camera through both motors.
+        // Look up from the crest as the return train crosses the roof.
         cam.fov += 7
         cam.rotateZ(0.055 - 0.13 * t)
+        cam.rotateX(0.11 * smooth((frame - 105) / 66))
         cam.updateProjectionMatrix()
       }
       if (window.id === 'recruits') {
@@ -248,16 +252,16 @@ try {
         )
       }
       if (window.id === 'surge') {
-        // Keep both fists in the same screen order as 07 crosses the arena.
+        // Stay over the near side of the arena so 07 crosses in front of Surge.
         const { x, y, z } = arena
-        const follow = smooth((frame - 30) / 85)
-        const pan = smooth((frame - 99) / 65)
+        const follow = smooth((frame - 30) / 66)
+        const pan = smooth((frame - 100) / 63)
         cam.clearViewOffset()
         cam.near = 0.08
-        cam.position.set(x - 6 + 8 * follow - pan, y + 5.3 + 3.3 * follow, -z + 19.8 - 5.7 * follow)
-        cam.lookAt(x - 2.6 * follow + 4.7 * pan, y + 2.8, -z + 6.5 * (1 - follow))
-        cam.fov = 55 + 3 * follow
-        cam.rotateZ(0.055 - 0.1 * t)
+        cam.position.set(x - 5 + 12 * follow - 14 * pan, y + 6 + 6.8 * follow, -z + 21 - 6.7 * follow)
+        cam.lookAt(x - 2.4 * follow + 5.4 * pan, y + 2.35 + 0.6 * follow, -z + 2.7 - 2.8 * follow)
+        cam.fov = 52
+        cam.rotateZ(0.038 - 0.074 * t)
         cam.updateProjectionMatrix()
       }
       draw(cam, special)
@@ -270,16 +274,15 @@ try {
       if (checkpoint) {
         g.anchor = g.course.terrain.find((q) => q.id === checkpoint)
         g.recover()
-        // Start past the hub ring with four threads, or bring a full crew to the barrier.
-        if (level === 'tesla') g.p.z += 3
-        else g.lanes = 32
+        // Start just past Tesla's checkpoint ring with four threads.
+        g.p.z += 3
       }
       game = g
       await view.warm(level)
       const end = takes.at(-1).at(-1)[0]
       for (const take of takes) {
         const [first, start] = take[0]
-        const from = Math.max(0, start - 144)
+        const from = Math.max(0, start - (level === 'kepler' ? 240 : 144))
         if (take.at(-1)[1] > inputs.length) throw Error(window.id + ' exceeds replay')
         while (g.tick < from) {
           g.step(inputs[g.tick])
@@ -302,22 +305,26 @@ try {
             expected === 'warpPop' &&
             window.id === 'clash' &&
             (g.lanes !== 32 ||
-              g.events.filter((e) => e.type === 'smash').length !== 6 ||
-              !g.events.some((e) => e.type === 'sync'))
+              g.events.filter((e) => e.type === 'smash').length !== 5 ||
+              !g.events.some((e) => e.type === 'strike'))
           )
-            throw Error('Warp Pop must clear six guards at full strength')
+            throw Error('Warp Pop must clear five drones and hit the guardian at full strength')
           if (window.id === 'surge' && expected === 'strike' && !g.mega)
             throw Error('Surge must be hit in Mega form')
           if (window.id === 'bank' && n >= 127 && !g.ground && g.rail < 0)
             throw Error('Stay grounded after the rail')
-          if (expected === 'ambush' && !g.coherence.popReady)
-            throw Error('Charge before entering the barrier')
+          if (expected === 'sync' && !g.crew.shot?.stop) throw Error('Beam missed the wall')
+          if (window.id === 'gather' && n === 72 && g.ground !== 'span0') throw Error('Missed first step')
           if (expected === 'launchRamp' && !g.events.some((e) => e.type === 'launchRamp' && e.value === 4))
             throw Error('Missed a boost strip')
           if (
             window.id === 'recruits' &&
             expected === 'wake' &&
-            g.lanes !== 4 + 4 * take.findIndex((k) => k[0] === n)
+            g.lanes !==
+              Math.min(
+                32,
+                4 + 4 * take.filter(([f, , event]) => f <= n && event === 'wake').length + Number(n >= 59),
+              )
           )
             throw Error('Crew counter out of sync')
           if (expected && !g.events.some((e) => e.type === expected))
@@ -351,6 +358,11 @@ try {
     await page.evaluate((id) => (window.id = id), id)
     const run = shot.run ? runs[shot.level] : clears[shot.level].tape
     const inputs = shot.route ? frames(routes[shot.route]) : [...decode(run.tape ?? run)]
+    // A trailer take can pick up the recorded clear at the power-up.
+    if (shot.finish) {
+      const [tick, tape] = shot.finish
+      inputs.splice(tick, inputs.length - tick, ...decode(tape))
+    }
     // Replay analogue stick movements at simulation rate, independent of retiming.
     for (const axis of ['x', 'z']) {
       const curve = run[axis]
