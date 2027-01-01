@@ -19,7 +19,7 @@ export default defineConfig({
               .split(sep)
               .join('/'),
           )
-          .filter((path) => path !== 'sw.js' && !path.startsWith('licenses/'))
+          .filter((path) => path !== 'sw.js' && path !== 'social.jpg' && !path.startsWith('licenses/'))
           .sort()
         const shell = files.filter(
           (path) =>
