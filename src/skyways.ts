@@ -131,8 +131,12 @@ export function skyway(
       const bottom = pistonBase(i)
       for (const sign of [-1, 1]) {
         const edge = x + sign * (lift.w! / 2 + 0.42)
-        // Move the outboard gauge behind each walkable girder.
-        const entry = sign === Math.sign(x) && c.terrain.some((s) => s.id === 'girder' + i)
+        // Keep the gauge behind the girder or the adjacent spring rim.
+        const entry = c.terrain.some(
+          (s) =>
+            (s.id === 'girder' + i && sign === Math.sign(x)) ||
+            (s.id === 'coil' + i && Math.abs(s.x - edge) < s.r + 0.4),
+        )
         const railZ = entry ? z - 4.25 : z
         if (entry) box(g, steel, 0.54, 0.39, 4.25, edge, bottom - 3.61, -z + 2.125)
         // The narrow ledge piers expose the feet of the guide rails.

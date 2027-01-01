@@ -3,6 +3,7 @@ import { Scenery } from './batch.ts'
 import * as T from 'three'
 import { add, batch, black, box, copper, drum, steel } from './geometry.ts'
 import { railEdge, vent } from './course.ts'
+import { routeEdge } from './route-clearance.ts'
 import { center, radius } from './tunnel.ts'
 import { lightConduit } from './conduit.ts'
 import { coolingWorks, intakeAt, updateShaftLights } from './turbines.ts'
@@ -225,7 +226,9 @@ export class Circuitry {
       bridge(terminal(-15.26, -0.58, 6.8, true), terminal(-15.39, -1.89, 14.9, true))
       bridge(terminal(15.92, 2.74, 9.5, true), terminal(16.84, 1.19, 17.6, true))
     }
-    const crossings = c.lifts(0).filter((s) => s.id.startsWith('metro'))
+    const lifts = c.lifts(0)
+    const decks = [...c.terrain, ...lifts]
+    const crossings = lifts.filter((s) => s.id.startsWith('metro'))
     const port = c.terrain.find((s) => s.id === 'dispatch')!
     for (const side of [-1, 1]) {
       // Stagger the pairs so the discharges never frame the road like a
@@ -243,10 +246,12 @@ export class Circuitry {
           port.y,
           T.MathUtils.clamp((z - start) / (port.z - start), 0, 1),
         )
-        // The moving decks reach 14 units off center at full travel.
-        // Clear their whole sweep, including Turing's expanded pads.
-        let edge = game.lifts.some((s) => Math.abs(s.z - z) < 11) ? 16.5 : 12.4
-        if (c.slides?.some((s) => s.z < z + 6 && s.end > z - 2)) edge = Math.max(edge, 14)
+        // Preserve the wider berth for rotating lifts without linear travel bounds.
+        let edge = Math.max(
+          lifts.some((s) => Math.abs(s.z - z) < 11) ? 16.5 : 12.4,
+          routeEdge(decks, c.slides, side, z + 1.75, 5) + 2.4,
+          game.halfpipe.edge(side, z + 1.75, 6) + 2.4,
+        )
         // Keep both posts outside the copper sleeve, including its
         // widened mouths and the round seats around the switch gates.
         if (c.tunnel && z + 4 >= c.tunnel.entry.z && z <= c.tunnel.end) {
@@ -259,9 +264,6 @@ export class Circuitry {
             return side * center(tube, at).x + radius + (bell || wide ? 8.5 : 5)
           }
           edge = Math.max(edge, clearance(z + 3.5), clearance(z) - 3.2)
-        }
-        for (const s of c.terrain) {
-          if (Math.abs(s.z - z) < 12) edge = Math.max(edge, side * s.x + (s.w ? s.w / 2 : s.r) + 2.4)
         }
         // The two capacitor posts are 3.5 m apart. Leave clearance for
         // their flanges, the rider, and the camera as it banks into a turn.

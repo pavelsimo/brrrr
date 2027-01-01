@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { railEdge } from './course.ts'
+import { routeEdge } from './route-clearance.ts'
 import { intakeAt } from './turbines.ts'
 import { screenAt } from './screen-layout.ts'
 import { section } from './slides.ts'
@@ -49,20 +50,12 @@ export function workstations(game: Game) {
       const scale = outer ? 0.91 : 1 + 0.16 * offset
       // The cranes, rails and banks extend beyond the nearest rectangle.
       // Measure a full bay around it, on each side independently.
-      let edge = Math.max(9, halfpipe.edge(s, z, 15), railEdge(c.rails, s, z, 16) + 2.5)
-      for (const flume of c.slides ?? []) {
-        if (z + 16 < flume.z || z - 16 > flume.end) continue
-        // The peak of a bank can be well outside the line between its docks.
-        const reach = Math.max(s * flume.x, s * flume.endX) + Math.max(0, s * flume.bend)
-        edge = Math.max(edge, reach + flume.width / 2)
-      }
-      for (const q of decks) {
-        if (Math.abs(q.z - z) > 16 + (q.full?.d ?? q.d ?? 2 * q.r) / 2) continue
-        edge = Math.max(
-          edge,
-          s * (q.travel?.center ?? q.x) + (q.travel?.range ?? 0) + (q.full?.w ?? q.w ?? 2 * q.r) / 2,
-        )
-      }
+      let edge = Math.max(
+        9,
+        halfpipe.edge(s, z, 15),
+        railEdge(c.rails, s, z, 16) + 2.5,
+        routeEdge(decks, c.slides, s, z, 16),
+      )
       const chase = c.chases[0]
       if (chase && z > chase.z - 20) edge = Math.max(edge, 14)
       const width = level === 'kepler' ? 12.5 : level === 'turing' ? 12 : 9

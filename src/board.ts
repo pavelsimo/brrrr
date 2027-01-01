@@ -65,13 +65,14 @@ export function guide(
   // Place the choice near takeoff, clear of the starting pack. A pair
   // of landings on the same side only needs one set of chevrons.
   const top = s.contour ? spanAt(s, tip) : s
-  const reach = Math.max(0, Math.min(top.w! * 0.2, top.w! / 2 - 1.6))
+  const reach = Math.max(0, Math.min(top.w! * 0.25, top.w! / 2 - 1.6))
   for (const side of [-1, 1]) {
     const target = ahead.find((q) => Math.sign(q.x - s.x) === side)
     if (!target) continue
     const x = top.x + side * Math.min(reach, Math.abs(target.x - top.x))
     const angle = Math.atan2(x - target.x, target.z - tip)
-    inlay(group, x + 0.63 * Math.sin(angle), s.y, tip - 0.63 * Math.cos(angle), angle, tint)
+    // Pivot each mark in its own lane so the two tails stay apart on narrow forks.
+    inlay(group, x, s.y, tip - 0.63 * Math.cos(angle), angle, tint)
   }
 }
 // A folded strip catches a highlight on its shoulder, then curls back

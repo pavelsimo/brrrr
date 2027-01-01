@@ -100,14 +100,23 @@ test('the opening tour passes the flight deck before climbing over the tunnel', 
 
 // Project the decoded hardware itself, including angled pipes, onto the
 // footprint swept by each moving deck. Check both ends of a full stroke.
-test('the cooling loop and flight deck leave the full stroke of every lift clear', async () => {
+test('the cooling loop and flight deck clear the bleed pads and the full stroke of every lift', async () => {
   const scene = await loadKit()
   const p = new Vector3()
   const lifts = courses.maxwell.lifts(0)
+  const pads = courses.maxwell.terrain.filter((s) => s.id.startsWith('bleed'))
   function check(name: string, x: number, z: number, yaw: number) {
     const mesh = scene.getObjectByName(name)?.getObjectByProperty('isMesh', true)
     assert.ok(mesh instanceof Mesh)
     const matrix = new Matrix4().makeRotationY(yaw).setPosition(x, 0, -z).multiply(mesh.matrixWorld)
+    for (const s of pads) {
+      let nearest = Infinity
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, p).applyMatrix4(matrix)
+        nearest = Math.min(nearest, Math.hypot(p.x - s.x, p.z + s.z) - s.r)
+      }
+      assert.ok(nearest > 0.8, `${name} at ${z} leaves ${nearest} m beside ${s.id}`)
+    }
     for (const s of lifts) {
       if (!s.travel || Math.abs(z - s.z) > 32 + s.d! / 2) continue
       const half = s.w! / 2 + s.travel.range

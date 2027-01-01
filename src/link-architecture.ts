@@ -221,7 +221,8 @@ function orrery(root: T.Group, tube: Tunnel) {
       })
     }
   }
-  for (const z of [8, 11, ...tube.walls.map((w) => w.z - tube.entry.z), length - 15]) {
+  // The tilted inlet rings reach back almost eight metres toward the merge deck.
+  for (const z of [15, 18, ...tube.walls.map((w) => w.z - tube.entry.z), length - 15]) {
     const p = station(tube, z)
     const gimbal = add(array, new T.Group(), p.x, p.y, p.z)
     gimbal.rotation.set(0.46 * Math.cos(z * 0.13), 0.68 * Math.sin(z * 0.2), 0)

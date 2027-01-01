@@ -1,5 +1,6 @@
 import { boardHeight, on } from './course.ts'
 import { strips } from './track.ts'
+import { routeEdge } from './route-clearance.ts'
 import { fittings, discFittings } from './district-features.ts'
 import { manual, hydraulic, foldingDeck } from './moving-hardware.ts'
 import { iceShelf } from './glacier.ts'
@@ -14,7 +15,7 @@ import { docks } from './grid.ts'
 import { checkpointSlab } from './arena.ts'
 import { Scenery, type DistrictKit } from './batch.ts'
 import { BreakawayDeck } from './breakaway-deck.ts'
-import { deckFace, housing, inlay } from './deck.ts'
+import { deckFace, housing, inlay, lidInset } from './deck.ts'
 import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
 import { accelerators, maglev, railArt } from './rail-view.ts'
 import { ribbon, skyway } from './skyways.ts'
@@ -267,19 +268,23 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
       const boost = course.pads.includes(s.id),
         rim = boost ? gold : neon
       const flush = boost && course.terrain.some((q) => q.w && Math.abs(q.y - y) < 0.2 && on(s, q))
-      deckFace(g, rim, 2 * s.r, 2 * s.r, x, y + (flush ? 0.035 : 0), -z, s.id, true)
-      if (!s.overpass && !flush) pedestal(g, level, x, y, z, s.r, rim.color)
-      discFittings(g, s, level)
+      // A spring can overlap the approach even when its centre is past the edge.
+      // Lift the whole assembly clear of the deck trim, keeping its pedestal.
+      const overlap = boost && course.terrain.some((q) => q.w && q.y === y && on(s, q, s.r - lidInset))
+      const top = y + (overlap ? 0.14 : flush ? 0.035 : 0)
+      deckFace(g, rim, 2 * s.r, 2 * s.r, x, top, -z, s.id, true)
+      if (!s.overpass && !flush) pedestal(g, level, x, top, z, s.r, rim.color)
+      discFittings(g, { ...s, y: top }, level)
       if (boost) {
         const diameter = Math.min(3.83, s.r * 1.25)
-        inlay(g, x, y, z, 0, gold.color, 'spring', diameter, diameter)
+        inlay(g, x, top, z, 0, gold.color, 'spring', diameter, diameter)
         // The landing is above the horizon. Climbing chevrons mark the
         // far edge of a high spring without covering the takeoff circle.
         if (s.launchRise) {
           for (let n = 0; n < 3; n++) {
             for (const sign of [-1, 1]) {
               const u = x + sign * 0.49
-              const v = y + 1.35 + n * 1.24
+              const v = top + 1.35 + n * 1.24
               const w = -z - s.r * 0.77
               box(g, black, 1.32, 0.42, 0.16, u, v, w).rotation.z = -sign * 0.55
               box(g, gold, 1.19, 0.21, 0.08, u, v, w + 0.09).rotation.z = -sign * 0.55
@@ -420,7 +425,11 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
       const z = 24 + i * 38,
         y = z * (volta ? 0.095 : ampere ? 0.05 : 0.16)
       if (!ampere && !intakeAt(level, 1, z) && !intakeAt(level, -1, z)) {
-        const radius = volta ? 22 : 18
+        // The middle dish on Blackwell extends beyond the usual 18 m arch.
+        const radius = Math.max(
+          volta ? 22 : 18,
+          ...[-1, 1].map((side) => routeEdge(course.terrain, course.slides, side, z + 1, 2.5) + 2),
+        )
         for (let j = 0; j < 5; j++) {
           const ring = hoop(
             g,

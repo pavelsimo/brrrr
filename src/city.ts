@@ -1,4 +1,5 @@
 import { boardHeight } from './course.ts'
+import { routeEdge } from './route-clearance.ts'
 import * as T from 'three'
 import { skies, type Sky } from './atmosphere.ts'
 import { add, batch, box, metal, localLights } from './geometry.ts'
@@ -186,6 +187,7 @@ export function district(root: T.Group, course: Course, clock: { value: number }
   }
   const [height, pitch, tilt] = profiles[level]
   const bottom = boardHeight(course.terrain)
+  const decks = [...course.terrain, ...course.lifts(0)]
   const length = course.finish + 23
   const blocks = add(root, new T.Group())
   const shell = facade(course.color, clock, sky)
@@ -225,9 +227,11 @@ export function district(root: T.Group, course: Course, clock: { value: number }
       }
     }
     for (let z = -8; z < length; z += 4 + random() * 3) {
-      const x = sign * (15 + random() * 3)
+      const setback = 15 + random() * 3
       if (level === 'maxwell' && z < dispatch.z) continue
       const roof = -10 + random() * 6
+      // The service column projects four metres toward the lower roads.
+      const x = sign * Math.max(setback, routeEdge(decks, course.slides, sign, z, 2, roof + 2) + 5.5)
       box(blocks, shell, 6, roof - bottom, 3.8, x, (roof + bottom) / 2, -z)
       box(blocks, shell, 4.8, 0.56, 2.7, x, roof + 0.28, -z)
       box(blocks, shell, 1.17, roof - bottom, 1.8, x - sign * 3.4, (roof + bottom) / 2 - 0.54, -z)

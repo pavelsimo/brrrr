@@ -306,6 +306,8 @@ export function overclockArt(root: T.Group, pipe: Overclock, mintX?: number) {
     for (let d = 2; d < 60; d += 3) {
       if (pipe.strips.some((s) => Math.abs(s.start - takeoffKey.lead - d) < 1.6)) continue
       for (const side of [-1, 1]) {
+        // The inside posts share the fork with the level Uniform lane until the first crest.
+        if (side === -pipe.side && d < 8) continue
         const x = pipe.center(d) + side * (rim + 0.38)
         const y = pipe.floor(d, side * rim)
         box(trim, steel, 0.5, 2.4, 0.48, x, y + 0.42, -pipe.start - d).rotation.x = -0.52
@@ -315,6 +317,7 @@ export function overclockArt(root: T.Group, pipe: Overclock, mintX?: number) {
     for (const [i, strip] of pipe.strips.slice(1).entries()) {
       const d = strip.start - takeoffKey.lead
       for (const side of [-1, 1]) {
+        if (side === -pipe.side && d < 8) continue
         const x = pipe.center(d) + side * (rim + 0.4)
         const y = pipe.floor(d, side * rim)
         box(trim, steel, 0.55, 3.8, 0.68, x, y + 0.9, -pipe.start - d)

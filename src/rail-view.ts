@@ -91,7 +91,14 @@ export function maglev(g: T.Group, car: T.Group, s: Surface) {
 
 // Braced electromagnets flank the outside of each bend. The lights on their
 // guard rails provide a close reference for speed as the horizon swings by.
-function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number, openExit = false) {
+function transformer(
+  g: T.Group,
+  points: T.Vector3[],
+  side: number,
+  bend: number,
+  openExit = false,
+  shallow = false,
+) {
   const end = points.length - 1
   const p = points[Math.round(end * bend)]
   const x = p.x + side * 7.6
@@ -106,7 +113,9 @@ function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number
   box(g, steel, 8.8, 0.63, 1.22, p.x + side * 3.4, y - 0.92, z)
   box(g, black, 2.43, 0.64, 0.82, p.x, y - 0.52, z, 0.1)
   box(g, signal, 2.05, 0.103, 0.14, p.x, y - 0.49, z + 0.41)
-  box(g, ceramic, 7.9, 0.74, 0.85, p.x + side * 4.2, y - 3.74, z).rotation.z = -side * 0.74
+  // The return bend above Ada's echo landing only has room for a shallow brace.
+  box(g, ceramic, 7.9, 0.74, 0.85, p.x + side * 4.2, y - (shallow ? 1.68 : 3.74), z).rotation.z =
+    -side * (shallow ? 0.13 : 0.74)
   const hub = drum(g, ceramic, 2.54, 2, 0, 32)
   hub.rotation.z = Math.PI / 2
   hub.position.set(x - side * 1.22, y + 1.6, z)
@@ -204,7 +213,7 @@ export function railArt(g: T.Group, rail: Rail) {
     // bend. Support the rail from its own side so a jump down to the
     // rooftops keeps the landing and the trailing pilots in view.
     const fork = rail.to.id === 'sky' || rail.to.id === 'flare'
-    transformer(g, points, fork ? first : -first, 0.696, true)
+    transformer(g, points, fork ? first : -first, 0.696, true, rail.to.id === 'flare')
   }
   // Space the pipes along the horizontal normal even on the steepest slopes.
   const normals = points.map((p, i) => {

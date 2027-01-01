@@ -176,8 +176,8 @@ export function flume(g: T.Group, s: Slide, gold: T.Material) {
   // The crevasse carries both a chute and a suspended line. Fit one
   // larger collar around the lower banks and the camera above the fin.
   if (s.id === 'slideCrevasse') {
-    const duct = add(g, new T.Group(), throat.x + 1.5, throat.y + 8.5, -throat.z)
-    duct.scale.set(1.3, 1.42, 1)
+    const duct = add(g, new T.Group(), throat.x + 3, throat.y + 12, -throat.z)
+    duct.scale.set(1.3, 1.8, 1)
     collar(duct, 0, -1, 0)
     return
   }

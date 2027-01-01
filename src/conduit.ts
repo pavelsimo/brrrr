@@ -199,7 +199,8 @@ function casing(shell: T.Group, tube: Tunnel, level: Level, bus: T.ShaderMateria
         j,
         src.getX(i) + (0.69 * flare + relief) * x + dx,
         src.getY(i) + (0.135 * flare + relief) * y + dy,
-        -z - sill * inlet + 1.5 * outlet,
+        // The last twisted rib on Turing shares the approach to the exit deck.
+        -z - sill * inlet + (spiral ? 2.4 : 1.5) * outlet,
       )
     }
     // Rejoin the two longitudinal edges of each liner after batching.

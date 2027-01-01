@@ -130,7 +130,7 @@ const stations: Record<Level, Intake[]> = {
     [77, 15, 9],
     [135, 18, -10],
     [243, 19, 9],
-    [328, 18, -10],
+    [328, 18, 10], // The lower train line extends farther to the left.
     [448, 20, 10],
     [527, 18, -8],
     [601, 21, 10],

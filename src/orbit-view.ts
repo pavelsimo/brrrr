@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { aligned, drop, orbitRadius, secondStar, starZ } from './orbit.ts'
+import { aligned, discRadius, drop, orbitRadius, secondStar, starZ } from './orbit.ts'
 import type { Surface } from './course.ts'
 import { add, batch, black, box, bright, drum, halo, hoop, metal, mint, tau } from './geometry.ts'
 import { deckFace } from './deck.ts'
@@ -20,6 +20,10 @@ export function binaryStars(root: T.Group, hub: Surface) {
     const light = bright(color, 1.65)
     const center = add(root, new T.Group(), hub.x, hub.y - drop(second) - 0.8, -hub.z - starZ(second))
     const spin = add(center, new T.Group())
+    // Leave room for the brass struts on the inside of the orbit, even
+    // when the outermost flecks turn directly towards a passing disc.
+    const fleckRadius = 2.9
+    spin.scale.setScalar((orbitRadius - discRadius - 0.3) / (fleckRadius + 0.13))
     axes.push(spin)
     const plasma = new T.MeshBasicMaterial({ vertexColors: true, fog: false })
     const sphere = new T.IcosahedronGeometry(1.86, 4)
@@ -50,9 +54,9 @@ export function binaryStars(root: T.Group, hub: Surface) {
       const fleck = add(
         spin,
         new T.Mesh(new T.OctahedronGeometry(0.13), i % 3 ? light : white),
-        2.9 * Math.sin(a),
+        fleckRadius * Math.sin(a),
         1.2 * Math.sin(2 * a),
-        2.9 * Math.cos(a),
+        fleckRadius * Math.cos(a),
       )
       fleck.scale.y = i % 3 ? 1 : 2.7
     }

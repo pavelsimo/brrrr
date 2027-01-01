@@ -6,7 +6,7 @@ export const ship = { x: 22.8, z: 303, yaw: -0.109 }
 type Pump = [x: number, height: number, z: number, yaw: number]
 export const pumps: Pump[] = [
   [23.8, -1.3, 31, -1.27],
-  [-23.3, -1.1, 39, 1.26],
+  [-25.8, -1.1, 39, 1.26],
   [24.4, 1.05, 83, -1.4],
   [-26.7, 0.62, 90, 1.36],
   [-25.6, 3, 308, 1.41],

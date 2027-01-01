@@ -13,7 +13,9 @@ const ceramic = metal(0x753685, 0.53, 0.2),
   safety = bright(0xffae35, 1.52)
 
 export function sweptDeck(g: T.Group, s: Surface, rim: T.MeshBasicMaterial, level: Level) {
-  const { d, y, z } = s
+  const { d, z } = s
+  // The left spillway return laps over the last metre of Kepler's fourth flume.
+  const y = s.y + (s.id === 'spillShoe' ? 0.06 : 0)
   const segments = s.contour!.stations.length - 1
   const n = segments * Math.max(1, Math.ceil((d! * 1.5) / segments))
   const rows = Array.from({ length: n + 1 }, (_, i) => {

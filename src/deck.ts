@@ -557,6 +557,8 @@ const finishes = {
 }
 export type Finish = keyof typeof finishes
 
+export const lidInset = 0.19
+
 // Sweep a short rolled edge around a rounded rectangle. The flat face and
 // the radii share vertices, so grazing highlights travel around the corners.
 // Keep the highest point exactly at the simulated landing height.
@@ -566,7 +568,8 @@ export function deckBlank(w: number, d: number, profile: 'lid' | 'machine' | 'ba
   const pos: number[] = [],
     normals: number[] = [],
     indices: number[] = []
-  const radius = disc ? w / 2 : Math.min(0.69, d * 0.41, w * 0.12)
+  // A tighter corner folds the top ring back on itself on narrow stair treads.
+  const radius = disc ? w / 2 : Math.max(lidInset, Math.min(0.69, d * 0.41, w * 0.12))
   const steps = disc ? (badge ? 8 : 12) : casing || badge ? 1 : 3
   const n = 4 * (disc ? steps : steps + 1)
   // Inset, drop, normal angle from vertical
@@ -577,7 +580,7 @@ export function deckBlank(w: number, d: number, profile: 'lid' | 'machine' | 'ba
         [0, 0.32, Math.PI / 2],
       ]
     : [
-        [0.19, 0, 0],
+        [lidInset, 0, 0],
         [0.085, 0.019, 0.37],
         [0.022, 0.067, 0.96],
         [0, 0.136, Math.PI / 2],
