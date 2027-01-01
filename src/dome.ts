@@ -13,6 +13,7 @@ import { deck } from './arena-deck.ts'
 import { aperture } from './aperture.ts'
 import { materialize } from './materialize.ts'
 import { powerUp } from './power-up.ts'
+import { deckFace, inlay } from './deck.ts'
 import { goal, guide, slab } from './board.ts'
 import type { Game } from './sim.ts'
 
@@ -28,8 +29,17 @@ export function circuit(root: T.Group, game: Game, fitted = false) {
       continue
     if (game.hopper) {
       const deck = checkpointSlab(s, c)
+      if (s.r) {
+        const spring = c.pads.includes(s.id)
+        const light = spring ? amber : neon
+        // Flush coils can share a platform. Keep the two faces from
+        // fighting for the same depth and leave the lower line open.
+        deckFace(g, light, 2 * s.r, 2 * s.r, s.x, s.y + 0.035, -s.z, s.id, true)
+        if (spring) inlay(g, s.x, s.y + 0.045, s.z, 0, light.color, 'spring', 3.6, 3.6)
+        continue
+      }
       const supported = slab(g, deck, neon, game.level)
-      guide(g, s, c.terrain, s.z + 1, neon)
+      if (!c.stations.some((pad) => pad.deck === s.id)) guide(g, s, c.terrain, s.z + 1, neon)
       if (!supported && s.id !== 'port') {
         for (const side of [-1, 1]) {
           const x = s.x + side * s.w! * 0.34

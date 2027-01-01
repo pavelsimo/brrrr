@@ -220,8 +220,8 @@ test('the ghost uses the same timeline regardless of render rate', () => {
 test('invalid replays are ignored and only an improved throughput replaces the ghost', () => {
   const storage = new Storage()
   assert.equal(decode('{"lanes":4,"ticks":18,"trace":[]}'), undefined)
-  const a = replay(tunnel).g.run,
-    b = replay(rail).g.run
+  const a = replay(rail).g.run,
+    b = replay(tunnel).g.run
   assert.ok(storage.submit(a))
   assert.ok(storage.submit(b))
   assert.equal(storage.submit(a), false)

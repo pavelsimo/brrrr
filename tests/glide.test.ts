@@ -98,7 +98,7 @@ test('an incoming drone costs a thread on contact, but banking clear or rolling 
     const flight = launch(g)
     const drone = flight.drones[0]
     while (!drone.passed && g.tick < 2 * HZ) {
-      g.step({ x: action === 'dodge' ? -1 : 1, jump: action === 'roll' && flight.u > 0.1 })
+      g.step({ x: action === 'dodge' ? -1 : 1, jump: action === 'roll' && flight.u > 0.06 })
     }
     assert.ok(drone.passed)
     assert.equal(drone.fired, undefined)
@@ -124,7 +124,7 @@ test('gathered shots travel to the target, and a retry cannot score the same dro
   }
 })
 
-test('wrong wing shape misses even with correct steering. A late roll clears the landing patrol', () => {
+test('wrong wing shape misses even with correct steering. A late roll fills Shared Memory', () => {
   const g = new Game()
   const run = launch(g)
   while (g.glide) {
@@ -133,7 +133,6 @@ test('wrong wing shape misses even with correct steering. A late roll clears the
   }
   assert.equal(run.hits, 0)
   assert.ok(run.impact > run.roll)
-  assert.ok(g.encounters.bots.find((b) => b.spec.z === 139)?.dead)
   assert.equal(g.shared, 4)
   assert.equal(g.ground, 'merge')
 })

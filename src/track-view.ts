@@ -3,7 +3,7 @@ import { target } from './boss-signals.ts'
 import { add, black, bright, drum, halo, hoop } from './geometry.ts'
 import { powerBadge, powerColors } from './power-badge.ts'
 import type { Drive } from './track.ts'
-import type { CrewKind } from './districts.ts'
+import type { CrewKind } from './crew-powers.ts'
 import type { Game } from './sim.ts'
 
 // Use the same socket everywhere. The outer rail follows the trigger radius,
@@ -52,7 +52,7 @@ export function trackArt(root: Group, game: Game) {
       power(!g.encounters.used.has(id), t, g.p.x, g.p.z)
     }
   })
-  for (const s of game.course.district.stations) {
+  for (const s of game.course.stations) {
     const { pad, power } = trackPad(s.kind, 2.1)
     add(root, pad, s.x, s.y + 0.085, -s.z)
     pads.push((g, t) => {

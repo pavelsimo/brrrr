@@ -4,7 +4,7 @@ import { beat, flight } from '../src/beetle.ts'
 import { HZ, on } from '../src/course.ts'
 import { Game } from '../src/sim.ts'
 
-test('Tesla introduces the pair before the byte, guards both routes and keeps the chase clear', () => {
+test('Tesla places patrols with clear purpose and keeps the chase and final socket clear', () => {
   const { course } = new Game('tesla')
   const [chase] = course.chases
   const onDeck = (id: string) => {
@@ -13,13 +13,13 @@ test('Tesla introduces the pair before the byte, guards both routes and keeps th
       .filter((a) => a.y === deck.y && on(a, deck, 0))
       .map((a) => a.kind)
   }
-  assert.deepEqual(onDeck('bus'), ['dropout', 'dropout'])
-  assert.deepEqual(onDeck('buffer'), ['collector'])
+  assert.deepEqual(onDeck('bus'), [])
+  assert.deepEqual(onDeck('buffer'), ['scoreboard'])
   assert.deepEqual(onDeck('runout'), ['dropout'])
   assert.deepEqual(onDeck('interleave'), ['collector'])
   assert.deepEqual(onDeck('burstEnd'), [])
   assert.deepEqual(onDeck('k0x5'), ['conflict'])
-  assert.deepEqual(onDeck('k2x0'), ['interrupt'])
+  assert.deepEqual(onDeck('k2x0'), [])
   for (const a of [...course.enemies, ...course.foes]) assert.ok(a.z < chase.z || a.z > chase.end)
 })
 

@@ -1,6 +1,7 @@
 import { routeFrame } from '../src/route-camera.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { Rail } from '../src/course.ts'
 import { courses } from '../src/levels.ts'
 import { follower, pose, ThreadTrail } from '../src/motion.ts'
 import { slot } from '../src/sim.ts'
@@ -62,19 +63,34 @@ test('the trail interpolates between ticks and forgets the previous path on reco
   assert.equal(trail.offset(1, 0, 80, 1), 0)
 })
 
+function checkRailCamera({ path }: Rail, swing: number) {
+  const end = path.at(-1)!.s
+  const shots = path.map((p) => railShot(path, p.s))
+  assert.ok(shots.some((shot) => shot.turn < -swing))
+  assert.ok(shots.some((shot) => shot.turn > swing))
+  assert.equal(shots[0].weight, 0)
+  for (const { offset, weight } of shots) {
+    assert.ok(offset.y > 0 && offset.z > 3)
+    assert.ok(weight >= 0 && weight <= 1)
+  }
+  assert.equal(railShot(path, end).weight, 1)
+  assert.equal(railShot(path, end + 10).weight, 0)
+}
+
 test('the Rubin camera follows each bend, stays behind the rider and clears the landing', () => {
-  for (const { path } of courses.rubin.rails) {
-    const end = path.at(-1)!.s
-    const shots = path.map((p) => railShot(path, p.s))
-    assert.ok(shots.some((shot) => shot.turn < -0.5))
-    assert.ok(shots.some((shot) => shot.turn > 0.5))
-    assert.equal(shots[0].weight, 0)
-    for (const { offset, weight } of shots) {
-      assert.ok(offset.y > 0 && offset.z > 3)
-      assert.ok(weight >= 0 && weight <= 1)
-    }
-    assert.equal(railShot(path, end).weight, 1)
-    assert.equal(railShot(path, end + 10).weight, 0)
+  const rails = courses.rubin.rails.filter(({ from }) => from.id !== 'skyLocal' && from.id !== 'returnLine')
+  assert.equal(rails.length, 7)
+  for (const rail of rails) checkRailCamera(rail, 0.5)
+})
+
+test('the two longer Rubin lines pan in both directions on their shallower bends', () => {
+  for (const [id, swing] of [
+    ['skyLocal', 0.25],
+    ['returnLine', 0.45],
+  ] as const) {
+    const rail = courses.rubin.rails.find(({ from }) => from.id === id)
+    assert.ok(rail)
+    checkRailCamera(rail, swing)
   }
 })
 

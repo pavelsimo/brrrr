@@ -90,6 +90,12 @@ export function current(distance: number) {
   return { x: -bank * Math.cos(angle), y: bank * Math.sin(angle) }
 }
 
+export function irisAngle(wall: Gate, z: number) {
+  const sign = wall.index % 2 ? -1 : 1
+  const distance = Math.max(0, wall.z - z)
+  return sign * Math.min(Math.PI, distance * 0.095)
+}
+
 // Gear the machinery to the pilot's progress. The moving rim, its fixed
 // intercept mark and the collision plane meet even on a boosted crossing.
 export function aperture(wall: Gate, z = wall.z) {
@@ -111,7 +117,7 @@ export function aperture(wall: Gate, z = wall.z) {
   if (kind === 'iris') {
     // The two middle irises pivot off axis, sweeping through the center.
     const pivot = opening === 'center' ? 1.55 * sign : 0
-    const a = sign * Math.min(Math.PI, distance * 0.095)
+    const a = irisAngle(wall, z)
     return {
       x: pivot + (x - pivot) * Math.cos(a) - y * Math.sin(a),
       y: y * Math.cos(a) + (x - pivot) * Math.sin(a),
@@ -191,6 +197,9 @@ export function withTunnel(
     rings: c.rings.map(shift),
     gates: c.gates.map(shift),
     enemies: c.enemies.map(shift),
+    foes: c.foes?.map(shift),
+    syncs: c.syncs?.map(shift),
+    stations: c.stations?.map((s) => (s.z > entry.z ? { ...shift(s), end: s.end + length } : s)),
     heat: c.heat.map(shift),
     beams: c.beams?.map(shift),
     blockers: c.blockers?.map(shift),
@@ -242,7 +251,7 @@ export function passage(p: Point, axis: { x: number; y: number }, wall: Gate) {
 
 // A gold switch flings the pilot radially out around the mass before
 // cutting back to the next switch. Keep all steering live through the arc.
-function orbitOffset(run: TunnelRun, z: number) {
+export function orbitOffset(run: TunnelRun, z: number) {
   if (run.tube.kind !== 'orbit' || !run.streak) return { x: 0, y: 0 }
   const last = run.tube.walls[run.next - 1]
   const u = Math.min(1, Math.max(0, (z - last.z) / 24))

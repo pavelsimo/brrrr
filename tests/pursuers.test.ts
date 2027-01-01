@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Mesh, ShaderMaterial, SkinnedMesh, Vector3 } from 'three'
+import { Mesh, PerspectiveCamera, ShaderMaterial, SkinnedMesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { attacks, pulse, pulseRadius } from '../src/chase.ts'
 import { courses, levels, type Level } from '../src/levels.ts'
 import { Pursuer } from '../src/pursuers.ts'
+import { WallCamera } from '../src/wall-camera.ts'
 import { Game } from '../src/sim.ts'
 
 function chase(level: Level) {
@@ -115,4 +116,42 @@ test('Pulseclaw’s damage front grows from impact to the edge of the warning', 
   assert.ok(!g.encounters.hazards.tripped.has(q))
   for (let i = 0; i < 6; i++) g.step({})
   assert.ok(g.encounters.hazards.tripped.has(q))
+})
+
+test('Railjaw keeps its mouth in frame until the reverse cut, even with a late model', async () => {
+  const g = chase('maxwell')
+  const run = g.chase.active!
+  const actor = new Pursuer('Railjaw')
+  const camera = new WallCamera()
+  const file = readFileSync(new URL('../public/railjaw.glb', import.meta.url))
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const asset = await loader.parseAsync(new Uint8Array(file).buffer, '')
+  const body = actor.group.children[0]
+  for (const loaded of [false, true]) {
+    if (loaded) actor.install(asset)
+    for (const aspect of [390 / 844, 0.95, 16 / 9]) {
+      const base = new PerspectiveCamera(49, aspect, 0.08, 300)
+      for (const reduced of [false, true]) {
+        for (const dx of [-5.7, 5.7]) {
+          for (const z of [...run.shots.map((q) => q.z - attacks.Railjaw.descent), run.end - 0.1]) {
+            g.p.x = run.x + dx
+            g.p.z = z
+            g.chase.z = z - 10
+            const p = new Vector3(g.p.x, g.p.y, -z)
+            actor.update(g, p, reduced, reduced, aspect)
+            const lens = camera.frame(g, p, base, reduced, 1 / 60)!
+            lens.updateMatrixWorld()
+            assert.ok(actor.group.visible && body.visible)
+            assert.equal(body.children.length, 1)
+            const jaw = body.getObjectByName('Mandible')!
+            const tip = jaw.localToWorld(new Vector3(0, 0, 3.54)).project(lens)
+            assert.ok(
+              Math.abs(tip.x) < 0.94 && Math.abs(tip.y) < 0.94 && Math.abs(tip.z) < 1,
+              [loaded, aspect, reduced, dx, z, tip.x, tip.y].join(' '),
+            )
+          }
+        }
+      }
+    }
+  }
 })

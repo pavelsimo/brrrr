@@ -1,6 +1,7 @@
 import { HZ } from '../src/course.ts'
 import { powerUpTicks } from '../src/boss.ts'
 import { levels } from '../src/levels.ts'
+import { Chain } from '../src/chain.ts'
 import { tflops } from '../src/medals.ts'
 import { Game } from '../src/sim.ts'
 import { chromium, firefox } from 'playwright'
@@ -752,8 +753,21 @@ try {
       assert.equal(await page.locator('#verdict').textContent(), 'Course clear!')
       await checkRaceUI()
     }
+    // Derive expectations from the exact input tapes. The browser has
+    // separate storage and must keep the strongest *single* run.
+    function stats(level, tape) {
+      const game = new Game(level),
+        chain = new Chain()
+      for (const input of decode(tape)) {
+        game.step(input)
+        chain.update(game)
+      }
+      assert.ok(game.finished)
+      return { chain: chain.best, score: tflops(level, game.tick, game.lanes, chain.best, game.warpPops) }
+    }
+    let expected = 0
     await toggleReplaySettings()
-    for (const [name, dock] of Object.entries({ rail: '', pads: '.06', tunnel: '.04' })) {
+    for (const [name, dock] of Object.entries({ rail: '02', pads: '06', tunnel: '04' })) {
       await replay(page, route(name), name)
       assert.ok(await page.locator('#summary').isVisible())
       assert.equal(await page.locator('#earned .earned').count(), 3)
@@ -789,15 +803,20 @@ try {
       assert.equal(best.lanes, 32)
       assert.ok(best.trace.length > 500)
       const score = await page.locator('#best').textContent()
-      // The rail's pier jumps earn the highest score across the three openings.
-      const expected = tflops('hopper', ticks('rail'), 32, 18, 9)
+      expected = Math.max(expected, stats('hopper', route(name)).score)
       assert.equal(score.replace(/\D/g, ''), String(expected))
       assert.equal(
         await page.locator('#verdict').textContent(),
         name === 'rail' ? 'Course clear!' : 'Grid clear!',
       )
       await checkRaceUI()
-      assert.equal((await lesson('hopper', dock)).lanes, 32)
+      // The fastest learned route owns the main slot. Other docks
+      // retain their own policy when 04 takes over from 02.
+      if (name === 'tunnel') await lesson('hopper', '.02')
+      const saved = await lesson('hopper', name === 'pads' ? '.06' : '')
+      assert.equal(saved.lanes, 32)
+      assert.equal(saved.sm, dock)
+      if (name === 'tunnel') assert.equal((await lesson('hopper', '.02')).ticks, ticks('rail'))
       await page.keyboard.press('Escape')
       assert.ok(await page.locator('#summary').isVisible())
       await page.locator('#again').evaluate((e) => e.click())
@@ -819,7 +838,7 @@ try {
     const plan = page.locator('#plan')
     assert.ok(await page.locator('#gridBest').isVisible())
     assert.match(await page.locator('#gridBest').textContent(), /Grid best/)
-    for (const sm of ['06', '04', '02']) {
+    for (const sm of ['02', '06', '04', '02']) {
       await click('plan')
       await advance(2)
       assert.match(await plan.textContent(), new RegExp('SM ' + sm))
@@ -919,7 +938,9 @@ try {
     })
     await page.keyboard.press('r')
     await replay(page, route('right'), 'right')
-    await lesson('blackwell', '.32')
+    const fasterRight = ticks('right') < clears.blackwell.ticks
+    await lesson('blackwell', fasterRight ? '.31' : '.32')
+    assert.equal((await lesson('blackwell')).sm, fasterRight ? '32' : '31')
     assert.ok(await page.locator('#highlight').isVisible())
     assert.match(await page.locator('#highlight').textContent(), /09 unlocked/)
     const duo = Math.max(clears.blackwell.ticks, ticks('right'))
@@ -939,7 +960,8 @@ try {
     console.log('Finale', await gridResult())
     assert.match(await page.locator('#delivered').innerText(), /96.*96/)
     assert.equal(await page.locator('#blocks .on').count(), 96)
-    assert.equal(await page.locator('#bestChain').textContent(), '18')
+    const bestChain = stats('blackwell', route('core')).chain
+    assert.equal(await page.locator('#bestChain').textContent(), String(bestChain))
     await click('showDetails')
     assert.equal(await page.locator('#earned .goalChain.earned small').textContent(), 'Prior run')
     assert.ok(await page.locator('#earned .goalChain.prior .pinCheck').isHidden())

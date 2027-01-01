@@ -15,9 +15,23 @@ The best moment in BRRRR is landing all 32 threads on a strip that looked too sm
 
 ## Give the last stretch a job
 
-Decide what the player should carry into the lift. On Ampere, the last forge lets the crew ram a line of guards before they face Surge. On Kepler, the payoff is speed. The final bank sweeps farther than the first and runs straight onto the lift approach. Leave that turn free of pickups that demand a new input.
+Decide what the player should carry into the lift. On Ampere, the feed belt lines up a ram and the final Beam gallery teaches aim before Surge. On Kepler, the payoff is speed. The tight final bank runs straight onto the lift approach. Leave that turn free of pickups that demand a new input.
 
-Choose a crew power when it changes the route or gives the player a useful break. On Hopper the bridge trades two pier rings for a direct crossing. On Fermi the runners collect rings while the player takes a breath between two drum patterns. Try the section without the power and check that the other path is still worth taking.
+Choose a crew power when it changes the route or gives the player a useful break. In Hopper the crew can turn the gap into a moving staircase to the signal box. Players who take the sleepers get a lower line with two running jumps. On Fermi the runners collect rings while the player takes a breath between two drum patterns. Try the section without the power and check that the other path is still worth taking.
+
+## Design the miss as a second route
+
+A high route should tell the player what happens if they fall. Platform nine catches players who run off the signal box. The gold arrows on high springs mark a landing above the camera’s horizon. Pascal puts the Beam on the motor floor while the trolley passes overhead. Keen players can take the lower route on purpose. Give each line a recognizable landing and a shared view of the next checkpoint.
+
+Keep the differences playable. In Kepler the low route lets you steer continuously while the shelf asks for two jumps. In Blackwell, follow the bank twelve metres down, or launch above the same turn to ride a rail. In Turing the decision is when to cross. The leaves trade width while the crew assembles a rising bridge beside them.
+
+Put the enemy where the intended counter has room to work. A charging guard needs a clean sidestep. A gun on a raised flank needs a visible return shot. Keep the next safe landing in view when the camera drops under a roof. Check it at phone width, particularly when the player drops off the trailing edge.
+
+## Give the gate an exit
+
+Five fights accept a fast clear or a timed defence. Every route meets before the gate. Hopper opens the ticket hall to both trains and Volta gives both paths a landing before the roots. Ampere puts the ram on a belt, Fermi splits the fight across a stage and gallery, and Pascal lets the player climb through the exit. Ada requires defeating the wave. Aim a Beam between the raised facets, then deal with the guns. A deliberate Pop can finish a stalled wave after fourteen seconds.
+
+The seven pursuits still get a clean reveal. Avoid adding another generic circuit after the escape. Blackwell earns its exception by turning the pursuer’s gravity into the player's next move.
 
 ## Give each jump a clear purpose
 
@@ -81,7 +95,7 @@ A shortcut may bypass a lesson. Keep a second chance on the main route or in the
 
 ## Give each reward a job
 
-Gold rings are the only pickup on the running course. Their placement shows a line through the level. Give players enough time to see the next landing through the center of the ring.
+Gold rings mark running lines and launch points. Their placement shows a line through the level. Give players enough time to see the next landing through the center of the ring.
 
 | Moment | What the player sees |
 | --- | --- |

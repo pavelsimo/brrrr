@@ -181,6 +181,17 @@ export function coach(g: Game, pad: boolean, jump: string, gather: string, touch
     }
     return [pad ? '← / →' : 'A / D', 'Steer through the bends']
   }
+  if (g.link?.from.id === 'skyLocal') {
+    const bend = p.z - g.link.path[0].z
+    if (bend < 17) return [forward, 'Ride up to the first bend']
+    if (bend < 25) return [jump, 'Jump left for the three signs']
+  }
+  if (ground === 'sleeper1') return [jump, 'Jump right to platform nine']
+  if (ground === 'signalBox') return [forward, 'Run off the end to platform nine']
+  if (ground === 'busbar' && p.z < g.course.stations[0].z + 10)
+    return [forward, 'Right spring to the copper roof']
+  if (ground === 'pickupBar') return [forward, 'Right for high keys · Left for bass']
+  if (ground === 'dryDock') return [forward, 'Left to ride the cranes · Center for tiles']
   if (g.level === 'rubin' && g.link?.from.id === 'ridge' && p.z < 105)
     return [jump, 'Right to the signs · Stay on for the valley']
   if (g.level === 'tesla' && /^k0x[2-4]$/.test(ground)) {

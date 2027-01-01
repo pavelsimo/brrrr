@@ -167,7 +167,7 @@ test('only checkpointed demonstrations train 08 and a weaker model cannot displa
   assert.equal(readLesson(JSON.stringify({ ...complete, chunks: [[9999999, 0, 1, 0, 0]] })), undefined)
 })
 test('the Collector flees with lanes, a stomp rescues them once and bounces 07', () => {
-  const g = new Game('volta'),
+  const g = new Game('hopper'),
     enc = g.encounters
   const bot = enc.bots.find((b) => b.spec.kind === 'collector')!
   g.lanes = g.awake = 12
@@ -209,7 +209,7 @@ test('Thread Block protects the entire team and smashes on contact for four seco
   e.cross(g, deck)
   assert.ok(g.mega)
   g.checkFormation(() => false)
-  g.p = { ...e.bots[1].p }
+  g.p = { ...e.bots[0].p }
   e.touch(g, g.p.y)
   assert.equal(e.smashed, 1)
   assert.equal(g.lanes, 4)

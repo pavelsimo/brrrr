@@ -1,21 +1,38 @@
 import { HZ, dist, rect, type Point, type Surface } from './course.ts'
-import type { Station } from './districts.ts'
 import type { Game } from './sim.ts'
 
+export type CrewKind = 'bridge' | 'runners' | 'beam'
+// End is absolute course Z. A bridge reaches it after span metres and rise
+// vertical metres. Runner envelopes follow the pilot, beam slope is dy/dz.
+export type Station = Point & {
+  kind: CrewKind
+  deck: string
+  end: number
+  bend?: number
+  span?: number
+  rise?: number
+  height?: number
+  ahead?: number
+  behind?: number
+  length?: number
+  slope?: number
+}
 export const crewNames = { bridge: 'Tile Bridge', runners: 'Ring Runners', beam: 'Reduction Beam' }
 export const spinTicks = Math.round(0.72 * HZ)
 export const shotTicks = Math.round(0.56 * HZ)
 export const span = 24
 export const tileCount = 8
+// A step taller than one metre needs a moving plate to carry the crew.
+export const liftingBridge = (s: Station) => s.kind === 'bridge' && (s.rise ?? 0) > tileCount - 1
 export const tileDepth = span / tileCount
 export const tileWidth = 7.6
 export const tileStagger = 7
 export const beamLength = 54
-export const beamReach = (age: number) => beamLength * Math.min(1, age / (0.3 * HZ))
+export const beamReach = (age: number, length = beamLength) => length * Math.min(1, age / (0.3 * HZ))
 export const beamRadius = (distance: number) => 2.8 + 0.067 * distance
 const homeTicks = 36
 type Flight = { from: Point; start: number; hit: number; ring: number }
-type Shot = Point & { start: number }
+type Shot = Point & { start: number; length: number; slope: number }
 export class CrewPowers {
   active?: Station
   since = 0
@@ -37,9 +54,8 @@ export class CrewPowers {
     return this.active !== s && (this.spent !== s || tick >= this.ready)
   }
   cross(g: Game, deck: Surface) {
-    if (!deck.id.startsWith('sector')) return
-    const pad = g.course.district.stations.find((s) => s.deck === deck.id)
-    if (!pad || !this.available(pad, g.tick) || dist(g.p, pad) > 2.1) return
+    const pad = g.course.stations.find((s) => s.deck === deck.id && dist(g.p, s) <= 2.1)
+    if (!pad || !this.available(pad, g.tick)) return
     this.reset()
     this.active = pad
     this.since = g.tick
@@ -54,18 +70,23 @@ export class CrewPowers {
       this.built = g.tick
       // The collision and art use the same eight plates. The first locks
       // instantly so a late tap at the lip still catches the pilot.
+      const length = s.span ?? span
+      const rise = s.rise ?? 0
+      const lift = liftingBridge(s)
+      const step = rise / (lift ? tileCount : tileCount - 1)
       for (let i = 0; i < tileCount; i++) {
         const f = (i + 0.5) / tileCount
-        this.tiles.push(
-          rect(
-            'span' + i,
-            s.x + s.bend * Math.sin(f * Math.PI),
-            s.end - span + f * span,
-            s.y,
-            tileWidth,
-            tileDepth,
-          ),
+        const plate = rect(
+          'span' + i,
+          s.x + (s.bend ?? 0) * Math.sin(f * Math.PI),
+          s.end - (1 - f) * length,
+          s.y + step * i,
+          tileWidth,
+          length / tileCount,
         )
+        if (lift) plate.tileLift = step
+        else if (step) plate.tileStep = Math.abs(step)
+        this.tiles.push(plate)
       }
       g.emit('buildBridge')
     }
@@ -88,10 +109,17 @@ export class CrewPowers {
         ring = -1
       for (const [id, q] of g.rings.entries()) {
         const dz = q.z - g.p.z
-        if (dz < -6 || dz > 16 || q.z > s.end || q.z < s.z || Math.abs(q.y - s.y) > 4 || g.taken.has(id))
+        if (
+          dz < -(s.behind ?? 6) ||
+          dz > (s.ahead ?? 16) ||
+          q.z > s.end ||
+          q.z < s.z ||
+          Math.abs(q.y - g.p.y) > (s.height ?? 12) ||
+          g.taken.has(id)
+        )
           continue
         const score = Math.hypot(q.x - g.p.x, dz) + Math.abs(dz) * 0.6
-        if (score >= nearest || score > 27) continue
+        if (score >= nearest || score > Math.max(27, (s.ahead ?? 16) * 1.8)) continue
         let reserved = false
         for (const other of this.runners.values()) if (other.ring === id) reserved = true
         if (!reserved) {
@@ -101,12 +129,21 @@ export class CrewPowers {
       }
       if (ring < 0) break
       const from = { x: g.p.x + (n % 2 ? 1 : -1) * 0.7, y: g.p.y + 0.6, z: g.p.z - 1 }
-      const hit = g.tick + Math.round(HZ * (0.16 + dist(from, g.rings[ring]) / 54))
+      const hit =
+        g.tick +
+        Math.round(HZ * (0.16 + Math.hypot(dist(from, g.rings[ring]), from.y - g.rings[ring].y) / 54))
       this.runners.set(n, { ring, from, start: g.tick, hit })
     }
   }
   private fire(g: Game, s: Station) {
-    this.shot = { x: g.p.x, y: s.y + 1.35, z: g.p.z, start: g.tick }
+    this.shot = {
+      x: g.p.x,
+      y: g.p.y + 1.35,
+      z: g.p.z,
+      start: g.tick,
+      slope: s.slope ?? 0,
+      length: s.length ?? beamLength,
+    }
     this.active = this.spinning = undefined
     this.spent = s
     this.ready = g.tick + 2 * HZ
@@ -122,15 +159,17 @@ export class CrewPowers {
       const dz = p.z - shot.z
       return (
         dz >= -1 &&
-        dz <= beamReach(age) &&
+        dz <= beamReach(age, shot.length) &&
         Math.abs(p.x - shot.x) <= beamRadius(dz) &&
-        Math.abs(p.y - shot.y) < 4.5
+        Math.abs(p.y - shot.y - dz * shot.slope) < 4.5
       )
     }
     const enc = g.encounters
     for (const b of enc.bots) if (!b.dead && reaches(b.p)) enc.smash(g, b)
     for (const f of enc.foes.list) if (!f.dead && reaches(f.p)) enc.foes.kill(g, f)
     enc.foes.packets = enc.foes.packets.filter((p) => !reaches(p.p))
+    for (const gate of g.course.syncs)
+      if (gate.destructible && reaches({ ...gate, y: gate.y + 1.35 })) enc.foes.breakSeal(g, gate)
   }
   step(g: Game) {
     if (g.ascending || g.boss.entered) {

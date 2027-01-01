@@ -1,3 +1,4 @@
+import { patrols } from './patrols.ts'
 import { strips } from './track.ts'
 import { districts } from './districts.ts'
 import { crossingAt } from './crossings.ts'
@@ -18,15 +19,15 @@ const programs = {
   tesla: ['forkR', 'stride', 'burst'],
   fermi: ['forkL', 'chimes', 'organ'],
   ada: ['forkR', 'spectrum', 'refraction'],
-  rubin: ['forkL', 'drop', 'skyline', 'helix'],
+  rubin: ['forkL', 'drop', 'skyline'],
   hopper: ['forkR', 'switchyard', 'deadlock'],
-  volta: ['forkL', 'capacitors', 'transformer', 'discharge'],
+  volta: ['forkL', 'capacitors', 'discharge'],
   ampere: ['forkR', 'channel', 'bandwidth'],
   blackwell: ['forkL', 'gravity', 'crossfire'],
-  kepler: ['forkR', 'iceBreak', 'crystals', 'avalanche'],
-  maxwell: ['forkL', 'yard', 'furnace', 'transfer', 'crusher'],
-  pascal: ['forkR', 'liftOff', 'girders', 'penthouse'],
-  turing: ['forkL', 'blink', 'shift', 'cascade', 'race'],
+  kepler: ['forkR', 'crystals', 'avalanche'],
+  maxwell: ['forkL', 'transfer', 'crusher'],
+  pascal: ['forkR', 'liftOff', 'penthouse'],
+  turing: ['forkL', 'blink', 'race'],
 } as const satisfies Record<Level, readonly string[]>
 
 export type FinaleSection = Exclude<(typeof programs)[Level][number], 'forkL' | 'forkR' | 'drop'>
@@ -42,7 +43,9 @@ export function extend(level: Level, course: Course) {
   const foes: FoeSpec[] = [...(course.foes ?? [])]
   const syncs: SyncSpec[] = [...(course.syncs ?? [])]
   const chases: ChaseSpec[] = [...(course.chases ?? [])]
+  const stations = [...(course.stations ?? [])]
   const layout = {
+    stations,
     ...extra,
     terrain,
     beams,
@@ -250,13 +253,6 @@ export function extend(level: Level, course: Course) {
       })
     }
     patrol('interleave', -3.2, -0.5, 1.45)
-    patrol('k0x0', 2.8, 2, 0.65, 156)
-    const lane = terrain.find((q) => q.id === 'k2x0')!
-    foes.push({ kind: 'interrupt', x: lane.x + 2.3, y: lane.y, z: lane.z + 13 })
-  }
-  if (level === 'pascal') {
-    const beam = terrain.find((s) => s.id === 'beam')!
-    foes.push({ kind: 'leak', x: beam.x + 2.2, y: beam.y, z: beam.z - 2, span: 0.75 })
   }
   // Patrol the valley under the strips. Use the same positions and
   // swept shell collision as regular Dropouts, including jump clears.
@@ -332,6 +328,7 @@ export function extend(level: Level, course: Course) {
       rings.push({ x: q.x, z: q.z + dz, y: q.y + 1 })
     }
   }
+  foes.push(...patrols(level, deckOf))
   const elevator = rect('elevator', x, z + 15, y, 18, 16)
   const arena = disc('dome', x, z + 20, y + liftHeight, deckRadius)
   const finish = arena.z + 24
@@ -344,6 +341,7 @@ export function extend(level: Level, course: Course) {
   return {
     ...course,
     district,
+    stations: [...stations, ...district.stations],
     crossing,
     pulses,
     slides: extra.slides.length ? extra.slides : undefined,

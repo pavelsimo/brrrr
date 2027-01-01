@@ -173,6 +173,14 @@ export function flume(g: T.Group, s: Slide, gold: T.Material) {
   // The spillway's second jump takes the camera over the left floe
   // while the player is already descending. Centre the duct on both
   // exits and leave headroom for the camera at the top of its arc.
+  // The crevasse carries both a chute and a suspended line. Fit one
+  // larger collar around the lower banks and the camera above the fin.
+  if (s.id === 'slideCrevasse') {
+    const duct = add(g, new T.Group(), throat.x + 1.5, throat.y + 8.5, -throat.z)
+    duct.scale.set(1.3, 1.42, 1)
+    collar(duct, 0, -1, 0)
+    return
+  }
   const split = s.id === 'slide4'
   collar(g, throat.x - (split ? 2.6 : 0), throat.y + (split ? 5 : 3.5), throat.z)
 }

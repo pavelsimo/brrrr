@@ -30,39 +30,49 @@ function placements(g: Game) {
     const surface = slide
       ? section(slide, slide.z + dz)
       : (g.lifts[lift] ?? g.course.terrain.find((s) => s.id === id)!)
+    // The banking lifts a crystal on the racing line above the chute centre.
+    if (slide && dx) surface.y = section(slide, surface.z, surface.x + dx).y
     targets.push(new Breaker(kind, surface, lift, dx, slide ? 0 : dz, targets.length))
   }
   switch (g.level) {
     case 'hopper':
       set('eye', 'link', -2.7)
       set('eye', 'link2', -2.7, 1.15)
+      // The shuttle carries the crew to the left half of this landing.
+      // Stomp here or take the wide right bend past the Collector.
+      set('eye', 'bank', -1, -3)
       set('eye', 'join1', -5)
       break
     case 'volta':
       set('charge', 'fuse', 5.5)
       set('charge', 'sprint', 5)
-      set('charge', 'earth', 5)
+      // Carry the spark down from the socket, release on the earth deck.
+      set('charge', 'earth', -4, -3)
+      // Catch the live bud on the way down and throw the spark on the rebound.
+      set('charge', 'bloom5R', 3)
       break
     case 'ampere':
       set('ram', 'forge', 4, 2.6)
+      set('ram', 'feedBelt', 12, -2)
       break
     case 'blackwell':
-      set('lock', 'shiftB')
+      set('lock', 'sprint', -2)
       set('lock', 'join1', -4)
-      set('lock', 'join2', -4)
       break
     case 'kepler':
-      set('crystal', 'slide3', 18)
-      set('crystal', 'slide5', 17, 0.6)
-      set('crystal', 'iceShelf')
+      set('crystal', 'slide3', 4)
+      set('crystal', 'slide5', 12, 2)
+      set('crystal', 'slideCrevasse', 28.5)
+      set('crystal', 'join1', -4)
       break
     case 'maxwell':
-      set('wave', 'ferry3')
-      set('wave', 'ferry6')
+      set('wave', 'ferry3', 2)
+      set('wave', 'ferry6', 0, -2)
       set('wave', 'join1', -4)
       break
     case 'pascal':
-      for (const i of towerPistons) set('rise', 'piston' + i, 4, shoeOffset(i))
+      // The middle tower teaches the same rising hit on the single lift.
+      for (const i of towerPistons) set('rise', 'piston' + i, 4, i === 6 ? 0 : shoeOffset(i))
       set('rise', 'jackD', 4)
       break
     case 'turing':
@@ -72,24 +82,24 @@ function placements(g: Game) {
       break
     case 'tesla':
       set('low', 'word2', 3)
-      set('low', 'byte', -3)
+      set('low', 'byte', 3)
       set('socket', 'k2x0')
       break
     case 'fermi':
-      set('ram', 'bank2')
-      set('ram', 'bank5')
-      set('ram', 'bassOut')
+      set('ram', 'treble', -4)
+      set('ram', 'chord', -4, 2)
+      set('ram', 'octave', -4)
       break
     case 'ada':
       set('high', 'rose', -4)
       set('low', 'dawn', 4)
-      set('high', 'facet', -4)
-      set('low', 'focus', 4)
+      set('high', 'merge', -5, 5)
+      set('low', 'dispatch', -3)
       break
     case 'rubin':
-      set('low', 'valley', 5, -4.5)
-      set('high', 'launch', -6)
-      set('low', 'join2', -4)
+      set('high', 'valley', -3)
+      set('low', 'launch', 1, -2)
+      set('high', 'join2', -4)
   }
   return targets
 }
@@ -137,7 +147,7 @@ export class Breaker {
     const { p, tick } = g
     const to = this.base.z - p.z
     if (this.kind === 'socket') {
-      const inside = Math.hypot(p.x - this.base.x, to) <= socketRadius
+      const inside = Math.abs(p.y - this.base.y) < 1 && Math.hypot(p.x - this.base.x, to) <= socketRadius
       this.chargeTicks = inside && g.ground && g.tight > 0.7 ? this.chargeTicks + 1 : 0
       return this.chargeTicks >= socketCharge
     }
@@ -200,7 +210,7 @@ export class Breaker {
       case 'high':
         return near && !g.ground && Math.abs(dy) < 1.2
       case 'low':
-        return near && !!g.ground && g.tight > 0.65
+        return near && !!g.ground && Math.abs(p.y - this.base.y) < 1 && g.tight > 0.65
     }
   }
 }
@@ -254,7 +264,9 @@ export class Breakers {
           q.kind === 'ram' && g.level === 'ampere'
             ? g.mega
               ? 'Run into the fist at speed'
-              : 'Use the pink forge on the right'
+              : q.index === 0
+                ? 'Use the pink forge on the right'
+                : 'Grab the pink block on the left'
             : q.hint
         nearest = d
       }

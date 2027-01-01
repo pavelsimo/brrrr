@@ -185,7 +185,7 @@ export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level
     x = s.x,
     y = s.y,
     z = -s.z
-  const grate = level ? roofGrate(level, s) : 0
+  const grate = level && !s.overpass ? roofGrate(level, s) : 0
   const paint = level === 'tesla' ? 'copper' : finish
   deckFace(group, rim, w, d, x, y, z, s.id, false, grate, paint)
   if (grate) plenum(group, s, grate)
@@ -214,6 +214,7 @@ export function slab(group: T.Group, s: Surface, rim: T.MeshBasicMaterial, level
     box(group, steel, 0.13, 0.46, d * 0.89, x + sign * (w / 2 - 0.07), y - 0.79, z)
     box(group, copper, 0.16, 0.09, d * 0.89, x + sign * (w / 2 - 0.07), y - 0.7, z)
   }
+  if (s.overpass) return true
   const supported = !!grate && w >= 10
   if (supported) trestle(group, s)
   else if (level && w < 10 && d >= 1 && grateHeight(level, x, s.z) === undefined) {

@@ -85,6 +85,7 @@ export type Course = {
   blockers?: Blocker[]
   foes?: FoeSpec[]
   syncs?: SyncSpec[]
+  stations?: import('./crew-powers.ts').Station[]
   chases?: ChaseSpec[]
 }
 const dropout = (x: number, z: number, y: number, range = 2): EnemySpec => ({
@@ -160,7 +161,7 @@ const layouts: Record<Level, Course> = {
     finish: 206,
     gates: [gate(0, 137, 2, 4)],
     rings: [lane(-7.8, 26.8, 6.1), lane(-9.6, 30, 5.6), lane(-6, 65, 19)],
-    enemies: [collector(8.7, 73, 19, 0.6)],
+    enemies: [],
     blockers: [{ x: 0, z: 92, y: 19, range: 6 }],
     heat: [],
   },
@@ -191,12 +192,7 @@ const layouts: Record<Level, Course> = {
     pads: [],
     finish: finishZ,
     checkpoints: ['04', 'sync', 'bank', 'merge'],
-    enemies: [
-      dropout(-11, 79, 15.6, 2.4),
-      collector(6.7, 114, 17.4, 0.5),
-      dropout(-7.38, 139, 19.5, 0.9),
-      dropout(-2.38, 120, 18.5, 1),
-    ],
+    enemies: [collector(6.7, 114, 17.4, 0.5)],
     heat: [],
     blockers: [{ x: -3.38, z: 152.8, y: 19.5, range: 3.8 }],
   },
@@ -255,7 +251,7 @@ const layouts: Record<Level, Course> = {
       lane(-8, 87, 6.75),
       lane(0, 101, 9),
     ],
-    enemies: [dropout(3.6, 27, 1, 1.25), collector(0, 54.75, 6, 3), collector(0, 124, 14, 2)],
+    enemies: [],
     blockers: [{ x: -8.8, z: 71, y: 6.25, range: 0.55 }],
     heat: [{ x: -6, z: 92, y: 7 }],
   },
@@ -334,7 +330,7 @@ const layouts: Record<Level, Course> = {
       lane(-10, 55, 1.4),
       lane(-7, 63, 1.6),
     ],
-    enemies: [dropout(0, 30, 2, 4), dropout(10, 64, 4, 1.5), collector(-4, 141, 8, 3)],
+    enemies: [],
     blockers: [
       { x: -3, z: 88.5, y: 4, range: 2 },
       { x: -9.6, z: 37, y: 1.2, range: 0 },
@@ -365,9 +361,9 @@ const layouts: Record<Level, Course> = {
       start(),
       pin('coilA', 0, 16, 0),
       block('bank', 0, 28, 5, 14, 12),
-      block('left', -5, 40, 6.6, 7, 8),
+      block('left', -5, 40, 6.6, 7.6, 8),
       pin('center', 0, 40, 6.6, 1.48),
-      block('right', 5, 40, 6.6, 7, 8),
+      block('right', 5, 40, 6.6, 7.6, 8),
       pin('pin1', 0, 49, 8),
       block('sync', 0, 60, 9.5, 15, 12),
       pin('coilB', 0, 69, 9.5),
@@ -380,7 +376,7 @@ const layouts: Record<Level, Course> = {
       block('stair4', -10, 113, 16, 8, 4),
       block('west3', -8, 117.5, 16.25, 9, 5),
       block('merge', 0, 127, 18.5, 16, 13),
-      pin('coilC', 0, 136.5, 18.5),
+      pin('coilC', 0, 136.5, 18.5, 4),
       block('peak', 0, 148, 23.5, 12, 11),
       pin('coilD', 0, 156.5, 23.5),
       block('sprint', 0, 169, 28.5, 12, 14),
@@ -418,12 +414,7 @@ const layouts: Record<Level, Course> = {
       lane(0, 126, 18.5),
       lane(0, 148, 23.5),
     ],
-    enemies: [
-      dropout(-5, 29, 5, 1.2),
-      dropout(5, 43.5, 6.6),
-      collector(-2.5, 86, 14.5, 1.5),
-      dropout(-9, 116, 16.25),
-    ],
+    enemies: [],
     beams: [{ x: 0, z: 164, y: 28.5, width: 11, phase: 45 }],
     blockers: [{ x: -13, z: 100, y: 15.25, range: 3 }],
     heat: [{ x: 0, z: 33, y: 5 }],

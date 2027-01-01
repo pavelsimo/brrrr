@@ -1,5 +1,6 @@
 import { forms } from './mirage.ts'
 import { drives } from './track.ts'
+import { inRoom } from './foes.ts'
 import { crewNames, spinTicks } from './crew-powers.ts'
 import { warpShop } from './shop.ts'
 import { liftTicks } from './arena.ts'
@@ -1432,7 +1433,9 @@ function hud() {
     }
   }
   const guards = game.encounters.foes
-  const room = game.course.syncs.find((s) => guards.armed.has(s.id) && !guards.opened.has(s.id))
+  const room = game.course.syncs.find(
+    (s) => guards.armed.has(s.id) && !guards.opened.has(s.id) && inRoom(s, game.p),
+  )
   const barrier = el('syncStatus')
   hudVisible(barrier, !!room && !intro)
   if (room) {
@@ -1440,11 +1443,13 @@ function hud() {
     const count = guards.list.filter((f) => !f.dead && f.spec.wave === room.id).length
     hudText(
       'syncCount',
-      room.duration
-        ? 'Clear or survive ' + Math.max(0, (room.duration - age) / HZ).toFixed(1) + 's'
-        : count
-          ? 'Defeat ' + count + (count === 1 ? ' enemy' : ' enemies')
-          : 'One more incoming',
+      room.destructible
+        ? 'Beam or Warp Pop'
+        : room.duration
+          ? 'Clear or survive ' + Math.max(0, (room.duration - age) / HZ).toFixed(1) + 's'
+          : count
+            ? 'Defeat ' + count + (count === 1 ? ' enemy' : ' enemies')
+            : 'One more incoming',
     )
   }
   const chased = !!game.chase.active

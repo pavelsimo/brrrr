@@ -10,7 +10,12 @@ export function flightPaths(g: Game) {
     // Set pieces may sit between the two checkpoints. Take off from the last
     // hub before the landing so a flight never skips one.
     const near = deck(to)
-    const hub = g.course.terrain.findLast((q) => /^hub\d/.test(q.id) && q.z > deck(from).z && q.z < near.z)
+    const hub =
+      g.level === 'maxwell'
+        ? undefined
+        : g.course.terrain.findLast(
+            (q) => (/^hub\d/.test(q.id) || q.id === 'spillway') && q.z > deck(from).z && q.z < near.z,
+          )
     const s = hub ?? deck(from)
     paths.push({
       pad: { x: s.x + x, y: s.y, z: s.z + z },
@@ -30,7 +35,7 @@ export function flightPaths(g: Game) {
       add('sync', 'merge', 0, -2.5, -1.5, 'LrL')
       break
     case 'maxwell':
-      add('join0', 'join3', 0, 4, -1, 'rLLrRlR')
+      add('join0', 'spillway', 0, 4, -1, 'rLLrRlR')
       break
     case 'pascal':
       add('west', 'ledge5', 0.8, -1.5, 0, 'LrLlR')

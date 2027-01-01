@@ -1,5 +1,8 @@
 // Optional slower check for the companion. Start each search with a missed
 // turn and a pause, then teach the student every input including the fall.
+import { execFile } from 'node:child_process'
+import { availableParallelism } from 'node:os'
+import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
 import { HZ } from '../../src/course.ts'
 import { levels } from '../../src/levels.ts'
@@ -8,7 +11,22 @@ import { Demonstration, train } from '../../src/student.ts'
 import { pilot } from './pilot.ts'
 
 const wanted = process.argv.slice(2)
-for (const level of levels.filter((id) => !wanted.length || wanted.includes(id))) {
+// These searches are independent. Bound concurrency and keep the same
+// three deterministic mistakes and assertions in each child.
+if (!wanted.length) {
+  const queue = [...levels]
+  const run = promisify(execFile)
+  await Promise.all(
+    Array.from({ length: Math.min(10, Math.max(1, availableParallelism() - 2)) }, async () => {
+      while (queue.length) {
+        const level = queue.shift()!
+        const { stdout } = await run(process.execPath, [process.argv[1], level])
+        process.stdout.write(stdout)
+      }
+    }),
+  )
+}
+for (const level of levels.filter((id) => wanted.includes(id))) {
   for (const seed of [7, 11, 33]) {
     const demo = new Demonstration()
     const from = new Game(level)

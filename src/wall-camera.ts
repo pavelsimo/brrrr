@@ -90,7 +90,7 @@ export class WallCamera {
         p.z - (9 + 1.25 * push) * face * lerp(1, portrait, forward),
       )
       this.target.set(
-        pivot - x * 0.12 * (1 - turn),
+        pivot - x * 0.12 * (1 - turn) + (run.pursuer === 'Railjaw' ? 1.55 * forward : 0),
         run.y + lerp(flying ? 2.95 : 1.38, 0.53, turn) + (run.pursuer === 'Stingwing' ? 1.65 * arc : 0),
         p.z + 1.6 * (1 - turn) - ahead * forward,
       )

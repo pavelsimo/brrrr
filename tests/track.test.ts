@@ -13,13 +13,19 @@ test('Tesla lets the player land narrow and Pop through a patrol without a power
   assert.equal(g.lanes, 32)
   for (const i of frames('72 wg')) g.step(i)
   assert.equal(g.ground, 'runout')
-  // The earlier release on the bus cleared the two flanking beetles.
-  assert.equal(g.encounters.smashed, 2)
+  assert.equal(g.encounters.smashed, 0)
   assert.ok(g.coherence.popReady)
   g.step({ z: 1 })
   assert.ok(g.events.some((e) => e.type === 'warpPop'))
-  assert.equal(g.encounters.smashed, 3)
-  for (const i of frames('99 w')) g.step(i)
+  assert.equal(g.encounters.smashed, 1)
+  // Tap Gather on the way out to reflect the dispatch gun's first shot.
+  let returned = false
+  for (const i of frames('42 w,1 wg,56 w')) {
+    g.step(i)
+    returned ||= g.events.some((e) => e.type === 'parry')
+  }
+  assert.ok(returned)
+  assert.equal(g.encounters.smashed, 2)
   assert.equal(g.ground, 'dispatch')
   assert.equal(g.lanes, 32)
   assert.equal(g.encounters.used.size, 0)
@@ -35,8 +41,7 @@ test('every strip sits on a deck, triggers once, and follows its carrier', () =>
       const deck = fixed ?? g.course.lifts(115).find((q) => q.id === id)!
       assert.ok(deck, level + '/' + id)
       assert.notEqual(id, 'runway')
-      const gallery = g.course.district.sectors.some((s) => s.kind === 'ram' && s.id + 'Gallery' === id)
-      assert.equal(strip.kind === 'mega', (level === 'ampere' && id === 'forge') || gallery)
+      assert.equal(strip.kind === 'mega', level === 'ampere' && ['forge', 'feedBelt'].includes(id))
       g.p = { x: deck.x + strip.x, y: deck.y, z: deck.z + strip.z }
       assert.ok(on(g.p, deck, 0), level + '/' + id)
       if (fixed) {

@@ -37,13 +37,13 @@ test('Kepler shows the first bend and the ravine takeoff without an attack', () 
         return b.kind
       }),
   )
-  assert.deepEqual(patrols, [[], ['dropout'], [], ['collector'], ['dropout'], [], []])
+  assert.deepEqual(patrols, [[], ['dropout'], [], ['collector'], [], [], ['collector'], []])
 })
 
 test('Maxwell patrols stay on the moving freight platforms throughout the crossing', () => {
   const g = new Game('maxwell')
   const riders = g.encounters.bots.filter((b) => b.spec.platform)
-  assert.equal(riders.length, 3)
+  assert.equal(riders.length, 1)
   for (const wave of g.breakers.targets.filter((q) => q.lift >= 0))
     assert.ok(!riders.some((bot) => bot.spec.platform === g.lifts[wave.lift].id))
   for (let t = 1; t <= HZ * 6; t++) {

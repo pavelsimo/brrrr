@@ -126,6 +126,8 @@ export class CityEnemies {
         parts.push((joint.children[0] as T.Mesh).geometry)
       }
     }
+    // Blackwell imports the Tesla gun chassis.
+    if (role === 'scoreboard') offsets.set('blackwell', offsets.get('tesla')!)
     return offsets
   }
 }

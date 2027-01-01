@@ -234,3 +234,19 @@ test('Overclock joins the entry straight and eases through the bends, banks and 
     }
   }
 })
+
+test('Fermi carries speed over all three climbs without any timed jumps', () => {
+  const g = approach('fermi')
+  const pipe = g.halfpipe
+  let peak = 0
+  while (g.ground !== 'join1' && g.tick < 600) {
+    g.step({ z: 1 })
+    if (!g.overclock || pipe.flight) continue
+    const d = g.p.z - pipe.start
+    if (d > 6) assert.ok(pipe.pace > 2 * speed)
+    peak = Math.max(peak, pipe.pace)
+  }
+  assert.equal(g.ground, 'join1')
+  assert.equal(pipe.hits.size, 1)
+  assert.ok(peak >= 30)
+})

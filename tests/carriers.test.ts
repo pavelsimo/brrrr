@@ -41,7 +41,7 @@ test('Maxwell only lights contiguous loads and clips each strip to both moving d
   )
   assert.deepEqual(
     initial.filter((s) => mount('maxwell', s) === 'suspended').map((s) => s.id),
-    ['load0', 'load1', 'load2'],
+    ['load0', 'load1', 'load2', 'loadHook0', 'loadHook1', 'loadHook2'],
   )
   const links = transferLinks('maxwell', terrain, initial)
   assert.deepEqual(
@@ -175,6 +175,33 @@ test('compression preserves the pouring lip, coolant path, rotor pivot and fligh
         const die = new Box3().setFromPoints(hot.filter((p) => Math.abs(p.y - 0.04) < 0.01))
         assert.ok(die.min.x < -2 && die.max.x > 2 && die.min.z < -2 && die.max.z > 2)
       }
+    }
+  }
+})
+
+test('Maxwell keeps both decks of the quay open and the moving cargo within spring reach', () => {
+  const c = courses.maxwell
+  const dock = c.terrain.find((s) => s.id === 'dryDock')!
+  const exit = c.terrain.find((s) => s.id === 'quayHead')!
+  const spring = c.terrain.find((s) => s.id === 'cargoHook')!
+  const walk = c.terrain.find((s) => s.id === 'craneWalk')!
+  const loads = c.lifts(0).filter((s) => s.id.startsWith('loadHook'))
+  assert.equal(loads.length, 3)
+  // The outgoing tiles climb to quayHead. Leave room above even that end.
+  for (const deck of [...loads, walk]) assert.ok(deck.y - exit.y >= 21, deck.id)
+  assert.ok(spring.z - spring.r >= dock.z - dock.d! / 2)
+  // Sample both extremes of the crane stroke and the approaches between.
+  for (let tick = 120; tick < 120 + 160 * Math.PI; tick += 40) {
+    for (const flow of [0, 1]) {
+      const g = new Game('maxwell')
+      g.tick = tick
+      g.lifts = c.lifts(tick)
+      g.flow = flow
+      g.p = { ...spring, z: spring.z - spring.r }
+      g.land(spring)
+      for (let i = 0; i < 240 && !g.ground; i++) g.step({ z: 1 })
+      assert.equal(g.ground, loads[0].id, 'tick ' + tick + ' flow ' + flow)
+      assert.equal(g.recoveries, 0)
     }
   }
 })

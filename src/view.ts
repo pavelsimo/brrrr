@@ -20,7 +20,8 @@ import { Stingwing } from './stingwing.ts'
 import { rescueRadius } from './rescue.ts'
 import { Firehawk } from './firehawk.ts'
 import { WallCamera } from './wall-camera.ts'
-import { routeFrame } from './route-camera.ts'
+import { inRoom } from './foes.ts'
+import { roofFrame, routeFrame } from './route-camera.ts'
 import { arenaRadius } from './arena.ts'
 import { battleCamera } from './battle-camera.ts'
 import { Exhaust, Touchdown, Slipstream, bossLocator, fallWindow, landingGuide } from './motion-fx.ts'
@@ -1141,7 +1142,8 @@ export class View {
     art?.breakawayDeck?.update(g, -p.z, settings.reduced)
     this.firehawk.update(g, p, settings.reduced, settings.low)
     this.wasp.update(g, p, settings.reduced, settings.low)
-    for (const { actor } of this.pursuers.values()) actor.update(g, p, settings.reduced, settings.low)
+    for (const { actor } of this.pursuers.values())
+      actor.update(g, p, settings.reduced, settings.low, this.camera.aspect)
     this.threats.update(
       g,
       g.tick / HZ + g.boss.introAge / HZ,
@@ -1189,6 +1191,7 @@ export class View {
     const slide = g.slide
     const slope =
       pipe && !pipe.flight ? pipe.bank(distance, pipe.offset) : slide ? bankAngle(slide, p.x, -p.z) : 0
+    const thrust = pipe && !settings.reduced ? T.MathUtils.smoothstep(pipe.pace, 17, 36) : 0
     const surge = pipe ? 1 - T.MathUtils.smoothstep(g.tick - pipe.boostTick, 0, 55) : 0
     const splitBoost = g.split ? 1 - T.MathUtils.smoothstep(g.tick - g.split.jetTick, 4, 33) : 0
     const rail = g.rail >= 0
@@ -2103,7 +2106,7 @@ export class View {
             chase * 25 +
             soaring * 12 +
             splitBoost * 9 +
-            (pipe ? 8 + surge * 5 : 0) +
+            (pipe ? 9 + thrust * 10 + surge * 6 : 0) +
             m.takeoff * 1.5
         : 0
     const rush = Math.max(
@@ -2154,8 +2157,22 @@ export class View {
       const look = moving ? curve * 0.37 : 0
       const dive = pipe.flight ? T.MathUtils.smoothstep(-g.v.y, 0, 25) : 0
       const behind = pipe.flight ? p.x : pipe.center(Math.max(0, distance - 8))
-      this.aim.set(T.MathUtils.lerp(p.x, behind, 0.6), p.y + 7.8 + dive * 3, p.z + 10.6)
+      const tuck = pipe.flight ? 0 : thrust * (pipe.style === 'rhythm' ? 1.48 : 1)
+      this.aim.set(
+        T.MathUtils.lerp(p.x, behind, 0.6),
+        p.y + 7.8 + dive * 3 - 2.4 * tuck,
+        p.z + 10.6 - 2.48 * tuck,
+      )
       const cam = this.camera.position.lerp(this.aim, this.resetCamera ? 1 : mix(14))
+      // See over the previous roller as the wheels drop into a trough.
+      // Test the sightline to the feet in road coordinates.
+      if (pipe.style === 'rhythm' && !pipe.flight) {
+        const arm = cam.z - p.z
+        for (let back = 1; back <= Math.min(distance, arm); back++) {
+          const road = pipe.floor(distance - back, pipe.offset)
+          cam.y = Math.max(cam.y, p.y + ((road - p.y) * arm) / back + 1.4)
+        }
+      }
       // The chase arm can lag a steep dive by six metres. Close the gap
       // before touchdown so the deck camera doesn't cut forward in one frame.
       const flare = pipe.flight
@@ -2173,7 +2190,7 @@ export class View {
         T.MathUtils.lerp(this.camera.rotation.y, heading * 0.86 - look * 0.42, weight) * (1 - flare)
       this.camera.rotation.x = T.MathUtils.clamp(
         T.MathUtils.lerp(
-          T.MathUtils.lerp(this.camera.rotation.x, -0.44 + climb * 0.32 - dive * 0.33, weight),
+          T.MathUtils.lerp(this.camera.rotation.x, -0.44 + tuck * 0.14 + climb * 0.32 - dive * 0.33, weight),
           pitch + 0.17,
           flare,
         ),
@@ -2255,11 +2272,15 @@ export class View {
     // Pull back over an ambush so the whole room fits in the shot.
     const room = g.course.syncs.find((s) => {
       const { armed, opened } = g.encounters.foes
-      return armed.has(s.id) && (!opened.has(s.id) || g.tick - opened.get(s.id)! < 30)
+      return inRoom(s, g.p) && armed.has(s.id) && (!opened.has(s.id) || g.tick - opened.get(s.id)! < 30)
     })
     this.room += (Number(!!room) - this.room) * (this.resetCamera || settings.reduced ? 1 : mix(3))
-    arm += this.room * 4.4
-    lift += this.room * 2.6
+    // Keep both guns on screen at the prism seal. In the grove a higher
+    // angle separates the charging pair from the fence behind them.
+    const prism = g.level === 'ada'
+    const extraLift = prism ? 4.5 : g.level === 'volta' ? 2.4 : 0
+    arm += this.room * ((prism ? 7 : 4.4) + 4 * (1 - T.MathUtils.smoothstep(this.camera.aspect, 0.45, 0.95)))
+    lift += this.room * (2.6 + extraLift)
     let offset = below
       ? -0.18
       : ((g.level === 'kepler' || g.level === 'turing') && !moving
@@ -2291,6 +2312,7 @@ export class View {
     // Let 07 rise in the frame but keep the projected landing above the
     // chassis on descent. Pitch with the boom, never with steering input.
     offset -= 0.075 * start
+    offset -= this.room * (prism ? 0.31 : g.level === 'volta' ? 0.17 : 0)
     offset += 0.02 * drive - 0.206 * air - 0.5 * this.line.grade * follow
     if (g.hopper && !below && (falling || g.ground === vent.id)) {
       // Shorten the boom over the far lip of the turntable. Hold that
@@ -2346,6 +2368,20 @@ export class View {
       arm -= 1.42 * dip
       lift -= 1.63 * dip
       offset += 0.048 * dip
+    }
+    const frame =
+      below || g.glide || g.ride || g.split || rail
+        ? undefined
+        : roofFrame(g, this.resetCamera ? undefined : this.camera.position.y)
+    const roof = frame?.clearance ?? Infinity
+    const covered = 1 - T.MathUtils.smoothstep(roof, 7, 15)
+    if (covered) {
+      // Keep the horizontal field broad enough for the outside lanes in
+      // portrait. Reduce pitch with the arm to keep the exit in view.
+      const narrow = 1 - T.MathUtils.smoothstep(this.camera.aspect, 0.55, 1.15)
+      arm = T.MathUtils.lerp(arm, 9.2 + 2.4 * narrow + this.room * 3, covered)
+      lift = Math.min(lift, Math.max(1.55, roof - 2.2))
+      offset = T.MathUtils.lerp(offset, -Math.atan2(lift, arm) + 0.08, covered)
     }
     // Pan toward the mint rail entrance as the tutorial reaches the
     // turntable, including when a fall restores the central checkpoint.
@@ -2412,6 +2448,16 @@ export class View {
     if (!this.resetCamera && !releasing && !shot && !below && !g.ride && !g.glide && !g.split) {
       const descent = blocked ? 3 : 26
       this.camera.position.y = Math.max(this.camera.position.y, lastHeight - dt * descent)
+    }
+    if (frame) this.camera.position.y = Math.max(this.camera.position.y, frame.rim)
+    if (covered) {
+      this.camera.position.y = Math.min(this.camera.position.y, p.y + Math.max(1.55, roof - 1.9))
+      // If the lens is still crossing an edge, use the same depth-only
+      // reveal as a fall, without the red missed-platform indicator.
+      this.fallWindow.visible = true
+      this.fallWindow.position.copy(this.locator.position)
+      cutaway.size.value = this.hero.scale.x
+      cutaway.falling.value = false
     }
     this.camera.rotation.order = 'YXZ'
     const snap = this.resetCamera || !moving || releasing

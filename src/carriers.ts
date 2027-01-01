@@ -188,19 +188,28 @@ function suspended(g: T.Group, m: T.Group, s: Surface) {
   const { center, range } = s.travel!,
     w = s.w!,
     d = s.d!
-  const radius = range + w / 2 + 1.5
-  box(m, black, w - 0.35, 0.4, d - 0.1, 0, -4.43, 0)
-  box(m, saffron, w - 0.16, 3.8, d - 0.18, 0, -2.62, 0, 0.25)
+  // The quay gantries straddle the full road and its side piers. Keep
+  // the legs stationary while the trolley travels across the crossbeam.
+  const radius = s.overpass ? 16 : range + w / 2 + 1.5
+  const axis = s.overpass ? 0 : center
+  const boom = s.overpass ? 21 : 13
+  // Over the walkable quay the hoist carries a shallow pallet, leaving
+  // the marked lower route open. The freight over water stays full size.
+  const height = s.overpass ? 0.72 : 3.8
+  const bodyY = -0.72 - height / 2
+  box(m, black, w - 0.35, 0.4, d - 0.1, 0, -0.63 - height, 0)
+  box(m, saffron, w - 0.16, height, d - 0.18, 0, bodyY, 0, 0.25)
   for (const side of [-1, 1]) {
     const z = side * (d / 2 - 1.1)
-    box(g, steel, 2 * radius, 0.55, 0.72, center, s.y + 13, -s.z + z)
-    box(g, lamp, 2 * radius, 0.09, 0.74, center, s.y + 12.86, -s.z + z)
-    box(g, black, 0.65, s.y + 20, 0.8, center + side * radius, (s.y + 6) / 2, -s.z + z)
-    box(m, saffron, w, 1, 0.95, 0, 12.25, z, 0.15)
-    for (let j = -6; j <= 6; j++) box(m, copper, 0.38, 3.15, 0.22, j * 0.94, -2.58, side * (d / 2 - 0.13))
+    box(g, steel, 2 * radius, 0.55, 0.72, axis, s.y + boom, -s.z + z)
+    box(g, lamp, 2 * radius, 0.09, 0.74, axis, s.y + boom - 0.14, -s.z + z)
+    box(g, black, 0.65, s.y + boom + 7, 0.8, axis + side * radius, (s.y + boom - 7) / 2, -s.z + z)
+    box(m, saffron, w, 1, 0.95, 0, boom - 0.75, z, 0.15)
+    for (let j = -6; j <= 6; j++)
+      box(m, copper, 0.38, s.overpass ? 0.6 : 3.15, 0.22, j * 0.94, bodyY + 0.04, side * (d / 2 - 0.13))
     for (const dir of [-1, 1]) {
       const x = dir * (w / 2 - 0.29)
-      box(m, cable, 0.085, 12, 0.085, x, 6, z)
+      box(m, cable, 0.085, boom - 1, 0.085, x, (boom - 1) / 2, z)
       box(m, black, 0.65, 1.42, 0.84, x, -0.36, z, 0.1)
       box(m, lamp, 0.68, 0.17, 0.86, x, 0.19, z)
       box(m, running, 0.14, 0.035, 1.24, x - dir * 0.43, 0.035, z)

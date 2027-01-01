@@ -1,3 +1,7 @@
+import { copperLoop, foundry } from './world-one.ts'
+import { glacier, skyline, rhythm, quay } from './world-two.ts'
+import { irisWing, gravityWell, prismLock } from './world-three.ts'
+import { concourse, winchHouse } from './interchanges.ts'
 import { stageCity, type CityAct } from './city-machines.ts'
 import { shape } from './contours.ts'
 import { HZ, disc, rect, type Point, type Surface } from './course.ts'
@@ -12,6 +16,16 @@ import type { finale } from './finale.ts'
 export type Act = {
   kind:
     | CityAct
+    | 'foundry'
+    | 'prismLock'
+    | 'gravityWell'
+    | 'irisWing'
+    | 'quay'
+    | 'rhythm'
+    | 'skyline'
+    | 'glacier'
+    | 'concourse'
+    | 'winchHouse'
     | 'socketRun'
     | 'ringRun'
     | 'highRail'
@@ -32,6 +46,7 @@ export type Layout = ReturnType<typeof finale> & {
   rings: Point[]
   beams: (Point & { width: number; phase: number })[]
   foes: FoeSpec[]
+  stations: import('./crew-powers.ts').Station[]
   syncs: SyncSpec[]
   chases: ChaseSpec[]
   checkpoints: string[]
@@ -47,17 +62,17 @@ const a = (kind: Act['kind'], tier: Act['tier'] = 1, flip = false, ...foes: FoeK
 // after the district. Keep the last chase close to the lift when it closes the run.
 export const acts: Record<Level, [Act[], Act[], Act[]?]> = {
   tesla: [[], [a('ringRun')], [a('chase'), a('socketRun')]],
-  hopper: [[a('train')], [a('highRail')]],
+  hopper: [[a('train'), a('concourse')], []],
   volta: [[], [a('garden')]],
-  ampere: [[a('press')], [a('chase', 2)]],
-  kepler: [[], []],
-  rubin: [[], [a('highRail', 2)], [a('chase', 2, true)]],
-  fermi: [[a('banks', 2)], [a('cadence')]],
-  maxwell: [[], [], [a('chase', 3)]],
-  pascal: [[], [a('summit')]],
-  turing: [[a('predicate', 3)], [], [a('chase', 3, true)]],
-  blackwell: [[], [a('chase', 3)]],
-  ada: [[], [a('reflections', 3)], [a('chase', 3)]],
+  ampere: [[a('press'), a('foundry')], [a('chase', 2)]],
+  kepler: [[], [a('glacier')]],
+  rubin: [[], [a('skyline')], [a('chase', 2, true)]],
+  fermi: [[], [a('rhythm'), a('cadence')]],
+  maxwell: [[], [a('quay')], [a('chase', 3)]],
+  pascal: [[a('winchHouse')], []],
+  turing: [[a('predicate', 1), a('irisWing')], [], [a('chase', 3, true)]],
+  blackwell: [[], [a('chase', 3), a('gravityWell')]],
+  ada: [[], [a('reflections', 3)], [a('prismLock'), a('chase', 3)]],
 }
 
 // Lay out one act from the centre of the last hub. Returns the distance to
@@ -142,6 +157,26 @@ export function stageAct(
   const beam = (x: number, z: number, width: number, phase: number, y = 0) =>
     c.beams.push({ ...at(x, z, y), width, phase })
   switch (kind) {
+    case 'foundry':
+      return foundry(c, o)
+    case 'glacier':
+      return glacier(c, o)
+    case 'skyline':
+      return skyline(c, o)
+    case 'rhythm':
+      return rhythm(c, o)
+    case 'quay':
+      return quay(c, o)
+    case 'irisWing':
+      return irisWing(c, o)
+    case 'gravityWell':
+      return gravityWell(c, o)
+    case 'prismLock':
+      return prismLock(c, o)
+    case 'concourse':
+      return concourse(c, o)
+    case 'winchHouse':
+      return winchHouse(c, o)
     case 'train':
     case 'garden':
     case 'press':
@@ -183,7 +218,7 @@ export function stageAct(
         ring(x, z)
       }
       foe('conflict', 6.1, 81, 0, { span: 1.35 })
-      return { length: 100, rise: 0 }
+      return copperLoop(c, o)
     }
     case 'highRail': {
       const first = road(0, 8, 19, 12)
@@ -272,15 +307,15 @@ export function stageAct(
       for (const [i, when] of plan.entries()) {
         const wide = when === 'spread'
         const x = i % 2 ? 1.4 : -1.4
-        road(x, z, z + 13, wide ? 11 : 5, 0, { kind: 'mask', when: when as 'gather' | 'spread' })
+        road(x, z, z + 13, wide ? 11 : 5.4, 0, { kind: 'mask', when: when as 'gather' | 'spread' })
         ring(x, z + 7)
         z += 13
         if (i === plan.length - 1) break
         const rest = tier > 2 ? 4.5 : 6.5
-        const deck = road(0, z, z + rest, 9.5)
-        if (i === 2) save(deck)
+        const deck = road(0, z, z + rest, 10.5)
+        if (i === 1) save(deck)
         z += rest
-        if (tier > 1 && wide) foe('miss', x, z - 6)
+        if (wide) foe('miss', x, z - 6)
       }
       return { length: z + 8, rise: 0 }
     }

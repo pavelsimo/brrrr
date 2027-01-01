@@ -66,33 +66,92 @@ for (const level of levels) {
     const g = new Game(level)
     const chain = new Chain()
     const seen = new Set<string>()
+    const powers = new Map<string, number>()
+    const gunners = new Set()
     for (const input of decode(tape)) {
       g.step(input)
       chain.update(g)
-      for (const { type } of g.events) seen.add(type)
+      if (!g.boss.entered) {
+        for (const f of g.encounters.foes.list) {
+          if (f.spec.sentry && f.shot?.tick === g.tick) gunners.add(f)
+        }
+      }
+      for (const { type } of g.events) {
+        seen.add(type)
+        if (['runners', 'beamFire', 'buildBridge'].includes(type))
+          powers.set(type, (powers.get(type) ?? 0) + 1)
+      }
       if (g.finished) break
     }
     assert.ok(g.finished)
     assert.equal(g.tick, ticks)
+    assert.ok(gunners.size >= 2, 'at least two distinct roadside guns fired on the approach')
     assert.equal(g.lanes, lanes)
     // A real run can earn both the time and chain medals.
     assert.ok(ticks < targets[level][0] * HZ)
     assert.ok(chain.best >= targets[level][1])
     const used = { runners: 'runners', bridge: 'buildBridge', beam: 'beamFire' }
-    for (const pad of g.course.district.stations) assert.ok(seen.has(used[pad.kind]), pad.kind)
-    for (const type of ['ambush', 'sync']) assert.equal(seen.has(type), false, type)
+    for (const pad of g.course.stations) {
+      const expected = g.course.stations.filter((p) => p.kind === pad.kind).length
+      assert.ok((powers.get(used[pad.kind]) ?? 0) >= expected, pad.kind)
+    }
+    assert.equal(g.recoveries, 0)
+    assert.equal(g.lanes, 32)
+    assert.ok(g.breakers.count >= 1)
+    const { armed, opened } = g.encounters.foes
+    for (const gate of g.course.syncs) {
+      assert.ok(armed.has(gate.id) && opened.has(gate.id), gate.id)
+      if (opened.has(gate.id)) assert.ok((gate.destructible || seen.has('ambush')) && seen.has('sync'))
+    }
+    if (!g.course.syncs.length) assert.ok(!seen.has('ambush') && !seen.has('sync'))
     for (const type of ['dome', 'panic', 'overdrive', 'clear']) assert.ok(seen.has(type), type)
     if (g.course.chases.length) assert.ok(seen.has('chase') && seen.has('outrun'))
   })
 }
 
-test('the campaign avoids mandatory wave gates and uses distinct sequences', () => {
+test('Ada can harvest both levels and return the first volley before touching the seal', () => {
+  const g = new Game('ada')
+  const gate = g.course.syncs.find((s) => s.id === 'prismLock')!
+  const heights = new Set<number>()
+  let packets = 0
+  let parries = 0
+  for (const input of decode(clears.ada.tape)) {
+    g.step(input)
+    for (const flight of g.crew.runners.values()) heights.add(g.rings[flight.ring].y)
+    if (!g.encounters.foes.armed.has(gate.id)) continue
+    for (const e of g.events) {
+      if (e.type === 'packet') packets++
+      if (e.type === 'parry') parries++
+    }
+    assert.ok(g.p.z < gate.z - 1)
+    if (g.encounters.foes.opened.has(gate.id)) break
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 6)
+  assert.equal(packets, 2)
+  assert.equal(parries, 2)
+  assert.ok(g.encounters.foes.opened.has(gate.id))
+  assert.equal(g.lanes, 32)
+})
+
+test('the campaign has six required Sync fights and distinct sequences', () => {
   const kinds = new Set<string>()
   const shapes = new Set<string>()
   for (const level of levels) {
     const c = courses[level]
     assert.ok(c.finish > c.elevator.z && c.checkpoints.length >= 5, level)
-    assert.equal(c.syncs.length, 0)
+    assert.equal(
+      c.syncs.filter((s) => !s.destructible).length,
+      Number(['hopper', 'volta', 'ampere', 'fermi', 'pascal', 'ada'].includes(level)),
+    )
+    for (const gate of c.syncs) {
+      if (gate.destructible) {
+        assert.equal(level, 'rubin')
+        continue
+      }
+      assert.ok(c.foes.some((f) => f.wave === gate.id))
+    }
+    const ids = [...c.terrain, ...c.lifts(0)].map((s) => s.id)
+    assert.equal(new Set(ids).size, ids.length, level)
     for (const f of c.foes) kinds.add(f.kind)
     shapes.add(
       [c.slides?.length ?? 0, c.rails.length, c.lifts(0).length, c.chases[0]?.pursuer, ...c.mechs.values()]
@@ -101,7 +160,8 @@ test('the campaign avoids mandatory wave gates and uses distinct sequences', () 
     )
     for (const id of c.checkpoints) assert.ok(!c.mechs.has(id), level + ' respawns on ' + id)
   }
-  for (const kind of ['interrupt', 'miss', 'leak', 'conflict', 'divergence']) assert.ok(kinds.has(kind))
+  for (const kind of ['interrupt', 'miss', 'leak', 'conflict', 'divergence', 'scoreboard'])
+    assert.ok(kinds.has(kind))
   assert.equal(shapes.size, levels.length)
 })
 
@@ -152,9 +212,10 @@ test('belts carry 07 along even without input', () => {
 })
 
 test('the landing forecast agrees with where a jump across switching banks ends up', () => {
-  const bank = [...courses.fermi.mechs.values()].find((s) => s.mech!.kind === 'bank')!
+  const sample = rehearsal('fermi', 'banks')
+  const bank = [...sample.course.mechs.values()].find((s) => s.mech!.kind === 'bank')!
   for (let start = 0; start < 2 * beat; start += 19) {
-    const g = new Game('fermi')
+    const g = rehearsal('fermi', 'banks')
     g.tick = start
     g.p = { x: bank.x, y: bank.y, z: bank.z }
     g.ground = bank.id

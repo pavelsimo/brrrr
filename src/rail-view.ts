@@ -65,9 +65,27 @@ export function maglev(g: T.Group, car: T.Group, s: Surface) {
     for (let i = -4; i <= 4; i++)
       box(car, rim, 0.52, 0.04, 0.19, end - sign * 1.05, 0.02, i * 0.98).rotation.y = -sign * 0.44
     const rail = -s.z + sign * 3.8
-    box(g, steel, 44, 0.71, 0.95, 0, s.y - 4.66, rail)
-    box(g, rim, 44, 0.09, 0.11, 0, s.y - 4.35, rail + 0.48)
-    for (let i = -9; i <= 9; i++) box(g, black, 0.45, 0.88, 1.15, i * 2.25, s.y - 4.74, rail)
+    box(g, steel, 76, 0.71, 0.95, 0, s.y - 4.66, rail)
+    box(g, rim, 76, 0.09, 0.11, 0, s.y - 4.35, rail + 0.48)
+    for (let i = -16; i <= 16; i++) box(g, black, 0.45, 0.88, 1.15, i * 2.25, s.y - 4.74, rail)
+    // Carry both guideways through the portal. Receding lights give the
+    // tunnel depth even when seen almost edge-on from the lower road.
+    const y = s.y - 1.6
+    const z0 = -s.z
+    box(g, black, 0.6, 8, d + 2, sign * 38, y, z0)
+    for (const edge of [-1, 1]) {
+      const wall = z0 + edge * (d / 2 + 0.92)
+      box(g, steel, 14, 8, 0.86, sign * 31, y, wall)
+      box(g, steel, 14, 0.7, d + 2.7, sign * 31, y + edge * 3.8, z0)
+      box(g, paint, 1.1, 8, 1, sign * 24, y, wall)
+      box(g, rim, 0.16, 6.7, 0.2, sign * 23.4, y, wall)
+      for (let j = 0; j < 4; j++) {
+        const x = sign * (24 + 3.4 * j)
+        box(g, black, 0.8, 0.92, d + 2.9, x, y + edge * 3.8, z0)
+        box(g, rim, 0.24, 0.13, d + 1, x - sign * 0.39, y + edge * 3.32, z0)
+        box(g, rim, 0.28, 4.7, 0.14, x, y, wall - edge * 0.45)
+      }
+    }
   }
 }
 
@@ -170,7 +188,8 @@ function transformer(g: T.Group, points: T.Vector3[], side: number, bend: number
 
 // The cantilevers and motors need open space on both sides. Short
 // connecting rails weave between playable decks instead.
-const openSpan = (rail: Rail) => rail.from.id !== 'spur' && rail.path.at(-1)!.z - rail.path[0].z >= 28
+const openSpan = (rail: Rail) =>
+  !['spur', 'skyLocal', 'returnLine'].includes(rail.from.id) && rail.path.at(-1)!.z - rail.path[0].z >= 28
 
 export function railArt(g: T.Group, rail: Rail) {
   const points = rail.path.map(world)

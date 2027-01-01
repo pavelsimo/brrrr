@@ -198,7 +198,8 @@ function road(pipe: Overclock) {
         col+=neon*(.16+.42*boost)*line(x-2.45,.055)*line(mod(d,2.)-1.,.55);
         float stripe=mod(d+.85*x,2.1);
         col+=cyan*line(stripe-1.,.27)*line(x-5.19,.084);
-        float pulse=mod(d-clock*17.,14.);
+        float pulse=mod(d+clock*12.,12.);
+        col+=cyan*line(x-3.34,.067)*exp(-pulse*.42)*(.6+boost*1.3);
         col+=neon*line(x-4.55,.064)*(.18+1.6*exp(-pulse*1.1));
         col+=violet*line(x-3.7,.42)*line(mod(d+1.4*x,4.)-2.,.17)*.85;
         for(int i=0;i<${pipe.strips.length};i++){
@@ -301,6 +302,16 @@ export function overclockArt(root: T.Group, pipe: Overclock, mintX?: number) {
     }
   }
   if (pipe.style === 'rhythm') {
+    // Short, swept running lights between the taller takeoff markers.
+    for (let d = 2; d < 60; d += 3) {
+      if (pipe.strips.some((s) => Math.abs(s.start - takeoffKey.lead - d) < 1.6)) continue
+      for (const side of [-1, 1]) {
+        const x = pipe.center(d) + side * (rim + 0.38)
+        const y = pipe.floor(d, side * rim)
+        box(trim, steel, 0.5, 2.4, 0.48, x, y + 0.42, -pipe.start - d).rotation.x = -0.52
+        box(trim, ice, 0.53, 1.34, 0.19, x, y + 0.84, -pipe.start - d + 0.07).rotation.x = -0.52
+      }
+    }
     for (const [i, strip] of pipe.strips.slice(1).entries()) {
       const d = strip.start - takeoffKey.lead
       for (const side of [-1, 1]) {

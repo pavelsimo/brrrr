@@ -1,10 +1,10 @@
 import { aligned, secondStar } from './orbit.ts'
-import { crewNames } from './crew-powers.ts'
+import { crewNames, liftingBridge } from './crew-powers.ts'
 import { boarding, canRelease } from './crane.ts'
 import { onShoe, shoeReady, towerPistons } from './city-machines.ts'
 import { pistonBase } from './expansion.ts'
 import { HZ, gravity, speed, type Surface } from './course.ts'
-import { popOffer, type FoeKind } from './foes.ts'
+import { inRoom, popOffer, type FoeKind } from './foes.ts'
 import { jumpTime } from './landing.ts'
 import { bankAge, beat, overlap, masked } from './machinery.ts'
 import type { Game } from './sim.ts'
@@ -122,27 +122,47 @@ export function briefing(
   const { p } = g
   if (g.chase.active) return
   if (!g.crew.active && !g.crew.shot) {
-    for (const pad of g.course.district.stations) {
+    for (const pad of g.course.stations) {
       const ahead = pad.z - p.z
-      if (ahead > 27 || ahead < -11 || !g.crew.available(pad, g.tick)) continue
+      if (
+        ahead > 27 ||
+        ahead < -11 ||
+        Math.abs(p.y - pad.y) > 5 ||
+        Math.abs(p.x - pad.x) > 9 ||
+        !g.crew.available(pad, g.tick)
+      )
+        continue
       const title = crewNames[pad.kind]
       if (ahead >= 0) {
+        if (liftingBridge(pad)) return [title, 'Tap ' + gather + ' on cyan · Ride the steps up']
         if (pad.kind === 'runners') return [title, 'Hit the pad to send out threads']
         return [title, 'Step on the pad and tap ' + gather]
       }
       if (pad.kind === 'bridge' && g.ground === pad.deck)
-        return [title, 'Back to the cyan pad or jump across the piers']
+        return [title, 'Back to the cyan pad, then tap ' + gather]
     }
   }
+  if (g.level === 'hopper' && g.ground === 'hub0')
+    return ['Ticket hall', 'Clear the guards to power up the climb']
+  if (g.level === 'kepler' && g.ground === 'neve')
+    return ['Cornice', 'Vault left or steer into the ice chute']
+  if (g.level === 'turing' && g.ground === 'hub0')
+    return ['Iris bridge', 'Left for folding wings · Right for tiles']
+  if (g.level === 'blackwell' && g.ground === 'hub0')
+    return ['Gravity well', 'Left coil to orbit · Dive straight ahead']
+  if (g.level === 'ada' && g.ground === 'sector0')
+    return ['Prism lock', 'Leap left for the roof · Cut right below']
   if (g.level === 'hopper') {
     if (g.ground === 'join1') return ['Clock express', 'Board the rear car straight ahead']
     if (g.ground === 'expressRear') return ['Clock express', 'Jump right from the gold arrows']
     if (g.ground === 'stationClock') return ['Clock express', 'Jump left to catch the front car']
   }
   if (g.level === 'volta') {
-    if (g.ground === 'join3') return ['Canopy', 'Run onto the right coil to grow flowers']
-    if (g.canopyRow === 0 || g.canopyRow === 2) return ['Canopy', 'Aim for either opening flower']
-    if (g.canopyRow === 1) return ['Canopy', 'Steer back to the middle flower']
+    if (g.ground === 'join2') return ['Canopy', 'Run onto the right coil to grow flowers']
+    if (g.canopyRow >= 0 && g.canopyRow < 7 && g.canopyRow % 2 === 0)
+      return ['Canopy', 'Aim for either opening flower']
+    if (g.canopyRow === 7) return ['Canopy', 'Left for the seed pod · Center to drop']
+    if (g.canopyRow >= 0 && g.canopyRow < 7) return ['Canopy', 'Steer back to the middle flower']
   }
   if (g.level === 'tesla') {
     if (g.ground === 'bus' && g.drainingCoherence && g.coherence.popReady && p.z < 67)
@@ -155,6 +175,7 @@ export function briefing(
         : [gather, 'Gather to charge Warp Pop']
   }
   if (g.level === 'ampere') {
+    if (g.ground === 'hub0') return ['Feed belt', 'Pink block on the left · Ram both guards']
     if (g.ground === 'join1' || g.ground === 'anvilRest')
       return ['Stamping press', 'Gather now · Pop when the plates glow']
     if (g.ground.startsWith('stamp') && g.v.z < 1)
@@ -194,6 +215,8 @@ export function briefing(
     if (g.link) return ['Freight express', 'Aim for the landing ring']
   }
   if (g.level === 'pascal') {
+    if (g.ground === 'join1') return ['Winch house', 'Climb left or fire from the right']
+    if (g.ground === 'winding') return ['Counterweights', 'Left hook skips the moving steps']
     for (const i of towerPistons) {
       if (g.ground === 'girder' + i) return ['Girder', 'Jump back toward the tower']
       if (g.ground !== 'piston' + i) continue
@@ -241,11 +264,11 @@ export function briefing(
     if (front < -2) return
   }
   const { foes } = g.encounters
-  const gate = g.course.syncs.find((s) => foes.armed.has(s.id) && !foes.opened.has(s.id))
+  const gate = g.course.syncs.find((s) => foes.armed.has(s.id) && !foes.opened.has(s.id) && inRoom(s, p))
   if (gate) {
+    if (gate.destructible) return ['Beam shutter', 'Fire the beam or Warp Pop up close']
     const rest = foes.list.filter((f) => !f.dead && f.spec.wave === gate.id)
-    if (g.tick - foes.armed.get(gate.id)! > popOffer && gate.z - p.z < 28)
-      return ['Sync barrier', 'Warp Pop to clear the room']
+    if (g.tick - foes.armed.get(gate.id)! > popOffer) return ['Sync barrier', 'Warp Pop to clear the room']
     if (!rest.length) return ['Sync barrier', 'One more incoming']
     // Reaching the fight comes first while there is still a gap to line up for.
     const deck = lineUp ? g.tops.find((s) => s.id === g.ground && s.w) : undefined

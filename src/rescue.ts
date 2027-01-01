@@ -1,3 +1,4 @@
+import { inRoom } from './foes.ts'
 import { spanAt } from './contours.ts'
 import { arenaPoint } from './arena.ts'
 import { attacks } from './chase.ts'
@@ -61,13 +62,23 @@ function spot(g: Game): Spot | undefined {
   const tube = g.course.tunnel
   const mouth = tube && p.z < tube.end && g.anchor.z < tube.end ? tube.entry.z - 2 : Infinity
   const foes = g.encounters.foes
-  const barrier = g.course.syncs.find((s) => foes.armed.has(s.id) && !foes.opened.has(s.id))
+  const barrier = g.course.syncs.find((s) => !foes.opened.has(s.id) && inRoom(s, p))
   const limit = Math.min(mouth, (barrier?.z ?? Infinity) - 2)
+  // A falling pilot may already have crossed the high road. Prefer the
+  // first reachable floor, never a deck overhead or behind a closed net.
+  const floor = !g.ground && g.v.y < 0 ? g.below : undefined
+  const height = floor && p.y - floor.y > 5 ? floor.y : p.y
   let best: Spot | undefined
   let nearest = Infinity
   for (const s of g.terrain) {
     if (s.id === 'dome' || s.id === 'elevator' || (g.halfpipe.enabled && s === g.halfpipe.entry)) continue
-    if ((s.id === 'vent' && p.y >= -1) || s.y - p.y > 3.5 || p.y - s.y > 5) continue
+    if (
+      (s.id === 'vent' && p.y >= -1) ||
+      s.y - height > 3.5 ||
+      height - s.y > 5 ||
+      (s.overpass && s.y > p.y + 0.3)
+    )
+      continue
     const depth = s.d ? s.d / 2 : s.r
     if (s.z + depth < p.z - 2 || s.z - depth > Math.min(limit, p.z + 16)) continue
     // The small, isolated gun emplacements aren't part of the register walkways.
@@ -105,7 +116,7 @@ function spot(g: Game): Spot | undefined {
           if (radius <= 0.45) continue
         }
         const q = { x, y: s.y, z, radius }
-        if (!clear(g, q)) continue
+        if (!clear(g, q) || (barrier?.duration && !inRoom(barrier, q))) continue
         const short = dist(p, q) < reach + 0.4
         const direct = dx < reach + 0.4
         // Prefer a detour about nine metres ahead. Keep closer spots as a
@@ -113,7 +124,7 @@ function spot(g: Game): Spot | undefined {
         const cost =
           Math.abs(z - p.z - 9) +
           1.5 * dx +
-          2 * Math.abs(s.y - p.y) +
+          2 * Math.abs(s.y - height) +
           (short ? 40 : 0) +
           (direct ? 24 : 0) +
           (z === ahead ? 0 : 4) +

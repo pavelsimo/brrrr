@@ -181,9 +181,56 @@ function sonicRail() {
   return rail
 }
 
+// Keep a shark on screen even when the optional rig is late or unavailable.
+// Built only if the chase actually starts without it. The mouth is also
+// the firing pivot, so the mines always leave a visible source.
+function reserveShark() {
+  const root = new T.Group()
+  const steel = new T.MeshStandardMaterial({ color: 0x38456d, metalness: 0.45 })
+  const orange = new T.MeshBasicMaterial({ color: 0xff501a })
+  const ivory = new T.MeshBasicMaterial({ color: 0xfff6d5 })
+  const throat = new T.MeshBasicMaterial({ color: 0x160e20 })
+  const hull = new T.SphereGeometry(1, 16, 10)
+  const fin = new T.ConeGeometry(1, 1, 4)
+  function part(
+    geometry: T.BufferGeometry,
+    material: T.Material,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) {
+    const mesh = new T.Mesh(geometry, material)
+    mesh.position.set(x, y, z)
+    mesh.scale.set(w, h, d)
+    root.add(mesh)
+    return mesh
+  }
+  part(hull, steel, 0, 3.8, -1.6, 2.1, 1.8, 5.4)
+  part(fin, orange, 0, 6.3, -1, 0.32, 3, 1.9).rotation.x = -0.5
+  part(hull, steel, 0, 4.5, 2.5, 2.1, 1, 3.3)
+  part(hull, throat, 0, 3.1, 3.35, 2, 1.75, 1.45)
+  part(hull, steel, 0, 2, 2.6, 1.95, 0.52, 2.9)
+  for (const side of [-1, 1]) {
+    part(fin, steel, 0, 3.7 + side * 1.15, -6.5, 0.35, 3.3, 1.2).rotation.x = -side * 0.55
+    part(hull, orange, side * 1.45, 4.35, 4.5, 0.73, 0.18, 0.52).rotation.z = side * 0.3
+    part(fin, orange, side * 3, 3.35, -1, 0.26, 4.6, 1.65).rotation.z = -side * 1.85
+    for (let i = -4; i <= 4; i++)
+      part(fin, ivory, i * 0.39, 3.1 + side * 0.62, 4.88 - 0.067 * i * i, 0.22, -side * 1.1, 0.24)
+  }
+  const jaw = new T.Object3D()
+  jaw.name = 'Mandible'
+  jaw.position.set(0, 3, 1.5)
+  root.add(jaw)
+  return { root, jaw }
+}
+
 export class Pursuer {
   readonly group = new T.Group()
   private body = new T.Group()
+  private reserve?: ReturnType<typeof reserveShark>
   private mixer?: T.AnimationMixer
   private ports: T.Object3D[] = []
   private name: Monster
@@ -216,16 +263,18 @@ export class Pursuer {
   }
 
   install({ scene, animations }: GLTF) {
-    if (this.name === 'Railjaw')
-      scene.traverse((node) => {
-        if (!(node instanceof T.Mesh)) return
-        const skin = node.material
-        // Pressure lines follow the mandible through the breach.
-        if (['Induction', 'Furnace', 'Solar'].includes(skin.name)) {
-          skin.color.setHex(0x14caff)
-          skin.emissive.setHex(skin.name === 'Solar' ? 0x0bb9ee : 0x006cc5)
-        } else if (skin.name === 'Vermilion enamel') skin.color.setHex(0x2454b1)
+    if (this.reserve) {
+      this.body.remove(this.reserve.root)
+      const resources = new Set<T.BufferGeometry | T.Material>()
+      this.reserve.root.traverse((part) => {
+        if (part instanceof T.Mesh) {
+          resources.add(part.geometry)
+          resources.add(part.material)
+        }
       })
+      for (const resource of resources) resource.dispose()
+      this.reserve = undefined
+    }
     this.body.add(scene)
     this.mixer = new T.AnimationMixer(scene)
     this.mixer.clipAction(animations[0]).play()
@@ -238,7 +287,7 @@ export class Pursuer {
     this.ports = bones.map((n) => scene.getObjectByName(n)!)
   }
 
-  update(g: Game, p: T.Vector3, reduced: boolean, low: boolean) {
+  update(g: Game, p: T.Vector3, reduced: boolean, low: boolean, aspect = 16 / 9) {
     const { active, escape, entryZ } = g.chase
     const run = active ?? escape?.run
     const exit = escape ? (g.tick - escape.tick) / HZ : 0
@@ -249,21 +298,30 @@ export class Pursuer {
     const time = reduced ? 0 : Math.max(0, z - entryZ) / run.speed
     const { side, scale } = design[name]
     const turn = chaseTurn(run, entryZ, z, reduced)
-    const returning = reduced ? 0 : 1 - smoothstep(run.end - z, 1, 20)
+    // Railjaw swims alongside until the actual reverse cut. An early
+    // turn behind the camera used to leave its last mines firing alone.
+    const shark = name === 'Railjaw'
+    if (shark && !this.mixer && !this.reserve) {
+      this.reserve = reserveShark()
+      this.body.add(this.reserve.root)
+      this.ports = [this.reserve.jaw]
+    }
+    const returning = shark ? (active ? 0 : 1) : reduced ? 0 : 1 - smoothstep(run.end - z, 1, 20)
     const flank = turn * (1 - returning)
     const arc = Math.sin(flank * Math.PI)
     const end = smoothstep(exit, 0.05, 0.64)
     const body = this.body
     body.visible = !active || returning < 0.54
     const winged = name === 'Prismfang'
-    const lateral = winged ? 12 : 11.1
+    const narrow = shark ? 1 - smoothstep(aspect, 0.65, 1.42) : 0
+    const lateral = shark ? 12.8 - 1.6 * narrow : winged ? 12 : 11.1
     body.position.set(
       run.x + side * (lateral * flank + (6 + 21 * returning) * arc),
       run.y + flank * (name === 'Pulseclaw' ? 1.5 : 1),
-      p.z + lerp(g.chase.gap(g) + 5.5, -15, flank),
+      p.z + lerp(g.chase.gap(g) + 5.5, shark ? -9 - 6 * narrow : -15, flank),
     )
-    body.rotation.set(0, side * (Math.PI + flank * 1.98), -side * 0.24 * arc, 'YXZ')
-    body.scale.setScalar(lerp(scale, winged ? 0.53 : 0.71, flank))
+    body.rotation.set(0, side * (Math.PI + flank * (shark ? 2.24 : 1.98)), -side * 0.24 * arc, 'YXZ')
+    body.scale.setScalar(lerp(scale, shark ? 1.28 - 0.22 * narrow : winged ? 0.53 : 0.71, flank))
     this.mixer?.setTime(time)
     // Cock the body on the existing warning and kick back on release.
     // Sample by distance so knockback, pauses and replays agree with the
@@ -290,7 +348,7 @@ export class Pursuer {
       const rise = reduced ? 1 : smoothstep(time, 0, 0.65)
       body.position.y -= 4.6 * (1 - rise) + end * 8
       body.rotation.x += end * 1.2 - 0.34 * (1 - rise) + 0.073 * load - 0.16 * kick
-      body.position.y += 0.44 * kick - 0.19 * load
+      body.position.y += 0.44 * kick - 0.19 * load - flank * (1.3 - narrow)
     } else if (name === 'Pulseclaw') {
       body.rotation.x += end * 0.83 - 0.11 * load + 0.19 * kick
       body.scale.y *= 1 - 0.09 * load + 0.07 * kick

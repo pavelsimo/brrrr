@@ -127,16 +127,35 @@ const value = (g: Game, falls: number) => {
       }
     }
     v += Math.min(1, b.chargeTicks / 30) * 60 + (b.caught ? 80 : 0) + (b.launched ? 40 : 0)
-  } else
+  } else {
+    // Look for a clean counter. Inside the net, closing on the last guard
+    // matters more than grinding forward against the barrier.
+    const foes = g.encounters.foes
+    const gate = g.course.syncs.find((s) => !foes.opened.has(s.id) && foes.armed.has(s.id))
+    if (gate) {
+      const remaining = foes.list.filter((f) => !f.dead && f.spec.wave === gate.id)
+      const distance = Math.min(20, ...remaining.map((f) => Math.hypot(f.p.x - g.p.x, f.p.z - g.p.z)))
+      v -= 160 + distance * 5 + remaining.length * 32
+      if (g.coherence.popReady) v += 18
+    }
+    v +=
+      g.breakers.count * 55 +
+      (g.machines.caught !== undefined ? 95 : 0) +
+      (g.machines.clock !== undefined ? 35 : 0) +
+      g.machines.buds.length * 34
     v +=
       g.p.z * 6 +
       (/^piston/.test(g.ground) ? (g.p.y - g.anchor.y) * 5 : 0) +
       g.encounters.foes.list.filter((f) => f.dead && !f.crashed).length * 25 +
+      (g.crew.built !== undefined ? 180 : 0) +
+      (g.crew.shot !== undefined || g.crew.spent ? 180 : 0) +
+      (g.crew.active ? 90 : 0) +
       (b.clear ? 5000 : 0) +
-      (g.ground ? 6 : 0) -
+      (g.ground ? 10 : 0) -
       Math.abs(g.p.x) * 0.05
-  v += g.overclock || g.rail >= 0 || g.tunnel || g.ride || g.glide ? 8 : 0
-  return v - falls * 120
+  }
+  v += g.overclock || g.rail >= 0 || g.tunnel || g.ride || g.glide ? 14 : 0
+  return v - falls * 180
 }
 export function pilot(
   level: Level,
@@ -158,12 +177,33 @@ export function pilot(
   const pick = (fight: boolean): Move => ({
     x: [-1, 0, 0, 1][Math.floor(rand() * 4)],
     z: fight ? [-1, 0, 1][Math.floor(rand() * 3)] : rand() < 0.9 ? 1 : 0,
-    jump: rand() < 0.34,
-    gather: rand() < 0.4,
+    jump: rand() < (fight ? 0.34 : 0.22),
+    gather: rand() < 0.36,
     ticks: [10, 16, 24, 36][Math.floor(rand() * 4)],
   })
+  // At the maglev the next train starts moving long before the search
+  // horizon can see its roof. Commit to the two diagonal transfers.
+  const metro = level === 'rubin' ? g.course.terrain.find((s) => s.id === g.course.crossing) : undefined
   const depth = 5
   while (!g.finished && g.tick < seconds * 120) {
+    if (metro && !g.overclock && g.anchor.id === metro.id && g.p.z >= metro.z - 6 && g.p.z < metro.z + 56) {
+      const dz = g.p.z - metro.z
+      const dx = metro.x + (dz < 17 || dz >= 34 ? 5 : -5) - g.p.x
+      const jump = (g.ground === 'metroA' && dz >= 18.5) || (g.ground === 'metroB' && dz >= 35.5)
+      const input = {
+        z: 1,
+        x: Math.abs(dx) < 0.6 ? 0 : Math.sign(dx),
+        jump,
+        jumpHeld: jump || !g.ground,
+        gather: dz > 10,
+      }
+      const before = g.recoveries
+      g.step(input)
+      falls += g.recoveries - before
+      tape.push(input)
+      last = []
+      continue
+    }
     if (g.tunnel) {
       // Steer on screen. Gold either needs a pickup and a fresh Jump or
       // shares the plane of the gate. Release both axes at a center gate.
@@ -192,12 +232,29 @@ export function pilot(
       last = []
       continue
     }
+    if (g.rail >= 0) {
+      play(g, { x: 0, z: 1, jump: false, gather: false, ticks: 8 }, tape)
+      last = []
+      continue
+    }
+    if (
+      g.crew.active &&
+      (g.crew.active.kind === 'bridge' || g.crew.active.kind === 'beam') &&
+      g.crew.built === undefined &&
+      g.crew.spinning === undefined
+    ) {
+      play(g, { x: 0, z: g.crew.active.kind === 'beam' ? 0 : 1, jump: false, gather: true, ticks: 12 }, tape)
+      last = []
+      continue
+    }
     if (g.ascending) {
       play(g, { x: 0, z: 1, jump: false, gather: false, ticks: 10 }, tape)
       if (g.boss.entered) marks.push({ tick: g.tick, at: 'BOSS' })
       continue
     }
-    const fight = g.boss.active && !g.boss.clear
+    const fight =
+      (g.boss.active && !g.boss.clear) ||
+      g.course.syncs.some((s) => g.encounters.foes.armed.has(s.id) && !g.encounters.foes.opened.has(s.id))
     let best: Move[] = [],
       top = -Infinity
     for (let k = 0; k < width * (fight ? 3 : 1); k++) {
@@ -218,7 +275,7 @@ export function pilot(
         if (c.p.z < id - 12 && !fight) f++
         void n
       }
-      const score = value(c, f)
+      const score = value(c, Math.max(f, c.recoveries - g.recoveries))
       if (score > top) ((top = score), (best = plan))
     }
     const [first, ...rest] = best

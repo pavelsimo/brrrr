@@ -34,6 +34,7 @@ test('every regular encounter has a complete city model with game-scale moving p
   const { scene } = await loader.parseAsync(new Uint8Array(gunzipSync(packed)).buffer, '')
   scene.updateMatrixWorld(true)
   const objects = new Map(scene.children.map((o) => [o.name, o]))
+  const unused = new Set(objects.keys())
   for (const id of levels) {
     const { enemies, foes } = courses[id]
     const kinds = new Set([...enemies, ...foes].map((f) => f.kind))
@@ -47,11 +48,16 @@ test('every regular encounter has a complete city model with game-scale moving p
       const bounds = new Box3()
       const parts = id === 'tesla' && kind === 'dropout' ? ['shell', 'arm', 'shin', 'foot'] : joints[kind]
       for (const joint of parts) {
-        const factory = id === 'tesla' && kind === 'conflict' ? 'ampere' : id
+        const factory =
+          id === 'blackwell' && kind === 'scoreboard'
+            ? 'tesla'
+            : id === 'tesla' && kind === 'conflict'
+              ? 'ampere'
+              : id
         const key = factory + '_' + kind + '_' + joint
         const part = objects.get(key)
         assert.ok(part, key)
-        if (factory === id) objects.delete(key)
+        unused.delete(key)
         const box = new Box3().setFromObject(part, true)
         assert.ok(!box.isEmpty() && box.getSize(new Vector3()).length() < 6, key)
         bounds.union(box)
@@ -76,5 +82,5 @@ test('every regular encounter has a complete city model with game-scale moving p
       }
     }
   }
-  assert.deepEqual([...objects.keys()], [])
+  assert.deepEqual([...unused], [])
 })

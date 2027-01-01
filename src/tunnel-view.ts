@@ -5,6 +5,7 @@ import { add, batch, black, box, bright, copper, halo, hoop, steel, tau } from '
 import {
   aperture,
   gateFor,
+  orbitOffset,
   passage,
   bank,
   center,
@@ -173,13 +174,18 @@ function flightLine(root: T.Group, tube: Tunnel) {
     const vx = (packet?.x ?? dir.x) - dx,
       vy = (packet?.y ?? dir.y) - dy
     const lead = T.MathUtils.clamp((Math.abs(vx) - Math.abs(vy)) / bank, -1, 1)
+    const startOrbit = orbitOffset(run, g.p.z)
     for (let i = 0; i <= steps; i++) {
       const u = i / steps
       const z = g.p.z + length * u
       const axis = center(tube, z)
-      // Lead with the shorter axis for a rounded corner.
-      const x = dx + vx * T.MathUtils.smoothstep(u, 0, 1 + 0.52 * Math.min(0, lead))
-      const y = dy + vy * T.MathUtils.smoothstep(u, 0, 1 - 0.52 * Math.max(0, lead))
+      const orb = orbitOffset(run, z)
+      // Lead with the shorter axis for a rounded corner and incorporate
+      // Blackwell's radial slingshot displacement.
+      const easeX = T.MathUtils.smoothstep(u, 0, 1 + 0.52 * Math.min(0, lead))
+      const easeY = T.MathUtils.smoothstep(u, 0, 1 - 0.52 * Math.max(0, lead))
+      const x = dx + vx * easeX + orb.x - startOrbit.x * (1 - easeX)
+      const y = dy + vy * easeY + orb.y - startOrbit.y * (1 - easeY)
       path[i + wake].set(axis.x - entry.x + x, axis.y - root.position.y + y, entry.z - z)
     }
     // Age the exhaust in seconds so the taper follows the actual bank.

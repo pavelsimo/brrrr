@@ -71,12 +71,13 @@ function helix(root: T.Group, tube: Tunnel) {
     conductor(wire, tube, brass, 0.19, 8, length - 22, () => [sign * 6.7, -4.7])
     conductor(wire, tube, aqua, 0.045, 8, length - 22, () => [sign * 6.5, -4.62])
   }
-  for (const [r, gauge, mat] of [
-    [7.35, 0.65, copper],
-    [6.8, 0.18, brass],
-    [6.55, 0.07, aqua],
-  ] as const)
-    hoop(wire, mat, r, gauge, 0, false).position.z = -7
+  // Asymmetric copper terminal horns frame the open induction coil entrance.
+  for (const sign of [-1, 1]) {
+    box(wire, copper, 1.4, 5.2, 1.8, sign * 7.8, sign * 1.6, -7.2).rotation.z = sign * 0.42
+    box(wire, porcelain, 1.7, 0.55, 1.4, sign * 7.5, sign * 0.2, -7.2).rotation.z = sign * 0.42
+    box(wire, aqua, 0.22, 4.4, 0.24, sign * 7.1, sign * 1.5, -6.4).rotation.z = sign * 0.42
+  }
+  hoop(wire, brass, 7.1, 0.22, 0, false).position.z = -7
   // A pair of lit strands shows the whole sweep from the first gate.
   for (const r of [1.32, 1.39])
     conductor(wire, tube, r === 1.32 ? aqua : brass, r === 1.32 ? 0.058 : 0.12, 9, 104, (z) => {
@@ -100,7 +101,7 @@ function helix(root: T.Group, tube: Tunnel) {
   }
   halo(crown, 0xffc763, 30, 0.52, 0, 4, -2)
   return (z: number) => {
-    const bloom = T.MathUtils.smoothstep(z, length - 55, length - 26)
+    const bloom = T.MathUtils.smoothstep(z, length - 44, length - 20)
     for (const petal of petals) {
       petal.position.y = 6.5 + 2.6 * bloom
       petal.rotation.x = -0.94 * bloom
@@ -147,6 +148,23 @@ function harbor(root: T.Group, tube: Tunnel) {
     batch(load)
     return { load, x: p.x, z }
   })
+  // Pilot-height ribbed container stacks flank the channel so the low
+  // harbor dive feels enclosed by real cargo between bulkhead sightlines.
+  for (const [k, z] of [18, 45, 72, 99, 126].entries()) {
+    const p = station(tube, z)
+    for (const sign of [-1, 1]) {
+      const sx = p.x + sign * 13.4
+      const tiers = k % 2 ? 2 : 1
+      for (let tier = 0; tier < tiers; tier++) {
+        const sy = p.y - 3.2 + tier * 4.8
+        const enamel = (tier + k) % 2 ? paint : blue
+        box(frame, enamel, 5.6, 4.4, 14, sx, sy, -z)
+        for (let j = -5; j <= 5; j++)
+          box(frame, steel, 0.16, 4.1, 0.14, sx - sign * 2.84, sy, -z + j * 1.15)
+        box(frame, amber, 0.14, 0.28, 13.6, sx - sign * 2.86, sy + 1.85, -z)
+      }
+    }
+  }
   batch(frame)
   return (z: number, t: number) => {
     loads.forEach(({ load, x, z: crossing }, i) => {
@@ -205,40 +223,20 @@ function orrery(root: T.Group, tube: Tunnel) {
   }
   for (const z of [8, 11, ...tube.walls.map((w) => w.z - tube.entry.z), length - 15]) {
     const p = station(tube, z)
-    const tilt = Math.sin(z * 0.2) * 0.7
+    const gimbal = add(array, new T.Group(), p.x, p.y, p.z)
+    gimbal.rotation.set(0.46 * Math.cos(z * 0.13), 0.68 * Math.sin(z * 0.2), 0)
     for (const [mat, r, width] of [
       [steel, 10.18, 0.48],
       [violet, 9.8, 0.087],
       [copper, 10.9, 0.3],
     ] as const) {
-      const ring = hoop(array, mat, r, width, 0, false)
-      ring.position.copy(p)
-      ring.rotation.y = tilt
-      ring.rotation.z = z * 0.16
+      hoop(gimbal, mat, r, width, 0, false)
     }
     for (const sign of [-1, 1]) {
       for (let j = 0; j < 4; j++) {
-        const a = tilt + j * 0.24
-        box(
-          array,
-          black,
-          2,
-          1.5,
-          2,
-          p.x + sign * 9.83 * Math.cos(a),
-          p.y + sign * 9.83 * Math.sin(a),
-          -z,
-        ).rotation.z = a
-        box(
-          array,
-          violet,
-          1.42,
-          0.32,
-          2.14,
-          p.x + sign * 9.83 * Math.cos(a),
-          p.y + sign * 9.83 * Math.sin(a),
-          -z,
-        ).rotation.z = a
+        const a = j * 0.24
+        box(gimbal, black, 2, 1.5, 2, sign * 9.83 * Math.cos(a), sign * 9.83 * Math.sin(a), 0).rotation.z = a
+        box(gimbal, violet, 1.42, 0.32, 2.14, sign * 9.83 * Math.cos(a), sign * 9.83 * Math.sin(a), 0).rotation.z = a
       }
     }
   }

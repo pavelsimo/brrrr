@@ -8,17 +8,21 @@ import { runout, section, type Slide } from './slides.ts'
 import type { Game } from './sim.ts'
 
 // Strips share their sampling with collision and have continuous outside edges.
-function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
+export function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold: T.Material) {
   const n = (s.end - s.z) * 2,
     lip = n - runout * 2,
     w = s.width / 2
   const samples = Array.from({ length: n + 1 }, (_, i) => section(s, s.z + i * 0.5))
+  const height = (i: number, x: number) => {
+    const p = samples[i]
+    return s.bank ? section(s, p.z, p.x + x).y : p.y
+  }
   function strip(mat: T.Material, left: number, right: number, h: number, start = 0, end = n, rise = 0) {
     const vertices: number[] = [],
       triangles: number[] = []
     for (let i = start; i <= end; i++) {
       const p = samples[i]
-      vertices.push(p.x + left, p.y + h, -p.z, p.x + right, p.y + h + rise, -p.z)
+      vertices.push(p.x + left, height(i, left) + h, -p.z, p.x + right, height(i, right) + h + rise, -p.z)
       const k = (i - start) * 2
       if (i < end) triangles.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
     }
@@ -28,7 +32,11 @@ function ribbon(g: T.Group, s: Slide, paint: T.Material, light: T.Material, gold
     geo.computeVertexNormals()
     g.add(new T.Mesh(geo, mat))
   }
-  strip(paint, -w, w, 0)
+  // The gravity well banks high on the outside. Tessellate across the
+  // road as well as along it so the tyres stay on the rendered surface.
+  const columns = s.bank ? 24 : 1
+  for (let j = 0; j < columns; j++)
+    strip(paint, w * ((2 * j) / columns - 1), w * ((2 * (j + 1)) / columns - 1), 0)
   strip(steel, -w, -w, -0.6, 0, n, 0.6)
   strip(steel, w, w, 0, 0, n, -0.6)
   for (const sign of [-1, 1]) {

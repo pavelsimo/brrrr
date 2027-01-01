@@ -22,7 +22,7 @@ export function crossingAt(level: Level, c: Crossing, { x, y, z }: Point) {
       const depth = 32 / 3
       for (let i = 0; i < 3; i++) {
         const side = i === 1 ? -1 : 1
-        const base = rect('load' + i, x, z + 8 + (i + 0.5) * depth, y, 13, depth)
+        const base = rect('load' + i, x, z + 8 + (i + 0.5) * depth, y, 13.8, depth)
         base.travel = { center: x + side * 4, range: 5 }
         c.moving.push((t) => ({
           ...base,

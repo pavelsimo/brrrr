@@ -2,7 +2,7 @@ import { Color, ExtrudeGeometry, Group, Mesh, Shape } from 'three'
 import { powerEnamel } from './energy.ts'
 import { add, batch, black, box, steel } from './geometry.ts'
 import type { Drive } from './track.ts'
-import type { CrewKind } from './districts.ts'
+import type { CrewKind } from './crew-powers.ts'
 
 type Badge = Drive | CrewKind | 'packet'
 export const powerColors = {

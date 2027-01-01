@@ -82,7 +82,7 @@ export function sweptDeck(g: T.Group, s: Surface, rim: T.MeshBasicMaterial, leve
   }
   const mid = rows[Math.floor(n / 2)]
   const radius = Math.min(mid.w * 0.3, d! * 0.25, 2.1)
-  if (radius > 0.4) {
+  if (!s.overpass && radius > 0.4) {
     for (const [r, h, depth, m] of [
       [1.14, 0.47, 1.54, steel],
       [1, 0.54, 1.98, trim],

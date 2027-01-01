@@ -1,3 +1,4 @@
+import { boardHeight, on } from './course.ts'
 import { strips } from './track.ts'
 import { fittings, discFittings } from './district-features.ts'
 import { manual, hydraulic, foldingDeck } from './moving-hardware.ts'
@@ -16,7 +17,7 @@ import { BreakawayDeck } from './breakaway-deck.ts'
 import { deckFace, housing, inlay } from './deck.ts'
 import { floorIntakes, grateHeight, intakeAt, shaftLights } from './turbines.ts'
 import { accelerators, maglev, railArt } from './rail-view.ts'
-import { skyway } from './skyways.ts'
+import { ribbon, skyway } from './skyways.ts'
 import * as T from 'three'
 import { barrierArt, guide, slab } from './board.ts'
 import type { Level } from './levels.ts'
@@ -143,6 +144,7 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
   const volta = level === 'volta',
     ampere = level === 'ampere'
   const extra = level === 'kepler' || level === 'turing' || level === 'maxwell' || level === 'pascal'
+  const bottom = boardHeight(course.terrain)
   const neon = bright(course.color, 1.3),
     low = bright(course.color, 0.19)
   low.color.lerp(new T.Color(0x415678), 0.26)
@@ -243,14 +245,14 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
         s.d! >= 11 &&
         !strips[level][s.id] &&
         !course.district.strips[s.id] &&
-        !course.district.stations.some((p) => p.deck === s.id) &&
+        !course.stations.some((p) => p.deck === s.id) &&
         !course.rails.some((link) => link.from === surface)
       ) {
         const launch = flights.find((path) => path.from === surface)
         guide(g, surface, course.terrain, surface.z + 1, neon, launch?.pad.z)
       }
       if (s.w >= 10 && !supported) {
-        const h = y + 16
+        const h = y - bottom
         housing(g, s.w - 0.8, h, s.d! - 0.8, x, y - 1.4 - h / 2, -z)
         for (let i = 0; i < 6; i++)
           box(g, i === 1 ? paint : steel, s.w - 0.5, 0.24, s.d! - 0.5, x, y - 2.2 - 1.6 * i, -z)
@@ -260,12 +262,26 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
     } else {
       const boost = course.pads.includes(s.id),
         rim = boost ? gold : neon
-      deckFace(g, rim, 2 * s.r, 2 * s.r, x, y, -z, s.id, true)
-      pedestal(g, level, x, y, z, s.r, rim.color)
+      const flush = boost && course.terrain.some((q) => q.w && Math.abs(q.y - y) < 0.2 && on(s, q))
+      deckFace(g, rim, 2 * s.r, 2 * s.r, x, y + (flush ? 0.035 : 0), -z, s.id, true)
+      if (!s.overpass && !flush) pedestal(g, level, x, y, z, s.r, rim.color)
       discFittings(g, s, level)
       if (boost) {
         const diameter = Math.min(3.83, s.r * 1.25)
         inlay(g, x, y, z, 0, gold.color, 'spring', diameter, diameter)
+        // The landing is above the horizon. Climbing chevrons mark the
+        // far edge of a high spring without covering the takeoff circle.
+        if (s.launchRise) {
+          for (let n = 0; n < 3; n++) {
+            for (const sign of [-1, 1]) {
+              const u = x + sign * 0.49
+              const v = y + 1.35 + n * 1.24
+              const w = -z - s.r * 0.77
+              box(g, black, 1.32, 0.42, 0.16, u, v, w).rotation.z = -sign * 0.55
+              box(g, gold, 1.19, 0.21, 0.08, u, v, w + 0.09).rotation.z = -sign * 0.55
+            }
+          }
+        }
       }
     }
   }
@@ -312,7 +328,10 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
       return mesh
     }
     if (carriers && carrier(g, mesh, level, s, wake)) return mesh
-    if (level === 'fermi') manual(mesh, s, true)
+    if (s.overpass && s.w) {
+      slab(mesh, { ...s, x: 0, z: 0, y: 0 }, gold)
+      inlay(mesh, 0, 0, 0, 0, gold.color, 'slide', Math.min(4.7, s.w * 0.62), 3.2)
+    } else if (level === 'fermi') manual(mesh, s, true)
     else if (level === 'pascal') hydraulic(mesh, s)
     else if (level === 'turing') {
       folds.set(i, foldingDeck(mesh, s))
@@ -358,30 +377,28 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
   const boxAt = new T.Box3()
   const barriers = barrierArt(root, course.gates)
   const length = course.finish + 42
-  box(g, black, 90, 1, length, 0, -16, -length / 2 + 12)
+  box(g, black, 90, 1, length, 0, bottom, -length / 2 + 12)
   // Copper traces step around banks of memory below the running deck.
   // Keep the entire circuit below all playable routes and recovery paths.
   for (let bank = 0; bank < length; bank += 32) {
     const shift = bank % 64 ? 1 : -1
     for (const side of [-1, 1]) {
       const x = side * 7.8
-      box(g, steel, 4.6, 0.48, 6, x, -15.27, -bank - 8)
-      box(g, black, 4.1, 0.38, 5.4, x, -14.9, -bank - 8)
+      box(g, steel, 4.6, 0.48, 6, x, bottom + 0.73, -bank - 8)
+      box(g, black, 4.1, 0.38, 5.4, x, bottom + 1.1, -bank - 8)
       for (let pin = -2; pin <= 2; pin++) {
-        box(g, copper, 5.25, 0.25, 0.45, x, -15.13, -bank - 8 + pin)
+        box(g, copper, 5.25, 0.25, 0.45, x, bottom + 0.87, -bank - 8 + pin)
       }
       for (let i = 0; i < 6; i++) {
         const line = i % 3 ? steel : low
         const a = side * (1.4 + i * 0.52)
         const b = a + shift * side * 1.3
-        box(g, line, 0.2, 0.11, 15, a, -15.2, -bank - 7.5)
-        box(g, line, 0.2, 0.11, Math.hypot(1.3, 2), (a + b) * 0.5, -15.2, -bank - 16).rotation.y =
+        box(g, line, 0.2, 0.11, 15, a, bottom + 0.8, -bank - 7.5)
+        box(g, line, 0.2, 0.11, Math.hypot(1.3, 2), (a + b) * 0.5, bottom + 0.8, -bank - 16).rotation.y =
           -Math.atan2(b - a, 2)
-        box(g, line, 0.2, 0.11, 13, b, -15.2, -bank - 23.5)
-        box(g, line, 0.2, 0.11, Math.hypot(1.3, 2), (a + b) * 0.5, -15.2, -bank - 31).rotation.y = Math.atan2(
-          b - a,
-          2,
-        )
+        box(g, line, 0.2, 0.11, 13, b, bottom + 0.8, -bank - 23.5)
+        box(g, line, 0.2, 0.11, Math.hypot(1.3, 2), (a + b) * 0.5, bottom + 0.8, -bank - 31).rotation.y =
+          Math.atan2(b - a, 2)
       }
     }
   }
@@ -390,6 +407,10 @@ export function stage(game: Game, copperWorks?: DistrictKit, carriers?: District
   if (level === 'tesla' && copperWorks) copperDistrict(g, game, copperWorks)
   fittings(g, game)
   if (extra) skyway(game, g, root, neon, gold)
+  else if (course.slides?.length) {
+    const asphalt = metal(0x453277, 0.39, 0.48)
+    for (const road of course.slides) ribbon(g, road, asphalt, neon, gold)
+  }
   if (volta || ampere || level === 'blackwell') {
     for (let i = 0; i < 5; i++) {
       const z = 24 + i * 38,

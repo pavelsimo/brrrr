@@ -74,9 +74,6 @@ const tesla: Course = {
   enemies: [
     // The byte lesson tracks this patrol. Keep the main line open until here.
     { kind: 'dropout', x: 0, z: 160, y: 6, range: 1, hopOffset: 68 },
-    { kind: 'dropout', x: -3.65, z: 65, y: 2, range: 1.55, hopOffset: 85 },
-    { kind: 'dropout', x: 3.65, z: 68, y: 2, range: 1.55, hopOffset: 201 },
-    { kind: 'collector', x: 4.47, z: 122.5, y: 5, range: 1.02 },
   ],
   heat: [],
 }
@@ -148,10 +145,7 @@ const fermi: Course = {
     ring(0, 166, 15),
     ring(0, 180, 16),
   ],
-  enemies: [
-    { kind: 'dropout', x: 0, z: 112, y: 9, range: 5 },
-    { kind: 'collector', x: 4.5, z: 152, y: 14, range: 1.2 },
-  ],
+  enemies: [],
   heat: [],
 }
 
@@ -225,10 +219,7 @@ const ada: Course = {
     ring(0, 177, 12),
     ring(0, 195, 13),
   ],
-  enemies: [
-    { kind: 'collector', x: 11.5, z: 66, y: 4, range: 1.5 },
-    { kind: 'dropout', x: -9, z: 152, y: 10, range: 3 },
-  ],
+  enemies: [],
   heat: [],
 }
 

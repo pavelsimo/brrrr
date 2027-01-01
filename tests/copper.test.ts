@@ -7,13 +7,13 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { courses } from '../src/levels.ts'
 import { roofGrate } from '../src/grating.ts'
 
-test('the formation traces run on solid copper without replacing Rubin’s runout grille', () => {
+test('the formation traces run on solid copper while grating decks keep their grille', () => {
   for (const id of ['buffer', 'byte', 'runout']) {
     const lid = courses.tesla.terrain.find((s) => s.id === id)!
     assert.equal(roofGrate('tesla', lid), 0)
   }
-  const cover = courses.rubin.terrain.find((s) => s.id === 'runout')!
-  assert.ok(roofGrate('rubin', cover) > 0)
+  const cover = courses.maxwell.terrain.find((s) => s.id === 'foundry')!
+  assert.ok(roofGrate('maxwell', cover) > 0)
 })
 
 test('Tesla components decode as single painted meshes with their feet centred on the board', async () => {

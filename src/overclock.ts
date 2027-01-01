@@ -228,7 +228,7 @@ export class Overclock {
       x: g.p.x - this.center(d) - this.offset,
       y: Math.min(0, g.p.y - this.floor(d, this.offset)),
     }
-    this.pace = Math.max(17, g.v.z)
+    this.pace = Math.max(this.style === 'rhythm' ? 23 : 17, g.v.z)
     g.buffer = g.coyote = g.flight = 0
     g.emit('overclock')
   }
@@ -267,13 +267,12 @@ export class Overclock {
 
     const d = old.z - this.start
     const rush = g.tick - this.boostTick < HZ * 0.45
-    // Missing the high banks bleeds speed. The mint route is faster than coasting.
-    const misses = this.strips.filter((strip, i) => strip.end < d && !this.hits.has(i)).length
+    // A missed bank costs its boost, without braking back to jogging speed.
+    // Fermi's motors pull harder on the rising face of each roller.
     const rhythm = this.style === 'rhythm'
-    const target = misses
-      ? Math.max(rhythm ? 16 : this.style === 'wide' ? 13 : 6, 14 - 5 * misses)
-      : 19 + 3 * this.hits.size
-    this.pace = approach(this.pace, target + (rush ? 5 : 0), 26 / HZ)
+    const uphill = rhythm ? Math.max(0, Math.min(1, this.floor(d + 2, 0) - this.floor(d, 0))) : 0
+    const target = 19 + 3 * this.hits.size + (rhythm ? 4 + 5 * uphill : 0)
+    this.pace = approach(this.pace, target + (rush ? 5 : 0), (rhythm ? 44 : 26) / HZ)
     const next = Math.min(this.lip, d + this.pace / HZ)
     const bank = this.bank(d, this.offset)
     if (jump && !this.air) {
@@ -349,7 +348,7 @@ export class Overclock {
       )
         continue
       this.hits.add(i)
-      this.pace = Math.min(38, this.pace + 6)
+      this.pace = Math.min(rhythm ? 44 : 38, this.pace + 6)
       this.boostTick = g.tick
       if (!this.paid.has(i)) {
         this.paid.add(i)

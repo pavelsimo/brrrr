@@ -80,8 +80,6 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       line('fuse', [0, 6], [0, 10], [0, 6.4])
       line('west', [0, 8], [-1, 10], [-1.5, 11])
       line('west2', [1, 10], [-0.8, 11.6], [1.8, 11])
-      line('highWire', [0, 6], [1, 8], [2.6, 11.2], [1, 8], [0, 6])
-      line('relay', [-0.25, 10.5], [-1.4, 12.8], [0, 10])
       line('earth', [0, 11], [-1, 11], [-2, 9], [0, 7])
       break
     case 'ampere':
@@ -106,9 +104,6 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       line('bank2', [0, 8], [0.5, 9], [0, 8])
       line('bank1', [0, 8], [0, 9], [0, 8])
       line('bank3', [0.75, 8], [1.25, 9], [0.75, 8])
-      line('iceRun', [0, 12], [0, 13], [0, 6])
-      line('iceLip', [0, 6], [0, 9], [0, 5.5])
-      line('iceShelf', [0, 6], [0, 11.8], [0, 12])
       line('westIce', [0, 10], [-1.5, 13], [0, 10])
       line('westCurl', [0, 6], [0.36, 6.72], [0, 6])
       line('westHook', [0, 6.5], [-0.8, 8.1], [0, 6.5])
@@ -129,7 +124,6 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       line('east', [-1, 7], [0, 10], [1, 6])
       line('ridge', [0, 14], [0, 16], [0, 10])
       line('valley', [0, 9], [-1.2, 12], [0, 13])
-      line('runout', [0, 15], [1.7, 14], [3, 12], [1.8, 12], [-1, 14], [0, 15])
       break
     case 'fermi':
       // Foot pedals provide a cadence between the moving manuals. Neither
@@ -149,8 +143,6 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       line('bank', [-0.7, 11], [0, 15], [1.4, 10])
       line('sync', [-0.7, 5], [0, 6.5], [0, 6.5])
       line('merge', [0, 6.5], [0, 6.5], [-0.6, 5])
-      line('loading', [0, 6.5], [-1.5, 5.2], [-1, 4.6])
-      line('unloading', [0, 5], [-2, 7], [0, 9])
       line('gantry', [0, 5], [-0.5, 6], [-0.65, 5])
       line('catwalk', [0, 3.8], [-1.7, 3.6], [0.4, 3.6])
       line('escape', [-1.6, 3.6], [0, 6], [1, 5])
@@ -166,8 +158,6 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
         const s = deck('ledge' + i)
         facet(s.id, [0, 12], [0, 15], [0, 15], [side * 2, 10])
       }
-      facet('truss', [0, 4.2], [-0.7, 5.6], [-2, 8.2], [-0.7, 5.6], [0, 4.2])
-      facet('beam', [0, 7], [1.4, 9.8], [1.4, 9.8], [0, 7])
       cut('dockL', -1, 0.78)
       cut('dockR', 1, 0.78)
       break
@@ -180,9 +170,7 @@ export function cityRoutes(level: Level, terrain: Surface[], rings: Point[]) {
       }
       cut('glitch', 1)
       cut('reset', 0)
-      cut('rightInput', -1)
-      cut('leftOutput', 1)
-      facet('race', [0, 5], [2, 9], [2, 9], [0, 5])
+      facet('race', [0, 5.8], [1.8, 9], [1.8, 9], [0, 5.8])
       break
     case 'blackwell':
       // Broad dishes hang outside the translating docking fins.

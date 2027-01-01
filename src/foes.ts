@@ -12,8 +12,16 @@ import { section, under } from './slides.ts'
 // conflict    Hides behind a riot shield. Warp Pop it, or stomp twice.
 // miss        A squadron dives in three beats. Dodge the mark or spread to sweep.
 export type FoeKind = 'interrupt' | 'scoreboard' | 'divergence' | 'leak' | 'conflict' | 'miss'
-export type FoeSpec = Point & { kind: FoeKind; wave?: string; span?: number; size?: number }
-export type SyncSpec = Point & { id: string; width: number; duration?: number }
+export type FoeSpec = Point & { kind: FoeKind; sentry?: boolean; wave?: string; span?: number; size?: number }
+export type SyncSpec = Point & {
+  id: string
+  width: number
+  duration?: number // survival time in ticks
+  height?: number
+  depth?: number
+  burst?: number // seconds of Warp Boost after release
+  destructible?: boolean // beam shutter, also vulnerable to a close Warp Pop
+}
 export type Packet = { p: Point; v: Point; owner?: Foe; returned: boolean; born: number }
 // A frozen contact point for the renderer. The player can cover a platform
 // in the time it takes a defeated enemy to come down.
@@ -21,8 +29,20 @@ export type Strike = Point & { move: 'smash' | 'stomp' | 'parry' | 'return' | 'c
 type State = 'idle' | 'windup' | 'charge' | 'stun' | 'open'
 
 export const cageDepth = 29
+export function inRoom(s: SyncSpec, p: Point) {
+  return (
+    p.z >= s.z - (s.depth ?? cageDepth) &&
+    p.z <= s.z &&
+    Math.abs(p.x - s.x) <= s.width / 2 &&
+    p.y >= s.y - 1 &&
+    p.y <= s.y + (s.height ?? 6)
+  )
+}
 export const windup = 54
 export const reload = 168
+// A runner can cross the entire firing lane during the normal windup.
+// Roadside gunners start with a shorter fuse, then reload at arena speed.
+export const chargeTicks = (f: Foe) => (f.spec.sentry && !f.shot ? 96 : reload)
 export const packetReturnSpeed = 34
 export const stunned = 120
 export const tapWindow = 24
@@ -284,8 +304,14 @@ export class Foes {
   calm(g: Game) {
     this.quiet = g.tick + Math.round(1.1 * HZ)
     this.packets = []
+    // Restart the encounter clock on a retry. Defeated foes stay down.
+    for (const s of g.course.syncs) {
+      if (this.opened.has(s.id)) continue
+      this.armed.delete(s.id)
+      this.emptied.delete(s.id)
+    }
     for (const f of this.list) {
-      if (f.dead || Math.abs(f.p.z - g.anchor.z) > 45) continue
+      if (f.dead || (!f.spec.wave && Math.abs(f.p.z - g.anchor.z) > 45)) continue
       Object.assign(f.p, { x: f.spec.x, y: f.spec.y, z: f.spec.z })
       if (f.flight) f.dir = { x: 0, z: -1 }
       f.shot = f.cancelled = undefined
@@ -324,11 +350,13 @@ export class Foes {
     return true
   }
   pop(g: Game, radius = g.blastRadius) {
+    for (const s of g.course.syncs)
+      if (s.destructible && inRoom(s, g.p) && s.z - g.p.z <= radius) this.breakSeal(g, s)
     for (const f of [...this.list]) {
       // After a prolonged fight, one deliberate Warp Pop can reach a
       // straggler anywhere in this room.
       const gate = f.spec.wave && g.course.syncs.find((s) => s.id === f.spec.wave)
-      if (gate && Math.abs(g.p.z - gate.z) < 28 && g.tick - (this.armed.get(gate.id) ?? g.tick) > 14 * HZ) {
+      if (gate && inRoom(gate, g.p) && g.tick - (this.armed.get(gate.id) ?? g.tick) > popOffer) {
         this.kill(g, f)
         continue
       }
@@ -379,6 +407,13 @@ export class Foes {
     const d = Math.max(0.01, Math.hypot(dx, dz))
     f.dir = { x: dx / d, z: dz / d }
     const next = { x: f.p.x + f.dir.x * speed * dt, y: f.p.y, z: f.p.z + f.dir.z * speed * dt }
+    if (!arena && f.kind === 'leak' && f.spec.span !== undefined) {
+      const d = dist(next, f.spec)
+      if (d > f.spec.span) {
+        next.x = f.spec.x + ((next.x - f.spec.x) * f.spec.span) / d
+        next.z = f.spec.z + ((next.z - f.spec.z) * f.spec.span) / d
+      }
+    }
     if (arena) {
       Object.assign(f.p, next)
       this.contain(g, f)
@@ -428,12 +463,21 @@ export class Foes {
       }
       case 'scoreboard': {
         f.dir = { x: dx / d, z: dz / d }
-        if (!level || d < 3.5 || d > 34 || (!arena && dz > 0 && !f.spec.wave)) {
+        const outOfRange = f.spec.sentry
+          ? Math.abs(g.p.y - p.y) >= 5.5 ||
+            g.tunnel ||
+            g.glide ||
+            g.overclock ||
+            g.ride ||
+            g.rail >= 0 ||
+            dz > -7
+          : !level
+        if (outOfRange || d < 3.5 || d > 34 || (!arena && dz > 0 && !f.spec.wave)) {
           if (age > 1) f.cancelled = { tick: g.tick, age }
           f.since = g.tick
           break
         }
-        if (age < reload) break
+        if (age < chargeTicks(f)) break
         f.since = g.tick
         // A gate guard can walk during this tick. Aim from the same pre-step
         // position as the range check, and emit the packet at its new position.
@@ -694,39 +738,70 @@ export class Foes {
   }
   // Bring a replacement in well clear of 07 and beside or ahead of them,
   // where the course camera shows the whole wind-up.
-  private entrance(g: Game, s: { x: number; y: number; z: number }): Point {
+  private entrance(g: Game, s: SyncSpec): Point {
     const away = g.p.x > s.x ? -1 : 1
     const options = [
       ...[away, -away].flatMap((side) =>
         [0, 6].map((ahead) => ({
-          x: s.x + side * 8,
+          x: s.x + side * Math.min(8, s.width / 2 - 1.6),
           y: s.y,
           z: Math.max(s.z - 19, Math.min(s.z - 3, g.p.z + ahead)),
         })),
       ),
       { x: s.x, y: s.y, z: s.z - 9 },
       { x: s.x, y: s.y, z: s.z - 18 },
-    ].filter((q) => this.supported(g, q))
+    ].filter((q) => inRoom(s, q) && this.supported(g, q))
     const gap = (q: Point) => Math.hypot(q.x - g.p.x, q.z - g.p.z)
     return (
       options.find((q) => gap(q) >= 7) ??
       options.sort((a, b) => gap(b) - gap(a))[0] ?? { x: s.x, y: s.y, z: s.z - 9 }
     )
   }
+  private release(g: Game, s: SyncSpec) {
+    this.opened.set(s.id, g.tick)
+    this.emptied.delete(s.id)
+    this.packets = this.packets.filter((q) => q.owner?.spec.wave !== s.id)
+    g.shared = Math.max(4, g.shared)
+    g.wake(8)
+    if (s.burst && !g.armored) {
+      g.encounters.activate(g, 'cache')
+      g.encounters.until = g.tick + Math.round(HZ * s.burst)
+    }
+    g.emit('sync')
+  }
+  // An aimed beam can break a seal from the approach. Only the marked
+  // shutters accept this, ordinary Sync encounters still require a clear.
+  breakSeal(g: Game, s: SyncSpec) {
+    if (!s.destructible || this.opened.has(s.id)) return
+    if (!this.armed.has(s.id)) this.armed.set(s.id, g.tick)
+    for (const f of this.list) if (f.spec.wave === s.id) this.kill(g, f, false)
+    this.release(g, s)
+  }
   // A synchronization barrier. Nobody moves on until the wave has arrived.
   private barriers(g: Game, from: Point) {
     for (const s of g.course.syncs) {
       if (this.opened.has(s.id)) continue
       const to = s.z - g.p.z
-      if (to > 34 || to < -3) continue
-      if (to < (s.duration ? 26 : 30) && !this.armed.has(s.id)) {
+      const depth = s.depth ?? cageDepth
+      const plane = s.z - 0.7
+      const crossing = from.z <= plane && g.p.z > plane
+      // Test a timed cage's rear wall before culling the room. A runner
+      // stepping back over the line is already outside at the new position.
+      if (s.duration && this.armed.has(s.id)) {
+        if (from.z >= s.z - depth && g.p.z < s.z - depth) {
+          g.p.z = s.z - depth
+          g.v.z = Math.max(0, g.v.z)
+        }
+      }
+      if (!crossing && (to > depth + 1 || to < 0)) continue
+      if ((crossing || to <= depth - (s.duration ? 3 : 0)) && !this.armed.has(s.id)) {
         this.armed.set(s.id, g.tick)
         g.emit('ambush')
       }
       const armed = this.armed.get(s.id)
       if (armed === undefined) continue
       const wave = this.list.filter((f) => f.spec.wave === s.id)
-      if (s.duration && g.p.z >= s.z - cageDepth) {
+      if (s.duration && g.p.z >= s.z - depth) {
         const side = Math.sign(g.p.x - s.x)
         const limit = s.width / 2 - 0.7
         if (Math.abs(g.p.x - s.x) > limit) {
@@ -737,7 +812,7 @@ export class Foes {
       if (s.duration && g.tick - armed >= s.duration) {
         for (const f of wave) this.kill(g, f, false)
       }
-      let left = wave.some((f) => !f.dead)
+      let left = s.destructible || wave.some((f) => !f.dead)
       // A room cannot be won by letting every attacker crash. Keep one
       // opponent in reach, even if the whole first wave went over the edge.
       if (!s.duration && !left && wave.length && wave.every((f) => f.crashed)) {
@@ -753,16 +828,15 @@ export class Foes {
         left = !popped
       }
       if (!left) {
-        this.opened.set(s.id, g.tick)
-        g.shared = Math.max(4, g.shared)
-        g.wake(8)
-        g.emit('sync')
-      } else if (s.duration && from.z >= s.z - cageDepth && g.p.z < s.z - cageDepth) {
-        g.p.z = s.z - cageDepth
-        g.v.z = Math.max(0, g.v.z)
-      } else if (from.z <= s.z - 0.6 && g.p.z > s.z - 0.7) {
-        g.p.z = s.z - 0.7
+        this.release(g, s)
+      } else if (g.p.z > plane) {
+        g.p.z = plane
         g.v.z = Math.min(0, g.v.z)
+        // Release scripted motion immediately so the next tick cannot
+        // advance its own path through the net. Gravity delivers the crew.
+        g.glide = g.ride = g.split = g.branch = g.link = undefined
+        g.rail = -1
+        g.flight = 0
       }
     }
   }

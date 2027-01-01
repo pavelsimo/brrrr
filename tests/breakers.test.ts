@@ -4,6 +4,7 @@ import { socketCharge, socketRadius } from '../src/boss.ts'
 import { Game } from '../src/sim.ts'
 import { levels } from '../src/levels.ts'
 import { Chain } from '../src/chain.ts'
+import { section, under } from '../src/slides.ts'
 import { frames } from './routes.ts'
 
 test('optional practice targets leave space for the ring line on every course', () => {
@@ -12,6 +13,56 @@ test('optional practice targets leave space for the ring line on every course', 
     for (const { base } of g.breakers.targets)
       for (const ring of g.course.rings)
         assert.ok(Math.hypot(base.x - ring.x, base.z - ring.z) >= 2.5, level + ' at ' + base.z)
+  }
+})
+
+test('banked crystals sit on the ice at their racing line', () => {
+  const g = new Game('kepler')
+  const crystals = g.breakers.targets.filter((q) => under(g.course.slides, q.base.z))
+  assert.equal(crystals.length, 3)
+  for (const { base } of crystals) {
+    const slide = under(g.course.slides, base.z)!
+    const floor = section(slide, base.z, base.x)
+    assert.ok(Math.abs(floor.x - base.x) < slide.width / 2)
+    assert.equal(base.y, floor.y)
+  }
+})
+
+test('passing a mint target on a lower floor cannot award a practice hit', () => {
+  const g = new Game('tesla')
+  g.ground = 'runway'
+  g.tight = 1
+  for (const target of g.breakers.targets) {
+    g.p = { ...target.base, y: target.base.y - 4 }
+    for (let i = 0; i <= socketCharge; i++) {
+      g.tick++
+      g.breakers.update(g)
+    }
+    assert.equal(target.chargeTicks, 0)
+    assert.equal(target.hit, -1)
+  }
+})
+
+test('the forge strip leads straight into a live ram while the bypass stays safe', () => {
+  for (const aim of [-2, 2.6]) {
+    const g = new Game('ampere')
+    const deck = g.course.terrain.find((s) => s.id === 'dispatch')!
+    const fist = g.breakers.targets[0]
+    g.tick = 1
+    g.p = { x: deck.x, y: deck.y, z: deck.z - 5 }
+    g.ground = deck.id
+    g.anchor = { ...deck }
+    g.lanes = g.awake = 32
+    g.v.z = 12
+    while (g.tick < 500 && g.p.z < fist.base.z + 3) {
+      const offset = deck.x + aim - g.p.x - g.v.x * 0.08
+      g.step({ z: 1, x: Math.abs(offset) > 0.16 ? Math.sign(offset) : 0 })
+    }
+    assert.ok(g.p.z >= fist.base.z + 3)
+    assert.equal(g.recoveries, 0)
+    assert.equal(g.lanes, 32)
+    assert.equal(g.mega, aim > 0)
+    assert.equal(fist.hit >= 0, aim > 0)
   }
 })
 

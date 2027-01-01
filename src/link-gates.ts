@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { add, batch, black, box, bright, copper, halo, hoop, metal, steel, tau } from './geometry.ts'
-import { aperture, freightHalfWidth, packetRadius, type Gate } from './tunnel.ts'
+import { aperture, freightHalfWidth, irisAngle, packetRadius, type Gate } from './tunnel.ts'
 
 const mint = bright(0x71ffbf, 1.65)
 const hot = bright(0xffeb9b, 1.85)
@@ -118,7 +118,7 @@ function iris(panel: T.Group, wall: Gate, trim: T.Material) {
     const { x, y } = aperture(wall, z)
     moving.position.set(x, y, 0.09)
     dial.uniforms.hole.value.set(x, y)
-    dial.uniforms.sweep.value = (wall.index % 2 ? -1 : 1) * (wall.z - z) * 0.095
+    dial.uniforms.sweep.value = irisAngle(wall, z)
   }
 }
 
@@ -145,8 +145,12 @@ function orbital(panel: T.Group, wall: Gate, trim: T.Material, gold: T.Material)
       0.21,
     ).rotation.z = a
   }
+  // Strongly inclined luminous accretion disk gives the gravity well
+  // astronomical scale without encroaching on the mint or gold ports.
+  const accretion = hoop(mass, hot, 2.34, 0.085, 0, false)
+  accretion.rotation.set(1.18, 0.34, 0)
   batch(mass)
-  halo(mass, 0x944fff, 15, 0.84, 0, 0, -0.35)
+  halo(mass, 0x944fff, 17, 0.9, 0, 0, -0.35)
   const safe = bezel(panel, wall.portRadius, trim, mint)
   const fast = bezel(panel, packetRadius, gold, hot)
   fast.position.set(wall.packet.x, wall.packet.y, 0)

@@ -124,9 +124,13 @@ Every hit goes through `lose` in [sim.ts](src/sim.ts). It never takes 07 and han
 
 [Track features](src/track.ts) use offsets from named surfaces. [Rendering](src/track-view.ts) and contact follow the same moving deck. Crossing a strip consumes it once per run. Ampere rearms the forge on recovery until the practice ram succeeds. [Track tests](tests/track.test.ts) cover placement and activation.
 
-[Districts](src/districts.ts) have three to six sections per city. Each route entry gives the section type, distance between checkpoint centres in metres and an optional −1 to mirror the route. The hubs extend eight metres into each section. Keep jump gaps and pickup timing local when changing the length of a bend. [Acts](src/acts.ts) can run before the last city section, before the district or after it. Tesla, Rubin, Maxwell, Turing and Ada save their pursuit for the last group.
+[Districts](src/districts.ts) supply eight short sections across the campaign. Author the city machinery in [acts.ts](src/acts.ts), [interchanges.ts](src/interchanges.ts) and the three world modules. [Architecture](src/architecture.ts) measures from the previous checkpoint centre. Start eight metres beyond it and finish eight metres before the next centre. Keep surface IDs unique within a course, including lifts.
 
-Place crew pads on fixed decks and give each one a purpose. Kepler uses the space for two banked turns instead. [Crew powers](src/crew-powers.ts) keep the temporary bridge, runner targets and beam on each simulation so a teammate or replay can use a different route. The [effects](src/crew-view.ts) use the same flight times, tile positions and beam reach. Lesson layout 55 rechecks old demonstrations. Course revision 4 keeps bests, earned time medals and unlocks while excluding ghosts from the longer routes. Run `node --test tests/crew-powers.test.ts` to check recovery, the side piers, collection and beam timing.
+Mark a roof with `overpass`. The collision and camera systems need the actual deck height and live position. Include the catch floor and its approach in [landing tests](tests/landings.test.ts). For Sync fights, associate enemies with the gate ID via `wave`. Merge stacked routes before every Sync room. Its width and depth describe the combat floor. The front plane blocks every lane and height until release. A destructible shutter accepts Beam or a close Pop. [Adversarial tests](tests/adversarial.test.ts) exercise missed pads, rear walls, solo attempts, drops and checkpoint safety.
+
+Register pads on the layout. Collision, guidance and rendering read the merged `course.stations`. Keep a route off the pad playable. [Crew powers](src/crew-powers.ts) track each simulation’s bridge, runner targets and beam separately. Check eight plate seams, the far landing and the abort path after changing span, rise or bend. The [effects](src/crew-view.ts) use the same positions and timing.
+
+Lesson layout 58 rechecks old demonstrations before offering them as race partners. Course revision 6 retires incompatible ghosts and keeps earned medals under their original thresholds. Preserve the revision 4 table in [save.ts](src/save.ts) when tuning current medals.
 
 ## Targets and gliders
 
@@ -235,24 +239,24 @@ Run `node --test tests/{arena,acts,counterplay,flywheel,kernel,training,*fairnes
 node tests/pilot/record.ts tesla pascal
 ```
 
-Leave out the names to record all twelve. Set `SEEDS=1,2,3` for other attempts.
+Leave out the names to record all twelve. Each existing demonstration is replayed and taught again. A clean, complete lesson keeps its choreography. Set `SEEDS=1,2,3` to force a new search, or supply an input set with `REHEARSALS=path/to/clears.json`. Check both routes from spawn after changing an opening.
 
 Run `node tests/pilot/hesitation.ts` for the slower companion check. It tries three seeds per course with an early wrong turn and a pause, then checks whether 08 matches each finish. Pass course names to limit the run.
 
 | Course | Time | Threads |
 | --- | ---: | ---: |
-| Tesla | 67.442 s | 32 |
-| Hopper | 71.375 s | 32 |
-| Volta | 77.792 s | 32 |
-| Ampere | 65.383 s | 32 |
-| Kepler | 71.133 s | 32 |
-| Rubin | 84.267 s | 32 |
-| Fermi | 70.133 s | 32 |
-| Maxwell | 92.133 s | 32 |
-| Pascal | 89.300 s | 32 |
-| Turing | 99.250 s | 32 |
-| Blackwell | 87.333 s | 32 |
-| Ada Lovelace | 92.225 s | 32 |
+| Tesla | 62.783 s | 32 |
+| Hopper | 57.025 s | 32 |
+| Volta | 59.842 s | 32 |
+| Ampere | 68.808 s | 32 |
+| Kepler | 54.333 s | 32 |
+| Rubin | 68.750 s | 32 |
+| Fermi | 61.350 s | 32 |
+| Maxwell | 80.992 s | 32 |
+| Pascal | 63.733 s | 32 |
+| Turing | 91.200 s | 32 |
+| Blackwell | 84.092 s | 32 |
+| Ada Lovelace | 86.083 s | 32 |
 
 For alternate routes and dock choices, use the [full input logs](tests/pilot/routes.json) with [recording tests](tests/recordings.test.ts).
 
@@ -352,7 +356,7 @@ Once you like a take, use the printed copy command to replace both files in `pub
 
 [Blackout](public/blackout.mp4) plays on the first Adventure. [The player](src/films.ts) loads it on demand, remembers a completed viewing or skip, and continues to the map if playback fails. The title’s **Intro** button replays it without starting a run. Free Play skips Blackout. Both films stay out of the service worker’s initial download and skip automatic playback offline or with reduced motion enabled.
 
-[Blackout’s Blender edit](output/opening/Blackout.blend) runs for 68 seconds at 24 fps. The [production notes](art/opening/README.md) cover the four Cycles scenes, trailer shots, stereo mix and web export. The film distinguishes the millions of captives across the twelve cities from the 32 seats in a single warp. 08 is the first rescue.
+The game plays the first 68 seconds of the official trailer at 1080p60. [Blackout’s Blender edit](output/opening/Blackout.blend) supplies the captions and middle scenes at 24 fps. The [production notes](art/opening/README.md) cover the four Cycles scenes, trailer shots, stereo mix and web export. The film distinguishes the millions of captives across the twelve cities from the 32 seats in a single warp. 08 is the first rescue.
 
 [The Last Signal](public/mirage.mp4) loads on Ada’s lift and plays when it docks. The game holds the first tick of Mirage’s power-up and suspends the game audio. The film uses the effects volume. Playback, skip and media errors all return to the same power-up. Run `GPU=1 MIRAGE=1 npm run smoke` after building to exercise the handoff.
 
@@ -370,7 +374,7 @@ To rebuild the scene from the original pilots, Mirage and the vault, run `blende
 
 Use the [trailer edit and export instructions](output/trailer/README.md) to change a scene or rebuild the master. The gameplay uses [recorded clears](tests/pilot/clears.json), [trailer recordings](output/trailer/edit/runs.json) and the [wings and splitRun routes](tests/pilot/routes.json) with the HUD hidden. The simulation runs at 120 Hz, advancing two ticks per video frame at normal speed and one at half speed.
 
-The sharing export updates the README video, [loop](docs/trailer.gif) and [poster](docs/trailer.webp) in `docs/`. Vite leaves them out of the game build. See the [trailer archive](archive/trailers/README.md) for previous edits.
+The sharing export updates the README video, [loop](docs/trailer.gif) and [poster](docs/trailer.webp) in `docs/`. It also refreshes `public/blackout.mp4` from trailer chapters 01–04. Only the opening goes into the game build. See the [trailer archive](archive/trailers/README.md) for previous edits.
 
 ## Distribution
 

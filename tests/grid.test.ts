@@ -64,13 +64,13 @@ test('training another SM preserves the first plan, and switching uses the selec
   storage.teach(run(new Game(), pads).demo)
   storage.teach(run(new Game(), tunnel).demo)
   assert.equal(storage.paths.hopper.size, 3)
-  assert.equal(storage.plan?.sm, '02')
-  storage.choosePlan('04')
   assert.equal(storage.plan?.sm, '04')
-  assert.equal(storage.plan?.ticks, frames(tunnel).length)
   storage.choosePlan('02')
   assert.equal(storage.plan?.sm, '02')
   assert.equal(storage.plan?.ticks, frames(rail).length)
+  storage.choosePlan('04')
+  assert.equal(storage.plan?.sm, '04')
+  assert.equal(storage.plan?.ticks, frames(tunnel).length)
 })
 test('Blackwell runs 3 independently trained routes and keeps two distinct record tables', () => {
   const storage = new Storage()
@@ -88,7 +88,7 @@ test('Blackwell runs 3 independently trained routes and keeps two distinct recor
   const score = trio.resolve()!
   assert.deepEqual(
     score.blocks.map((b) => b.sm),
-    ['33', '31', '32'],
+    ['33', '32', '31'],
   )
   assert.equal(score.lanes, 96)
   assert.equal(score.ticks, Math.max(...[right, core, blackwell].map((s) => frames(s).length)))

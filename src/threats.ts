@@ -441,7 +441,10 @@ export class Threats {
       const opened = g.encounters.foes.opened.get(s.id)
       const u = opened === undefined ? 0 : reduced ? 1 : ease(g.tick - opened, 0, 40)
       gate.root.position.copy(world(s))
-      gate.root.scale.x = s.width / 22
+      gate.root.scale.set(s.width / 22, (s.height ?? 6) / 5, (s.depth ?? cageDepth) / cageDepth)
+      gate.shutter.visible = !!s.destructible && u < 1
+      gate.shutter.scale.x = 1 - u
+      gate.shutter.rotation.x = u * Math.PI * 0.5
       gate.field.visible = u < 1
       gate.cage.visible = !!s.duration && g.encounters.foes.armed.has(s.id) && u < 1
       gate.cage.scale.y = 1 - u
@@ -488,7 +491,14 @@ export class Threats {
       wall.rotation.y = Math.PI / 2
       box(cage, red, 0.14, 0.12, cageDepth, sign * 11, 0.13, cageDepth / 2)
     }
-    return { root, field, posts, cage }
+    const shutter = add(root, new T.Group(), 0, 2.1, 0.16)
+    const core = bright(0xffbf22, 2)
+    for (const sign of [-1, 1]) {
+      box(shutter, black, 9.2, 0.66, 0.42, sign * 6.3, 0, 0, 0.13)
+      box(shutter, core, 8.8, 0.1, 0.1, sign * 6.3, 0, 0.24)
+    }
+    for (const r of [0.8, 1.65]) hoop(shutter, core, r, 0.14, 0, false)
+    return { root, field, posts, cage, shutter }
   }
 
   private chase(g: Game, t: number, reduced: boolean, pilotZ: number) {

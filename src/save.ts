@@ -91,7 +91,24 @@ function refitTunnel(level: Level, trace: number[], version = 1) {
 
 // A short cut can leave the finish at exactly the old coordinates. Only
 // display ghosts recorded on this geometry. Keep every legacy score.
-const courseRevision = 4
+const courseRevision = (level: Level) => (level === 'ampere' ? 7 : level === 'maxwell' ? 8 : 9)
+// Both the longer and shorter builds wrote revision 4. A validated finish
+// near the earlier port is the only way to distinguish the longer run.
+// Each row holds short time/chain, long time/chain and long port Z.
+const revision4: Record<Level, [number, number, number, number, number]> = {
+  tesla: [62, 8, 95, 18, 1073],
+  hopper: [56, 8, 90, 18, 897],
+  volta: [65, 16, 85, 20, 994],
+  ampere: [74, 20, 90, 20, 1006],
+  kepler: [57, 10, 75, 12, 808],
+  rubin: [65, 12, 125, 18, 1241],
+  fermi: [52, 7, 80, 16, 917],
+  maxwell: [88, 12, 130, 18, 1401],
+  pascal: [58, 8, 110, 22, 910],
+  turing: [108, 18, 155, 18, 1752],
+  blackwell: [88, 20, 110, 20, 1158],
+  ada: [100, 18, 120, 24, 1232],
+}
 // Time medals used to be inferred from the fastest run. Keep medals earned
 // on the long courses even after a new run replaces the previous record.
 const longCoursePace: Record<Level, number> = {
@@ -108,7 +125,7 @@ const longCoursePace: Record<Level, number> = {
   blackwell: 195,
   ada: 215,
 }
-const previousLayout = new WeakSet<Run>()
+const previousLayout = new WeakMap<Run, number>()
 export function decode(raw: string | null, level?: Level): Run | undefined {
   if (!raw) return
   let r
@@ -130,7 +147,7 @@ export function decode(raw: string | null, level?: Level): Run | undefined {
   ) {
     const run = { ticks: r.ticks, lanes: r.lanes, trace: r.trace }
     if (level) refitTunnel(level, run.trace, r.nvlink)
-    if (level && r.courseRevision !== courseRevision) previousLayout.add(run)
+    if (level && r.courseRevision !== courseRevision(level)) previousLayout.set(run, r.courseRevision ?? 0)
     return run
   }
 }
@@ -141,6 +158,9 @@ const recordKey = (level: Level) => key + '.' + layout(level)
 // Split slides, timed arenas and chase runways moved the finish. Keep earlier records for medals and
 // progression, but race a trace that actually reaches the new gate.
 const forkKey = (level: Level) => recordKey(level) + '.city2'
+const earnedKey = (level: Level) => 'brrrr.earned.' + layout(level)
+const chainMedal = 1
+const timeMedal = 2
 // Ampere's finish stayed put. Even a jumping slider never reached the
 // height of the second bounce. Check each immutable ghost only once.
 const crossedCoils = new WeakMap<Run, boolean>()
@@ -229,10 +249,16 @@ export class Storage {
   fastest: Partial<Record<Level, number>> = {}
   chains: Partial<Record<Level, number>> = {}
   full = new Set<Level>()
-  private priorTimeMedals = new Set<Level>()
+  // Lifetime records can be faster than the new course permits. Preserve
+  // earned goals independently so moving a target cannot grant or revoke one.
+  private earned: Partial<Record<Level, number>> = {}
   goals(level: Level) {
     const goals = medals(level, this.fastest[level], this.full.has(level) ? 32 : 0, this.chains[level])
-    if (this.priorTimeMedals.has(level)) goals.find((goal) => goal.icon === 'Time')!.earned = true
+    const bits = this.earned[level]
+    if (bits !== undefined) {
+      goals[1].earned = !!(bits & chainMedal)
+      goals[2].earned = !!(bits & timeMedal)
+    }
     return goals
   }
   plans: Partial<Record<Level, string>> = {}
@@ -350,7 +376,7 @@ export class Storage {
         this.records[level] = decode(window.localStorage.getItem(recordKey(level)), level)
         const bestRun = this.records[level]
         if (bestRun && previousRoute(level, bestRun)) {
-          const ghost = decode(localStorage.getItem(forkKey(level)))
+          const ghost = decode(localStorage.getItem(forkKey(level)), level)
           if (ghost && !previousRoute(level, ghost)) this.forkGhosts[level] = ghost
         }
         this.grids[level] = readGrid(localStorage.getItem('brrrr.grid.' + layout(level)))
@@ -363,15 +389,17 @@ export class Storage {
           this.full.add(level)
         const ticks = Number(localStorage.getItem('brrrr.fastest.' + layout(level)))
         this.fastest[level] = Number.isSafeInteger(ticks) && ticks > 0 ? ticks : this.records[level]?.ticks
-        const prior = localStorage.getItem('brrrr.longTime.' + layout(level))
-        if (
-          prior === 'true' ||
-          (prior === null &&
-            bestRun &&
-            previousLayout.has(bestRun) &&
-            this.fastest[level]! < longCoursePace[level] * HZ)
-        )
-          this.priorTimeMedals.add(level)
+        const saved = localStorage.getItem(earnedKey(level))
+        if (saved !== null && /^[0-3]$/.test(saved)) this.earned[level] = Number(saved)
+        else if (bestRun && previousLayout.has(bestRun) && previousLayout.get(bestRun)! < 5) {
+          const prior = localStorage.getItem('brrrr.longTime.' + layout(level))
+          const [pace, chain, longer, combo, finish] = revision4[level]
+          const long = Math.abs(bestRun.trace.at(-2)! / 100 - finish) < 10
+          const early = previousLayout.get(bestRun)! < 4 && prior === null
+          const seconds = early ? longCoursePace[level] : long ? longer : pace
+          const time = prior === 'true' || this.fastest[level]! < seconds * HZ
+          this.earned[level] = (time ? timeMedal : 0) | (high >= (long ? combo : chain) ? chainMedal : 0)
+        }
         const best = this.records[level]
         const score = this.number('brrrr.score.' + layout(level))
         if (score || best)
@@ -472,8 +500,16 @@ export class Storage {
       this.full.add(this.level)
       this.write('brrrr.full.' + layout(this.level), true)
     }
-    if (this.best && previousLayout.has(this.best))
-      this.write('brrrr.longTime.' + suffix, this.priorTimeMedals.has(level))
+    const goals = medals(level, r.ticks, r.lanes, chain)
+    const previous = this.earned[level] ?? 0
+    const earned =
+      previous |
+      this.number(earnedKey(level)) |
+      (goals[1].earned ? chainMedal : 0) |
+      (goals[2].earned ? timeMedal : 0)
+    if (earned !== this.earned[level] || (this.best && previousLayout.has(this.best)))
+      this.write(earnedKey(level), earned)
+    this.earned[level] = earned
     if (r.ticks < (this.fastest[this.level] ?? Infinity)) {
       this.fastest[this.level] = r.ticks
       this.write('brrrr.fastest.' + layout(this.level), r.ticks)
@@ -483,7 +519,7 @@ export class Storage {
         const previous = this.forkGhosts[level]
         if (!previous || throughput(r) > throughput(previous)) {
           this.forkGhosts[level] = r
-          this.write(forkKey(level), r)
+          this.write(forkKey(level), { ...r, courseRevision: courseRevision(level), nvlink: 3 })
         }
       }
       this.clearAdventure(level)
@@ -494,7 +530,7 @@ export class Storage {
     try {
       const record = {
         ...r,
-        courseRevision,
+        courseRevision: courseRevision(level),
         ...(courses[level].tunnel && { nvlink: 3 }),
       }
       window.localStorage.setItem(recordKey(this.level), JSON.stringify(record))

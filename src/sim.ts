@@ -150,6 +150,12 @@ function railSample(link: Rail, p: Point, ground = '') {
   }
 }
 
+// A steep bank can rise faster than the falling runner descends. Compare
+// signed heights at both ends of the step, using the same ribbon as the art.
+function landsOnSlide(chute: Slide, before: Point, p: Point, floor: Surface) {
+  return on(p, floor) && p.y <= floor.y && before.y >= section(chute, before.z, before.x).y - 0.001
+}
+
 function pipeSample(p: Point) {
   return path.find((q) => Math.abs(p.y - q.y) < 0.64 && dist(p, q) < (q.s < 2 ? 2.45 : 0.75))
 }
@@ -285,6 +291,7 @@ export class Game {
       )
   }
   private coil = ''
+  private launchLip?: Surface
   get canopyRow() {
     return isFlower(this.coil) ? flowerRow(this.coil) : -1
   }
@@ -530,7 +537,19 @@ export class Game {
     }
     const pad = this.stackTarget
     const dir = this.steering
-    if (!pad) return steer(v, dir, speed)
+    if (!pad) {
+      steer(v, dir, speed)
+      // A late step onto a high spring leaves less runway for the climb.
+      // Limit forward travel until the feet clear the lip. Keep lateral
+      // steering, braking and the held-input forecast on the same arc.
+      const lip = this.launchLip
+      if (this.coil && lip && v.y > 0 && p.y < lip.y && v.z > 0) {
+        const rise = lip.y - p.y
+        const time = (v.y - Math.sqrt(Math.max(0, v.y ** 2 - 2 * gravity * rise))) / gravity
+        v.z = Math.min(v.z, Math.max(0, lip.z - lip.d! / 2 - 0.12 - p.z) / (time + 2 * dt))
+      }
+      return
+    }
     const x = pad.x - p.x + dir.x * 0.5
     const z = pad.z - p.z + dir.z * 0.5
     steer(v, { x, z }, Math.min(5, Math.max(8.5, speed) / Math.hypot(x, z)))
@@ -704,7 +723,7 @@ export class Game {
       const chute = under(this.course.slides, p.z, p.x)
       if (chute && v.y <= 0) {
         const floor = section(chute, p.z, p.x)
-        if (on(p, floor) && before.y >= floor.y - 0.001 && p.y <= floor.y) hit = floor
+        if (landsOnSlide(chute, before, p, floor)) hit = floor
         else rim.visit(p, floor)
       }
       if (hit) {
@@ -730,7 +749,7 @@ export class Game {
         return { x: p.x, y: hit.y, z: p.z, risk: risk >>> 0, miss: false, surface: hit, ticks: n }
       }
       if (v.y <= 0) for (const s of tops) rim.visit(p, s)
-      if (this.fell(p)) break
+      if (this.fell(p, 0, tops)) break
       // A ring can add both speed and exposed lanes before touchdown.
       for (let i = 0; i < rings.length; i++) {
         const q = rings[i]
@@ -807,6 +826,7 @@ export class Game {
     this.ground = ''
     this.buffer = this.coyote = 0
     this.coil = ''
+    this.launchLip = undefined
     this.takeoff = power === jump ? this.tick : -Infinity
     this.wideJump =
       power === jump &&
@@ -1234,7 +1254,7 @@ export class Game {
     const chute = under(this.course.slides, p.z, p.x)
     if (chute && v.y <= 0) {
       const floor = section(chute, p.z, p.x)
-      if (on(p, floor) && before.y >= floor.y - 0.001 && p.y <= floor.y) {
+      if (landsOnSlide(chute, before, p, floor)) {
         hit = floor
         this.emit('slide')
       }
@@ -1323,13 +1343,25 @@ export class Game {
       return
     }
   }
-  private fell({ y, z } = this.p, margin = 0) {
-    y -= margin
-    if (this.anchor.id === 'dome') return y < this.anchor.y - 7
-    if (this.hopper) return y < -8 || (z > 40 && y < 8) || (z > 28 && y < -3.7)
-    // A jump off a descending rail can start far below its checkpoint.
+  private fell(p = this.p, margin = 0, forecast?: Surface[]) {
+    const { x, y, z } = p
+    if (this.anchor.id === 'dome') return y - margin < this.anchor.y - 7
+    // A rail can descend far below its checkpoint. Keep the old fast
+    // recovery thresholds for empty space, including Hopper's first shaft.
     const drop = this.course.rails.find((r) => r.from.id === this.anchor.id && r.to.y < r.from.y)
-    return y < Math.min(drop?.to.y ?? this.anchor.y, this.footing) - 7
+    const floor = this.hopper
+      ? Math.min(z > 40 ? 8 : z > 28 ? -3.7 : -8, this.footing - 7)
+      : Math.min(drop?.to.y ?? this.anchor.y, this.footing) - 7
+    if (y - margin >= floor) return false
+    // Test the same live geometry as contact. Include one stride of room
+    // at a rim so a low landing isn't lost one frame before crossing it.
+    if ((forecast ?? this.tops).some((s) => s.y <= y + 0.4 && on(p, s, 1))) return false
+    const ramp = under(this.course.slides, z, x)
+    if (ramp) {
+      const strip = section(ramp, z, x)
+      if (strip.y <= y + 0.4 && on(p, strip, 1)) return false
+    }
+    return true
   }
   land(s: Surface) {
     this.fallWarned = false
@@ -1423,7 +1455,15 @@ export class Game {
       } else {
         v.z = 12
         this.flight = 25
-        this.launch(boost)
+        // Give the crew a metre of air above the receiving lip at the apex.
+        const rise = s.launchRise
+        this.launch(rise ? Math.sqrt(2 * gravity * (rise + 1.2)) : boost)
+        if (rise) {
+          // A mask may only become solid once Gather is held in the air.
+          this.launchLip = [...this.terrain, ...this.lifts].find(
+            (q) => q.overpass && q.d && q.z > s.z && Math.abs(q.y - s.y - rise) < 0.2,
+          )
+        }
       }
       this.coil = s.id
       return

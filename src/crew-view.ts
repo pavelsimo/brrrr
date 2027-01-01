@@ -11,7 +11,7 @@ import {
   tileWidth,
 } from './crew-powers.ts'
 import { slot, type Game } from './sim.ts'
-import type { Point } from './course.ts'
+import { liftY, type Point } from './course.ts'
 import { powerColors } from './power-badge.ts'
 
 const smooth = T.MathUtils.smoothstep
@@ -37,7 +37,7 @@ export function crewLane(g: Game, n: number, home: Point, reduced: boolean) {
       const x = deck.x + (n % 2 ? 1 : -1) * (tileWidth / 2 - 0.4)
       return {
         x: mix(home.x, x, u),
-        y: mix(home.y, deck.y + 0.58, u) + (reduced ? 0 : Math.sin(u * Math.PI) * 1.95),
+        y: mix(home.y, liftY(deck, g.p.z) + 0.58, u) + (reduced ? 0 : Math.sin(u * Math.PI) * 1.95),
         z: mix(home.z, deck.z, u),
         roll: 0,
         color: aqua,
@@ -168,16 +168,18 @@ export function crewArt(root: T.Group) {
       tile.g.visible = !!q && (reduced || age >= 0)
       if (!tile.g.visible) continue
       const u = reduced ? 1 : smooth(age, 0, 13)
-      tile.g.position.set(q.x, q.y - 1.7 * (1 - u), -q.z)
-      tile.g.scale.set(0.35 + 0.65 * u, 1, 0.74 + 0.26 * u)
-      tile.light.material.opacity = reduced ? 0.28 : 0.28 + 0.62 * (1 - smooth(age, 10, 38))
+      const y = liftY(q, g.p.z)
+      tile.g.position.set(q.x, y - 1.7 * (1 - u), -q.z)
+      tile.g.scale.set(0.35 + 0.65 * u, 1, ((0.74 + 0.26 * u) * q.d!) / tileDepth)
+      tile.light.material.opacity =
+        q.tileLift && g.ground === q.id ? 1 : reduced ? 0.28 : 0.28 + 0.62 * (1 - smooth(age, 10, 38))
       if (!reduced && age > 8 && age < 52)
         for (let j = 0; j < 12; j++) {
           const f = (age - 8) / 44
           const side = j % 2 ? 1 : -1
           stroke(
             q.x + side * (3.25 + f),
-            q.y + 0.22 + f * (1 + (j % 4)),
+            y + 0.22 + f * (1 + (j % 4)),
             q.z + Math.sin(j * 12.7),
             0.12 * side,
             0.36 * (1 - f),
@@ -212,24 +214,29 @@ export function crewArt(root: T.Group) {
     if (beam.visible) {
       const age = c.shot ? tick - c.shot.start : 0
       // Keep the tip on the simulated wavefront as 07 runs into the wake.
-      const reach = beamReach(age)
+      const reach = beamReach(age, c.shot?.length)
+      const slope = c.shot?.slope ?? 0
+      const scaleZ = Math.hypot(1, slope)
       const trim = c.shot ? Math.min(reach, Math.max(0, g.p.z + 1.55 - c.shot.z)) : 0
-      const o = c.shot ? { ...c.shot, z: c.shot.z + trim } : { x: g.p.x, y: g.p.y + 1.35, z: g.p.z + 0.5 }
+      const o = c.shot
+        ? { ...c.shot, z: c.shot.z + trim, y: c.shot.y + slope * trim }
+        : { x: g.p.x, y: g.p.y + 1.35, z: g.p.z + 0.5 }
       const charge = c.shot ? 1 : smooth(tick - c.spinning!, 0, spinTicks)
       const fade = 1 - smooth(age, shotTicks * 0.63, shotTicks)
       const length = reach - trim
       const scale = charge * fade
       beam.position.set(o.x, o.y, -o.z)
+      beam.rotation.x = Math.atan(slope)
       star.scale.setScalar(scale * 0.7)
       flare.material.opacity = scale * (reduced ? 0.26 : 0.86)
       tip.visible = !!c.shot
-      tip.position.z = -length
+      tip.position.z = -length * scaleZ
       tip.material.opacity = fade
       for (const [j, l] of shafts.entries()) {
         l.visible = length > 0
-        l.position.z = -length * 0.5
+        l.position.z = -length * scaleZ * 0.5
         const r = [0.32, 0.56, 1.28][j] * scale
-        l.scale.set(r, r, length)
+        l.scale.set(r, r, length * scaleZ)
       }
       // Three right-handed filaments collapse onto the central emitter.
       if (!reduced)
@@ -242,7 +249,7 @@ export function crewArt(root: T.Group) {
             const a = (j * tau) / 3 + u * tau * (c.shot ? 2.45 : 0.65) + t * 15
             const r = c.shot ? (1 + 0.03 * length * u) * scale : (1 - u) * (3.1 - 1.26 * charge)
             const b = o.x + r * Math.cos(a),
-              h = o.y + r * Math.sin(a) * (c.shot ? 0.52 : 0.32)
+              h = o.y + slope * length * u + r * Math.sin(a) * (c.shot ? 0.52 : 0.32)
             const d = o.z + (c.shot ? length * u : (u - 1) * 2.1)
             if (i)
               stroke(x, y, z, b - x, h - y, d - z, (c.shot ? 0.106 : 0.055) * fade, j === 1 ? 0xfffaf0 : gold)
@@ -253,7 +260,7 @@ export function crewArt(root: T.Group) {
         }
       for (const [i, w] of waves.entries()) {
         const u = c.shot ? (age * 0.021 + i * 0.2) % 1 : i * 0.2
-        w.position.z = c.shot ? -u * length : u * 1.75
+        w.position.z = c.shot ? -u * length * scaleZ : u * 1.75
         const r = c.shot ? beamRadius(trim + u * length) * 0.76 : 2.5 - u * 1.75
         w.scale.setScalar(r * scale)
         w.visible = !!c.shot || i === 0
@@ -264,7 +271,7 @@ export function crewArt(root: T.Group) {
           const r = beamRadius(reach) * (0.45 + 0.5 * Math.sin(j * 9 + age * 0.04))
           stroke(
             o.x + r * Math.cos(a),
-            o.y + r * Math.sin(a) * 0.59,
+            o.y + slope * length + r * Math.sin(a) * 0.59,
             o.z + length,
             Math.cos(a) * 0.44,
             Math.sin(a) * 0.44,

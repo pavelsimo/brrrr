@@ -225,6 +225,7 @@ export class Circuitry {
       bridge(terminal(-15.26, -0.58, 6.8, true), terminal(-15.39, -1.89, 14.9, true))
       bridge(terminal(15.92, 2.74, 9.5, true), terminal(16.84, 1.19, 17.6, true))
     }
+    const crossings = c.lifts(0).filter((s) => s.id.startsWith('metro'))
     const port = c.terrain.find((s) => s.id === 'dispatch')!
     for (const side of [-1, 1]) {
       // Stagger the pairs so the discharges never frame the road like a
@@ -233,6 +234,7 @@ export class Circuitry {
         // An intake replaces a bank of discharge pylons. Leave the opposite
         // side open as well when the two would overlap in the chase camera.
         if (intakeAt(game.level, side, z, 17) || intakeAt(game.level, -side, z, 6)) continue
+        if (crossings.some((s) => Math.abs(s.z - z) < 12)) continue
         // Keep the monster and its projectiles clear of the capacitor bank.
         if (c.chases.some((run) => onPursuitPath(run, side, z))) continue
         const start = game.hopper ? 48 : game.level === 'pascal' ? 25 : 0

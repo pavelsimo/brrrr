@@ -1,4 +1,5 @@
 import { stageAct, type Act } from '../src/acts.ts'
+import { rect } from '../src/course.ts'
 import { finale } from '../src/finale.ts'
 import { Encounters } from '../src/encounters.ts'
 import { Game } from '../src/sim.ts'
@@ -16,6 +17,7 @@ export function rehearsal(level: Level = 'volta', kind: Act['kind'] = 'ambush') 
     beams: [],
     railLinks: [],
     foes: [],
+    stations: [],
     syncs: [],
     chases: [],
     checkpoints: [],
@@ -29,6 +31,7 @@ export function rehearsal(level: Level = 'volta', kind: Act['kind'] = 'ambush') 
       : level === 'volta'
         ? ['scoreboard', 'scoreboard']
         : ['leak', 'interrupt']
+  if (kind === 'banks') scene.terrain.push(rect('approach', 0, 200, 8, 16, 16))
   stageAct({ kind, tier: kind === 'cache' ? 2 : 1, foes }, scene, { x: 0, y: 8, z: 200 }, 'k1x', level)
   g.course = {
     ...c,

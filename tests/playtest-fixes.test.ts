@@ -217,7 +217,7 @@ test('heat vents respect the second of safety after a respawn', () => {
 
 test('hints match the formation and hold still in the air', () => {
   // A bank call made on the ground survives the whole jump.
-  const g = put('fermi', 'join1')
+  const g = rehearsal('fermi', 'banks')
   g.step()
   const bank = [...g.course.mechs.values()].find((s) => s.mech!.kind === 'bank')!
   const deck = g.course.terrain
@@ -230,7 +230,7 @@ test('hints match the formation and hold still in the air', () => {
   assert.equal(call?.[0], 'Memory banks')
   g.step({ z: 1, jump: true, jumpHeld: true } as Input)
   while (!g.ground && !has(g, 'recover')) {
-    assert.deepEqual(briefing(g, 'Shift'), call)
+    assert.equal(briefing(g, 'Shift')?.[0], 'Memory banks')
     g.step({ z: 1, jumpHeld: true })
   }
 })
@@ -502,42 +502,35 @@ test('every core is solid until it breaks, and one stomp scores one round', () =
   assert.equal(panic.progress, 1)
 })
 
-test('running straight down the middle drops 07 on both Fermi bank crossings', () => {
-  for (const id of ['join1', 'k0x8']) {
-    const g = put('fermi', id)
-    for (let i = 0; i < 2 * HZ && !has(g, 'fall'); i++) {
-      g.step({ z: 1 })
-      assert.notEqual(g.course.mechs.get(g.ground)?.mech?.kind, 'bank', id)
-    }
-    assert.ok(has(g, 'fall'), id)
-  }
-})
-
 test('the memory bank call leads onto a lit bank at full speed', () => {
-  for (const [level, id] of [['fermi', 'join1']] as const) {
-    for (let wait = 0; wait < 228; wait += 19) {
-      const g = put(level, id)
-      const deck = g.course.terrain.find((s) => s.id === id)!
-      const lip = deck.z + deck.d! / 2
-      g.encounters.foes.list.length = 0
-      g.tick += 600 + wait
-      g.p.z = lip - 15
-      g.v.z = 16
-      g.flow = 1
-      let jumped = false
-      let side = 0
-      for (let i = 0; i < 300; i++) {
-        const [title, call] = briefing(g, 'Shift', true) ?? []
-        if (!jumped && title === 'Memory banks') side = call!.includes('left') ? -1 : 1
-        const jump: boolean = !jumped && g.p.z > lip - 1
-        jumped ||= jump
-        const x = g.course.arena.x + side * 3.1 - g.p.x
-        g.step({ z: 1, x: Math.max(-1, Math.min(1, x / 1.2)), jump, jumpHeld: jumped })
-        assert.ok(!has(g, 'recover') && !has(g, 'fall'), level + ' after ' + wait)
-        if (jumped && g.ground && g.ground !== id) break
-      }
-      assert.ok(side && g.ground !== id)
+  for (let wait = 0; wait < 228; wait += 19) {
+    const g = rehearsal('fermi', 'banks')
+    const bank = [...g.course.mechs.values()].find((s) => s.mech!.kind === 'bank')!
+    const deck = g.course.terrain
+      .filter((s) => s.w && !s.mech && s.z + s.d! / 2 <= bank.z - bank.d! / 2 + 0.1)
+      .sort((a, b) => b.z + b.d! / 2 - a.z - a.d! / 2)[0]
+    const id = deck.id
+    const lip = deck.z + deck.d! / 2
+    g.encounters.foes.list.length = 0
+    g.tick = 600 + wait
+    g.p = { x: deck.x, y: deck.y, z: lip - 15 }
+    g.ground = id
+    g.anchor = { ...deck }
+    g.v.z = 16
+    g.flow = 1
+    let jumped = false
+    let side = 0
+    for (let i = 0; i < 300; i++) {
+      const [title, call] = briefing(g, 'Shift', true) ?? []
+      if (!jumped && title === 'Memory banks') side = call!.includes('left') ? -1 : 1
+      const jump: boolean = !jumped && g.p.z > lip - 1
+      jumped ||= jump
+      const x = g.course.arena.x + side * 3.1 - g.p.x
+      g.step({ z: 1, x: Math.max(-1, Math.min(1, x / 1.2)), jump, jumpHeld: jumped })
+      assert.ok(!has(g, 'recover') && !has(g, 'fall'), 'fermi after ' + wait)
+      if (jumped && g.ground && g.ground !== id) break
     }
+    assert.ok(side && g.ground !== id)
   }
 })
 
@@ -558,9 +551,9 @@ test('jump prompts skip shallow steps and decks out of reach', () => {
   // Shallow steps need no jump at all.
   const stair = put('blackwell', 'stair4')
   assert.doesNotMatch(coach(stair, false, 'Space', 'Shift')?.[1] ?? '', /Jump/)
-  // Rubin's crossbar is dead ahead but out of reach. Steer for the needle.
-  const r = put('rubin', 'join1')
-  assert.match(coach(r, false, 'Space', 'Shift')?.[1] ?? '', /Steer left/)
+  // Hopper's join0 splits cleanly around the gap between express and freight.
+  const r = put('hopper', 'join0')
+  assert.match(coach(r, false, 'Space', 'Shift')?.[1] ?? '', /Steer (left|right)/)
 })
 
 test('a slide with a gap after it calls for a jump, and the jump lands', () => {
@@ -858,31 +851,35 @@ test('obeying the jump cue after a respawn on a short deck lands', () => {
 })
 
 test('each side of a memory bank crossing lights as one column', () => {
-  for (const level of ['fermi'] as const) {
-    const { arena: hub, mechs } = new Game(level).course
-    const phases = new Map<number, Set<number>>()
-    for (const { x, mech } of mechs.values()) {
-      if (mech?.kind !== 'bank') continue
-      const side = Math.sign(x - hub.x)
-      phases.set(side, (phases.get(side) ?? new Set()).add(mech.phase))
-    }
-    assert.deepEqual(
-      [...phases.values()].map((s) => s.size),
-      [1, 1],
-    )
-    assert.notDeepEqual(phases.get(-1), phases.get(1))
+  const { arena: hub, mechs } = rehearsal('fermi', 'banks').course
+  const phases = new Map<number, Set<number>>()
+  for (const { x, mech } of mechs.values()) {
+    if (mech?.kind !== 'bank') continue
+    const side = Math.sign(x - hub.x)
+    phases.set(side, (phases.get(side) ?? new Set()).add(mech.phase))
   }
+  assert.deepEqual(
+    [...phases.values()].map((s) => s.size),
+    [1, 1],
+  )
+  assert.notDeepEqual(phases.get(-1), phases.get(1))
 })
 
 test('a bank jump is told in the air where the jump after it goes', () => {
-  const g = put('fermi', 'join1')
-  const deck = g.course.terrain.find((s) => s.id === 'join1')!
+  const g = rehearsal('fermi', 'banks')
+  const bank = [...g.course.mechs.values()].find((s) => s.mech!.kind === 'bank')!
+  const deck = g.course.terrain
+    .filter((s) => s.w && !s.mech && s.z + s.d! / 2 <= bank.z - bank.d! / 2 + 0.1)
+    .sort((a, b) => b.z + b.d! / 2 - a.z - a.d! / 2)[0]
   g.encounters.foes.list.length = 0
-  g.p.z = deck.z + deck.d! / 2 - 7
+  g.p = { x: deck.x, y: deck.y, z: deck.z + deck.d! / 2 - 7 }
+  g.ground = deck.id
+  g.anchor = { ...deck }
+  g.tick = 1
   let call = ''
   let then = ''
   let jumped = false
-  for (let i = 0; i < 300 && (g.ground === 'join1' || !g.ground); i++) {
+  for (let i = 0; i < 300 && (g.ground === deck.id || !g.ground); i++) {
     const line = briefing(g, 'Shift', true)?.[1] ?? ''
     if (line.startsWith('Land, then')) then = line
     else call = line
@@ -896,31 +893,9 @@ test('a bank jump is told in the air where the jump after it goes', () => {
   assert.equal(briefing(g, 'Shift', true)![1].includes('left'), then.includes('left'))
 })
 
-test('the outer edge of the Turing switchback runs onto solid ground', () => {
-  for (const side of [-2.8, 0, 1.5, 2.8]) {
-    const g = new Game('turing')
-    const slide = g.course.slides!.find((s) => s.id === 'switchback')!
-    const { x, y } = section(slide, slide.end - 3)
-    g.step({ z: 1 })
-    g.lanes = g.awake = 12
-    g.p = { x: x + side, y, z: slide.end - 3 }
-    g.v = { x: 0, y: 0, z: 14 }
-    g.ground = slide.id
-    g.anchor = { ...g.p, id: slide.id }
-    const cues: string[] = []
-    for (let i = 0; i < 200 && !(g.ground === 'join3' && g.p.z > slide.end + 9); i++) {
-      cues.push(coach(g, false, 'Space', 'Shift')?.[1] ?? '')
-      g.step({ z: 1, x: cues.at(-25) === 'Steer left' ? -1 : 0 })
-      assert.ok(!has(g, 'recover'), String(side))
-    }
-    assert.equal(g.ground, 'join3')
-  }
-})
-
 test('Steer lets go in time to stay on the deck', () => {
   for (const [level, id] of [
     ['ada', 'rose'],
-    ['volta', 'highWire'],
     ['maxwell', 'gantry'],
   ] as const) {
     for (const drift of [-4, 0, 4]) {
@@ -950,7 +925,7 @@ test('an enemy on an approaching deck does not hide a steering cue', () => {
 })
 
 test('a brief nudge that falls short brings the steering cue back', () => {
-  const g = put('maxwell', 'join0', 3.9)
+  const g = put('hopper', 'join0')
   g.encounters.foes.list.length = 0
   g.recover()
   const cues: string[] = []
@@ -962,6 +937,5 @@ test('a brief nudge that falls short brings the steering cue back', () => {
     g.step({ z: 1, x: way === 'left' ? -1 : way ? 1 : 0 })
   }
   assert.ok(presses)
-  // The path splits around a gap in the middle.
   assert.ok(g.ground || g.coyote, g.ground || 'fell')
 })

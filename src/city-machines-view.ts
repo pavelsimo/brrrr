@@ -4,6 +4,7 @@ import { deckFace, inlay } from './deck.ts'
 import { pistonBase } from './expansion.ts'
 import {
   bloomPhase,
+  expressVisible,
   flowerRadius,
   flowerRow,
   isFlower,
@@ -145,18 +146,13 @@ function station(root: T.Group, game: Game): Update {
   }
   batch(lines)
   return (g, _, t) => {
-    const z = g.p.z - origin.z
-    works.visible = z > -130 && z < 93
+    works.visible = expressVisible(origin, g.p)
     if (!works.visible) return
     clock.turn(t)
-    const below = g.p.y < origin.y - 2.8
     for (const { body, index } of cars) {
       const car = g.lifts[index]
       body.position.set(car.x - origin.x, car.y - origin.y, origin.z - car.z)
-      body.visible = !below || car.z - g.p.z > 17
     }
-    clock.face.visible = !below || s.z - g.p.z > 19
-    lines.visible = !below
   }
 }
 
@@ -266,7 +262,7 @@ function flower(radius: number) {
 // Follow the particular bud that was hit. The outgoing light forks at
 // the two junctions. Only the chosen way back lights up at the merge.
 function garden(root: T.Group, game: Game): Update {
-  const start = at(game, 'join3')
+  const start = at(game, 'join2')
   const canopy = add(root, new T.Group())
   const template = flower(flowerRadius)
   const flowers = game.lifts.flatMap((s, index) => {
@@ -325,7 +321,7 @@ function garden(root: T.Group, game: Game): Update {
   )
   return (g) => {
     const z = g.p.z - start.z
-    canopy.visible = z > -100 && z < 90 && (g.p.y >= start.y - 2 || z < 6)
+    canopy.visible = z > -100 && z < 158 && (g.p.y >= start.y - 2 || z < 6)
     if (!canopy.visible) return
     for (const { index, row, head, bud } of flowers) {
       const s = g.lifts[index]

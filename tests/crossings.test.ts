@@ -27,7 +27,10 @@ test('the six alternatives to Overclock all have ordinary ground at dispatch', (
   )
   for (const id of levels) {
     const g = atDispatch(id)
-    assert.equal(g.course.syncs.length, 0)
+    assert.ok(
+      g.course.syncs.every((s) => s.z - (s.depth ?? 28) > g.p.z + 16),
+      id,
+    )
     if (!g.halfpipe.enabled) {
       g.step({ jump: true, jumpHeld: true, z: 1 })
       assert.ok(!g.ground && g.v.y > 0 && !g.overclock, id)
@@ -165,12 +168,11 @@ test('Tesla can thread both outside contacts and release on the boulevard with a
   assert.ok(popped)
 })
 
-test('the five short same-height gaps can be crossed without a jump at both speeds', () => {
+test('the four short same-height gaps can be crossed without a jump at both speeds', () => {
   for (const [city, from, to] of [
     ['hopper', 'link2', 'sync'],
     ['hopper', 'sprint', 'dispatch'],
     ['volta', 'bus', 'fuse'],
-    ['maxwell', 'loading', 'unloading'],
     ['blackwell', 'gravityB', 'join1'],
   ] as const) {
     for (const size of [4, 32])

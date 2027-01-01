@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Level } from './levels.ts'
 import { ArmourBatch } from './armour-batch.ts'
 import { HZ } from './course.ts'
-import { packetReturnSpeed, packetVelocity, reload, type Foe } from './foes.ts'
+import { chargeTicks, packetReturnSpeed, packetVelocity, reload, type Foe } from './foes.ts'
 import type { Game } from './sim.ts'
 import { cannonSignals } from './threat-signals.ts'
 
@@ -34,7 +34,7 @@ function incoming(g: Game, f: Foe, age: number) {
     if (q.owner !== f || !q.returned) continue
     const distance = Math.hypot(q.p.x - f.p.x, q.p.y - f.p.y - 1.2, q.p.z - f.p.z)
     const speed = f.spec.wave ? packetReturnSpeed - 6 : packetReturnSpeed
-    if (distance * HZ < speed * (reload - age)) return ease(g.tick - q.born, 0, 9)
+    if (distance * HZ < (speed * (reload - age) * chargeTicks(f)) / reload) return ease(g.tick - q.born, 0, 9)
   }
   return 0
 }
@@ -70,12 +70,13 @@ export class Gun {
 
   pose(g: Game, f: Foe, reduced: boolean) {
     const tick = f.dead ? f.burstAt : g.tick
-    const age = f.seen < 0 ? 0 : Math.min(reload, tick - f.since)
+    const rate = reload / chargeTicks(f)
+    const age = f.seen < 0 ? 0 : Math.min(reload, (tick - f.since) * rate)
     const shot = f.shot ? tick - f.shot.tick : Infinity
     const reset = f.cancelled
     // Fold back through the same poses when someone jumps out of range.
     // The projected sight and hot caps vanish at the instant of cancellation.
-    const windup = reset ? Math.max(age, reset.age * (1 - ease(tick - reset.tick, 0, 31))) : age
+    const windup = reset ? Math.max(age, reset.age * rate * (1 - ease(tick - reset.tick, 0, 31))) : age
     const ready = f.seen < 0 ? 0 : ease(tick - f.seen, 0, 26)
     const brace = Math.max(ease(windup, 38, 104), 1 - ease(shot, 11, 48))
     const pull = Math.max(ease(windup, 62, 142), 1 - ease(shot, 6, 30))

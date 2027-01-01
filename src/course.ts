@@ -7,6 +7,8 @@ export const HZ = 120,
   jump = 13.0,
   boost = 21.6,
   spin = 0.18
+// Leave an open skyline above the lower road, including the chase arm and a jump.
+export const upperDeck = 22
 export type Point = { x: number; z: number; y: number }
 export type Surface = Point & {
   id: string
@@ -14,11 +16,24 @@ export type Surface = Point & {
   w?: number
   d?: number
   contour?: Contour
+  // Suspended decks leave a playable floor below their solid underside.
+  overpass?: boolean
+  // Rise to the receiving deck of a high spring, in metres.
+  launchRise?: number
+  tileStep?: number
+  tileLift?: number
   mech?: Mech
   // Horizontal ferry stroke and the fully expanded size of a pulse pad.
   travel?: { center: number; range: number }
   full?: { w: number; d: number }
 }
+// Each lift meets its neighbour flush at the seam. Sample by position so
+// braking holds the car still and reversing lowers it under the crew.
+export function liftY(s: Surface, z: number) {
+  if (!s.tileLift || !s.d) return s.y
+  return s.y + s.tileLift * Math.max(0, Math.min(1, (z - s.z) / s.d + 0.5))
+}
+
 export function disc(id: string, x: number, z: number, y: number, r: number): Surface {
   return { id, x, z, y, r }
 }
@@ -176,6 +191,9 @@ export function railLink(from: Surface, to: Surface, bend: number, terrain: Surf
   for (let i = 0; i <= 192; i++) {
     const t = i / 192,
       u = t * t * (3 - 2 * t)
+    // Climb to the marquee on the first bend. A linear gain over both
+    // bends would leave it above the apex of a jump off the rail.
+    const climb = from.id === 'skyLocal' ? 1 - (1 - u) ** 7 : u
     const sweep =
       from.id === 'spur'
         ? bend * Math.sin(Math.PI * t) ** 2 - 2 * Math.sin(4 * Math.PI * t) * Math.sin(Math.PI * t)
@@ -184,7 +202,7 @@ export function railLink(from: Surface, to: Surface, bend: number, terrain: Surf
       path,
       from.x + (to.x - from.x) * u + sweep,
       start + (end - start) * t,
-      from.y + (to.y - from.y) * u,
+      from.y + (to.y - from.y) * climb,
     )
   }
   // Test the swept rider, not just the centreline. Prefer a single
@@ -270,3 +288,8 @@ export const rings: Point[] = [
   { x: x - 11, z: 69, y: 16.05 },
   { x: x + 10, z: 121, y: 19.05 },
 ]
+
+// Keep the circuit board and the foundations below the deepest switchback.
+export function boardHeight(terrain: readonly Surface[]) {
+  return Math.min(-16, ...terrain.map((s) => s.y - 12))
+}

@@ -1,5 +1,5 @@
 import { spanAt } from './contours.ts'
-import { HZ, gravity, jump, on, roofs, speed, tileSpeed, type Point, type Surface } from './course.ts'
+import { HZ, gravity, jump, liftY, on, roofs, speed, tileSpeed, type Point, type Surface } from './course.ts'
 import { orbitStep } from './orbit.ts'
 import { maxSwingStep } from './crane.ts'
 import type { Drive } from './track.ts'
@@ -96,11 +96,30 @@ export function contact(
   pascal: boolean,
 ) {
   let hit: Surface | undefined
+  // Only suspended architecture has an underside. Ordinary step lips,
+  // piston tops and growing flowers stay landable from the side. Resolve
+  // the approaching shell against the old and new roof in both forecasts
+  // and play, including rising through a moving train from a spring.
+  if (!grounded && v.y > 0) {
+    for (const s of tops) {
+      if (!s.overpass || s.y < before.y || s.y > p.y + 3 || !on(p, s, 0.1)) continue
+      const index = lifts.indexOf(s)
+      const prev = index >= 0 ? old[index] : s
+      if (before.y >= prev.y - 0.01 || !on(before, prev, 0.1)) continue
+      p.y = Math.max(before.y, s.y - 3)
+      v.y = 0
+      break
+    }
+  }
   // A contact lies between the two positions, plus the rim margin and
   // at most one tick of deck travel. Reject distant decks before
   // looking up their previous pose or interpolating a crossing.
   const span = Math.abs(p.z - before.z) + 0.28 + (pascal ? maxSwingStep : Math.max(orbitStep, tileSpeed * dt))
-  for (const s of tops) {
+  for (let s of tops) {
+    if (s.tileLift) {
+      if (grounded) continue
+      s = { ...s, y: liftY(s, p.z) }
+    }
     if (p.y > s.y || (hit && hit.y >= s.y)) continue
     if (Math.abs(s.z - p.z) > span + (s.d ? s.d / 2 : s.r)) continue
     const index = lifts.indexOf(s)
@@ -129,8 +148,18 @@ export function contact(
     if (on(q, s) ? crossed : nearLip && on(p, s)) hit = s
   }
   if (grounded)
-    for (const s of tops) {
-      if (s.y > before.y + 0.3 || s.y < before.y - 0.02 || (hit && s.y <= hit.y)) continue
+    for (let s of tops) {
+      if (s.tileLift) {
+        if (Math.abs(p.z - s.z) > s.d! / 2) continue
+        s = { ...s, y: liftY(s, p.z) }
+      }
+      // A deployed staircase carries the crew in either direction. Only
+      // its own plates have this larger step allowance.
+      const rise = s.y - before.y
+      if (rise > 0.3 || rise < -0.02) {
+        if (Math.abs(rise) > (s.tileLift ? 0.3 : (s.tileStep ?? 0) + 0.001)) continue
+      }
+      if (hit && s.y <= hit.y) continue
       if (on(p, s, 0.08)) hit = s
     }
   // An unaligned die has a steel riser. Keep feet on the recessed
@@ -156,7 +185,14 @@ export function contact(
     // doesn't count as arriving at the lip again every tick.
     const wall = 0.12
     for (const s of tops) {
-      if (s.id === 'dome' || p.y >= s.y || !on(p, s, wall) || on(before, s, wall)) continue
+      if (
+        s.id === 'dome' ||
+        (s.overpass && p.y < s.y - 3) ||
+        p.y >= s.y ||
+        !on(p, s, wall) ||
+        on(before, s, wall)
+      )
+        continue
       if (on({ ...p, x: before.x }, s, wall)) {
         p.z = before.z
         v.z = 0

@@ -86,7 +86,6 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       drum('bellC', -1, 36, 3.5, 3)
       road('bass', 10, 10, 23, 6, 1.5)
       road('bassOut', 9, 26, 39, 7, 3)
-      block(10, 19, 1.5, 1.5)
       return 3
     case 'organ':
       piston('keyA', 14, 0, 60, -3)
@@ -99,12 +98,11 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       road('blue', 0, 32, 40, 7, 2)
       block(-4, 12, 2)
       block(4, 12, 2)
-      c.foes.push({ kind: 'divergence', ...point(0, 28, 1), span: 2.4 })
       return 2
     case 'refraction':
       road('jade', -5, 22, 36, 7, 4)
       road('honey', 5, 22, 36, 10, 1)
-      c.foes.push({ kind: 'divergence', ...point(-5, 34.5, 4), span: 1 })
+      c.foes.push({ kind: 'divergence', ...point(-5, 30, 4), span: 1 })
       bot(5, 34, 3, 1, 'collector')
       return 2
     // Cut left and weave through traffic or Pop through the convoy on the right.
@@ -115,8 +113,6 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       block(-3, 28)
       block(-5.4, 36, 1.7)
       bot(4.5, 19, 1.5)
-      bot(4.5, 30, 1, 0, 'collector')
-      bot(4.5, 35, 1.5)
       break
     case 'deadlock':
       road('key', 0, 8, 20, 5)
@@ -164,7 +160,6 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       drum('socket', 0, 16, 5.2, -1.5)
       road('earth', 0, 25, 39, 11, -3)
       c.heat.push(point(0, 29, -3))
-      bot(0, 34, 1.6, -3)
       return -3
     // Hug the inside of the S, or swing wide onto the express rail.
     case 'channel':
@@ -178,10 +173,6 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       break
     case 'bandwidth':
       road('ram', 0, 8, 40, 16)
-      beam(-2.5, 18, 11, 245)
-      block(5, 23, 2)
-      beam(2.5, 34, 11, 70)
-      block(-5, 29, 2)
       break
     // A chain of coils flanks the two rising sockets. Both routes
     // emerge at the same height for a crossing on the upper terrace.
@@ -189,7 +180,6 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       drum('gravityA', 0, 15, 5, 1.65)
       drum('gravityB', 0, 31, 5.6, 3.55)
       road('gravityRun', 0, 36.6, 40, 8, 3.55)
-      bot(0, 18, 2, 1.65, 'collector')
       drum('orbitA', -8, 11, 3.2, 0, true)
       drum('orbitB', -10, 25, 3.8, 3, true)
       ferry('shuttle', 11.5, 23, 2, 5.5, 21, 2.4, 1)
@@ -197,8 +187,6 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
     case 'crossfire':
       road('violet', 3.3, 9, 23, 8, 1.4)
       drum('singularity', -1.6, 31, 5.9, 3)
-      bot(3, 20, 1.6, 1.4)
-      bot(-4, 33, 0.6, 3, 'collector')
       drum('orbitC', -6, 12, 3, 0, true)
       road('eclipse', -10.6, 18, 37, 6, 4.5)
       return 3
@@ -211,10 +199,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       road('westIce', -4, 8, 20, 10)
       road('westCurl', -2, 20, 30, 6)
       road('westHook', -5, 30, 40, 6.5)
-      road('blueRun', 6, 8, 40, 8)
-      block(4, 17)
-      block(7, 25)
-      block(4, 34)
+      road('blueRun', 6, 8, 40, 8.6)
       break
     case 'frost':
       road('frozenLake', 0, 8, 40, 16)
@@ -226,7 +211,6 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
     case 'avalanche':
       drum('floe', 4.5, 15, 5.3, -1.2)
       road('iceField', 5, 26, 39, 9, -2.5)
-      bot(7.5, 36, 0.7, -2.5)
       road('toboggan', -6, 8, 15, 7)
       road('skiJump', -6, 32, 40, 7, -2.5)
       c.railLinks.push(['toboggan', 'skiJump', -4])
@@ -234,11 +218,11 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
     // Land tightly on the needle. Cross right past two sweepers, then
     // double back left for the speed strip past the last one.
     case 'skyline':
-      road('needle', -3, 10, 18, 4.5, 2)
+      road('needle', -2.2, 10, 18, 5.8, 2)
       road('crossbar', 0, 18, 24, 10, 2)
-      road('spire', 3.65, 24, 30, 5.1, 2)
+      road('spire', 3.65, 24, 30, 5.4, 2)
       road('elbow', 0, 30, 35, 10, 2)
-      road('throat', -1.7, 35, 40, 4.4, 2)
+      road('throat', -1.7, 35, 40, 4.8, 2)
       block(-3, 21.6, 0.95, 2)
       block(2.8, 25.8, 0.55, 2)
       block(2.5, 34, 0.65, 2)
@@ -279,11 +263,11 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       block(-5.5, 34, 1.7)
       break
     // Run across the first pallet before it retreats, then jump from
-    // its right lip. The upper catwalk gives a narrow alternative.
+    // its clear right lip. The upper catwalk gives a narrow alternative.
     case 'transfer':
-      ferry('palletA', 0.5, 15, 0, 6.5, 14, 2.8, 4.52)
-      ferry('palletB', 7, 33.5, 1.4, 8.5, 13, 2.7, 5.35)
-      block(1.45, 20, 1.1, 0, 'palletA')
+      ferry('palletA', 0.8, 15, 0, 7.6, 14, 2.5, 4.52)
+      ferry('palletB', 5.8, 33.5, 1.4, 9.8, 13, 2.4, 5.35)
+      block(0.5, 13, 0.9, 0, 'palletA')
       road('gantry', -8.7, 10, 20, 5, 1.4)
       road('catwalk', -10, 20, 31, 4, 1.4)
       road('escape', -7.6, 31, 40, 6, 1.4)
@@ -312,11 +296,12 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       block(5, 32, 1, 1.8)
       break
     case 'penthouse':
-      piston('jackC', 15, 1.35, 230)
+      piston('jackC', 15, 1.35, 230, -1, 10.6)
       piston('jackD', 31, 5.5, 140)
       drum('hoist', 8, 12, 3, 0, true)
       drum('hoist2', 9, 23.5, 3.5, 5, true)
-      road('landingB', 7.5, 35, 40, 6, 9.5)
+      road('landingB', 8, 34, 40, 8, 9.5)
+      c.rings.push(point(8.5, 32, 11.6), point(3, 43, 10.5))
       return 9.5
     case 'blink':
       road('glitch', 0, 8, 17, 12)
@@ -389,8 +374,7 @@ export function build(name: FinaleSection | (string & {}), c: Layout, origin: Po
       block(4, 27, 2)
       break
     case 'race':
-      road('race', 0, 8, 40, 5)
-      block(0, 21, 1)
+      road('race', 0, 8, 40, 5.8)
       pulse('photoFinish', -9, 24, 0, 0)
       drum('overtake', -7, 11, 3, 0, true)
       road('pass', -7, 33, 40, 7)

@@ -29,7 +29,7 @@ function cross(
   const tick = g.tick
   const landings: string[] = []
   const signals: typeof g.events = []
-  while (g.p.z - z < distance && g.tick - tick < 10 * HZ) {
+  while (g.p.z - z < distance && g.tick - tick < 16 * HZ) {
     const deck = g.ground
     g.step(input(g.tick - tick, g.p.z - z, g.p.x - x))
     if (g.ground && g.ground !== deck) landings.push(g.ground)
@@ -61,7 +61,7 @@ test('Hopper runs across the dial and catches the front of the same train, inclu
     g.v.z += 4.2 * flow
     let first = false,
       second = false
-    const { landings, signals } = cross(g, 84, (_, z, x) => {
+    const { landings, signals } = cross(g, 91, (_, z, x) => {
       const aim = !first ? 0 : z < 38 ? 6.8 : z < 43 ? 5.5 : 0
       const rear = !first && z > jumpAt && g.ground === 'expressRear'
       const dial = !second && z > 41 && g.ground === 'stationClock'
@@ -95,33 +95,62 @@ test('the local line catches an unsteered drop and a restart puts the express at
 
 test('Volta grows each fork on landing and lets the runner alternate sides without pressing Jump', () => {
   for (const side of [-1, 1]) {
-    const g = start('volta', 'join3')
+    const g = start('volta', 'join2')
     const approach = g.anchor
-    g.p.x += 4.8
+    g.p.x += 1.5
     if (side < 0) g.lanes = 4
     else g.flow = 1
-    const { signals } = cross(g, 91, (_, z, x) => {
-      const aim = z < 8 ? 4.8 : z < 24 ? 5.2 * side : z < 40 ? 0 : z < 56 ? -5.2 * side : 0
+    const { signals } = cross(g, 161, (_, _z, x) => {
+      const row = g.canopyRow
+      const aim = row < 0 ? 1.5 : row % 2 ? 0 : (row % 4 ? -1 : 1) * 5.2 * side
       return { x: toward(aim - x, g.v.x, 0.08), z: 1 }
     })
     const { buds } = g.machines
     assert.deepEqual(
       buds.slice(1).map((s) => s.from),
-      ['bloom0', side < 0 ? 'bloom1L' : 'bloom1R', 'bloom2', side < 0 ? 'bloom3R' : 'bloom3L'],
+      [
+        'bloom0',
+        side < 0 ? 'bloom1L' : 'bloom1R',
+        'bloom2',
+        side < 0 ? 'bloom3R' : 'bloom3L',
+        'bloom4',
+        side < 0 ? 'bloom5L' : 'bloom5R',
+        'bloom6',
+        side < 0 ? 'bloom7R' : 'bloom7L',
+      ],
     )
     const first = buds[1].tick
     const radius = (tick: number) =>
       g.course.lifts(tick, undefined, g.machines).find((s) => s.id === 'bloom1L')!.r
     assert.ok(radius(first) < radius(first + 54) && radius(first + 54) < flowerRadius)
     assert.equal(radius(first + 82), flowerRadius)
-    assert.equal(signals.filter((e) => e.type === 'spring').length, 4)
-    assert.equal(g.ground, 'hub0')
+    assert.equal(signals.filter((e) => e.type === 'spring').length, 8)
+    assert.equal(g.ground, 'gardenLanding')
     g.anchor = approach
     g.recover()
     assert.equal(g.machines.buds.length, 0)
-    assert.ok(cross(g, 91).landings.includes('understory'))
+    assert.ok(
+      cross(g, 161, (_, z, x) => ({
+        z: 1,
+        x: toward(-5 - x, g.v.x),
+        gather: z > 41 && z < 57,
+      })).landings.includes('understory'),
+    )
     assert.equal(g.machines.buds.length, 0)
   }
+})
+
+test('Volta’s last left flower reaches the seed pod and its walk-off reaches the garden', () => {
+  const g = start('volta', 'join2')
+  g.p.x += 1.5
+  const { landings } = cross(g, 172, (_, z, x) => {
+    const row = g.canopyRow
+    let aim = row < 0 ? 1.5 : row % 2 ? 0 : -5.2
+    if (row === 7 || g.ground === 'seedPod') aim = -10
+    else if (z > 130) aim = 0
+    return { x: toward(aim - x, g.v.x, 0.08), z: 1, gather: z > 119 }
+  })
+  assert.deepEqual(landings.slice(-2), ['seedPod', 'gardenLanding'])
 })
 
 test('Ampere can ride the recessed press at any point in its cycle, or Pop across both rows', () => {
@@ -211,7 +240,7 @@ test('Fermi raises the second manual on the strike, pays a depleted warp or vaul
 })
 
 test('Fermi can run the entire closing octave without a single jump', () => {
-  const g = start('fermi', 'join2')
+  const g = start('fermi', 'hub0')
   const { signals } = cross(g, 73)
   assert.equal(g.machines.played, 255)
   assert.deepEqual(

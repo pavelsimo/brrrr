@@ -112,7 +112,7 @@ const panics: Record<Style, string> = {
 const reactions: Record<string, string> = {
   chase: 'Follow the rings. Just steer!',
   outrun: 'Ha! Compute wins this time!',
-  sync: 'Everyone’s arrived. Barrier’s down!',
+  sync: 'Gate open! We’ve got backup!',
   sidestep: 'Smooth! It never touched you.',
   overheat: 'Too hot! Spread to save the crew!',
   recover: 'I’m still with you, 07.',
@@ -249,6 +249,13 @@ export class Companion {
     for (const { type } of g.events) {
       if (this.seen.has(type)) continue
       let line = reactions[type]
+      if (type === 'ambush') {
+        if (g.level === 'ada') line = 'Two guns up high! Send the shots back!'
+        else if (g.level === 'rubin') line = 'Beam it or Warp Pop up close!'
+        else line = 'Hold on! Clear the guards to leave early!'
+      }
+      if (type === 'sync' && g.level === 'hopper') line = 'Cyan pad! Let’s ride those steps up!'
+      if (type === 'sync' && g.level === 'ada') line = 'We broke through! Here comes Prismfang!'
       if (type === 'exit' && g.course.tunnel?.kind === 'orbit') line = 'NVLink! Beat you to the last switch!'
       if (type === 'wake' && g.lanes === 32) line = 'All 32! Now that’s a warp.'
       if (type === 'dock' && g.shared) line = 'Shared memory! Four saves in the bank.'

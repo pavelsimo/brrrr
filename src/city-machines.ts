@@ -8,6 +8,13 @@ const smooth = (t: number) => {
   return x * x * (3 - 2 * x)
 }
 
+// Inside the station, cut away the overhead train as one piece when
+// the pilot commits to the local belt. The dial and track go with it.
+export function expressVisible(origin: Point, p: Point) {
+  const z = p.z - origin.z
+  return z > -130 && z < 93 && (z < 8 || p.y >= origin.y - 2.8)
+}
+
 // The two cars follow the same pair of rails, eighteen metres apart.
 // The timetable starts with the passenger, including on a retry.
 export const trainX = (z: number) => -7.7 * smooth((z - 14) / 17) * (1 - smooth((z - 39) / 17))
@@ -74,16 +81,20 @@ export function stageCity(kind: CityAct, c: Layout, o: Point, tag: string) {
     case 'train': {
       // The local is a continuous moving walkway one level down. A
       // missed connection costs a few rings, never the whole crossing.
-      const local = road('localLine', 0, 8, 76, 26, -6)
+      const local = road('localLine', 0, 8, 76, 26, -14)
       local.mech = { kind: 'belt', x: 0, z: 3.6 }
       for (const front of [false, true]) {
         c.moving.push((tick, _, machines) => {
           const depart = machines?.depart
           const z = (front ? 34 : 16) + trainTravel(depart === undefined ? 0 : tick - depart)
-          return rect(front ? 'expressFront' : 'expressRear', o.x + trainX(z), o.z + z, o.y, 10, 16)
+          return {
+            ...rect(front ? 'expressFront' : 'expressRear', o.x + trainX(z), o.z + z, o.y, 10, 16),
+            overpass: true,
+          }
         })
       }
       const clock = disc('stationClock', o.x + 9.05, o.z + 35.5, o.y + 1.1, 8.6)
+      clock.overpass = true
       c.moving.push(() => clock)
       for (const [x, z] of [
         [1.8, 19],
@@ -94,13 +105,13 @@ export function stageCity(kind: CityAct, c: Layout, o: Point, tag: string) {
       ]) {
         ring(x, z, z === 19 ? 0 : z === 48 ? 3.1 : 1.1)
       }
-      for (const z of [54, 63, 72]) ring(0, z, -6)
-      return { length: 84, rise: -6 }
+      for (const z of [54, 63, 72]) ring(0, z, -14)
+      return { length: 84, rise: -14 }
     }
     case 'garden': {
       // A wide, continuous understory catches the descending arcs. The
-      // gold coil sits off the right shoulder of the approach.
-      const walk = road('understory', 0, 8, 86, 21, -3.25)
+      // first coil overlaps the central line, with a walk-off on the left.
+      const walk = road('understory', 0, 8, 158, 23, -5)
       shape(walk, [
         [-2.5, 15],
         [-2.4, 17],
@@ -119,25 +130,69 @@ export function stageCity(kind: CityAct, c: Layout, o: Point, tag: string) {
         [5, 65],
         [0, 78],
       ])
-        ring(x, z, -3.25)
-      for (const [row, xs] of [[4.8], [-5.2, 5.2], [0], [-5.2, 5.2]].entries()) {
+        ring(x, z, -5)
+      for (const [row, xs] of [
+        [1.5],
+        [-5.2, 5.2],
+        [0],
+        [-5.2, 5.2],
+        [0],
+        [-5.2, 5.2],
+        [0],
+        [-5.2, 5.2],
+      ].entries()) {
         for (const dx of xs) {
           const id = 'bloom' + row + (xs.length < 2 ? '' : dx < 0 ? 'L' : 'R')
-          const z = 12 + 16 * row
+          const z = 12 + 16.25 * row
           const y = row * 1.3
           c.pads.push(id)
           c.moving.push((tick, _, machines) => {
             const open = bloomPhase(machines, row, tick)
             const radius = row ? Math.max(0.01, flowerRadius * open) : 4
             // Until charged there is no playable disc above the lower path.
-            const drop = open ? 1.2 * (1 - open) : 12
+            const drop = open ? 1.2 * (1 - open) : 28
             return disc(id, o.x + dx, o.z + z, o.y + y - drop, radius)
           })
           if (row) ring(dx, z, y)
         }
       }
-      ring(4.8, 10)
-      return { length: 94, rise: -3.25 }
+      ring(1.5, 10)
+      c.stations.push({
+        deck: 'join2',
+        kind: 'runners',
+        x: o.x + 1.5,
+        y: o.y,
+        z: o.z + 2,
+        end: o.z + 153,
+        height: 23,
+        ahead: 20,
+      })
+      for (const z of [85, 94, 103, 112, 121, 130, 139, 148]) ring(4 * Math.sin(z / 14), z, -5)
+      const shelf = road('seedPod', -10, 131, 153, 7.5, 15.5)
+      shelf.overpass = true
+      ring(-10, 140, 15.5)
+      ring(-10, 149, 15.5)
+      // Land the last bloom before the ambush. A fall from the canopy
+      // now feeds the same checkpoint and battle as a perfect crossing.
+      const landing = road('gardenLanding', 0, 158, 174, 18, -5)
+      c.checkpoints.push(landing.id)
+      road('rootCourt', 0, 174, 210, 23, -5)
+      const wave = 'roots'
+      c.syncs.push({
+        id: wave,
+        x: o.x,
+        y: o.y - 5,
+        z: o.z + 206,
+        width: 21,
+        duration: 5 * HZ,
+        burst: 3.5,
+      })
+      c.foes.push(
+        { kind: 'scoreboard', x: o.x + 3, z: o.z + 198, y: o.y - 5, wave },
+        { kind: 'leak', x: o.x - 4, z: o.z + 194, y: o.y - 5, wave, span: 5 },
+      )
+      c.enemies.push({ kind: 'collector', x: o.x - 3, z: o.z + 128, y: o.y - 5, range: 1.2 })
+      return { length: 218, rise: -5 }
     }
     case 'press': {
       for (let bank = 0; bank < 2; bank++) {

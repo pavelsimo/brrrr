@@ -1,3 +1,4 @@
+import { boardHeight } from './course.ts'
 import * as T from 'three'
 import { skies, type Sky } from './atmosphere.ts'
 import { add, batch, box, metal, localLights } from './geometry.ts'
@@ -184,6 +185,7 @@ export function district(root: T.Group, course: Course, clock: { value: number }
     ada: [1.55, 18, 0.26],
   }
   const [height, pitch, tilt] = profiles[level]
+  const bottom = boardHeight(course.terrain)
   const length = course.finish + 23
   const blocks = add(root, new T.Group())
   const shell = facade(course.color, clock, sky)
@@ -201,7 +203,7 @@ export function district(root: T.Group, course: Course, clock: { value: number }
       const w = 4 + random() * 6
       if (tilt) {
         const edge = level === 'ada' && sign < 0 ? -tilt : tilt
-        const rise = roof + 16
+        const rise = roof - bottom
         const tower = box(
           blocks,
           shell,
@@ -209,13 +211,13 @@ export function district(root: T.Group, course: Course, clock: { value: number }
           rise / Math.cos(edge),
           7,
           x + sign * rise * Math.abs(Math.tan(edge)) * 0.5,
-          (roof - 16) / 2,
+          (roof + bottom) / 2,
           -z,
         )
         tower.rotation.z = sign * edge
         continue
       }
-      box(blocks, shell, w, roof + 16, 7, x, (roof - 16) / 2, -z)
+      box(blocks, shell, w, roof - bottom, 7, x, (roof + bottom) / 2, -z)
       box(blocks, shell, w * 0.7, 2, 5, x, roof + 1, -z)
       if (random() > 0.56) {
         box(blocks, shell, w * 0.23, 5, 2, x, roof + 2.5, -z)
@@ -226,9 +228,9 @@ export function district(root: T.Group, course: Course, clock: { value: number }
       const x = sign * (15 + random() * 3)
       if (level === 'maxwell' && z < dispatch.z) continue
       const roof = -10 + random() * 6
-      box(blocks, shell, 6, roof + 16, 3.8, x, (roof - 16) / 2, -z)
+      box(blocks, shell, 6, roof - bottom, 3.8, x, (roof + bottom) / 2, -z)
       box(blocks, shell, 4.8, 0.56, 2.7, x, roof + 0.28, -z)
-      box(blocks, shell, 1.17, roof + 16, 1.8, x - sign * 3.4, (roof - 16) / 2 - 0.54, -z)
+      box(blocks, shell, 1.17, roof - bottom, 1.8, x - sign * 3.4, (roof + bottom) / 2 - 0.54, -z)
     }
   }
   batch(blocks, 'course')

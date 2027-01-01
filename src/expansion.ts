@@ -8,13 +8,12 @@ const fork = (z: number, y: number) => [rect('west', -5, z, y, 9.5, 11), rect('e
 const end = (z: number, y: number) => rect('port', 0, z - 2, y, 16, 16)
 
 function glacierPatrols(slides: Slide[]): EnemySpec[] {
-  // The inside of the last bend is the tempting line. The outside
-  // stays clear through a full patrol, including the two bank exits.
+  // The inside of the fourth bend is the tempting line. The outside
+  // stays clear through a full patrol, leaving the final wall clean.
   const enemies: EnemySpec[] = []
   for (const [i, offset, side] of [
     [1, 18, 1],
     [3, 17, -1],
-    [4, 25, 1],
   ]) {
     const s = slides[i]
     const { x, y, z } = section(s, s.z + offset)
@@ -27,11 +26,11 @@ function descent(pulse: boolean): Course {
   const paths = pulse
     ? [
         [0, 5, 8, 36, 7.6, 0],
-        [0, -8, 72, 104, 7, -1],
-        [-8, 4, 131, 171, 6.6, 0],
-        [4, 6, 198, 235, 6.4, -7],
-        [6, -6, 262, 303, 6.25, 1],
-        [-6, 0, 330, 373, 6, 5],
+        [0, -7, 72, 104, 8.4, -1],
+        [-7, 4, 131, 171, 7.2, 0],
+        [4, 6, 198, 235, 6.8, -6],
+        [6, -5, 262, 303, 6.8, 1],
+        [-5, 0, 330, 373, 7.4, 2.5],
       ]
     : [
         [0, -5, 8, 36, 9, 0],
@@ -85,7 +84,7 @@ function descent(pulse: boolean): Course {
           dock.d = 15
           dock.z -= 2
         }
-      terrain.push(...docks, rect('join', 0, z, y, 19, 6))
+      terrain.push(...docks, rect('join', 0, z, y, pulse ? 15 : 19, 6))
       checkpoints.push('west', 'east', 'join')
     } else if (!last) {
       const id = 'bank' + i
@@ -103,9 +102,9 @@ function descent(pulse: boolean): Course {
         [3, 9, -1.15],
         [3, 24, 1.15],
         [4, 19, 1.7],
-        [5, 8, -1.05],
-        [5, 21, 1.7],
-        [5, 29, -1.6],
+        [5, 13, -1.05],
+        [5, 23, 1.7],
+        [5, 31, -1.6],
       ]
     : []
   const blockers = slalom.map(([i, offset, side]) => {
@@ -166,33 +165,21 @@ function descent(pulse: boolean): Course {
 }
 
 function convoy(): Course {
-  // Lateral ferries move in opposing pairs. Patrols ride the same transforms.
+  // Lateral ferries move in opposing pairs. Keep the opening strokes
+  // generous enough to read and cross without false-choice drops.
   const layout = [
-    [0, 34, 2, 4.6],
-    [3, 45, 2, 4.2],
-    [5, 69, 4, 4],
-    [0, 80, 4, 5],
-    [-5, 91, 5, 4],
-    [-5, 115, 6, 4],
-    [0, 126, 7, 5],
-    [5, 137, 7, 4],
-    [4, 161, 9, 5],
-    [-2, 172, 9, 5],
+    [0, 34, 2, 3.6],
+    [1.0, 45, 2, 2.2],
+    [4.5, 69, 4, 3.2],
+    [0, 80, 4, 3.8],
+    [-3.5, 91, 5, 2.0],
+    [-3, 115, 6, 2.8],
+    [0, 126, 7, 3.0],
+    [3, 137, 7, 2.8],
+    [3, 161, 9, 3.6],
+    [-1.5, 172, 9, 3.6],
   ]
   const enemies: EnemySpec[] = []
-  // The opening pair is a chain shot. After that, alternate between
-  // patrols and clear decks, leaving the two coolant jumps unobstructed.
-  for (const i of [1, 7]) {
-    const [, z, y] = layout[i]
-    enemies.push({
-      kind: i === 1 ? 'collector' : 'dropout',
-      x: i === 1 ? -2.7 : 2.8,
-      z: z + 1.6,
-      y,
-      range: 0.85,
-      platform: 'ferry' + i,
-    })
-  }
   return {
     name: 'Maxwell',
     flythrough: {
@@ -217,7 +204,7 @@ function convoy(): Course {
       ...fork(21, 1),
       rect('bank', 4, 57, 3, 15, 12),
       disc('sling', 7.3, 88, 4, 2.5),
-      rect('sync', -3, 103, 5, 6.5, 12),
+      rect('sync', -3, 103, 5, 7.2, 13),
       rect('merge', 4, 149, 8, 6.5, 12),
       end(191, 10),
     ],
@@ -228,7 +215,7 @@ function convoy(): Course {
           x + range * Math.sin((t / HZ) * (1.48 + i * 0.04) + i * 2.4),
           z,
           y,
-          [11.2, 9.8, 10.8, 11.2, 11][i % 5],
+          [11.4, 10.8, 10.8, 11.4, 11.2][i % 5],
           // Ferries on the same floor share a lip. Cut across while
           // aligned or jump diagonally as the next car sweeps away.
           i === 4 || i === 5 ? 9.5 : 11,
