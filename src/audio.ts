@@ -1,3 +1,4 @@
+import { launchSounds } from './launch/sound.ts'
 import { castSound } from './cast-sound.ts'
 import type { Game, Signal } from './sim.ts'
 import { courses, type Level } from './levels.ts'
@@ -70,6 +71,18 @@ export class Audio {
     filter: BiquadFilterNode
   }
   private air?: AudioBuffer
+  private launch?: ReturnType<typeof launchSounds>
+
+  launchAt(elapsed?: number) {
+    if (elapsed === undefined) {
+      this.launch?.stop()
+      this.launch = undefined
+    } else if (this.ctx && this.effects) {
+      this.air ??= airBuffer(this.ctx)
+      this.launch ??= launchSounds(this.ctx, this.effects, this.air)
+      this.launch.advance(elapsed)
+    }
+  }
   private movement?: ReturnType<typeof raceAudio>
 
   // Menus must still respond while the game's audio clock is suspended.

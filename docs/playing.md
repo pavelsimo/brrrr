@@ -22,9 +22,11 @@ A new Adventure opens with [Blackout](../public/blackout.mp4). Tap **Skip**, pre
 
 **Free Play** opens all twelve courses immediately. Press **F** on the title screen or **Y** on a controller, then swipe across the cards or use the arrows or D-pad. Both modes share medals, records, credits and teammates. Adventure counts consecutive clears starting at Tesla, including courses finished in Free Play.
 
+When you select a course, 07 and the crew launch over the city and land on the starting line. Move, press **Jump** or **Enter**, or tap **Skip** to take control early. Restarts skip the launch. The clock waits for your first move.
+
 Press **L** or the controller’s **Back** to open your current mode’s map or course picker. You can switch modes there. Close the menu to keep racing or start a course to replace the run.
 
-On a touchscreen, tap **Play** in Adventure or **Play course** in Free Play. Tap **Skip** to skip the flythrough. Drag the stick on the left to steer, tap **Jump** to leap and tap **Gather** to pull the pack together. Tap **Spread** to open it again. Drag outside the controls to look around. Tap the pause icon to restart or change courses.
+On a touchscreen, tap **Play** in Adventure or **Play course** in Free Play. Tap **Skip** to take control immediately. Drag the stick on the left to steer, tap **Jump** to leap and tap **Gather** to pull the pack together. Tap **Spread** to open it again. Drag outside the controls to look around. Tap the pause icon to restart or change courses.
 
 Tap the rim of the stick for immediate movement or drag from the center to ease into a turn. Tap **Gather** before a jump or in midair. You can lift your thumb and stay gathered, or slide directly from **Gather** to **Jump** to do both.
 
@@ -41,7 +43,7 @@ Tap the rim of the stick for immediate movement or drag from the center to ease 
 | Mute all sound | M | X while paused |
 | After a finish | R to retry, Enter for the next course, click Run details | A to select, Y to retry, X for the next course, B for courses |
 
-Choose **More → Settings** on the title screen or **Settings** while paused to change keys, hints, graphics and sound. You can also adjust the touch layout, sensitivity and button size. Full screen is available in supported browsers. **Reduced motion** skips map travel and the flythrough, stops tips rotating and stills the circuit lights.
+Choose **More → Settings** on the title screen or **Settings** while paused to change keys, hints, graphics and sound. You can also adjust the touch layout, sensitivity and button size. Full screen is available in supported browsers. **Reduced motion** skips map travel and the crew launch, stops tips rotating and stills the circuit lights.
 
 Select **Race HUD** in Settings to cycle through three layouts. **Clean** starts with the thread count, timer and pause button. Hints and warnings appear as you need them. **Medal chase** adds chain and time targets. **Original** restores the full instrument panels. Your browser remembers your choice.
 

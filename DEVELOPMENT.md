@@ -187,7 +187,11 @@ A boss fight has three acts. `boss.act` is 1 for the signature fight, 2 for the 
 
 [Guardians.blend](art/Guardians.blend) contains one root per course with Head, Left and Right groups for the live animations. Export the scene as GLB with modifiers applied, cameras and lights excluded and animations disabled. Compress with glTF Transform Meshopt. Keep the root and group names intact.
 
-## Editing a course flythrough
+## Course entrance
+
+Adventure and Free Play use the same [launch camera](src/launch/entrance.ts). The [trajectory](src/launch/trajectory.ts) sets the 3.08-second timing for the pad, flight and landings. The [view](src/launch/view.ts) poses the crew on a private preview clock. The race waits at the starting line. Run `node --test tests/launch.test.ts` to check the handoff on all twelve courses.
+
+## Course flythroughs for preview artwork
 
 Edit `flythrough` beside the course layout in [levels.ts](src/levels.ts), [expansion.ts](src/expansion.ts) or [generations.ts](src/generations.ts). Set `seconds` for the base shot. A tunnel adds two seconds to that base. Playback uses 65% of the resulting duration, capped at 5.5 seconds. [Flythrough](src/flythrough.ts) opens on the dispatch checkpoint near the middle of the course and ends at the gameplay camera. List `via` waypoints in order from dispatch toward the start.
 
@@ -203,7 +207,7 @@ flythrough: {
 
 `at` accepts a terrain or lift ID, resolved at tick zero, or a point in course coordinates. The camera looks toward that landmark from `side` units to the right, `height` above and `back` behind it. Defaults are 0, 9 and 15. Kepler and Turing generate both the bend and exit shots from each slide. Select the course with 1–9, 0, − or = to check framing and clearance after edits.
 
-A short shot of the crew cuts to the route at dispatch. The camera then follows a spline with eased starts and stops. A separate preview animates the lifts and patrols while the race, recording and training clocks stay idle. Run `node --test tests/flythrough.test.ts` to check every path and handoff.
+[The preview renderer](art/previews.mjs) uses this timeline for course artwork. The flythrough camera follows a spline with eased starts and stops. A separate preview animates the lifts and patrols while the race, recording and training clocks stay idle. Run `node --test tests/flythrough.test.ts` to check every path and handoff.
 
 ## Medals and ghost splits
 

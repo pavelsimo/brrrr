@@ -17,7 +17,7 @@ import { briefing } from './briefing.ts'
 import { grade, showMedals, targets, tflops } from './medals.ts'
 import { Chain } from './chain.ts'
 import { films } from './films.ts'
-import { Flythrough } from './flythrough.ts'
+import { Launch } from './launch/entrance.ts'
 import { Grid, docks, hopperRoutes } from './grid.ts'
 import { seconds, threads, showDelivery } from './results.ts'
 import './pause.css'
@@ -128,7 +128,7 @@ function openShop() {
   shop.open(view)
 }
 for (const id of ['titleShop', 'wallet', 'pauseShop', 'resultShop']) el(id).onclick = openShop
-let intro: Flythrough | undefined
+let intro: Launch | undefined
 let pending: Input = {},
   held = new Set<string>(),
   padButtons: boolean[] = []
@@ -375,7 +375,8 @@ function courseNumber() {
   return 'Course ' + String(levels.indexOf(game.level) + 1).padStart(2, '0')
 }
 function showIntro(play: boolean) {
-  intro = play && !settings.reduced ? new Flythrough(game) : undefined
+  audio.launchAt()
+  intro = play && !settings.reduced ? new Launch(game) : undefined
   const overlay = el('intro')
   overlay.hidden = !intro
   document.body.classList.toggle('touring', !!intro)
@@ -384,8 +385,7 @@ function showIntro(play: boolean) {
   el('introNumber').textContent = courseNumber()
   el('introName').textContent = game.course.name
   el('introTitle').textContent = game.course.title
-  overlay.style.opacity = '1'
-  el('introProgress').style.transform = 'scaleX(0)'
+  overlay.style.setProperty('--caption', '0')
 }
 el('skip').onclick = () => showIntro(false)
 
@@ -2070,8 +2070,8 @@ function animate(now: number) {
     }
     if (intro) {
       intro.advance(dt)
-      el('introProgress').style.transform = 'scaleX(' + intro.progress + ')'
-      el('intro').style.opacity = String(Math.min(1, (1 - intro.progress) * 16))
+      el('intro').style.setProperty('--caption', String(intro.caption))
+      audio.launchAt(intro.progress * intro.seconds)
       if (intro.progress >= 1) showIntro(false)
     }
     if (hitstop > 0) {

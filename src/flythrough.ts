@@ -11,29 +11,16 @@ function distanceFraction(p: number) {
   return (p - ramp / 2) / (1 - ramp)
 }
 
-export class Flythrough {
+export class CoursePreview {
   readonly preview: Game
-  readonly seconds: number
   private startBots: Point[]
   private elapsed = 0
-  private framed = false
-  private camera = new PerspectiveCamera()
-  private path = new CatmullRomCurve3()
-  private direction = new CatmullRomCurve3()
+  readonly seconds: number
 
-  constructor(game: Game) {
-    const { course } = game
+  constructor(game: Game, seconds: number) {
+    this.seconds = seconds
     this.preview = new Game(game.level)
     this.startBots = game.encounters.bots.map((bot) => bot.p)
-    this.seconds = Math.min(5.5, course.flythrough.seconds * 0.65)
-    const landmarks = [...course.terrain, ...this.preview.lifts]
-    const shots: Waypoint[] = [{ at: 'dispatch', side: -4 }, ...course.flythrough.via]
-    for (const { at, side = 0, height = 9, back = 15 } of shots) {
-      const point = typeof at === 'string' ? landmarks.find((s) => s.id === at) : at
-      if (!point) throw new Error(`Unknown flythrough landmark on ${course.name}: ${at}`)
-      this.path.points.push(new Vector3(point.x + side, point.y + height, back - point.z))
-      this.direction.points.push(new Vector3(-side, 1 - height, -back).normalize())
-    }
     this.advance(0)
   }
 
@@ -53,6 +40,26 @@ export class Flythrough {
     for (const [i, { p }] of g.encounters.bots.entries()) {
       p.x = MathUtils.lerp(p.x, this.startBots[i].x, settle)
       p.y = MathUtils.lerp(p.y, this.startBots[i].y, settle)
+    }
+  }
+}
+
+export class Flythrough extends CoursePreview {
+  private framed = false
+  private camera = new PerspectiveCamera()
+  private path = new CatmullRomCurve3()
+  private direction = new CatmullRomCurve3()
+
+  constructor(game: Game) {
+    const { course } = game
+    super(game, Math.min(5.5, course.flythrough.seconds * 0.65))
+    const landmarks = [...course.terrain, ...this.preview.lifts]
+    const shots: Waypoint[] = [{ at: 'dispatch', side: -4 }, ...course.flythrough.via]
+    for (const { at, side = 0, height = 9, back = 15 } of shots) {
+      const point = typeof at === 'string' ? landmarks.find((s) => s.id === at) : at
+      if (!point) throw new Error(`Unknown flythrough landmark on ${course.name}: ${at}`)
+      this.path.points.push(new Vector3(point.x + side, point.y + height, back - point.z))
+      this.direction.points.push(new Vector3(-side, 1 - height, -back).normalize())
     }
   }
 

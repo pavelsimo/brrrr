@@ -46,6 +46,8 @@ import { ThreadFlight } from './thread-flight.ts'
 import { stack, ThreadLandings } from './thread-landing.ts'
 import { threadCasing } from './thread-geometry.ts'
 import { center } from './tunnel.ts'
+import { LaunchView } from './launch/view.ts'
+import { Launch } from './launch/entrance.ts'
 import type { Flythrough } from './flythrough.ts'
 import type { DistrictKit } from './batch.ts'
 import { Circuitry } from './power.ts'
@@ -212,6 +214,7 @@ function companions() {
 }
 export class View {
   scene = new T.Scene()
+  private launchView?: LaunchView
   bloom = new Bloom()
   tower04 = bright(0xffad48)
   camera = new T.PerspectiveCamera(49, 1, 0.08, farPlane)
@@ -1078,7 +1081,7 @@ export class View {
     best?: Run,
     student?: Student,
     reserve?: Student,
-    intro?: Flythrough,
+    intro?: Flythrough | Launch,
   ) {
     const g = intro?.preview ?? game
     this.renderer.info.reset()
@@ -2502,6 +2505,9 @@ export class View {
     }
     const lens =
       intro?.cameraFor(this.camera) ?? this.wallCamera.frame(g, p, this.camera, settings.reduced, dt)
+    const launch = intro instanceof Launch ? intro : undefined
+    if (launch) this.launchView ??= new LaunchView(this.scene)
+    this.launchView?.update(this, launch, lens)
     this.cullStage = art?.cull
     this.draw(lens, intro || settings.low ? 0 : lens ? this.wallCamera.blur : speedBlur)
     this.camera.position.copy(steady)

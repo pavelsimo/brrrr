@@ -566,8 +566,7 @@ body:not(.running) #playerStatus,
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  padding: 10vh var(--pad) var(--pad);
-  background: linear-gradient(transparent, #030919ec);
+  padding: clamp(18px, 3vw, 46px);
   pointer-events: none;
   text-shadow: 0 3px 12px #020818;
 }
@@ -594,7 +593,7 @@ body:not(.running) #playerStatus,
 }
 #introName {
   display: block;
-  font: italic 900 clamp(46px, min(7vw, 12vh), 128px)/1 var(--display);
+  font: italic 900 clamp(40px, 6.2vw, 110px)/1 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.015em;
   text-shadow:
@@ -603,19 +602,36 @@ body:not(.running) #playerStatus,
   transform: skew(-4deg);
 }
 #skip {
+  opacity: 0.78;
   display: flex;
   align-items: center;
   gap: 10px;
   pointer-events: auto;
   font-size: 14px;
 }
-#introProgress {
-  position: absolute;
-  inset: auto 0 0;
-  height: 5px;
-  background: linear-gradient(90deg, transparent, var(--chip) 40% 98%, white);
-  box-shadow: 0 0 12px var(--chip);
-  transform-origin: left;
+body.touring::after {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.touring)::after {
+    transition: opacity 0.24s ease-out;
+  }
+}
+body.touring #intro > div {
+  animation: none !important;
+  opacity: var(--caption, 0);
+  font-size: clamp(16px, 1.2vw, 24px);
+  filter: drop-shadow(0 2px 6px #000b);
+}
+@media (max-aspect-ratio: 1/1) {
+  body.touring #intro > div {
+    position: fixed;
+    left: 5vw;
+    top: 6vh;
+  }
+  body.touring #intro {
+    justify-content: flex-end;
+  }
 }
 #rush {
   position: fixed;

@@ -269,10 +269,10 @@ try {
     })
   const intro = page.locator('#intro')
   const timer = () => page.locator('#time').textContent()
-  const progress = () => page.locator('#introProgress').evaluate((e) => e.style.transform)
+  const caption = () => intro.evaluate((e) => Number(e.style.getPropertyValue('--caption')))
   assert.ok(await intro.isVisible())
   assert.equal(await page.locator('#introName').textContent(), 'Hopper')
-  // During a flythrough the soundtrack is the only signal on the master bus.
+  // Launch effects share the master bus and decay while the animation is paused.
   const checkMusic = (playing = true, theme) =>
     page.waitForFunction(
       ({ expected, theme }) => {
@@ -292,11 +292,14 @@ try {
   await advance(32)
   assert.notEqual((await frame())[1], opening[1])
   assert.equal(await timer(), '00.00')
-  const pausedAt = await progress()
+  assert.equal(await caption(), 0)
+  for (let i = 0; i < 20 && (await caption()) === 0; i++) await advance(8)
+  const pausedAt = await caption()
+  assert.ok(pausedAt > 0 && pausedAt < 1)
   await page.keyboard.press('Escape')
   await advance(32)
   await page.waitForFunction(() => window.audio.state === 'suspended', null, { polling: 50 })
-  assert.equal(await progress(), pausedAt)
+  assert.equal(await caption(), pausedAt)
   await page.keyboard.press('Escape')
   await checkMusic()
   assert.ok(await page.evaluate(() => window.track === window.firstTrack))
@@ -324,7 +327,7 @@ try {
   await page.keyboard.press('m')
   await checkMusic()
   await advance(8)
-  assert.notEqual(await progress(), pausedAt)
+  assert.notEqual(await caption(), pausedAt)
   await page.keyboard.press('Space')
   await advance(8)
   assert.ok(await intro.isHidden())
@@ -356,7 +359,7 @@ try {
       themes.add(await fingerprint())
     }
     assert.equal(themes.size, 12)
-    // Sample mid-tour. Ada's opening shot ends before five seconds.
+    // Sample the crew in flight before the landing.
     await advance(240)
     assert.equal(await page.locator('#introName').textContent(), 'Ada Lovelace')
     assert.ok(await intro.isVisible())
