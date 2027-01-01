@@ -1,5 +1,5 @@
-/* The tutorial has its own layout. Keep the original instrument panels as an opt-in. */
-body[data-hud]:not([data-hud='Original'], .guided) {
+/* The tutorial has its own layout. */
+body:not(.guided) {
   --hud-height: clamp(44px, 5vw, 64px);
   --hud-gap: calc(var(--pad) + var(--hud-height) + 14px);
   --hud-shadow: 0 2px 3px #010619, 0 0 12px #02061eed;
@@ -156,66 +156,6 @@ body[data-hud]:not([data-hud='Original'], .guided) {
   }
   #chain {
     display: none;
-  }
-  &[data-hud='Medal chase'] {
-    #timeTarget {
-      display: block;
-      position: absolute;
-      right: 0;
-      top: 100%;
-      color: var(--gold);
-      font: 700 clamp(14px, 1.55vw, 21px)/1 var(--display);
-      white-space: nowrap;
-      &.missed {
-        color: #ffd4ca;
-      }
-    }
-    .clock .pace {
-      position: static;
-      filter: none;
-    }
-    .clock .pace svg {
-      filter: drop-shadow(0 2px 3px #010619);
-    }
-    &:not(:has(:is(#boss, #wall, #rush):not([hidden]))) {
-      &.running #comms {
-        top: calc(var(--hud-gap) + clamp(26px, 3.2vw, 42px));
-      }
-      footer #chain {
-        display: flex;
-        position: fixed;
-        inset: var(--hud-gap) auto auto var(--pad);
-        font-size: clamp(15px, 1.85vw, 25px);
-        gap: 0.35em;
-        padding: 0;
-        color: var(--gold);
-        text-shadow: var(--hud-shadow);
-        &::before,
-        span,
-        .pin use:not(.pinIcon),
-        #chainArc {
-          display: none;
-        }
-        .pin {
-          width: 1.8em;
-          height: 1.35em;
-          color: inherit;
-          filter: drop-shadow(0 1px 3px #030921);
-          margin: 0 -0.35em;
-        }
-        .chainReadout {
-          min-width: 0;
-        }
-        #chainCount,
-        #chainTarget {
-          font: inherit;
-          color: inherit;
-        }
-      }
-    }
-    :is(#effect, #split) {
-      top: calc(var(--hud-gap) + 15px);
-    }
   }
   @media (max-width: 660px) {
     #wall {

@@ -82,7 +82,7 @@ try {
   await tap('#deploy')
   await tap('#skip')
   await tick()
-  // Clean HUD puts course selection inside the pause menu.
+  // Course selection lives inside the pause menu.
   assert.ok(await page.locator('#choose').isHidden())
   await tap('#menu')
   await tap('#switch')
@@ -156,11 +156,11 @@ try {
   assert.equal(await charge(), beforePause)
   assert.ok(await page.locator('#stick').isHidden())
   await tap('#settings')
+  await tap('#controlGuide')
   assert.ok(await page.locator('#touchHelp').isVisible())
-  // Exercise the Original HUD's direct course button for the next two races.
-  await tap('#hudMode')
-  await tap('#hudMode')
-  assert.equal(await page.locator('#hudMode b').textContent(), 'Original')
+  assert.ok(await page.locator('#bindings').isHidden())
+  await tap('#settingsBack')
+  assert.ok(await page.locator('#controlGuide').isVisible())
   await tap('#settingsBack')
   await tap('#restart')
   await tick()
@@ -192,7 +192,8 @@ try {
   assert.deepEqual(await pressed(), ['stick', 'gather', 'jump'])
   await send('touchEnd')
   assert.deepEqual(await pressed(), ['gather'])
-  await tap('#choose')
+  await tap('#menu')
+  await tap('#switch')
   await tap('#nextCourse')
   assert.equal(await page.locator('#list .current strong').textContent(), 'Volta')
   await tap('#play')
@@ -228,7 +229,8 @@ try {
   assert.match(await page.locator('#toast').textContent(), /Peer copy/)
   await send('touchEnd')
   // Wrap past Hopper and Tesla and redirect the first prism while airborne.
-  await tap('#choose')
+  await tap('#menu')
+  await tap('#switch')
   await tap('#prevCourse')
   await tap('#prevCourse')
   await tap('#prevCourse')
@@ -247,10 +249,13 @@ try {
   for (const left of [false, true]) {
     await tap('#menu')
     await tap('#settings')
+    await tap('#controlGuide')
     await page.locator('#controlSize').evaluate((slider) => {
       slider.value = slider.max
       slider.dispatchEvent(new Event('input'))
     })
+    assert.equal(await page.locator('#controlSize + span').textContent(), '120%')
+    await tap('#settingsBack')
     if (left) await tap('#leftHanded')
     await tap('#settingsBack')
     await tap('#resume')

@@ -45,7 +45,7 @@ Tap the rim of the stick for immediate movement or drag from the center to ease 
 
 Choose **More → Settings** on the title screen or **Settings** while paused to change keys, hints, graphics and sound. You can also adjust the touch layout, sensitivity and button size. Full screen is available in supported browsers. **Reduced motion** skips map travel and the crew launch, stops tips rotating and stills the circuit lights.
 
-Select **Race HUD** in Settings to cycle through three layouts. **Clean** starts with the thread count, timer and pause button. Hints and warnings appear as you need them. **Medal chase** adds chain and time targets. **Original** restores the full instrument panels. Your browser remembers your choice.
+During a race, the thread count, timer and pause button stay in view. Hints and warnings appear as you need them.
 
 ## Play offline
 
@@ -55,7 +55,7 @@ Open the game online first and give the browser time to save its files. Once the
 
 Every gold ring earns **6 credits** once per run. Its four segments split apart as your teammates wake up. At 32 threads, the warp lights up and the motors rev together. Further rings help maintain your speed and keep paying credits.
 
-Choose **More → Shop** on the title screen, press **S** or use **X** on a controller. During a run, choose **Pause → Settings → Shop**. With the Original HUD, you can also tap your credit balance. The race waits while you shop.
+Choose **More → Shop** on the title screen, press **S** or use **X** on a controller. During a run, choose **Pause → Settings → Shop**. The race waits while you shop.
 
 - In **Outfits**, pick **You** or **Friends**, then choose a look. Drag the robot or use the rotation buttons to see it from every side. **Classic** and **Wings** are free. Buying an outfit unlocks it for both groups. Friends share one look across the pack, 08 and 09.
 - In **Trails**, preview exhaust colors for 07. The free **Adaptive** trail changes color as you race. You can pair any trail with any outfit. Turn off **Low graphics** to see trails on the track.

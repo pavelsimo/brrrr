@@ -421,76 +421,156 @@
         </div>
       </div>
       <div id="preferences" hidden>
-        <button id="settingsBack">
-          <svg><use href="#right" /></svg>Back
-        </button>
-        <h1 id="settingsTitle">Settings</h1>
-        <div class="checks">
-          <label>Mute all<input id="muted" type="checkbox" /></label>
-          <label>Left-handed controls<input id="leftHanded" type="checkbox" /></label>
-          <label>Controller vibration<input id="vibration" type="checkbox" /></label>
-          <label>Music<input id="music" type="checkbox" /></label>
-          <button id="hudMode" type="button">Race HUD <b></b></button>
-          <label>Hints<input id="hints" type="checkbox" /></label>
-          <label>08 dialogue<input id="dialogue" type="checkbox" /></label>
-          <label>Reduced motion<input id="reduced" type="checkbox" /></label>
-          <label>Low graphics<input id="low" type="checkbox" /></label>
-          <label>Best ghost and splits<input id="ghost" type="checkbox" /></label>
-          <label>Hold to Gather<input id="holdGather" type="checkbox" /></label>
-        </div>
-        <button id="fullScreen" hidden>Full screen</button>
-        <div class="sliders">
-          <label>Overall volume<input type="range" id="volume" /></label>
-          <label>Music volume<input type="range" id="musicVolume" /></label>
-          <label>Effects volume<input type="range" id="effectsVolume" /></label>
-        </div>
-        <div id="pauseExtras">
-          <button id="pauseShop">
-            <img src="./shop/ring.svg" alt="" />Shop <span data-balance></span> credits
+        <div class="settingsBar">
+          <button id="settingsBack" aria-label="Back">
+            <svg><use href="#right" /></svg>
           </button>
-          <div id="tips" role="group" aria-label="Game tips">
-            <div class="tipBar">
+          <h1 id="settingsTitle">Settings</h1>
+          <button id="pauseShop">
+            <img src="./shop/ring.svg" alt="" /><span data-balance></span> Shop
+            <svg><use href="#right" /></svg>
+          </button>
+        </div>
+        <div id="settingsGrid">
+          <section>
+            <h2>
+              <svg><use href="#sound" /></svg>Audio
+            </h2>
+            <label>Mute all<input id="muted" type="checkbox" /></label>
+            <label>Music<input id="music" type="checkbox" /></label>
+            <label>Overall volume<input type="range" id="volume" /><span aria-hidden="true"></span></label>
+            <label>Music volume<input type="range" id="musicVolume" /><span aria-hidden="true"></span></label>
+            <label
+              >Effects volume<input type="range" id="effectsVolume" /><span aria-hidden="true"></span
+            ></label>
+          </section>
+          <section>
+            <h2>
               <svg viewBox="0 0 24 24">
-                <path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4" />
+                <path
+                  d="M8 5h8q4 0 5 5l1 7q0 5-5-1l-1-1H8l-1 1q-5 6-5 1l1-7q1-5 5-5ZM6 10h4M8 8v4m7-1h.1m2.8-2h.1"
+                />
               </svg>
-              Game tip
-              <button id="prevTip" aria-label="Previous tip">
-                <svg><use href="#right" /></svg>
-              </button>
-              <button id="nextTip" aria-label="Next tip">
-                <svg><use href="#right" /></svg>
-              </button>
-            </div>
-            <p id="tip"></p>
+              Controls
+            </h2>
+            <label>
+              <span>Hold to Gather<small>Hold to gather, then release to spread.</small></span>
+              <input id="holdGather" type="checkbox" />
+            </label>
+            <label>Left-handed controls<input id="leftHanded" type="checkbox" /></label>
+            <label>Controller vibration<input id="vibration" type="checkbox" /></label>
+            <button id="controlGuide" aria-controls="controlSettings">
+              <span class="keySettings">Key bindings &amp; controller</span>
+              <span class="touchSettings">Touch controls</span>
+              <svg><use href="#right" /></svg>
+            </button>
+          </section>
+          <section>
+            <h2>
+              <svg><use href="#flag" /></svg>Gameplay
+            </h2>
+            <label>Hints<input id="hints" type="checkbox" /></label>
+            <label>08 dialogue<input id="dialogue" type="checkbox" /></label>
+            <label>Best ghost and splits<input id="ghost" type="checkbox" /></label>
+          </section>
+          <section>
+            <h2>
+              <svg viewBox="0 0 24 24">
+                <rect x="2" y="4" width="20" height="13" rx="2" />
+                <path d="M8 21h8m-4-4v4" />
+              </svg>
+              Display
+            </h2>
+            <label>Reduced motion<input id="reduced" type="checkbox" /></label>
+            <label>Low graphics<input id="low" type="checkbox" /></label>
+            <button id="fullScreen" hidden>
+              <span>Full screen</span>
+              <svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5" /></svg>
+            </button>
+          </section>
+        </div>
+        <div id="controlSettings" hidden>
+          <section id="touchHelp">
+            <h2>Touch layout</h2>
+            <label
+              >Stick sensitivity<input type="range" id="sensitivity" min="50" max="150" /><span
+                aria-hidden="true"
+              ></span
+            ></label>
+            <label
+              >Control size<input type="range" id="controlSize" min="80" max="120" /><span
+                aria-hidden="true"
+              ></span
+            ></label>
+            <label
+              >Raise controls<input type="range" id="controlHeight" /><span aria-hidden="true"></span
+            ></label>
+            <p>Drag the stick to steer. Drag lightly to brake. Drag the scene to look around.</p>
+          </section>
+          <section class="keySettings">
+            <h2>Keyboard</h2>
+            <p>Select a key to change it.</p>
+            <div id="bindings"></div>
+            <p id="keyError" role="status"></p>
+            <p>Move with <b>WASD</b> or the arrow keys. Drag to look and press <b>Q</b> to center.</p>
+            <p>In Free Play, use <b>1–9, 0, −</b> or <b>=</b> to start a course.</p>
+          </section>
+          <section class="keySettings">
+            <h2>Controller</h2>
+            <dl>
+              <div>
+                <dt>Move</dt>
+                <dd>Left stick</dd>
+              </div>
+              <div>
+                <dt>Look</dt>
+                <dd>Right stick</dd>
+              </div>
+              <div>
+                <dt>Jump</dt>
+                <dd>A</dd>
+              </div>
+              <div>
+                <dt>Gather</dt>
+                <dd>X or RB</dd>
+              </div>
+              <div>
+                <dt>Brake</dt>
+                <dd>LT</dd>
+              </div>
+              <div>
+                <dt>Restart</dt>
+                <dd>Y</dd>
+              </div>
+              <div>
+                <dt>Courses</dt>
+                <dd>Back</dd>
+              </div>
+              <div>
+                <dt>Pause</dt>
+                <dd>Start</dd>
+              </div>
+            </dl>
+          </section>
+          <p>
+            Press <b>Gather</b> to pull the team in. Press again to spread, or release if
+            <b>Hold to Gather</b> is on. Spread when the ring turns gold for a <b>Warp Pop</b>.
+          </p>
+        </div>
+        <div id="tips" role="group" aria-label="Game tips">
+          <div class="tipBar">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4" />
+            </svg>
+            Game tip
           </div>
-        </div>
-        <div id="touchHelp">
-          <label>Stick sensitivity<input type="range" id="sensitivity" min="50" max="150" /></label>
-          <label>Control size<input type="range" id="controlSize" min="80" max="120" /></label>
-          <label>Raise controls<input type="range" id="controlHeight" /></label>
-          <h2>Touch controls</h2>
-          <p>Drag the stick to steer. Drag lightly to brake. Drag the scene to look around.</p>
-          <p>
-            Tap <b>Gather</b> to pull the team in. Tap <b>Spread</b> to open up again. Spread when the ring
-            turns gold for a <b>Warp Pop</b>. With <b>Hold to Gather</b> on, lift your finger to spread.
-          </p>
-        </div>
-        <div class="keySettings">
-          <h2>Keyboard</h2>
-          <div id="bindings"></div>
-          <p id="keyError" role="status"></p>
-          <p>
-            Press <b>Gather</b> once to pull the team in and again to spread. Spread when the meter turns gold
-            for a <b>Warp Pop</b>. With <b>Hold to Gather</b> on, release to spread.
-          </p>
-          <p>
-            Move with WASD or arrows. Drag to look and press Q to center. In Free Play, use 1–9, 0, − or = to
-            start a course.
-          </p>
-          <p>
-            On a controller, move with the left stick and look with the right. A jumps, X or RB gathers, LT
-            brakes, Y restarts, Back opens courses and Start pauses.
-          </p>
+          <button id="prevTip" aria-label="Previous tip">
+            <svg><use href="#right" /></svg>
+          </button>
+          <button id="nextTip" aria-label="Next tip">
+            <svg><use href="#right" /></svg>
+          </button>
+          <p id="tip"></p>
         </div>
       </div>
     </dialog>

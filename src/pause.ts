@@ -84,6 +84,7 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
   const home = el('pauseHome')
   const preferences = el('preferences')
   const tips = el('tips')
+  const guide = el('controlSettings')
   const { settings } = storage
   const { keys } = settings
   let messages: string[] = []
@@ -138,20 +139,30 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
     el('bindings').append(label)
   }
 
-  function showSettings(open: boolean) {
+  function refresh() {
+    tips.hidden = standalone || !guide.hidden || !settings.hints
+    bindings()
+  }
+
+  function showSettings(open: boolean, showGuide = false) {
+    const returning = open && !guide.hidden
+    guide.hidden = !showGuide
+    el('settingsGrid').hidden = showGuide
+    el('pauseShop').hidden = standalone || showGuide
+    el('settingsTitle').textContent = showGuide ? 'Controls' : 'Settings'
+    el('keyError').textContent = ''
     home.hidden = open
     preferences.hidden = !open
     menu.setAttribute('aria-labelledby', open ? 'settingsTitle' : 'pauseTitle')
     menu.classList.toggle('still', settings.reduced)
     menu.scrollTop = 0
     rebinding = null
-    bindings()
-    if (menu.open) el(open ? 'settingsBack' : 'settings').focus()
+    refresh()
+    if (menu.open) el(!open ? 'settings' : returning ? 'controlGuide' : 'settingsBack').focus()
   }
 
   function open(game: Game, settingsOnly = false) {
     standalone = settingsOnly
-    el('pauseExtras').hidden = standalone
     el('pausedCourse').textContent = game.course.name
     el('pausedRoute').textContent = game.boss.active ? game.boss.spec.name : game.course.title
     messages = gameTips(game)
@@ -162,11 +173,13 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
     if (standalone) el('settingsBack').focus()
   }
   function back() {
-    if (standalone) menu.close()
+    if (!guide.hidden) showSettings(true)
+    else if (standalone) menu.close()
     else if (home.hidden) showSettings(false)
     else resume()
   }
   el('settings').onclick = () => showSettings(true)
+  el('controlGuide').onclick = () => showSettings(true, true)
   el('settingsBack').onclick = back
   menu.oncancel = (e) => {
     e.preventDefault()
@@ -235,5 +248,5 @@ export function pauseMenu(storage: Storage, controls: () => void, resume: () => 
       if (pressed(3)) el('restart').click()
     }
   }
-  return { open, keydown, gamepad, advance }
+  return { open, keydown, gamepad, advance, refresh }
 }

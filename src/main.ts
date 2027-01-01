@@ -29,7 +29,7 @@ import { accent, coursePicker, preview } from './carousel.ts'
 import { Clock, Game, direction, type Input } from './sim.ts'
 import { View } from './view.ts'
 import { wallTickLength } from './wall-camera.ts'
-import { Storage, switches, sliders, hudModes } from './save.ts'
+import { Storage, switches, sliders } from './save.ts'
 import './hud.css'
 import { display, pauseMenu } from './pause.ts'
 import { Audio } from './audio.ts'
@@ -252,9 +252,7 @@ function courseLabel() {
   el('browse').querySelector('span')!.textContent = adventure ? 'Free play' : 'Courses'
 }
 function refresh() {
-  el('tips').hidden = !settings.hints
-  document.body.dataset.hud = settings.hud
-  el('hudMode').querySelector('b')!.textContent = settings.hud
+  paused.refresh()
   for (const dialog of [title, menu, selector, result]) dialog.classList.toggle('still', settings.reduced)
   courseLabel()
   const [pace, combo] = targets[game.level]
@@ -287,7 +285,16 @@ function refresh() {
   document.body.classList.toggle('leftHanded', settings.leftHanded)
   document.body.style.setProperty('--controlSize', String(settings.controlSize / 100))
   document.body.style.setProperty('--controlHeight', settings.controlHeight + 'px')
-  for (const id of sliders) (el(id) as HTMLInputElement).value = String(settings[id])
+  for (const id of sliders) {
+    const input = el(id) as HTMLInputElement
+    input.value = String(settings[id])
+    const min = Number(input.min)
+    const max = Number(input.max || 100)
+    input.style.setProperty('--fill', ((input.valueAsNumber - min) / (max - min)) * 100 + '%')
+    const value = input.value + (id === 'controlHeight' ? ' px' : '%')
+    input.setAttribute('aria-valuetext', value)
+    input.nextElementSibling!.textContent = value
+  }
   audio.volumes(settings.volume, settings.musicVolume, settings.effectsVolume)
   audio.mute(settings.muted)
   film.syncVolume()
@@ -405,14 +412,16 @@ window.addEventListener('popstate', () => {
 const fullScreen = el('fullScreen')
 fullScreen.hidden = !document.fullscreenEnabled
 document.addEventListener('fullscreenchange', () => {
-  fullScreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'
+  fullScreen.querySelector('span')!.textContent = document.fullscreenElement
+    ? 'Exit full screen'
+    : 'Full screen'
 })
 fullScreen.onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await document.documentElement.requestFullscreen()
   } catch {
-    fullScreen.textContent = 'Full screen unavailable'
+    fullScreen.querySelector('span')!.textContent = 'Full screen unavailable'
   }
 }
 document.addEventListener(
@@ -751,11 +760,6 @@ screen.orientation?.addEventListener('change', () => {
 })
 el('resume').onclick = resume
 el('mute').onclick = mute
-el('hudMode').onclick = () => {
-  settings.hud = hudModes[(hudModes.indexOf(settings.hud) + 1) % hudModes.length]
-  storage.writeSettings()
-  refresh()
-}
 for (const k of switches) {
   const toggle = document.getElementById(k) as HTMLInputElement | null
   if (!toggle) continue
@@ -1210,7 +1214,7 @@ function updatePowerTimer() {
     return
   }
   const { effect, until } = game.encounters
-  const show = effect === 'mega' || (effect === 'cache' && settings.hud === 'Original')
+  const show = effect === 'mega'
   hudVisible(el('effect'), show && !game.glide && !game.split)
   if (!show) return
   const timer = el('powerTimer')

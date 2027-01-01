@@ -34,19 +34,16 @@ function legacy(script: string, sm?: string) {
 }
 
 const hopper = 'brrrr.student.hopper.acts1'
-test('race HUD defaults to Clean and only restores supported modes', (t) => {
+test('old HUD choices are discarded without resetting other preferences', (t) => {
   const values = saves(t)
+  const key = 'brrrr.warp.settings'
+  values.set(key, JSON.stringify({ hud: 'Original', hints: false, musicVolume: 45 }))
   const storage = new Storage()
-  assert.equal(storage.settings.hud, 'Clean')
-  for (const hud of ['Medal chase', 'Original'] as const) {
-    storage.settings.hud = hud
-    storage.writeSettings()
-    assert.equal(new Storage().settings.hud, hud)
-  }
-  values.set('brrrr.warp.settings', JSON.stringify({ hud: 'unknown', hints: false }))
-  storage.readSettings()
-  assert.equal(storage.settings.hud, 'Clean')
+  assert.equal('hud' in storage.settings, false)
   assert.equal(storage.settings.hints, false)
+  assert.equal(storage.settings.musicVolume, 45)
+  storage.writeSettings()
+  assert.equal('hud' in JSON.parse(values.get(key)!), false)
 })
 
 test('Gather toggles by default for returning players and remembers an explicit hold preference', (t) => {
