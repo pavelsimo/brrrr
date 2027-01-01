@@ -2,11 +2,13 @@
 
 [Watch the opening](../../public/blackout.mp4) · [Open the Blender edit](../../output/opening/Blackout.blend)
 
-The film runs for 68 seconds at 1920 × 1080 and 24 fps. Keep the edit next to its `plates/` directory and `mix.wav`. The two typefaces are packed into the Blender file. The speaker and dialogue strips on channels 6 and 5 are editable text. The soundtrack uses instrumental music, radio chirps and effects.
+The game plays the first four chapters of the [official trailer](../../docs/trailer.mp4) at 1920 × 1080 and 60 fps. All 4,080 frames and the stereo mix come directly from the trailer. The film ends at 1:08, just before Wake the Crew.
+
+The 24 fps Blender edit supplies the radio captions and the middle two chapters. Keep the edit next to its `plates/` directory and `mix.wav`. The two typefaces are packed into the Blender file. The speaker and dialogue strips on channels 6 and 5 are editable text. The soundtrack uses instrumental music, radio chirps and effects.
 
 | Time | Picture | Source |
 | --- | --- | --- |
-| 0–25 s | The commute, the catch and Mirage taking over three screens | [rush.blend](rush.blend), frames 1–600 |
+| 0–25 s | The commute, the catch and Mirage taking over three screens | [Thread City](../../output/trailer/edit/city.py) and [60 fps animation](../../output/trailer/edit/rush60.py) over [rush.blend](rush.blend) |
 | 25–38 s | Mirage fires a beam into the central tower | [rise.blend](rise.blend), frames 1–312 |
 | 38–43.58 s | The pulse cuts the fleeing Threads’ thrusters and lifts them into cells | [capture.blend](capture.blend), frames 1–134 |
 | 43.58–45.5 s | The warden | [Trailer prison](../../output/trailer/edit/Mirage.blend) |
@@ -14,19 +16,21 @@ The film runs for 68 seconds at 1920 × 1080 and 24 fps. Keep the edit next to i
 | 49.5–52.5 s | 07 sends a ping | [Overdrive](../Overdrive.blend) |
 | 52.5–58.5 s | The packet opens 08’s cell and three threads answer | [reply.blend](reply.blend), frames 97–240 |
 | 58.5–66 s | Flight to the processor | [Trailer cluster](../../output/trailer/edit/GPU-Cluster.blend) |
-| 66–68 s | Arrival on the map | [4K flight capture](map.mjs) |
+| 66–68 s | Arrival on the map | [4K flight capture](map.mjs) with `--trailer` |
 
-## Export the edit
+## Sync the game with the trailer
 
-From the repository root, use Blender 5.3 and FFmpeg with libx264 and AAC. Save your changes to the edit first. This renders the sequencer, muxes the stereo master and replaces the game's MP4. Change the sound in `mix.wav` for both the edit and web export.
+The [trailer export](trailer.sh) updates the game film automatically. To refresh just the game from an existing `docs/trailer.mp4`, run this from the repository root with FFmpeg and ffprobe.
 
 ```sh
 bash art/opening/encode.sh
 ```
 
-## Refresh the trailer
+This copies the picture and sound without re-encoding. Chapter 05 sets the cutoff. The final 1.05 seconds include the trailer’s crossfade into the action cue.
 
-After exporting Blackout, follow the [opening rebuild steps](../../output/trailer/README.md#opening-and-gpu-cluster) to refresh chapters 01–04 and the stereo mix. The [official trailer](../../docs/trailer.mp4) plays the complete film. The action score fades in over the final 1.05 seconds of flight and gameplay starts at 1:08. The sharing export also refreshes the README video, loop and poster.
+## Edit the source
+
+For Thread City or the map flight, follow the [60 fps opening steps](../../output/trailer/README.md#opening-and-gpu-cluster). For changes to the middle scenes or captions, save the Blender edit and render the base film before rebuilding chapters 01–04. If the sound changes, update `output/opening/mix.wav`, run `python output/trailer/edit/mix.py` and follow the [trailer audio instructions](../../output/trailer/README.md#replace-one-scene).
 
 ## Replace one shot
 
@@ -36,12 +40,15 @@ Edit the camera or animation in the corresponding scene. For example, to replace
 blender -b art/opening/capture.blend -P art/opening/render.py \
   -o "$PWD/test-results/opening/capture/####" -f 1..134
 python art/opening/plates.py 03-Lockdown
-bash art/opening/encode.sh
+bash art/opening/encode.sh --render-base
+python output/trailer/edit/cut.py 1 2 3 4
+python output/trailer/edit/sheet.py
+bash output/trailer/edit/share.sh
 ```
 
 The optional render settings use seven Cycles samples and OptiX on an RTX workstation. Omit the Python render settings to use the scene’s own device and sample count. Set `CPU=1` when running [plates.py](plates.py) to encode with libx264 on machines without NVENC.
 
-For the map, run `node art/opening/map.mjs` with Playwright Chromium and then `python art/opening/plates.py 11-Tesla`. The offline camera saves 48 lossless 3840 × 2160 frames. The plate scales them to 1080p with Lanczos filtering. The web encoders allocate extra bitrate to the moving city from 66 to 68 seconds.
+For the 24 fps base map, run `node art/opening/map.mjs` with Playwright Chromium and then `python art/opening/plates.py 11-Tesla`. The offline camera saves 48 lossless 3840 × 2160 frames. The plate scales them to 1080p with Lanczos filtering. The trailer and game use the separate 120-frame `map60` capture for these two seconds.
 
 ## Rebuild from source
 
@@ -57,5 +64,7 @@ node art/opening/map.mjs
 python art/opening/plates.py
 python art/opening/mix.py
 blender -b --factory-startup --python-exit-code 1 -P art/opening/cut.py
-bash art/opening/encode.sh
+bash art/opening/encode.sh --render-base
 ```
+
+This creates the base render under `test-results/opening/`. Rebuild chapters 01–04 and run the sharing export as above to publish the opening locally.

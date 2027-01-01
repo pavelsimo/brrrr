@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-# From the repository root, render the timeline and encode a streaming copy.
-set -eu
-work=test-results/opening
-mkdir -p "$work"
-if [[ ${1:-} != --encode-only ]]; then
-  blender -b output/opening/Blackout.blend -o "$PWD/$work/Blackout" -a
+# The in-game intro is the published trailer up to the first gameplay frame.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+if [[ ${1:-} == --render-base ]]; then
+  # The editable 24 fps sequencer supplies the dialogue matte and middle shots.
+  mkdir -p test-results/opening
+  blender -b output/opening/Blackout.blend -o "$PWD/test-results/opening/Blackout" -a
+  exit
 fi
-master="$work/Blackout0001-1632.mp4"
-for pass in 1 2; do
-  output=(-an -f null /dev/null)
-  if [[ $pass == 2 ]]; then
-    output=(-map 1:a -c:a aac -b:a 192k -movflags +faststart -metadata title="BRRRR • Blackout" "$work/web.mp4")
-  fi
-  ffmpeg -y -v error -i "$master" -i output/opening/mix.wav -map 0:v \
-    -c:v libx264 -preset medium -b:v 6500k -maxrate 24000k -bufsize 30000k -x264-params zones=1584,1631,b=2.5 \
-    -pix_fmt yuv420p -g 48 -pass "$pass" -passlogfile "$work/encode" "${output[@]}"
-done
-ffmpeg -v error -xerror -i "$work/web.mp4" -f null -
-cp "$work/web.mp4" public/blackout.mp4
+
+trailer=docs/trailer.mp4
+end=$(ffprobe -v error -show_entries chapter=start_time -of csv=p=0 "$trailer" | sed -n '5p')
+[[ $end == 68.000000 ]] || { echo "Expected gameplay to start at 68s, found ${end:-no chapter 05}" >&2; exit 1; }
+
+work=$(mktemp -d public/.blackout.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+movie="$work/blackout.mp4"
+# -t alone keeps two reordered gameplay frames. Drop by presentation time
+# and shorten the final AAC packet duration to end both tracks on the cut.
+ffmpeg -v error -xerror -i "$trailer" -t "$end" -map 0:v:0 -map 0:a:0 -c copy \
+  -bsf:v "noise=amount=0:drop=gte(pts*tb\\,$end)" \
+  -bsf:a "setts=duration=min(DURATION\\,$end/TB-PTS)" \
+  -map_chapters -1 -map_metadata -1 -metadata title="BRRRR • Blackout" -movflags +faststart "$movie"
+test "$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 "$movie")" = 4080
+test "$(ffprobe -v error -show_entries stream=duration -of csv=p=0 "$movie")" = "$end"$'\n'"$end"
+ffmpeg -v error -xerror -i "$movie" -f null -
+mv "$movie" public/blackout.mp4

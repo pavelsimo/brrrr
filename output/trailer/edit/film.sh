@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pack the trailer-only renders. Keep the 24 fps game film untouched.
+# Pack the 60 fps shots shared by the trailer and in-game opening.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 dir=test-results/cut

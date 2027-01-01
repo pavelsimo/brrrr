@@ -34,3 +34,4 @@ clip() {
 
 cmp "$movie" "$source_mp4"
 mv "$work"/trailer.{mp4,webp,gif} docs/
+bash art/opening/encode.sh

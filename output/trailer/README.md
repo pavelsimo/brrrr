@@ -14,7 +14,7 @@ The trailer opens with the full Blackout story. At 1:08 the crew starts picking 
 | [edit/](edit/) | Editable shots, sound, Blender projects and scripts |
 | [parts/](parts/) and [review/](review/) | Local chapter renders and previews for checking cuts |
 
-Run commands from the repository root. After rebuilding the master, run `bash output/trailer/edit/share.sh`. This preserves the master’s audio and chapter markers, then runs [trailer.sh](../../art/opening/trailer.sh) to copy the export to `docs/trailer.mp4` and derive the GIF and poster from that same video. To refresh just the README files from an existing sharing export, run `bash art/opening/trailer.sh`.
+Run commands from the repository root. After rebuilding the master, run `bash output/trailer/edit/share.sh`. This preserves the master’s audio and chapter markers, then runs [trailer.sh](../../art/opening/trailer.sh) to copy the export to `docs/trailer.mp4` and derive the GIF, poster and [in-game intro](../../public/blackout.mp4) from that same video. To refresh the README files and intro from an existing sharing export, run `bash art/opening/trailer.sh`.
 
 ## Replace one scene
 
@@ -68,9 +68,9 @@ To rebuild the entire Blender scene from the original Overdrive and Guardians as
 
 [Rush hour](parts/01-rush-hour.mp4) · [Capture](parts/02-capture.mp4) · [First reply](parts/03-first-reply.mp4) · [GPU cities](parts/04-gpu-cities.mp4)
 
-The trailer retains the [opening film](../../public/blackout.mp4) dialogue, captions and cut points. The first 25 seconds use native 60 fps animation. [Thread City](edit/city.py) uses the heat sinks, capacitors and relay towers from [Tesla’s Copper Works](../../art/Copper.blend), the same hardware seen in Wake the Crew. The original lighting and radio timing carry through the blackout. Parts 02 and 03 keep the original 24 fps cadence. Part 04 uses the three 60 fps cluster shots and a 4K map capture downsampled to 1080p60. The pilot flies into the map at 1:06 and the first gameplay shot starts at 1:08. The sharing encode reserves extra detail for this transition.
+Chapters 01–04 supply the [opening film](../../public/blackout.mp4). The sharing export copies their picture and audio through the last map frame without re-encoding. The first 25 seconds use native 60 fps animation. [Thread City](edit/city.py) uses the heat sinks, capacitors and relay towers from [Tesla’s Copper Works](../../art/Copper.blend), the same hardware seen in Wake the Crew. The original lighting and radio timing carry through the blackout. Parts 02 and 03 keep the original 24 fps cadence. Part 04 uses the three 60 fps cluster shots and a 4K map capture downsampled to 1080p60. The pilot flies into the map at 1:06 and the first gameplay shot starts at 1:08. The sharing encode reserves extra detail for this transition.
 
-The source clips are included. To regenerate the trailer-specific clips and rebuild those chapters, run the following from the repository root. This leaves the in-game film and its 24 fps plates intact.
+The source clips are included. To regenerate the trailer-specific clips and rebuild those chapters, run the following from the repository root. The sharing step refreshes the in-game film and leaves the 24 fps source plates intact.
 
 ```sh
 PY=test-results/movie/env/bin/python
